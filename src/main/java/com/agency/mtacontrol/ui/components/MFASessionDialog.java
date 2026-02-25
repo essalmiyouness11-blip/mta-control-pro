@@ -1,0 +1,545 @@
+package com.agency.mtacontrol.ui.components;
+
+import com.agency.mtacontrol.service.cloud.AWSSessionManager;
+import com.agency.mtacontrol.service.cloud.AWSSessionManager.SessionResult;
+import com.agency.mtacontrol.ui.components.DialogStyler;
+import com.agency.mtacontrol.ui.theme.AppTheme;
+import javafx.animation.FadeTransition;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.application.Platform;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Circle;
+import javafx.stage.Modality;
+import javafx.util.Duration;
+import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
+import org.kordamp.ikonli.javafx.FontIcon;
+
+import java.util.concurrent.CompletableFuture;
+
+/**
+ * Professional AWS Session Authentication Dialog.
+ * AWS-style dark theme matching the application design.
+ */
+public class MFASessionDialog extends Dialog<SessionResult> {
+
+    // AWS Console Colors
+    private static final String COLOR_HEADER = "#232F3E";
+    private static final String COLOR_ORANGE = "#FF9900";
+    private static final String COLOR_ORANGE_HOVER = "#EC7211";
+    private static final String COLOR_SUCCESS = "#4CAF50";
+    private static final String COLOR_DANGER = "#D32F2F";
+    private static final String COLOR_TEXT_PRIMARY = "#FFFFFF";
+    private static final String COLOR_TEXT_SECONDARY = "#879596";
+    private static final String COLOR_CARD_BG = "#F5F5F5";
+
+    private final AWSSessionManager sessionManager;
+
+    // UI Components
+    private VBox mainContent;
+    private TextField mfaCodeField;
+    private Button actionButton;
+    private ProgressIndicator progressIndicator;
+    private Label statusLabel;
+    private Label sessionTimerLabel;
+    private Timeline sessionTimer;
+    private SessionResult lastSuccessfulResult;
+
+    public MFASessionDialog(AWSSessionManager sessionManager) {
+        this.sessionManager = sessionManager;
+
+        setTitle("AWS Session");
+        initModality(Modality.APPLICATION_MODAL);
+        setHeaderText(null);
+        setResizable(false);
+
+        buildUI();
+        startSessionTimer();
+
+        setResultConverter(buttonType -> lastSuccessfulResult);
+
+        DialogStyler.applyStandardStyling(this);
+    }
+
+    private void buildUI() {
+        DialogPane dialogPane = getDialogPane();
+        dialogPane.getButtonTypes().add(ButtonType.CLOSE);
+        dialogPane.setPrefWidth(420);
+        dialogPane.setStyle("-fx-padding: 0; -fx-background-color: white; -fx-background-radius: 8;");
+
+        // Hide default close button
+        Button closeBtn = (Button) dialogPane.lookupButton(ButtonType.CLOSE);
+        closeBtn.setVisible(false);
+        closeBtn.setManaged(false);
+
+        // Main container
+        VBox container = new VBox(0);
+        container.setStyle("-fx-background-color: white; -fx-background-radius: 8;");
+
+        // Header
+        container.getChildren().add(buildHeader());
+
+        // Main content
+        mainContent = new VBox(0);
+        mainContent.setStyle("-fx-background-color: white;");
+
+        if (sessionManager.hasActiveSession()) {
+            mainContent.getChildren().add(buildActiveSessionContent());
+        } else {
+            mainContent.getChildren().add(buildLoginContent());
+        }
+
+        container.getChildren().add(mainContent);
+        dialogPane.setContent(container);
+    }
+
+    private VBox buildHeader() {
+        VBox header = new VBox(0);
+        header.setStyle("-fx-background-color: " + COLOR_HEADER + ";");
+
+        // Top section with logo and title
+        HBox topSection = new HBox(12);
+        topSection.setAlignment(Pos.CENTER_LEFT);
+        topSection.setPadding(new Insets(16, 20, 16, 20));
+
+        // AWS icon box
+        StackPane iconBox = new StackPane();
+        iconBox.setStyle("-fx-background-color: " + COLOR_ORANGE + "; -fx-background-radius: 6;");
+        iconBox.setMinSize(40, 40);
+        iconBox.setMaxSize(40, 40);
+
+        FontIcon cloudIcon = new FontIcon(FontAwesomeSolid.CLOUD);
+        cloudIcon.setIconSize(20);
+        cloudIcon.setIconColor(Color.WHITE);
+        iconBox.getChildren().add(cloudIcon);
+
+        // Title section
+        VBox titleSection = new VBox(2);
+        titleSection.setAlignment(Pos.CENTER_LEFT);
+
+        boolean isActive = sessionManager.hasActiveSession();
+
+        Label title = new Label(isActive ? "Session Active" : "AWS Authentication");
+        title.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_TEXT_PRIMARY + ";");
+
+        Label subtitle = new Label(isActive ?
+                "Region: " + sessionManager.getRegion().id() :
+                "Multi-Factor Authentication Required");
+        subtitle.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_TEXT_SECONDARY + ";");
+
+        titleSection.getChildren().addAll(title, subtitle);
+
+        // Spacer
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        // Close button
+        Button closeButton = new Button();
+        closeButton.setStyle("-fx-background-color: transparent; -fx-padding: 8; -fx-cursor: hand;");
+        FontIcon closeIcon = new FontIcon(FontAwesomeSolid.TIMES);
+        closeIcon.setIconSize(14);
+        closeIcon.setIconColor(Color.web(COLOR_TEXT_SECONDARY));
+        closeButton.setGraphic(closeIcon);
+        closeButton.setOnAction(e -> close());
+        closeButton.setOnMouseEntered(e -> closeIcon.setIconColor(Color.WHITE));
+        closeButton.setOnMouseExited(e -> closeIcon.setIconColor(Color.web(COLOR_TEXT_SECONDARY)));
+
+        topSection.getChildren().addAll(iconBox, titleSection, spacer, closeButton);
+
+        // Timer section (for active sessions)
+        if (isActive) {
+            HBox timerSection = new HBox(8);
+            timerSection.setAlignment(Pos.CENTER_LEFT);
+            timerSection.setPadding(new Insets(0, 20, 12, 20));
+
+            Circle statusDot = new Circle(4);
+            statusDot.setFill(Color.web(COLOR_SUCCESS));
+
+            // Pulse animation for status dot
+            FadeTransition pulse = new FadeTransition(Duration.millis(1000), statusDot);
+            pulse.setFromValue(1.0);
+            pulse.setToValue(0.4);
+            pulse.setCycleCount(Timeline.INDEFINITE);
+            pulse.setAutoReverse(true);
+            pulse.play();
+
+            sessionTimerLabel = new Label(formatRemainingTime() + " remaining");
+            sessionTimerLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + COLOR_SUCCESS + "; -fx-font-weight: bold;");
+
+            timerSection.getChildren().addAll(statusDot, sessionTimerLabel);
+            header.getChildren().addAll(topSection, timerSection);
+        } else {
+            header.getChildren().add(topSection);
+        }
+
+        return header;
+    }
+
+    private VBox buildLoginContent() {
+        VBox content = new VBox(20);
+        content.setPadding(new Insets(24));
+        content.setAlignment(Pos.CENTER);
+
+        // Connection info card
+        VBox connectionCard = new VBox(12);
+        connectionCard.setStyle("-fx-background-color: " + COLOR_CARD_BG + "; -fx-background-radius: 8; -fx-padding: 16;");
+        connectionCard.setMaxWidth(Double.MAX_VALUE);
+
+        Label connectionTitle = new Label("Connection Details");
+        connectionTitle.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #666666;");
+
+        GridPane connectionGrid = new GridPane();
+        connectionGrid.setHgap(12);
+        connectionGrid.setVgap(8);
+
+        addInfoRow(connectionGrid, 0, "Region", sessionManager.getRegion().id(), FontAwesomeSolid.GLOBE);
+        addInfoRow(connectionGrid, 1, "Role", maskArn(sessionManager.getRoleArn()), FontAwesomeSolid.USER_SHIELD);
+        addInfoRow(connectionGrid, 2, "MFA", "Required", FontAwesomeSolid.LOCK);
+
+        connectionCard.getChildren().addAll(connectionTitle, connectionGrid);
+
+        // MFA input section - card style
+        VBox mfaCard = new VBox(16);
+        mfaCard.setAlignment(Pos.CENTER);
+        mfaCard.setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + "; -fx-background-radius: 8; -fx-padding: 24; " +
+                "-fx-border-color: #E0E0E0; -fx-border-radius: 8; -fx-border-width: 1;");
+        mfaCard.setMaxWidth(Double.MAX_VALUE);
+
+        Label mfaTitle = new Label("Enter Authentication Code");
+        mfaTitle.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #333333;");
+
+        Label mfaHint = new Label("6-digit code from your authenticator app");
+        mfaHint.setStyle("-fx-font-size: 11px; -fx-text-fill: #888888;");
+
+        // MFA Input field
+        mfaCodeField = new TextField();
+        mfaCodeField.setPromptText("000000");
+        mfaCodeField.setPrefWidth(200);
+        mfaCodeField.setMaxWidth(200);
+        mfaCodeField.setAlignment(Pos.CENTER);
+        mfaCodeField.setStyle("-fx-font-size: 24px; -fx-font-family: 'Consolas', monospace; " +
+                "-fx-background-color: white; -fx-background-radius: 6; " +
+                "-fx-border-color: #DDDDDD; -fx-border-radius: 6; -fx-border-width: 1; " +
+                "-fx-padding: 12; -fx-alignment: center;");
+
+        // Focus style
+        mfaCodeField.focusedProperty().addListener((obs, wasFocused, isFocused) -> {
+            if (isFocused) {
+                mfaCodeField.setStyle("-fx-font-size: 24px; -fx-font-family: 'Consolas', monospace; " +
+                        "-fx-background-color: white; -fx-background-radius: 6; " +
+                        "-fx-border-color: " + COLOR_ORANGE + "; -fx-border-radius: 6; -fx-border-width: 2; " +
+                        "-fx-padding: 12; -fx-alignment: center;");
+            } else {
+                mfaCodeField.setStyle("-fx-font-size: 24px; -fx-font-family: 'Consolas', monospace; " +
+                        "-fx-background-color: white; -fx-background-radius: 6; " +
+                        "-fx-border-color: #DDDDDD; -fx-border-radius: 6; -fx-border-width: 1; " +
+                        "-fx-padding: 12; -fx-alignment: center;");
+            }
+        });
+
+        // Input validation
+        mfaCodeField.textProperty().addListener((obs, oldVal, newVal) -> {
+            if (!newVal.matches("\\d*")) {
+                mfaCodeField.setText(newVal.replaceAll("[^\\d]", ""));
+            }
+            if (newVal.length() > 6) {
+                mfaCodeField.setText(newVal.substring(0, 6));
+            }
+            if (actionButton != null) {
+                actionButton.setDisable(newVal.length() != 6);
+            }
+        });
+
+        // Action button - same width as text field
+        actionButton = new Button("Authenticate");
+        actionButton.setDisable(true);
+        actionButton.setPrefWidth(200);
+        actionButton.setMaxWidth(200);
+        actionButton.setPrefHeight(44);
+        actionButton.setStyle("-fx-background-color: " + COLOR_ORANGE + "; -fx-text-fill: " + COLOR_HEADER + "; " +
+                "-fx-font-size: 13px; -fx-font-weight: bold; -fx-background-radius: 6; -fx-cursor: hand;");
+
+        FontIcon lockIcon = new FontIcon(FontAwesomeSolid.LOCK);
+        lockIcon.setIconSize(12);
+        lockIcon.setIconColor(Color.web(COLOR_HEADER));
+        actionButton.setGraphic(lockIcon);
+        actionButton.setGraphicTextGap(8);
+
+        actionButton.setOnMouseEntered(e -> {
+            if (!actionButton.isDisabled()) {
+                actionButton.setStyle("-fx-background-color: " + COLOR_ORANGE_HOVER + "; -fx-text-fill: white; " +
+                        "-fx-font-size: 13px; -fx-font-weight: bold; -fx-background-radius: 6; -fx-cursor: hand;");
+            }
+        });
+        actionButton.setOnMouseExited(e -> {
+            if (!actionButton.isDisabled()) {
+                actionButton.setStyle("-fx-background-color: " + COLOR_ORANGE + "; -fx-text-fill: " + COLOR_HEADER + "; " +
+                        "-fx-font-size: 13px; -fx-font-weight: bold; -fx-background-radius: 6; -fx-cursor: hand;");
+            }
+        });
+        actionButton.setOnAction(e -> startSession());
+
+        // Progress indicator
+        progressIndicator = new ProgressIndicator();
+        progressIndicator.setMaxSize(20, 20);
+        progressIndicator.setVisible(false);
+
+        // Status label (hidden initially)
+        statusLabel = new Label();
+        statusLabel.setStyle("-fx-font-size: 12px;");
+        statusLabel.setVisible(false);
+        statusLabel.setManaged(false);
+        statusLabel.setWrapText(true);
+        statusLabel.setMaxWidth(300);
+        statusLabel.setAlignment(Pos.CENTER);
+
+        mfaCard.getChildren().addAll(mfaTitle, mfaHint, mfaCodeField, actionButton, statusLabel);
+
+        content.getChildren().addAll(connectionCard, mfaCard);
+        return content;
+    }
+
+    private VBox buildActiveSessionContent() {
+        VBox content = new VBox(20);
+        content.setPadding(new Insets(24));
+        content.setAlignment(Pos.TOP_LEFT);
+
+        // Session info card
+        VBox sessionCard = new VBox(12);
+        sessionCard.setStyle("-fx-background-color: #E8F5E9; -fx-background-radius: 8; -fx-padding: 16;");
+        sessionCard.setMaxWidth(Double.MAX_VALUE);
+
+        HBox statusRow = new HBox(10);
+        statusRow.setAlignment(Pos.CENTER_LEFT);
+
+        Circle statusDot = new Circle(5);
+        statusDot.setFill(Color.web(COLOR_SUCCESS));
+
+        Label statusText = new Label("Connected & Authenticated");
+        statusText.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #2E7D32;");
+
+        statusRow.getChildren().addAll(statusDot, statusText);
+
+        java.time.Duration remaining = sessionManager.getRemainingSessionTime();
+        Label expiryLabel = new Label("Session expires in " + formatDuration(remaining));
+        expiryLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: #388E3C;");
+
+        sessionCard.getChildren().addAll(statusRow, expiryLabel);
+
+        // Connection details card
+        VBox detailsCard = new VBox(12);
+        detailsCard.setStyle("-fx-background-color: " + COLOR_CARD_BG + "; -fx-background-radius: 8; -fx-padding: 16;");
+        detailsCard.setMaxWidth(Double.MAX_VALUE);
+
+        Label detailsTitle = new Label("Session Details");
+        detailsTitle.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #666666;");
+
+        GridPane detailsGrid = new GridPane();
+        detailsGrid.setHgap(12);
+        detailsGrid.setVgap(8);
+
+        addInfoRow(detailsGrid, 0, "Region", sessionManager.getRegion().id(), FontAwesomeSolid.GLOBE);
+        addInfoRow(detailsGrid, 1, "Role", maskArn(sessionManager.getRoleArn()), FontAwesomeSolid.USER_SHIELD);
+
+        detailsCard.getChildren().addAll(detailsTitle, detailsGrid);
+
+        // Action buttons
+        HBox buttonBox = new HBox(12);
+        buttonBox.setAlignment(Pos.CENTER_RIGHT);
+
+        Button endSessionBtn = new Button("End Session");
+        endSessionBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + COLOR_DANGER + "; " +
+                "-fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 10 20; " +
+                "-fx-border-color: " + COLOR_DANGER + "; -fx-border-radius: 6; -fx-background-radius: 6; -fx-cursor: hand;");
+
+        endSessionBtn.setOnMouseEntered(e -> endSessionBtn.setStyle("-fx-background-color: " + COLOR_DANGER + "; " +
+                "-fx-text-fill: white; -fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 10 20; " +
+                "-fx-border-color: " + COLOR_DANGER + "; -fx-border-radius: 6; -fx-background-radius: 6; -fx-cursor: hand;"));
+        endSessionBtn.setOnMouseExited(e -> endSessionBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + COLOR_DANGER + "; " +
+                "-fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 10 20; " +
+                "-fx-border-color: " + COLOR_DANGER + "; -fx-border-radius: 6; -fx-background-radius: 6; -fx-cursor: hand;"));
+
+        endSessionBtn.setOnAction(e -> {
+            sessionManager.endSession();
+            if (sessionTimer != null) sessionTimer.stop();
+            close();
+        });
+
+        Button continueBtn = new Button("Continue");
+        continueBtn.setStyle("-fx-background-color: " + COLOR_ORANGE + "; -fx-text-fill: " + COLOR_HEADER + "; " +
+                "-fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 10 24; " +
+                "-fx-background-radius: 6; -fx-cursor: hand;");
+
+        continueBtn.setOnMouseEntered(e -> continueBtn.setStyle("-fx-background-color: " + COLOR_ORANGE_HOVER + "; " +
+                "-fx-text-fill: white; -fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 10 24; " +
+                "-fx-background-radius: 6; -fx-cursor: hand;"));
+        continueBtn.setOnMouseExited(e -> continueBtn.setStyle("-fx-background-color: " + COLOR_ORANGE + "; " +
+                "-fx-text-fill: " + COLOR_HEADER + "; -fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 10 24; " +
+                "-fx-background-radius: 6; -fx-cursor: hand;"));
+
+        continueBtn.setOnAction(e -> {
+            if (sessionTimer != null) sessionTimer.stop();
+            if (sessionManager.hasActiveSession() && lastSuccessfulResult == null) {
+                lastSuccessfulResult = new SessionResult();
+                lastSuccessfulResult.setSuccess(true);
+            }
+            setResult(lastSuccessfulResult);
+            close();
+        });
+
+        buttonBox.getChildren().addAll(endSessionBtn, continueBtn);
+
+        content.getChildren().addAll(sessionCard, detailsCard, buttonBox);
+        return content;
+    }
+
+    private void addInfoRow(GridPane grid, int row, String label, String value, FontAwesomeSolid icon) {
+        FontIcon rowIcon = new FontIcon(icon);
+        rowIcon.setIconSize(12);
+        rowIcon.setIconColor(Color.web("#888888"));
+
+        Label labelNode = new Label(label);
+        labelNode.setStyle("-fx-font-size: 12px; -fx-text-fill: #888888;");
+        labelNode.setMinWidth(60);
+
+        Label valueNode = new Label(value);
+        valueNode.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #333333;");
+
+        HBox labelBox = new HBox(8);
+        labelBox.setAlignment(Pos.CENTER_LEFT);
+        labelBox.getChildren().addAll(rowIcon, labelNode);
+
+        grid.add(labelBox, 0, row);
+        grid.add(valueNode, 1, row);
+    }
+
+    private void startSession() {
+        String mfaCode = mfaCodeField.getText().trim();
+
+        if (mfaCode.length() != 6) {
+            showStatus("Please enter a valid 6-digit code", false);
+            return;
+        }
+
+        setLoading(true);
+
+        CompletableFuture.supplyAsync(() -> sessionManager.startSession(mfaCode.toCharArray()))
+                .thenAccept(result -> Platform.runLater(() -> handleResult(result)))
+                .exceptionally(ex -> {
+                    Platform.runLater(() -> {
+                        setLoading(false);
+                        String msg = ex.getCause() != null ? ex.getCause().getMessage() : ex.getMessage();
+                        showStatus("Authentication failed: " + msg, false);
+                        mfaCodeField.clear();
+                        mfaCodeField.requestFocus();
+                    });
+                    return null;
+                });
+    }
+
+    private void handleResult(SessionResult result) {
+        setLoading(false);
+
+        if (result.isSuccess()) {
+            lastSuccessfulResult = result;
+            showStatus("Authentication successful!", true);
+
+            // Rebuild UI for active session state
+            Timeline delay = new Timeline(new KeyFrame(Duration.millis(600), e -> {
+                mainContent.getChildren().clear();
+                mainContent.getChildren().add(buildActiveSessionContent());
+
+                // Rebuild header
+                VBox container = (VBox) getDialogPane().getContent();
+                container.getChildren().set(0, buildHeader());
+
+                startSessionTimer();
+            }));
+            delay.play();
+        } else {
+            showStatus(result.getErrorMessage(), false);
+            mfaCodeField.clear();
+            mfaCodeField.requestFocus();
+        }
+    }
+
+    private void showStatus(String message, boolean success) {
+        statusLabel.setText(message);
+        statusLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + (success ? COLOR_SUCCESS : COLOR_DANGER) + "; " +
+                "-fx-padding: 8; -fx-background-color: " + (success ? "#E8F5E9" : "#FFEBEE") + "; " +
+                "-fx-background-radius: 4;");
+        statusLabel.setVisible(true);
+        statusLabel.setManaged(true);
+    }
+
+    private void setLoading(boolean loading) {
+        progressIndicator.setVisible(loading);
+        actionButton.setDisable(loading);
+        mfaCodeField.setDisable(loading);
+
+        if (loading) {
+            actionButton.setText("Authenticating...");
+            FontIcon spinner = new FontIcon(FontAwesomeSolid.SPINNER);
+            spinner.setIconSize(12);
+            spinner.setIconColor(Color.web(COLOR_HEADER));
+            actionButton.setGraphic(spinner);
+        } else {
+            actionButton.setText("Authenticate");
+            FontIcon lockIcon = new FontIcon(FontAwesomeSolid.LOCK);
+            lockIcon.setIconSize(12);
+            lockIcon.setIconColor(Color.web(COLOR_HEADER));
+            actionButton.setGraphic(lockIcon);
+        }
+    }
+
+    private void startSessionTimer() {
+        if (sessionTimer != null) sessionTimer.stop();
+
+        if (sessionManager.hasActiveSession() && sessionTimerLabel != null) {
+            sessionTimer = new Timeline(new KeyFrame(Duration.seconds(1), e -> {
+                if (sessionManager.hasActiveSession()) {
+                    sessionTimerLabel.setText(formatRemainingTime() + " remaining");
+                } else {
+                    sessionTimer.stop();
+                }
+            }));
+            sessionTimer.setCycleCount(Timeline.INDEFINITE);
+            sessionTimer.play();
+        }
+    }
+
+    private String formatRemainingTime() {
+        java.time.Duration remaining = sessionManager.getRemainingSessionTime();
+        long minutes = remaining.toMinutes();
+        long seconds = remaining.toSecondsPart();
+        return String.format("%02d:%02d", minutes, seconds);
+    }
+
+    private String formatDuration(java.time.Duration duration) {
+        long hours = duration.toHours();
+        long minutes = duration.toMinutesPart();
+
+        if (hours > 0) {
+            return String.format("%d hr %d min", hours, minutes);
+        } else {
+            return String.format("%d minutes", minutes);
+        }
+    }
+
+    private String maskArn(String arn) {
+        if (arn == null || arn.isEmpty()) return "Not configured";
+
+        int lastSlash = arn.lastIndexOf('/');
+        if (lastSlash > 0 && lastSlash < arn.length() - 1) {
+            String roleName = arn.substring(lastSlash + 1);
+            String maskedRole = roleName.length() > 3 ?
+                    roleName.substring(0, 3) + "***" : roleName;
+            return "****/role/" + maskedRole;
+        }
+        return "****";
+    }
+}

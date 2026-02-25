@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=MTA Control Center
+Comment=Enterprise Control Panel for Email Infrastructure Management
+Exec=/opt/mta-control-center/bin/MTA-Control-Center
+Icon=mta-control-center
+Terminal=false
+Type=Application
+Categories=Office;Network;Email;
+Keywords=email;mta;smtp;mail;server;
+StartupWMClass=mta-control-center

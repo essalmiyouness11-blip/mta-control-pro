@@ -1,0 +1,429 @@
+name: Build Installers
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version number (e.g., 1.1.0)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+env:
+  JAVA_VERSION: '21'
+  APP_NAME: 'MTA Control Center'
+  APP_VERSION: '1.1.0'
+  SHADED_JAR: 'mta-control-center-1.1.0-shaded.jar'
+
+jobs:
+  # ─────────────────────────────────────────────
+  # Linux: Build DEB + RPM packages
+  # ─────────────────────────────────────────────
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Java ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: 'maven'
+
+      - name: Install RPM build tools
+        run: sudo apt-get update && sudo apt-get install -y rpm fakeroot
+
+      - name: Build shaded JAR
+        run: mvn clean package -DskipTests -q
+
+      - name: Stage JAR for jpackage
+        run: |
+          mkdir -p target/staging target/installer
+          cp "target/${{ env.SHADED_JAR }}" target/staging/
+
+      - name: Build DEB package
+        run: |
+          jpackage \
+            --name "${{ env.APP_NAME }}" \
+            --app-version "${{ env.APP_VERSION }}" \
+            --vendor "Agency" \
+            --description "Enterprise Control Panel for Email Infrastructure Management" \
+            --copyright "Copyright 2024 Agency" \
+            --main-class "com.agency.mtacontrol.Launcher" \
+            --main-jar "${{ env.SHADED_JAR }}" \
+            --input target/staging \
+            --dest target/installer \
+            --java-options "-Xms64m" \
+            --java-options "-Xmx512m" \
+            --java-options "-XX:+UseG1GC" \
+            --java-options "-XX:MaxGCPauseMillis=100" \
+            --java-options "-XX:+UseStringDeduplication" \
+            --java-options "-XX:MaxMetaspaceSize=128m" \
+            --java-options "--add-opens=javafx.graphics/javafx.scene=ALL-UNNAMED" \
+            --type deb \
+            --icon src/main/resources/icons/app-icon.png \
+            --linux-shortcut \
+            --linux-menu-group "Development" \
+            --linux-package-name "mta-control-center" \
+            --linux-deb-maintainer "support@agency.com" \
+            --linux-app-category "Development"
+
+      - name: Build RPM package
+        run: |
+          jpackage \
+            --name "${{ env.APP_NAME }}" \
+            --app-version "${{ env.APP_VERSION }}" \
+            --vendor "Agency" \
+            --description "Enterprise Control Panel for Email Infrastructure Management" \
+            --copyright "Copyright 2024 Agency" \
+            --main-class "com.agency.mtacontrol.Launcher" \
+            --main-jar "${{ env.SHADED_JAR }}" \
+            --input target/staging \
+            --dest target/installer \
+            --java-options "-Xms64m" \
+            --java-options "-Xmx512m" \
+            --java-options "-XX:+UseG1GC" \
+            --java-options "-XX:MaxGCPauseMillis=100" \
+            --java-options "-XX:+UseStringDeduplication" \
+            --java-options "-XX:MaxMetaspaceSize=128m" \
+            --java-options "--add-opens=javafx.graphics/javafx.scene=ALL-UNNAMED" \
+            --type rpm \
+            --icon src/main/resources/icons/app-icon.png \
+            --linux-shortcut \
+            --linux-menu-group "Development" \
+            --linux-package-name "mta-control-center" \
+            --linux-app-category "Development"
+
+      - name: List output
+        run: ls -lh target/installer/
+
+      - name: Upload DEB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-deb
+          path: target/installer/*.deb
+          retention-days: 30
+
+      - name: Upload RPM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-rpm
+          path: target/installer/*.rpm
+          retention-days: 30
+
+  # ─────────────────────────────────────────────
+  # Windows: Build MSI + EXE installers
+  # ─────────────────────────────────────────────
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Java ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: 'maven'
+
+      - name: Build shaded JAR
+        run: mvn clean package -DskipTests -q
+
+      - name: Stage JAR for jpackage
+        run: |
+          mkdir -p target/staging
+          mkdir -p target/installer
+          copy "target\${{ env.SHADED_JAR }}" target\staging\
+        shell: cmd
+
+      - name: Build MSI installer
+        run: |
+          jpackage `
+            --name "${{ env.APP_NAME }}" `
+            --app-version "${{ env.APP_VERSION }}" `
+            --vendor "Agency" `
+            --description "Enterprise Control Panel for Email Infrastructure Management" `
+            --copyright "Copyright 2024 Agency" `
+            --main-class "com.agency.mtacontrol.Launcher" `
+            --main-jar "${{ env.SHADED_JAR }}" `
+            --input target/staging `
+            --dest target/installer `
+            --java-options "-Xms64m" `
+            --java-options "-Xmx512m" `
+            --java-options "-XX:+UseG1GC" `
+            --java-options "-XX:MaxGCPauseMillis=100" `
+            --java-options "-XX:+UseStringDeduplication" `
+            --java-options "-XX:MaxMetaspaceSize=128m" `
+            --java-options "--add-opens=javafx.graphics/javafx.scene=ALL-UNNAMED" `
+            --type msi `
+            --icon src/main/resources/icons/app-icon.ico `
+            --win-dir-chooser `
+            --win-menu `
+            --win-shortcut `
+            --win-menu-group "${{ env.APP_NAME }}" `
+            --win-per-user-install
+        shell: pwsh
+
+      - name: Build EXE installer
+        run: |
+          jpackage `
+            --name "${{ env.APP_NAME }}" `
+            --app-version "${{ env.APP_VERSION }}" `
+            --vendor "Agency" `
+            --description "Enterprise Control Panel for Email Infrastructure Management" `
+            --copyright "Copyright 2024 Agency" `
+            --main-class "com.agency.mtacontrol.Launcher" `
+            --main-jar "${{ env.SHADED_JAR }}" `
+            --input target/staging `
+            --dest target/installer `
+            --java-options "-Xms64m" `
+            --java-options "-Xmx512m" `
+            --java-options "-XX:+UseG1GC" `
+            --java-options "-XX:MaxGCPauseMillis=100" `
+            --java-options "-XX:+UseStringDeduplication" `
+            --java-options "-XX:MaxMetaspaceSize=128m" `
+            --java-options "--add-opens=javafx.graphics/javafx.scene=ALL-UNNAMED" `
+            --type exe `
+            --icon src/main/resources/icons/app-icon.ico `
+            --win-dir-chooser `
+            --win-menu `
+            --win-shortcut `
+            --win-menu-group "${{ env.APP_NAME }}"
+        shell: pwsh
+
+      - name: Build Windows Portable (app-image)
+        run: |
+          jpackage `
+            --name "${{ env.APP_NAME }}" `
+            --app-version "${{ env.APP_VERSION }}" `
+            --vendor "Agency" `
+            --description "Enterprise Control Panel for Email Infrastructure Management" `
+            --copyright "Copyright 2024 Agency" `
+            --main-class "com.agency.mtacontrol.Launcher" `
+            --main-jar "${{ env.SHADED_JAR }}" `
+            --input target/staging `
+            --dest target/portable `
+            --java-options "-Xms64m" `
+            --java-options "-Xmx512m" `
+            --java-options "-XX:+UseG1GC" `
+            --java-options "-XX:MaxGCPauseMillis=100" `
+            --java-options "-XX:+UseStringDeduplication" `
+            --java-options "-XX:MaxMetaspaceSize=128m" `
+            --java-options "--add-opens=javafx.graphics/javafx.scene=ALL-UNNAMED" `
+            --type app-image `
+            --icon src/main/resources/icons/app-icon.ico
+        shell: pwsh
+
+      - name: Zip portable app-image
+        run: |
+          Compress-Archive -Path "target/portable/${{ env.APP_NAME }}" -DestinationPath "target/installer/MTA-Control-Center-${{ env.APP_VERSION }}-portable-windows-x64.zip"
+        shell: pwsh
+
+      - name: List output
+        run: dir target\installer\
+        shell: cmd
+
+      - name: Upload MSI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-msi
+          path: target/installer/*.msi
+          retention-days: 30
+
+      - name: Upload EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe
+          path: target/installer/*.exe
+          retention-days: 30
+
+      - name: Upload Portable ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-portable
+          path: target/installer/*portable*.zip
+          retention-days: 30
+
+  # ─────────────────────────────────────────────
+  # macOS: Build DMG + PKG
+  # ─────────────────────────────────────────────
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Java ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: 'maven'
+
+      - name: Build shaded JAR
+        run: mvn clean package -DskipTests -q
+
+      - name: Stage JAR for jpackage
+        run: |
+          mkdir -p target/staging target/installer
+          cp "target/${{ env.SHADED_JAR }}" target/staging/
+
+      - name: Generate ICNS icon
+        run: |
+          PNG_SOURCE="src/main/resources/icons/app-icon-512.png"
+          if [ ! -f "$PNG_SOURCE" ]; then
+            PNG_SOURCE="src/main/resources/icons/app-icon-256.png"
+          fi
+          if [ ! -f "$PNG_SOURCE" ]; then
+            PNG_SOURCE="src/main/resources/icons/app-icon.png"
+          fi
+
+          ICONSET_DIR="target/AppIcon.iconset"
+          mkdir -p "$ICONSET_DIR"
+
+          for size in 16 32 64 128 256 512; do
+            sips -z $size $size "$PNG_SOURCE" --out "${ICONSET_DIR}/icon_${size}x${size}.png" 2>/dev/null
+          done
+          for size in 32 64 256 512; do
+            half=$((size / 2))
+            sips -z $size $size "$PNG_SOURCE" --out "${ICONSET_DIR}/icon_${half}x${half}@2x.png" 2>/dev/null
+          done
+
+          iconutil -c icns "$ICONSET_DIR" -o src/main/resources/icons/app-icon.icns
+          rm -rf "$ICONSET_DIR"
+          echo "ICNS icon generated successfully"
+
+      - name: Build DMG
+        run: |
+          jpackage \
+            --name "${{ env.APP_NAME }}" \
+            --app-version "${{ env.APP_VERSION }}" \
+            --vendor "Agency" \
+            --description "Enterprise Control Panel for Email Infrastructure Management" \
+            --copyright "Copyright 2024 Agency" \
+            --main-class "com.agency.mtacontrol.Launcher" \
+            --main-jar "${{ env.SHADED_JAR }}" \
+            --input target/staging \
+            --dest target/installer \
+            --java-options "-Xms64m" \
+            --java-options "-Xmx512m" \
+            --java-options "-XX:+UseG1GC" \
+            --java-options "-XX:MaxGCPauseMillis=100" \
+            --java-options "-XX:+UseStringDeduplication" \
+            --java-options "-XX:MaxMetaspaceSize=128m" \
+            --java-options "--add-opens=javafx.graphics/javafx.scene=ALL-UNNAMED" \
+            --type dmg \
+            --icon src/main/resources/icons/app-icon.icns \
+            --mac-package-identifier "com.agency.mtacontrol" \
+            --mac-package-name "${{ env.APP_NAME }}"
+
+      - name: Build PKG
+        run: |
+          jpackage \
+            --name "${{ env.APP_NAME }}" \
+            --app-version "${{ env.APP_VERSION }}" \
+            --vendor "Agency" \
+            --description "Enterprise Control Panel for Email Infrastructure Management" \
+            --copyright "Copyright 2024 Agency" \
+            --main-class "com.agency.mtacontrol.Launcher" \
+            --main-jar "${{ env.SHADED_JAR }}" \
+            --input target/staging \
+            --dest target/installer \
+            --java-options "-Xms64m" \
+            --java-options "-Xmx512m" \
+            --java-options "-XX:+UseG1GC" \
+            --java-options "-XX:MaxGCPauseMillis=100" \
+            --java-options "-XX:+UseStringDeduplication" \
+            --java-options "-XX:MaxMetaspaceSize=128m" \
+            --java-options "--add-opens=javafx.graphics/javafx.scene=ALL-UNNAMED" \
+            --type pkg \
+            --icon src/main/resources/icons/app-icon.icns \
+            --mac-package-identifier "com.agency.mtacontrol" \
+            --mac-package-name "${{ env.APP_NAME }}"
+
+      - name: List output
+        run: ls -lh target/installer/
+
+      - name: Upload DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-dmg
+          path: target/installer/*.dmg
+          retention-days: 30
+
+      - name: Upload PKG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-pkg
+          path: target/installer/*.pkg
+          retention-days: 30
+
+  # ─────────────────────────────────────────────
+  # Create GitHub Release with all installers
+  # ─────────────────────────────────────────────
+  create-release:
+    needs: [build-linux, build-windows, build-macos]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+
+      - name: List all artifacts
+        run: find release-artifacts -type f -exec ls -lh {} \;
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "MTA Control Center ${{ github.ref_name }}"
+          body: |
+            ## MTA Control Center ${{ github.ref_name }}
+
+            ### Downloads
+
+            | Platform | Format | Description |
+            |----------|--------|-------------|
+            | Windows  | MSI    | Standard Windows installer (recommended) |
+            | Windows  | EXE    | Alternative Windows installer |
+            | Windows  | ZIP    | Portable — unzip and run, no installation needed |
+            | macOS    | DMG    | macOS disk image — drag to Applications |
+            | macOS    | PKG    | macOS package installer |
+            | Linux    | DEB    | Debian/Ubuntu package |
+            | Linux    | RPM    | Red Hat/Fedora/CentOS package |
+
+            ### System Requirements
+            - No Java installation required (JRE is bundled)
+            - 4GB RAM minimum
+            - 200MB disk space
+            - Display: 1280x720 or higher
+
+            ### Installation
+            - **Windows Installer:** Run the MSI or EXE installer
+            - **Windows Portable:** Unzip and run `MTA Control Center/MTA Control Center.exe`
+            - **macOS:** Open DMG, drag to Applications. Right-click → Open on first launch
+            - **Linux:** `sudo dpkg -i *.deb` or `sudo rpm -i *.rpm`
+          files: |
+            release-artifacts/**/*.deb
+            release-artifacts/**/*.rpm
+            release-artifacts/**/*.msi
+            release-artifacts/**/*.exe
+            release-artifacts/**/*.dmg
+            release-artifacts/**/*.pkg
+            release-artifacts/**/*.zip
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

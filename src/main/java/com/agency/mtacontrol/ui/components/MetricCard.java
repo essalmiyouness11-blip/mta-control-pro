@@ -1,0 +1,248 @@
+package com.agency.mtacontrol.ui.components;
+
+import javafx.animation.FadeTransition;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.control.Label;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.*;
+import javafx.scene.paint.Color;
+import javafx.util.Duration;
+import com.agency.mtacontrol.ui.theme.AppTheme;
+import org.kordamp.ikonli.Ikon;
+import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
+import org.kordamp.ikonli.javafx.FontIcon;
+
+/**
+ * Enhanced metric card component for dashboard displays.
+ * Features: animated value changes, trend indicators, status colors.
+ */
+public class MetricCard extends VBox {
+
+    public enum Status {
+        NORMAL, WARNING, CRITICAL, INFO, NEUTRAL
+    }
+
+    public enum TrendDirection {
+        UP, DOWN, STABLE
+    }
+
+    private final Label titleLabel;
+    private final Label valueLabel;
+    private final Label subtitleLabel;
+    private final Label trendLabel;
+    private final FontIcon statusIcon;
+    private final FontIcon trendIcon;
+    private final HBox trendBox;
+    private final StackPane iconCircle;
+
+    private Status currentStatus = Status.NEUTRAL;
+    private String currentValue = "-";
+    private String accentColor = AppTheme.NEUTRAL;
+
+    public MetricCard(String title, Ikon icon) {
+        this(title, icon, "-", null);
+    }
+
+    public MetricCard(String title, Ikon icon, String initialValue, String subtitle) {
+        super(10);
+        setPadding(new Insets(20));
+        setMinWidth(180);
+        setPrefWidth(220);
+        setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(this, Priority.ALWAYS);
+
+        // Default styling — left accent border + shadow, no top/right/bottom border
+        applyBaseStyle();
+
+        // Top row: Icon and trend
+        HBox topRow = new HBox();
+        topRow.setAlignment(Pos.CENTER_LEFT);
+
+        // Circular icon container (40x40)
+        iconCircle = new StackPane();
+        iconCircle.setMinSize(40, 40);
+        iconCircle.setMaxSize(40, 40);
+        iconCircle.setStyle("-fx-background-color: " + AppTheme.NEUTRAL_BG + "; -fx-background-radius: 20;");
+
+        statusIcon = new FontIcon(icon);
+        statusIcon.setIconSize(20);
+        statusIcon.setIconColor(Color.web(AppTheme.NEUTRAL));
+        iconCircle.getChildren().add(statusIcon);
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        // Trend indicator
+        trendBox = new HBox(4);
+        trendBox.setAlignment(Pos.CENTER_RIGHT);
+        trendBox.setPadding(new Insets(4, 8, 4, 8));
+        trendBox.setVisible(false);
+
+        trendIcon = new FontIcon(FontAwesomeSolid.ARROW_UP);
+        trendIcon.setIconSize(10);
+
+        trendLabel = new Label();
+        trendLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold;");
+
+        trendBox.getChildren().addAll(trendIcon, trendLabel);
+
+        topRow.getChildren().addAll(iconCircle, spacer, trendBox);
+
+        // Title
+        titleLabel = new Label(title.toUpperCase());
+        titleLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY +
+                "; -fx-font-weight: 600; -fx-letter-spacing: 0.5;");
+
+        // Value
+        String displayValue = (initialValue == null || initialValue.equals("-")) ? "--" : initialValue;
+        valueLabel = new Label(displayValue);
+        String valueColor = displayValue.equals("--") ? AppTheme.TEXT_TERTIARY : AppTheme.TEXT_PRIMARY;
+        valueLabel.setStyle("-fx-font-size: 32px; -fx-font-weight: bold; -fx-text-fill: " + valueColor + ";");
+        this.currentValue = initialValue != null ? initialValue : "-";
+
+        // Subtitle
+        subtitleLabel = new Label(subtitle != null ? subtitle : "");
+        subtitleLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+        subtitleLabel.setVisible(subtitle != null && !subtitle.isEmpty());
+        subtitleLabel.setManaged(subtitle != null && !subtitle.isEmpty());
+
+        getChildren().addAll(topRow, titleLabel, valueLabel, subtitleLabel);
+
+        // Hover effect — elevated shadow
+        setOnMouseEntered(e -> setStyle(buildStyle(AppTheme.SHADOW_LG)));
+        setOnMouseExited(e -> applyBaseStyle());
+    }
+
+    /**
+     * Update the displayed value with optional animation.
+     */
+    public void setValue(String value) {
+        setValue(value, true);
+    }
+
+    public void setValue(String value, boolean animate) {
+        if (value == null) value = "-";
+        String displayValue = value.equals("-") ? "--" : value;
+        String valueColor = displayValue.equals("--") ? AppTheme.TEXT_TERTIARY : AppTheme.TEXT_PRIMARY;
+
+        if (animate && !value.equals(currentValue)) {
+            FadeTransition fadeOut = new FadeTransition(Duration.millis(100), valueLabel);
+            fadeOut.setFromValue(1.0);
+            fadeOut.setToValue(0.5);
+
+            fadeOut.setOnFinished(e -> {
+                valueLabel.setText(displayValue);
+                valueLabel.setStyle("-fx-font-size: 32px; -fx-font-weight: bold; -fx-text-fill: " + valueColor + ";");
+                FadeTransition fadeIn = new FadeTransition(Duration.millis(100), valueLabel);
+                fadeIn.setFromValue(0.5);
+                fadeIn.setToValue(1.0);
+                fadeIn.play();
+            });
+            fadeOut.play();
+        } else {
+            valueLabel.setText(displayValue);
+            valueLabel.setStyle("-fx-font-size: 32px; -fx-font-weight: bold; -fx-text-fill: " + valueColor + ";");
+        }
+        this.currentValue = value;
+    }
+
+    /**
+     * Set the status color of the card.
+     */
+    public void setStatus(Status status) {
+        this.currentStatus = status;
+        this.accentColor = getStatusColor(status);
+        statusIcon.setIconColor(Color.web(status == Status.NEUTRAL ? AppTheme.NEUTRAL : accentColor));
+        iconCircle.setStyle("-fx-background-color: " + getStatusBackground(status) + "; -fx-background-radius: 20;");
+        applyBaseStyle();
+    }
+
+    /**
+     * Set trend indicator (e.g., +5%, -2%).
+     */
+    public void setTrend(TrendDirection direction, String trendText) {
+        trendBox.setVisible(true);
+        trendLabel.setText(trendText);
+
+        switch (direction) {
+            case UP -> {
+                trendIcon.setIconCode(FontAwesomeSolid.ARROW_UP);
+                trendIcon.setIconColor(Color.web(AppTheme.SUCCESS));
+                trendLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.SUCCESS + ";");
+            }
+            case DOWN -> {
+                trendIcon.setIconCode(FontAwesomeSolid.ARROW_DOWN);
+                trendIcon.setIconColor(Color.web(AppTheme.DANGER));
+                trendLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.DANGER + ";");
+            }
+            case STABLE -> {
+                trendIcon.setIconCode(FontAwesomeSolid.MINUS);
+                trendIcon.setIconColor(Color.web(AppTheme.NEUTRAL));
+                trendLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.NEUTRAL + ";");
+            }
+        }
+    }
+
+    /**
+     * Hide trend indicator.
+     */
+    public void hideTrend() {
+        trendBox.setVisible(false);
+    }
+
+    /**
+     * Set subtitle text.
+     */
+    public void setSubtitle(String subtitle) {
+        subtitleLabel.setText(subtitle != null ? subtitle : "");
+        subtitleLabel.setVisible(subtitle != null && !subtitle.isEmpty());
+        subtitleLabel.setManaged(subtitle != null && !subtitle.isEmpty());
+    }
+
+    /**
+     * Set tooltip for the card.
+     */
+    public void setCardTooltip(String text) {
+        Tooltip tooltip = new Tooltip(text);
+        tooltip.setStyle("-fx-font-size: 12px;");
+        Tooltip.install(this, tooltip);
+    }
+
+    /**
+     * Get the value label for external updates.
+     */
+    public Label getValueLabel() {
+        return valueLabel;
+    }
+
+    private void applyBaseStyle() {
+        setStyle(buildStyle(AppTheme.SHADOW_SM));
+    }
+
+    private String buildStyle(String shadow) {
+        return "-fx-background-color: " + AppTheme.SURFACE + "; -fx-background-radius: 12; " +
+                "-fx-border-width: 0 0 0 4; -fx-border-color: " + accentColor + "; -fx-border-radius: 12; " +
+                "-fx-effect: " + shadow + ";";
+    }
+
+    private String getStatusColor(Status status) {
+        return switch (status) {
+            case NORMAL -> AppTheme.SUCCESS;
+            case WARNING -> AppTheme.WARNING;
+            case CRITICAL -> AppTheme.DANGER;
+            case INFO -> AppTheme.INFO;
+            case NEUTRAL -> AppTheme.NEUTRAL;
+        };
+    }
+
+    private String getStatusBackground(Status status) {
+        return switch (status) {
+            case NORMAL -> AppTheme.SUCCESS_BG;
+            case WARNING -> AppTheme.WARNING_BG;
+            case CRITICAL -> AppTheme.DANGER_BG;
+            case INFO -> AppTheme.INFO_BG;
+            case NEUTRAL -> AppTheme.NEUTRAL_BG;
+        };
+    }
+}

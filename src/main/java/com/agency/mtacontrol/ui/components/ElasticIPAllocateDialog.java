@@ -1,0 +1,443 @@
+package com.agency.mtacontrol.ui.components;
+
+import com.agency.mtacontrol.service.OperationManager;
+import com.agency.mtacontrol.service.OperationManager.Operation;
+import com.agency.mtacontrol.service.OperationManager.OperationType;
+import com.agency.mtacontrol.service.OperationManager.OperationStatus;
+import com.agency.mtacontrol.service.cloud.AWSClientFactory;
+import com.agency.mtacontrol.service.cloud.ElasticIPService;
+import javafx.application.Platform;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
+import javafx.scene.paint.Color;
+import javafx.stage.Modality;
+import javafx.stage.Window;
+import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
+import org.kordamp.ikonli.javafx.FontIcon;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.function.Supplier;
+
+/**
+ * Professional dialog for allocating new Elastic IP addresses.
+ * Clean, minimal design with dark theme and background operation support.
+ */
+public class ElasticIPAllocateDialog extends Dialog<Void> {
+    private static final Logger log = LoggerFactory.getLogger(ElasticIPAllocateDialog.class);
+
+    // Professional color palette
+    private static final String COLOR_PRIMARY = "#3d8fd1";
+    private static final String COLOR_SUCCESS = "#23d160";
+    private static final String COLOR_DANGER = "#ff3860";
+    private static final String COLOR_BG_DARK = "#1a1a1a";
+    private static final String COLOR_BG_CARD = "#242424";
+    private static final String COLOR_BORDER = "#333333";
+    private static final String COLOR_TEXT = "#e0e0e0";
+    private static final String COLOR_TEXT_MUTED = "#888888";
+    private static final String COLOR_ACCENT = "#61afef";
+
+    private final Supplier<AWSClientFactory> clientFactorySupplier;
+    private final Runnable onSuccess;
+
+    // UI components
+    private VBox configContent;
+    private VBox executionContent;
+    private Spinner<Integer> countSpinner;
+    private ProgressBar progressBar;
+    private Label statusLabel;
+    private Label resultLabel;
+    private Button allocateBtn;
+    private Button moveToBackgroundBtn;
+    private Button closeBtn;
+
+    // Execution state
+    private Operation currentOperation;
+    private int allocateCount;
+
+    public ElasticIPAllocateDialog(Window owner, Supplier<AWSClientFactory> clientFactorySupplier, Runnable onSuccess) {
+        this.clientFactorySupplier = clientFactorySupplier;
+        this.onSuccess = onSuccess;
+
+        initOwner(owner);
+        initModality(Modality.APPLICATION_MODAL);
+        setTitle("Allocate Elastic IP");
+        setResizable(false);
+
+        buildUI();
+    }
+
+    private void buildUI() {
+        DialogPane dialogPane = getDialogPane();
+        dialogPane.setPrefWidth(440);
+        dialogPane.setStyle("-fx-background-color: " + COLOR_BG_DARK + ";");
+
+        VBox mainContent = new VBox(0);
+        mainContent.setStyle("-fx-background-color: " + COLOR_BG_DARK + ";");
+
+        // Clean header
+        HBox header = buildHeader();
+
+        // Config content (shown initially)
+        configContent = buildConfigContent();
+
+        // Execution content (hidden initially)
+        executionContent = buildExecutionContent();
+        executionContent.setVisible(false);
+        executionContent.setManaged(false);
+
+        mainContent.getChildren().addAll(header, configContent, executionContent);
+
+        dialogPane.setContent(mainContent);
+        dialogPane.getButtonTypes().add(ButtonType.CLOSE);
+
+        setOnShowing(event -> {
+            Button defaultCloseBtn = (Button) dialogPane.lookupButton(ButtonType.CLOSE);
+            if (defaultCloseBtn != null) {
+                defaultCloseBtn.setVisible(false);
+                defaultCloseBtn.setManaged(false);
+            }
+        });
+    }
+
+    private HBox buildHeader() {
+        HBox header = new HBox(14);
+        header.setPadding(new Insets(20, 24, 20, 24));
+        header.setAlignment(Pos.CENTER_LEFT);
+        header.setStyle("-fx-background-color: linear-gradient(to right, #2563a8, #3d8fd1);");
+
+        FontIcon headerIcon = new FontIcon(FontAwesomeSolid.PLUS_CIRCLE);
+        headerIcon.setIconSize(22);
+        headerIcon.setIconColor(Color.WHITE);
+
+        VBox headerText = new VBox(3);
+        Label titleLabel = new Label("Allocate Elastic IP");
+        titleLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: white;");
+        Label subtitleLabel = new Label("Request new static IP addresses");
+        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: rgba(255,255,255,0.85);");
+        headerText.getChildren().addAll(titleLabel, subtitleLabel);
+
+        header.getChildren().addAll(headerIcon, headerText);
+        return header;
+    }
+
+    private VBox buildConfigContent() {
+        VBox content = new VBox(0);
+
+        // Configuration card
+        VBox configCard = new VBox(20);
+        configCard.setPadding(new Insets(24));
+        configCard.setStyle("-fx-background-color: " + COLOR_BG_CARD + ";");
+
+        // Count selection row
+        VBox countSection = new VBox(10);
+
+        Label sectionLabel = new Label("Number of IPs");
+        sectionLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_TEXT + ";");
+
+        HBox countRow = new HBox(12);
+        countRow.setAlignment(Pos.CENTER_LEFT);
+
+        countSpinner = new Spinner<>(1, 10, 1);
+        countSpinner.setEditable(true);
+        countSpinner.setPrefWidth(90);
+        countSpinner.getStyleClass().add("split-arrows-horizontal");
+        countSpinner.setStyle(
+                "-fx-background-color: #2a2a2a; " +
+                "-fx-border-color: " + COLOR_BORDER + "; " +
+                "-fx-border-radius: 4; " +
+                "-fx-background-radius: 4;"
+        );
+
+        Label hintLabel = new Label("Max 10 per request");
+        hintLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_TEXT_MUTED + ";");
+
+        countRow.getChildren().addAll(countSpinner, hintLabel);
+        countSection.getChildren().addAll(sectionLabel, countRow);
+
+        configCard.getChildren().add(countSection);
+
+        // Info section - minimal
+        HBox infoBox = new HBox(12);
+        infoBox.setPadding(new Insets(16, 24, 16, 24));
+        infoBox.setAlignment(Pos.TOP_LEFT);
+        infoBox.setStyle("-fx-background-color: #1c2a3a; -fx-border-color: " + COLOR_BORDER + "; -fx-border-width: 1 0 0 0;");
+
+        FontIcon infoIcon = new FontIcon(FontAwesomeSolid.INFO_CIRCLE);
+        infoIcon.setIconSize(14);
+        infoIcon.setIconColor(Color.web(COLOR_ACCENT));
+
+        VBox infoContent = new VBox(6);
+        Label infoText = new Label(
+                "Elastic IPs are static public IPv4 addresses.\n" +
+                "Unassociated IPs incur hourly charges.\n" +
+                "Default limit: 5 per region."
+        );
+        infoText.setStyle("-fx-font-size: 11px; -fx-text-fill: #8ab4d8; -fx-line-spacing: 2;");
+        infoText.setWrapText(true);
+        infoContent.getChildren().add(infoText);
+
+        infoBox.getChildren().addAll(infoIcon, infoContent);
+        HBox.setHgrow(infoContent, Priority.ALWAYS);
+
+        // Action row
+        HBox actionRow = buildActionRow();
+
+        content.getChildren().addAll(configCard, infoBox, actionRow);
+        return content;
+    }
+
+    private HBox buildActionRow() {
+        HBox actionRow = new HBox(10);
+        actionRow.setPadding(new Insets(16, 24, 16, 24));
+        actionRow.setAlignment(Pos.CENTER_RIGHT);
+        actionRow.setStyle("-fx-background-color: " + COLOR_BG_CARD + "; -fx-border-color: " + COLOR_BORDER + "; -fx-border-width: 1 0 0 0;");
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        Button cancelBtn = new Button("Cancel");
+        cancelBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + COLOR_TEXT_MUTED + "; " +
+                "-fx-padding: 8 18; -fx-background-radius: 4; -fx-cursor: hand; " +
+                "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 4;");
+        cancelBtn.setOnAction(e -> close());
+
+        allocateBtn = new Button("Allocate");
+        FontIcon plusIcon = new FontIcon(FontAwesomeSolid.PLUS);
+        plusIcon.setIconSize(11);
+        plusIcon.setIconColor(Color.WHITE);
+        allocateBtn.setGraphic(plusIcon);
+        allocateBtn.setStyle("-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: white; " +
+                "-fx-padding: 8 18; -fx-background-radius: 4; -fx-font-weight: bold; -fx-cursor: hand;");
+        allocateBtn.setOnAction(e -> startExecution());
+
+        actionRow.getChildren().addAll(spacer, cancelBtn, allocateBtn);
+        return actionRow;
+    }
+
+    private VBox buildExecutionContent() {
+        VBox content = new VBox(0);
+        VBox.setVgrow(content, Priority.ALWAYS);
+
+        // Progress section
+        VBox progressSection = new VBox(20);
+        progressSection.setPadding(new Insets(50, 24, 50, 24));
+        progressSection.setAlignment(Pos.CENTER);
+        progressSection.setStyle("-fx-background-color: " + COLOR_BG_CARD + ";");
+        VBox.setVgrow(progressSection, Priority.ALWAYS);
+
+        // Status icon
+        FontIcon spinnerIcon = new FontIcon(FontAwesomeSolid.CIRCLE_NOTCH);
+        spinnerIcon.setIconSize(36);
+        spinnerIcon.setIconColor(Color.web(COLOR_PRIMARY));
+
+        // Status label
+        statusLabel = new Label("Allocating...");
+        statusLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_TEXT + ";");
+
+        // Progress bar
+        progressBar = new ProgressBar(0);
+        progressBar.setPrefWidth(300);
+        progressBar.setPrefHeight(6);
+        progressBar.setStyle("-fx-accent: " + COLOR_PRIMARY + ";");
+
+        // Result label (shows allocated IPs)
+        resultLabel = new Label("");
+        resultLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + COLOR_ACCENT + "; -fx-font-family: 'JetBrains Mono', monospace;");
+        resultLabel.setWrapText(true);
+        resultLabel.setAlignment(Pos.CENTER);
+
+        progressSection.getChildren().addAll(spinnerIcon, statusLabel, progressBar, resultLabel);
+
+        // Execution action row
+        HBox actionRow = new HBox(10);
+        actionRow.setPadding(new Insets(16, 24, 16, 24));
+        actionRow.setAlignment(Pos.CENTER_RIGHT);
+        actionRow.setStyle("-fx-background-color: " + COLOR_BG_CARD + "; -fx-border-color: " + COLOR_BORDER + "; -fx-border-width: 1 0 0 0;");
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        moveToBackgroundBtn = new Button("Move to Background");
+        FontIcon bgIcon = new FontIcon(FontAwesomeSolid.WINDOW_MINIMIZE);
+        bgIcon.setIconSize(11);
+        bgIcon.setIconColor(Color.WHITE);
+        moveToBackgroundBtn.setGraphic(bgIcon);
+        moveToBackgroundBtn.setStyle("-fx-background-color: #3d5a80; -fx-text-fill: white; " +
+                "-fx-padding: 8 16; -fx-background-radius: 4; -fx-cursor: hand;");
+        moveToBackgroundBtn.setOnAction(e -> moveToBackground());
+
+        closeBtn = new Button("Done");
+        closeBtn.setStyle("-fx-background-color: " + COLOR_SUCCESS + "; -fx-text-fill: white; " +
+                "-fx-padding: 8 18; -fx-background-radius: 4; -fx-font-weight: bold; -fx-cursor: hand;");
+        closeBtn.setOnAction(e -> close());
+        closeBtn.setVisible(false);
+        closeBtn.setManaged(false);
+
+        actionRow.getChildren().addAll(spacer, moveToBackgroundBtn, closeBtn);
+
+        content.getChildren().addAll(progressSection, actionRow);
+        return content;
+    }
+
+    private void startExecution() {
+        allocateCount = countSpinner.getValue();
+
+        // Switch to execution view
+        configContent.setVisible(false);
+        configContent.setManaged(false);
+        executionContent.setVisible(true);
+        executionContent.setManaged(true);
+
+        // Create operation for tracking
+        currentOperation = new Operation(
+                "Allocate " + allocateCount + " Elastic IP" + (allocateCount > 1 ? "s" : ""),
+                OperationType.IP_ASSOCIATION
+        );
+        currentOperation.setStatus(OperationStatus.RUNNING);
+        currentOperation.setMessage("Starting allocation...");
+        currentOperation.setProgress(0);
+        OperationManager.getInstance().addOperation(currentOperation);
+
+        // Execute in background thread
+        Thread thread = new Thread(() -> {
+            try {
+                AWSClientFactory factory = clientFactorySupplier.get();
+                ElasticIPService service = new ElasticIPService(factory);
+
+                int successCount = 0;
+                int failedCount = 0;
+                StringBuilder allocatedIps = new StringBuilder();
+
+                for (int i = 0; i < allocateCount; i++) {
+                    if (Thread.currentThread().isInterrupted()) {
+                        currentOperation.logWarn("Cancelled by user");
+                        break;
+                    }
+
+                    int current = i + 1;
+                    updateProgress((int) ((current - 0.5) / allocateCount * 100),
+                            "Allocating " + current + " of " + allocateCount + "...");
+                    currentOperation.logInfo("Allocating IP " + current + "/" + allocateCount);
+
+                    ElasticIPService.AllocationResult result = service.allocateAddress();
+
+                    if (result.isSuccess()) {
+                        successCount++;
+                        String ip = result.getAllocation().getPublicIp();
+                        if (!allocatedIps.isEmpty()) allocatedIps.append("\n");
+                        allocatedIps.append(ip);
+                        currentOperation.logSuccess("Allocated: " + ip);
+
+                        final String currentIps = allocatedIps.toString();
+                        Platform.runLater(() -> resultLabel.setText(currentIps));
+                    } else {
+                        failedCount++;
+                        currentOperation.logError("Failed: " + result.getMessage());
+                        currentOperation.addError(result.getMessage());
+                    }
+
+                    updateProgress((int) ((double) current / allocateCount * 100), null);
+
+                    if (i < allocateCount - 1) {
+                        Thread.sleep(300);
+                    }
+                }
+
+                currentOperation.setProgress(100);
+                currentOperation.setEndTime(java.time.LocalDateTime.now());
+                final int finalSuccess = successCount;
+                final int finalFailed = failedCount;
+
+                if (failedCount == 0 && successCount > 0) {
+                    currentOperation.setStatus(OperationStatus.COMPLETED);
+                    currentOperation.setMessage("Allocated " + successCount + " IP(s)");
+                    Platform.runLater(() -> {
+                        onExecutionComplete(true, "Allocated " + finalSuccess + " IP" + (finalSuccess > 1 ? "s" : ""));
+                        ToastNotification.success("Allocated " + finalSuccess + " Elastic IP" + (finalSuccess > 1 ? "s" : ""));
+                        if (onSuccess != null) onSuccess.run();
+                    });
+                } else if (successCount > 0) {
+                    currentOperation.setStatus(OperationStatus.COMPLETED);
+                    currentOperation.setMessage("Allocated " + successCount + "/" + allocateCount);
+                    Platform.runLater(() -> {
+                        onExecutionComplete(true, finalSuccess + " allocated, " + finalFailed + " failed");
+                        ToastNotification.warning(finalSuccess + " allocated, " + finalFailed + " failed");
+                        if (onSuccess != null) onSuccess.run();
+                    });
+                } else {
+                    currentOperation.setStatus(OperationStatus.FAILED);
+                    currentOperation.setMessage("All allocations failed");
+                    Platform.runLater(() -> {
+                        onExecutionComplete(false, "Allocation failed");
+                        ToastNotification.error("Failed to allocate Elastic IPs");
+                    });
+                }
+
+            } catch (Exception e) {
+                log.error("Allocation failed", e);
+                currentOperation.setProgress(100);
+                currentOperation.setEndTime(java.time.LocalDateTime.now());
+                currentOperation.setStatus(OperationStatus.FAILED);
+                currentOperation.setMessage("Error: " + e.getMessage());
+                currentOperation.logError("Exception: " + e.getMessage());
+                currentOperation.addError(e.getMessage());
+                Platform.runLater(() -> {
+                    onExecutionComplete(false, e.getMessage());
+                    ToastNotification.error("Allocation failed");
+                });
+            }
+        });
+        thread.setDaemon(true);
+        thread.setName("allocate-elastic-ips");
+        thread.start();
+    }
+
+    private void updateProgress(int percent, String message) {
+        Platform.runLater(() -> {
+            progressBar.setProgress(percent / 100.0);
+            if (message != null) {
+                statusLabel.setText(message);
+            }
+            if (currentOperation != null) {
+                currentOperation.setProgress(percent);
+                if (message != null) {
+                    currentOperation.setMessage(message);
+                }
+            }
+        });
+    }
+
+    private void onExecutionComplete(boolean success, String message) {
+        statusLabel.setText(success ? "Allocation Complete" : "Allocation Failed");
+        statusLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: " +
+                (success ? COLOR_SUCCESS : COLOR_DANGER) + ";");
+
+        if (!success) {
+            resultLabel.setText(message);
+            resultLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + COLOR_TEXT_MUTED + ";");
+        }
+
+        moveToBackgroundBtn.setVisible(false);
+        moveToBackgroundBtn.setManaged(false);
+        closeBtn.setVisible(true);
+        closeBtn.setManaged(true);
+
+        if (!success) {
+            closeBtn.setStyle("-fx-background-color: " + COLOR_DANGER + "; -fx-text-fill: white; " +
+                    "-fx-padding: 8 18; -fx-background-radius: 4; -fx-font-weight: bold; -fx-cursor: hand;");
+            closeBtn.setText("Close");
+        }
+    }
+
+    private void moveToBackground() {
+        if (currentOperation != null) {
+            currentOperation.setMessage("Running in background...");
+            ToastNotification.info("Moved to background", 3000);
+        }
+        OperationCenterPanel.expandPanel();
+        close();
+    }
+}

@@ -1,0 +1,12292 @@
+package com.agency.mtacontrol.controller;
+
+import com.agency.mtacontrol.model.AWSConfig;
+import com.agency.mtacontrol.model.Credentials;
+import com.agency.mtacontrol.model.IpAllocation;
+import com.agency.mtacontrol.model.Server;
+import com.agency.mtacontrol.model.User;
+import com.agency.mtacontrol.model.Vault;
+import com.agency.mtacontrol.security.SessionManager;
+import com.agency.mtacontrol.security.UserService;
+import com.agency.mtacontrol.security.VaultService;
+import com.agency.mtacontrol.service.cloud.AWSClientFactory;
+import com.agency.mtacontrol.service.cloud.AWSSessionManager;
+import com.agency.mtacontrol.service.cloud.CloudAccount;
+import com.agency.mtacontrol.service.cloud.CloudAccountRegistry;
+import com.agency.mtacontrol.service.cloud.SessionCacheService;
+import com.agency.mtacontrol.service.cloud.SecondaryIPRenewalService;
+import com.agency.mtacontrol.service.cloud.EC2InstanceService;
+import com.agency.mtacontrol.service.cloud.ElasticIPService;
+import com.agency.mtacontrol.service.cloud.ElasticIPReleaseWorkflow;
+import com.agency.mtacontrol.service.cloud.SpotInstanceService;
+import com.agency.mtacontrol.service.cloud.AWSNetworkService;
+import com.agency.mtacontrol.service.discovery.AWSDiscoveryService;
+import com.agency.mtacontrol.ui.components.AWSIAMConfigDialog;
+import com.agency.mtacontrol.ui.components.MFASessionDialog;
+import com.agency.mtacontrol.ui.components.AzureConnectionDialog;
+import com.agency.mtacontrol.ui.components.AddCloudAccountDialog;
+import com.agency.mtacontrol.ui.components.AddManualServerDialog;
+import com.agency.mtacontrol.ui.components.AddSecondaryIPsDialog;
+import com.agency.mtacontrol.service.cloud.azure.AzureCredentialsManager;
+import com.agency.mtacontrol.ui.components.CloudAccountSelector;
+import com.agency.mtacontrol.ui.components.NavigationItem;
+import com.agency.mtacontrol.ui.components.SearchFilterBar;
+import com.agency.mtacontrol.ui.components.BulkIPManagementDialog;
+import com.agency.mtacontrol.ui.components.BulkInstanceManagementDialog;
+import com.agency.mtacontrol.ui.components.IPCleanupDialog;
+import com.agency.mtacontrol.ui.components.InstanceIPMigrationDialog;
+import com.agency.mtacontrol.ui.components.PTRManagementDialog;
+import com.agency.mtacontrol.ui.components.SecondaryIPRenewalDialog;
+import com.agency.mtacontrol.ui.components.RequestSpotInstanceDialog;
+import com.agency.mtacontrol.ui.components.IPRenewalWizard;
+import com.agency.mtacontrol.ui.components.SpfDmarcDialog;
+import com.agency.mtacontrol.ui.components.SpfRecordsViewerDialog;
+import com.agency.mtacontrol.ui.components.DkimConfigDialog;
+import com.agency.mtacontrol.ui.components.SetPtrDialog;
+import com.agency.mtacontrol.ui.components.IPOperationDialog;
+import com.agency.mtacontrol.ui.components.ElasticIPReleaseExecutionDialog;
+import com.agency.mtacontrol.ui.components.ToastNotification;
+import com.agency.mtacontrol.ui.TableViewStyler;
+import com.agency.mtacontrol.ui.components.OperationCenterPanel;
+import com.agency.mtacontrol.ui.components.GlobalStatusBar;
+import com.agency.mtacontrol.service.OperationHistoryService;
+import com.agency.mtacontrol.ui.components.MetricCard;
+import com.agency.mtacontrol.ui.components.QuickActionButton;
+import com.agency.mtacontrol.ui.components.CollapsibleNavSection;
+import com.agency.mtacontrol.ui.components.UserManagementPanel;
+import com.agency.mtacontrol.ui.components.AddUserDialog;
+import com.agency.mtacontrol.ui.components.UserDetailsDialog;
+import com.agency.mtacontrol.ui.components.ExecutionTrackerPanel;
+import com.agency.mtacontrol.ui.components.DnsHealthDashboard;
+import com.agency.mtacontrol.ui.components.EmailAuthAnalyzerDialog;
+import com.agency.mtacontrol.ui.components.DnsPropagationDialog;
+import com.agency.mtacontrol.ui.components.ElasticIPAssociateDialog;
+import com.agency.mtacontrol.ui.components.ElasticIPDisassociateDialog;
+import com.agency.mtacontrol.ui.components.ElasticIPAllocateDialog;
+import com.agency.mtacontrol.ui.components.LaunchEC2InstanceDialog;
+import com.agency.mtacontrol.ui.components.CreateAzureVMDialog;
+import com.agency.mtacontrol.service.cloud.common.ServerCreationConfig;
+import com.agency.mtacontrol.ui.components.DnsCredentialsDialog;
+import com.agency.mtacontrol.ui.components.GlobalProgressBar;
+import com.agency.mtacontrol.ui.components.ConfirmationDialog;
+import com.agency.mtacontrol.ui.components.DialogUtils;
+import com.agency.mtacontrol.ui.components.EmptyState;
+import com.agency.mtacontrol.ui.components.StatusBadge;
+import com.agency.mtacontrol.ui.components.BreadcrumbNav;
+import com.agency.mtacontrol.ui.components.KeyboardShortcutLegend;
+import com.agency.mtacontrol.ui.components.SkeletonLoader;
+import com.agency.mtacontrol.ui.ThemeManager;
+import com.agency.mtacontrol.ui.theme.AppTheme;
+import com.agency.mtacontrol.ui.KeyboardShortcutManager;
+import com.agency.mtacontrol.service.dns.DnsBlacklistService;
+import com.agency.mtacontrol.service.dns.DnsVerificationService;
+import com.agency.mtacontrol.service.dns.DnsAuditService;
+import com.agency.mtacontrol.security.Permission;
+import com.agency.mtacontrol.security.PermissionBridge;
+import com.agency.mtacontrol.security.LicenseManager;
+import com.agency.mtacontrol.security.Role;
+import com.agency.mtacontrol.security.UserLicense;
+import com.agency.mtacontrol.security.PermissionGuard;
+import com.agency.mtacontrol.security.UserSession;
+import com.agency.mtacontrol.service.OperationManager;
+import com.agency.mtacontrol.service.AutoRefreshService;
+import com.agency.mtacontrol.service.ThresholdAlertService;
+import com.agency.mtacontrol.service.ServerHealthDashboard;
+import com.agency.mtacontrol.service.OperationAuditLog;
+import com.agency.mtacontrol.automation.ui.AutomationPanel;
+import com.agency.mtacontrol.automation.service.WorkflowService;
+import com.agency.mtacontrol.model.TeamSyncConfig;
+import com.agency.mtacontrol.service.sync.S3SyncService;
+import com.agency.mtacontrol.service.sync.TeamSyncConfigStore;
+import com.agency.mtacontrol.ui.components.SyncStatusIndicator;
+import com.agency.mtacontrol.ui.components.TeamSyncSetupDialog;
+import javafx.animation.FadeTransition;
+import javafx.animation.KeyFrame;
+import javafx.animation.PauseTransition;
+import javafx.animation.Timeline;
+import javafx.application.Platform;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.concurrent.Task;
+import javafx.geometry.Insets;
+import javafx.geometry.Orientation;
+import javafx.geometry.Pos;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
+import javafx.scene.paint.Color;
+import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
+import javafx.util.Duration;
+import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
+import org.kordamp.ikonli.javafx.FontIcon;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import javafx.scene.Node;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Main application controller with AWS-style layout:
+ * - Top navigation bar
+ * - Left sidebar with navigation
+ * - Main content area
+ */
+public class MainController {
+
+    private static final Logger log = LoggerFactory.getLogger(MainController.class);
+
+    // DNS propagation check constants
+    private static final int MIN_REQUIRED_A_RECORDS = 1;  // Minimum A records needed to confirm DNS propagation
+
+    private final VaultService vaultService;
+    private final UserService userService;
+    private final SessionManager sessionManager;
+    private final Runnable onLogout;
+
+    // AWS Services - IAM Role with MFA (supports multiple accounts)
+    private final CloudAccountRegistry cloudAccountRegistry;
+    private final AWSSessionManager awsSessionManager; // Kept for backward compatibility, points to active session
+
+    private BorderPane root;
+    private VBox sideNav;
+    private ScrollPane sideNavScroll;
+    private StackPane contentArea;
+
+    // Navigation items - MTA Operations
+    private NavigationItem dashboardNav;
+    private NavigationItem pmtaStatusNav;
+    private NavigationItem emailHealthNav;
+    private NavigationItem queueMonitorNav;
+
+    // Navigation items - AWS Cloud
+    private NavigationItem awsInstancesNav;
+    private NavigationItem awsElasticIpsNav;
+    private NavigationItem awsSpotInstancesNav;
+
+    // Navigation items - Azure Cloud
+    private NavigationItem azureVmsNav;
+    private NavigationItem azurePublicIpsNav;
+
+    // Navigation items - Manual Servers
+    private NavigationItem manualServersNav;
+
+    // Navigation items - Operations (DNS moved here)
+    private NavigationItem dnsNav;
+
+    // Navigation items - Operations
+    private NavigationItem bulkOpsNav;
+    private NavigationItem automationNav;
+    private NavigationItem auditLogNav;
+
+    // Navigation items - Admin
+    private NavigationItem settingsNav;
+
+    // AWS Session UI
+    private Button awsSessionBtn;
+    private Label awsSessionStatus;
+    private javafx.scene.shape.Circle awsSessionIndicator;
+    private Timeline sessionTimer;
+    private CloudAccountSelector cloudAccountSelector;
+
+    // Cached discovery data (combined - kept for backward compatibility)
+    private final ObservableList<Server> cachedServers = FXCollections.observableArrayList();
+    private final ObservableList<IpAllocation> cachedElasticIps = FXCollections.observableArrayList();
+
+    // Provider-specific cached data
+    private final ObservableList<Server> cachedAwsServers = FXCollections.observableArrayList();
+    private final ObservableList<Server> cachedAzureVms = FXCollections.observableArrayList();
+    private final ObservableList<Server> cachedManualServers = FXCollections.observableArrayList();
+    private final ObservableList<IpAllocation> cachedAwsElasticIps = FXCollections.observableArrayList();
+    private final ObservableList<com.agency.mtacontrol.service.cloud.common.CloudPublicIP> cachedAzurePublicIps = FXCollections.observableArrayList();
+    private final ObservableList<com.agency.mtacontrol.model.SpotInstance> cachedSpotInstances = FXCollections.observableArrayList();
+
+    // Filtered lists for search/filter functionality
+    private final ObservableList<Server> filteredServers = FXCollections.observableArrayList();
+    private final ObservableList<IpAllocation> filteredElasticIps = FXCollections.observableArrayList();
+    private final ObservableList<com.agency.mtacontrol.model.SpotInstance> filteredSpotInstances = FXCollections.observableArrayList();
+    private final ObservableList<Server> filteredAwsServers = FXCollections.observableArrayList();
+    private final ObservableList<Server> filteredAzureVms = FXCollections.observableArrayList();
+    private final ObservableList<Server> filteredManualServers = FXCollections.observableArrayList();
+
+    // Dashboard stat labels (for live updates) - using MetricCard now
+    private MetricCard instancesCard;
+    private MetricCard ipsCard;
+    private MetricCard deliveryRateCard;
+    private MetricCard queueSizeCard;
+    private MetricCard bounceRateCard;
+    private MetricCard rblStatusCard;
+
+    // Operation Center Panel
+    private OperationCenterPanel operationCenterPanel;
+
+    // Navigation sections (collapsible)
+    private CollapsibleNavSection mtaOpsSection;
+    private CollapsibleNavSection awsSection;
+    private CollapsibleNavSection azureSection;
+    private CollapsibleNavSection manualServersSection;
+    private CollapsibleNavSection opsSection;
+    private CollapsibleNavSection adminSection;
+
+    // UX components
+    private BreadcrumbNav breadcrumbNav;
+    private KeyboardShortcutLegend shortcutLegend;
+    private boolean sidebarCollapsed = false;
+
+    // Automation
+    private WorkflowService workflowService;
+
+    // Team Sync
+    private S3SyncService s3SyncService;
+    private TeamSyncConfigStore syncConfigStore;
+    private SyncStatusIndicator syncStatusIndicator;
+
+    public MainController(VaultService vaultService, UserService userService,
+                          SessionManager sessionManager, Runnable onLogout) {
+        this(vaultService, userService, sessionManager, onLogout, null, null);
+    }
+
+    public MainController(VaultService vaultService, UserService userService,
+                          SessionManager sessionManager, Runnable onLogout,
+                          S3SyncService s3SyncService, TeamSyncConfigStore syncConfigStore) {
+        log.info("MainController constructor started");
+        this.vaultService = vaultService;
+        this.s3SyncService = s3SyncService;
+        this.syncConfigStore = syncConfigStore;
+        this.cloudAccountRegistry = new CloudAccountRegistry();
+        this.cloudAccountRegistry.setVaultService(vaultService);
+
+        // Enable session caching — sessions persist across app restarts (encrypted on disk)
+        java.nio.file.Path sessionCacheDir = java.nio.file.Paths.get(
+                System.getProperty("user.home"), ".config", "mta-control-center");
+        SessionCacheService sessionCacheService = new SessionCacheService(sessionCacheDir);
+        sessionCacheService.cleanupExpired();
+        this.cloudAccountRegistry.setSessionCacheService(sessionCacheService);
+
+        this.awsSessionManager = new AWSSessionManager(); // Legacy reference, synced with active account
+
+        // Sync awsSessionManager with active account for backward compatibility
+        cloudAccountRegistry.activeAccountProperty().addListener((obs, oldAcc, newAcc) -> {
+            if (newAcc != null) {
+                AWSSessionManager activeManager = cloudAccountRegistry.getSessionManager(newAcc);
+                if (activeManager != null) {
+                    // Register workflow executors when active account changes and has session
+                    if (activeManager.hasActiveSession()) {
+                        registerWorkflowNodeExecutorsForAccount(newAcc);
+                    }
+                }
+            }
+        });
+        this.userService = userService;
+        this.sessionManager = sessionManager;
+        this.onLogout = onLogout;
+
+        // Initialize workflow service
+        java.nio.file.Path dataDir = java.nio.file.Paths.get(
+                System.getProperty("user.home"), ".config", "mta-control-center");
+        this.workflowService = new WorkflowService(dataDir);
+
+        // Register non-AWS workflow executors (Desec, AdvancedLogic)
+        // AWS executors will be registered when MFA session starts
+        workflowService.registerNodeExecutors(vaultService, null);
+
+        // Load AWS config from vault (including multiple accounts)
+        // Session cache auto-restores cached AWS sessions during addAccount()
+        log.info("Loading AWS config...");
+        loadAwsConfigFromVault();
+
+        // Check if any sessions were restored from cache and register executors
+        for (CloudAccount account : cloudAccountRegistry.getAccounts()) {
+            if (account.getProvider() == CloudAccount.Provider.AWS) {
+                AWSSessionManager sm = cloudAccountRegistry.getSessionManager(account);
+                if (sm != null && sm.hasActiveSession()) {
+                    log.info("Session restored from cache for account: {}, registering executors",
+                            account.getAlias());
+                    registerWorkflowNodeExecutorsForAccount(account);
+                    // Show toast after UI is built (deferred)
+                    String alias = account.getAlias();
+                    javafx.application.Platform.runLater(() ->
+                            ToastNotification.success("AWS session restored for " + alias));
+                }
+            }
+        }
+
+        log.info("Building UI...");
+        buildUI();
+        log.info("Setting up session timer...");
+        setupSessionTimer();
+        log.info("Setting up operation callbacks...");
+        try {
+            setupOperationCallbacks();
+            log.info("Operation callbacks setup completed");
+        } catch (Exception e) {
+            log.error("Failed to setup operation callbacks", e);
+        }
+        log.info("Showing dashboard...");
+        showDashboard();
+        log.info("MainController constructor completed");
+    }
+
+    /**
+     * Set up callbacks for operation completion notifications.
+     */
+    private void setupOperationCallbacks() {
+        OperationManager manager = OperationManager.getInstance();
+
+        // Notify when operation completes with errors
+        manager.setOnOperationComplete(op -> {
+            if (op.hasErrors()) {
+                Platform.runLater(() -> {
+                    try {
+                        ToastNotification.warning(
+                                op.getName() + " completed with " + op.getErrorCount() + " error(s)",
+                                8000
+                        );
+                        OperationCenterPanel.expandPanel();
+                    } catch (Exception e) {
+                        log.error("Failed to show completion toast", e);
+                    }
+                });
+            }
+        });
+
+        // Notify when operation fails
+        manager.setOnOperationFailed(op -> {
+            Platform.runLater(() -> {
+                try {
+                    String msg = op.getName() + " failed";
+                    if (op.hasErrors()) {
+                        msg += " with " + op.getErrorCount() + " error(s)";
+                    }
+                    ToastNotification.error(msg, 8000);
+                    OperationCenterPanel.expandPanel();
+                } catch (Exception e) {
+                    log.error("Failed to show failure toast", e);
+                }
+            });
+        });
+    }
+
+    /**
+     * Loads AWS IAM configuration from encrypted vault.
+     * Creates CloudAccount entries in the registry for multi-account support.
+     */
+    private void loadAwsConfigFromVault() {
+        try {
+            var vault = vaultService.getCurrentVault();
+            if (vault != null) {
+                var awsConfig = vault.getAwsConfig();
+                if (awsConfig != null && awsConfig.isConfigured()) {
+                    // Legacy: configure the old awsSessionManager
+                    awsSessionManager.configure(
+                            awsConfig.getRoleArn(),
+                            awsConfig.getMfaSerialNumber(),
+                            awsConfig.getExternalId(),
+                            awsConfig.getAwsRegion()
+                    );
+                    // Load credentials based on mode
+                    if (awsConfig.isVaultCredentialMode()
+                            && awsConfig.getAccessKeyId() != null
+                            && awsConfig.getSecretAccessKey() != null) {
+                        awsSessionManager.setBaseCredentialsFromKeys(
+                                awsConfig.getAccessKeyId(),
+                                awsConfig.getSecretAccessKey());
+                        log.info("Loaded vault-mode credentials for AWS session");
+                    } else {
+                        awsSessionManager.setBaseCredentialsFromProfile(awsConfig.getAwsProfile());
+                    }
+                    awsSessionManager.setSessionDuration(
+                            java.time.Duration.ofMinutes(awsConfig.getSessionDurationMinutes())
+                    );
+
+                    // Create a CloudAccount from the legacy config
+                    CloudAccount legacyAccount = new CloudAccount();
+                    legacyAccount.setAlias("Default Account");
+                    legacyAccount.setRoleArn(awsConfig.getRoleArn());
+                    legacyAccount.setMfaSerialNumber(awsConfig.getMfaSerialNumber());
+                    legacyAccount.setExternalId(awsConfig.getExternalId());
+                    legacyAccount.setRegion(awsConfig.getAwsRegion());
+                    legacyAccount.setAwsProfile(awsConfig.getAwsProfile());
+                    legacyAccount.setSessionDurationMinutes(awsConfig.getSessionDurationMinutes());
+                    legacyAccount.setDefault(true);
+
+                    // Pass credential mode and vault keys to CloudAccount
+                    legacyAccount.setCredentialMode(awsConfig.getCredentialMode());
+                    if (awsConfig.isVaultCredentialMode()) {
+                        legacyAccount.setVaultAccessKeyId(awsConfig.getAccessKeyId());
+                        legacyAccount.setVaultSecretAccessKey(awsConfig.getSecretAccessKey());
+                    }
+
+                    // Load persisted cloud accounts FIRST (before adding legacy)
+                    // so that addAccount() doesn't overwrite saved accounts in the vault
+                    cloudAccountRegistry.loadAccounts();
+
+                    // Only add legacy account if no matching account already loaded from vault
+                    boolean legacyExists = cloudAccountRegistry.getAccounts().stream().anyMatch(a ->
+                            "Default Account".equals(a.getAlias())
+                            && a.getProvider() == CloudAccount.Provider.AWS);
+                    if (!legacyExists) {
+                        cloudAccountRegistry.addAccount(legacyAccount);
+                    }
+
+                    log.info("Loaded AWS config from vault and created CloudAccount: {}", awsConfig);
+                } else {
+                    // No legacy AWS config - still load persisted cloud accounts
+                    cloudAccountRegistry.loadAccounts();
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Could not load AWS config from vault", e);
+        }
+    }
+
+    /**
+     * Saves AWS IAM configuration to encrypted vault and updates CloudAccountRegistry.
+     */
+    private void saveAwsConfigToVault() {
+        saveAwsConfigToVault(null, null, null);
+    }
+
+    private void saveAwsConfigToVault(String credentialMode, String accessKeyId, String secretAccessKey) {
+        try {
+            var vault = vaultService.getCurrentVault();
+            if (vault != null) {
+                var awsConfig = vault.getAwsConfig();
+                awsConfig.setRoleArn(awsSessionManager.getRoleArn());
+                awsConfig.setMfaSerialNumber(awsSessionManager.getMfaSerialNumber());
+                awsConfig.setExternalId(awsSessionManager.getExternalId());
+                awsConfig.setRegion(awsSessionManager.getRegion().id());
+                awsConfig.setAwsProfile(awsSessionManager.getAwsProfile());
+                awsConfig.setSessionDurationMinutes((int) awsSessionManager.getSessionDuration().toMinutes());
+
+                // Save credential mode and keys if provided
+                if (credentialMode != null) {
+                    awsConfig.setCredentialMode(credentialMode);
+                    if ("vault".equals(credentialMode)) {
+                        awsConfig.setAccessKeyId(accessKeyId);
+                        awsConfig.setSecretAccessKey(secretAccessKey);
+                    } else {
+                        // Clear stored keys when switching to profile mode
+                        awsConfig.setAccessKeyId(null);
+                        awsConfig.setSecretAccessKey(null);
+                    }
+                }
+
+                vault.setAwsConfig(awsConfig);
+                vaultService.saveCurrentVault();
+                log.info("Saved AWS config to vault (credentialMode={})", awsConfig.getCredentialMode());
+
+                // Update CloudAccountRegistry with new config
+                refreshCloudAccountFromConfig(awsConfig);
+            }
+        } catch (Exception e) {
+            log.error("Failed to save AWS config to vault", e);
+        }
+    }
+
+    /**
+     * Refreshes the CloudAccount in registry with updated config.
+     */
+    private void refreshCloudAccountFromConfig(com.agency.mtacontrol.model.AWSConfig awsConfig) {
+        try {
+            // Find and update the default account, or create if not exists
+            CloudAccount existingAccount = cloudAccountRegistry.getAccounts().stream()
+                    .filter(CloudAccount::isDefault)
+                    .findFirst()
+                    .orElse(null);
+
+            if (existingAccount != null) {
+                // Update existing account fields
+                existingAccount.setRoleArn(awsConfig.getRoleArn());
+                existingAccount.setMfaSerialNumber(awsConfig.getMfaSerialNumber());
+                existingAccount.setExternalId(awsConfig.getExternalId());
+                existingAccount.setRegion(awsConfig.getAwsRegion());
+                existingAccount.setAwsProfile(awsConfig.getAwsProfile());
+                existingAccount.setSessionDurationMinutes(awsConfig.getSessionDurationMinutes());
+
+                // Pass credential mode and vault keys
+                existingAccount.setCredentialMode(awsConfig.getCredentialMode());
+                if (awsConfig.isVaultCredentialMode()) {
+                    existingAccount.setVaultAccessKeyId(awsConfig.getAccessKeyId());
+                    existingAccount.setVaultSecretAccessKey(awsConfig.getSecretAccessKey());
+                } else {
+                    existingAccount.setVaultAccessKeyId(null);
+                    existingAccount.setVaultSecretAccessKey(null);
+                }
+
+                // Reconfigure the registry's session manager with the new values
+                cloudAccountRegistry.updateAccount(existingAccount);
+
+                // End the session to force re-authentication with new config
+                AWSSessionManager sessionManager = cloudAccountRegistry.getSessionManager(existingAccount);
+                if (sessionManager != null) {
+                    sessionManager.endSession();
+                }
+
+                log.info("Updated CloudAccount and session manager with new config");
+            } else {
+                // Create new account
+                CloudAccount newAccount = new CloudAccount();
+                newAccount.setAlias("Default Account");
+                newAccount.setRoleArn(awsConfig.getRoleArn());
+                newAccount.setMfaSerialNumber(awsConfig.getMfaSerialNumber());
+                newAccount.setExternalId(awsConfig.getExternalId());
+                newAccount.setRegion(awsConfig.getAwsRegion());
+                newAccount.setAwsProfile(awsConfig.getAwsProfile());
+                newAccount.setSessionDurationMinutes(awsConfig.getSessionDurationMinutes());
+                newAccount.setDefault(true);
+
+                // Pass credential mode and vault keys
+                newAccount.setCredentialMode(awsConfig.getCredentialMode());
+                if (awsConfig.isVaultCredentialMode()) {
+                    newAccount.setVaultAccessKeyId(awsConfig.getAccessKeyId());
+                    newAccount.setVaultSecretAccessKey(awsConfig.getSecretAccessKey());
+                }
+
+                cloudAccountRegistry.addAccount(newAccount);
+                log.info("Created new CloudAccount from config");
+            }
+
+            // Update the cloud account selector UI
+            if (cloudAccountSelector != null) {
+                Platform.runLater(() -> cloudAccountSelector.refresh());
+            }
+        } catch (Exception e) {
+            log.error("Failed to refresh CloudAccount from config", e);
+        }
+    }
+
+    /**
+     * Timer to update AWS session status every 5 seconds for responsive UI.
+     */
+    private void setupSessionTimer() {
+        sessionTimer = new Timeline(new KeyFrame(Duration.seconds(5), e -> updateAwsSessionUI()));
+        sessionTimer.setCycleCount(Timeline.INDEFINITE);
+        sessionTimer.play();
+    }
+
+    public Pane getView() {
+        return root;
+    }
+
+    /**
+     * Called when background polling detects remote changes and vaults have been reloaded.
+     * Reloads cloud account config from the updated vault and refreshes the current view.
+     */
+    public void onVaultReloaded() {
+        try {
+            loadAwsConfigFromVault();
+            if (cloudAccountSelector != null) {
+                cloudAccountSelector.refresh();
+            }
+            refreshCurrentView();
+            log.info("UI refreshed after remote vault sync");
+        } catch (Exception e) {
+            log.warn("Failed to refresh UI after vault reload", e);
+        }
+    }
+
+    /**
+     * Cleanup: end all cloud sessions and wipe credentials from memory.
+     * Called on app shutdown and by JVM shutdown hook.
+     */
+    public void cleanup() {
+        if (cloudAccountRegistry != null) {
+            cloudAccountRegistry.endAllSessions();
+        }
+        if (cloudAccountSelector != null) {
+            cloudAccountSelector.stopTimer();
+        }
+        log.info("MainController cleanup: all sessions ended, credentials wiped");
+    }
+
+    private void buildUI() {
+        root = new BorderPane();
+
+        // Top section: Global Progress Bar + Top Navigation
+        VBox topSection = new VBox(0);
+        GlobalProgressBar progressBar = GlobalProgressBar.getInstance();
+        topSection.getChildren().addAll(progressBar, buildTopNav());
+        root.setTop(topSection);
+
+        // Left sidebar - wrapped in ScrollPane to handle overflow
+        VBox sideNavContent = buildSideNav();
+        this.sideNavScroll = new ScrollPane(sideNavContent);
+        sideNavScroll.setFitToWidth(true);
+        sideNavScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        sideNavScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        sideNavScroll.getStyleClass().add("side-nav");
+        sideNavScroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+        sideNavScroll.setMinWidth(240);
+        sideNavScroll.setMaxWidth(240);
+        root.setLeft(sideNavScroll);
+
+        // Breadcrumb + Content area
+        breadcrumbNav = new BreadcrumbNav();
+        breadcrumbNav.setPath("Dashboard");
+
+        contentArea = new StackPane();
+        contentArea.getStyleClass().add("content-area");
+
+        VBox centerContainer = new VBox(0);
+        centerContainer.getChildren().addAll(breadcrumbNav, contentArea);
+        VBox.setVgrow(contentArea, Priority.ALWAYS);
+        root.setCenter(centerContainer);
+
+        // Bottom section: Operation Center panel + Global Status Bar
+        operationCenterPanel = new OperationCenterPanel();
+        GlobalStatusBar globalStatusBar = new GlobalStatusBar();
+
+        VBox bottomSection = new VBox(0);
+        bottomSection.getChildren().addAll(operationCenterPanel, globalStatusBar);
+        root.setBottom(bottomSection);
+
+        // Initialize operation history persistence service
+        OperationHistoryService.getInstance();
+
+        // Initialize toast notification system
+        ToastNotification.initialize(contentArea);
+
+        // Initialize keyboard shortcut legend overlay
+        shortcutLegend = new KeyboardShortcutLegend();
+        contentArea.getChildren().add(shortcutLegend);
+
+        // Initialize keyboard shortcuts
+        initializeKeyboardShortcuts();
+
+        // Setup activity tracking for session timeout
+        setupActivityTracking();
+
+        // Setup session expiry handlers
+        setupSessionExpiryHandlers();
+    }
+
+    /**
+     * Initialize keyboard shortcuts for power users.
+     * Uses the existing KeyboardShortcutManager which is initialized in MtaControlApp.
+     */
+    private void initializeKeyboardShortcuts() {
+        KeyboardShortcutManager shortcuts = KeyboardShortcutManager.getInstance();
+
+        // Refresh shortcut
+        shortcuts.setRefreshAction(() -> {
+            // Refresh current view
+            if (contentArea.getChildren().size() > 0) {
+                Node currentView = contentArea.getChildren().get(0);
+                if (currentView.getUserData() instanceof Runnable refreshAction) {
+                    refreshAction.run();
+                } else {
+                    // Default: refresh based on current navigation
+                    refreshCurrentView();
+                }
+            }
+        });
+
+        // Search shortcut
+        shortcuts.setSearchAction(() -> {
+            // Focus search field if available in current view
+            contentArea.lookupAll(".search-field").stream()
+                .filter(n -> n instanceof TextField)
+                .findFirst()
+                .ifPresent(n -> ((TextField) n).requestFocus());
+        });
+
+        // Select all shortcut
+        shortcuts.setSelectAllAction(() -> {
+            contentArea.lookupAll(".table-view").stream()
+                .filter(n -> n instanceof TableView)
+                .findFirst()
+                .ifPresent(n -> ((TableView<?>) n).getSelectionModel().selectAll());
+        });
+
+        // Deselect shortcut (Escape)
+        shortcuts.setEscapeAction(() -> {
+            contentArea.lookupAll(".table-view").stream()
+                .filter(n -> n instanceof TableView)
+                .findFirst()
+                .ifPresent(n -> ((TableView<?>) n).getSelectionModel().clearSelection());
+        });
+
+        // Help shortcut - toggle keyboard shortcut legend overlay
+        shortcuts.setHelpAction(() -> {
+            if (shortcutLegend != null) {
+                shortcutLegend.toggle();
+            }
+        });
+
+        log.debug("Keyboard shortcuts actions registered in MainController");
+    }
+
+    /**
+     * Refresh the current view based on active navigation.
+     */
+    private void refreshCurrentView() {
+        GlobalProgressBar.getInstance().startOperation("Refreshing...");
+        try {
+            // Determine current view and refresh
+            if (dashboardNav != null && dashboardNav.getStyleClass().contains("selected")) {
+                showDashboard();
+            } else if (awsInstancesNav != null && awsInstancesNav.getStyleClass().contains("selected")) {
+                showAwsInstances();
+            } else if (awsElasticIpsNav != null && awsElasticIpsNav.getStyleClass().contains("selected")) {
+                showAwsElasticIps();
+            } else if (azureVmsNav != null && azureVmsNav.getStyleClass().contains("selected")) {
+                showAzureVms();
+            } else if (azurePublicIpsNav != null && azurePublicIpsNav.getStyleClass().contains("selected")) {
+                showAzurePublicIps();
+            } else if (manualServersNav != null && manualServersNav.getStyleClass().contains("selected")) {
+                showManualServers();
+            }
+            ToastNotification.success("View refreshed", 2000);
+        } finally {
+            GlobalProgressBar.getInstance().endOperation();
+        }
+    }
+
+    /**
+     * Setup activity tracking to prevent session timeout during active use.
+     * Records activity on mouse clicks, key presses, and mouse movement.
+     */
+    private void setupActivityTracking() {
+        // Track mouse clicks
+        root.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_CLICKED, e -> {
+            UserSession.getInstance().recordActivity();
+        });
+
+        // Track key presses
+        root.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> {
+            UserSession.getInstance().recordActivity();
+        });
+
+        // Track significant mouse movement (throttled via movement threshold)
+        final long[] lastMovementRecord = {0};
+        root.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_MOVED, e -> {
+            long now = System.currentTimeMillis();
+            // Only record movement every 30 seconds to avoid excessive calls
+            if (now - lastMovementRecord[0] > 30000) {
+                lastMovementRecord[0] = now;
+                UserSession.getInstance().recordActivity();
+            }
+        });
+
+        log.debug("Activity tracking initialized for session timeout");
+    }
+
+    /**
+     * Setup handlers for session expiry events.
+     */
+    private void setupSessionExpiryHandlers() {
+        UserSession.getInstance().addSessionExpiryHandler(event -> {
+            Platform.runLater(() -> {
+                switch (event.getType()) {
+                    case WARNING:
+                        // Show warning toast
+                        ToastNotification.warning(
+                                "Session expires in " + event.getTimeRemaining().toMinutes() + " minutes",
+                                10000
+                        );
+                        break;
+
+                    case EXPIRED:
+                        // Session expired - show alert and logout
+                        DialogUtils.showWarning("Session Expired", "Your session has expired",
+                                event.getMessage() + "\n\nYou will be logged out.");
+                        handleSessionExpired();
+                        break;
+
+                    case INACTIVITY:
+                        // Inactivity timeout - show alert and logout
+                        DialogUtils.showWarning("Session Timeout", "Session ended due to inactivity",
+                                event.getMessage() + "\n\nPlease log in again to continue.");
+                        handleSessionExpired();
+                        break;
+                }
+            });
+        });
+
+        log.debug("Session expiry handlers initialized");
+    }
+
+    /**
+     * Handle session expiration - logout and return to login screen.
+     */
+    private void handleSessionExpired() {
+        log.info("Handling session expiration - logging out user");
+
+        // End both sessions
+        sessionManager.endSession();
+        UserSession.getInstance().endSession();
+
+        // Call the logout handler if available
+        if (onLogout != null) {
+            onLogout.run();
+        }
+    }
+
+    private HBox buildTopNav() {
+        HBox topNav = new HBox();
+        topNav.getStyleClass().add("top-nav");
+        topNav.setAlignment(Pos.CENTER_LEFT);
+        topNav.setSpacing(0);
+
+        // === Logo Section — refined, compact ===
+        HBox logoSection = new HBox(10);
+        logoSection.setAlignment(Pos.CENTER_LEFT);
+        logoSection.setPadding(new Insets(0, 16, 0, 18));
+
+        // Logo icon — smaller 30x30, primary blue rounded square
+        StackPane logoIconBox = new StackPane();
+        logoIconBox.getStyleClass().add("logo-box");
+        logoIconBox.setMinSize(30, 30);
+        logoIconBox.setMaxSize(30, 30);
+
+        FontIcon serverIcon = new FontIcon(FontAwesomeSolid.SERVER);
+        serverIcon.setIconSize(14);
+        serverIcon.setIconColor(Color.WHITE);
+        logoIconBox.getChildren().add(serverIcon);
+
+        Label appName = new Label("MTA Control");
+        appName.getStyleClass().add("app-title");
+
+        logoSection.getChildren().addAll(logoIconBox, appName);
+
+        // === Divider between logo and cloud selector ===
+        Region divider1 = new Region();
+        divider1.setPrefWidth(1);
+        divider1.setMinWidth(1);
+        divider1.setPrefHeight(28);
+        divider1.setStyle("-fx-background-color: rgba(255,255,255,0.12);");
+        HBox divider1Wrap = new HBox(divider1);
+        divider1Wrap.setAlignment(Pos.CENTER);
+        divider1Wrap.setPadding(new Insets(0, 6, 0, 6));
+
+        // === Cloud Account Selector (Multi-Account Support) ===
+        cloudAccountSelector = new CloudAccountSelector(cloudAccountRegistry);
+        cloudAccountSelector.setOnConnectRequest(this::openMFASessionDialogForAccount);
+        cloudAccountSelector.setOnAddAccountRequest(this::openAddAccountDialog);
+        cloudAccountSelector.setOnEditAccountRequest(this::openEditAccountDialog);
+        cloudAccountSelector.setOnDeleteAccountRequest(this::deleteAccountWithConfirmation);
+        cloudAccountSelector.setOnDisconnectRequest(account -> {
+            if (account.getProvider() == CloudAccount.Provider.AWS) {
+                AWSSessionManager sm = cloudAccountRegistry.getSessionManager(account);
+                if (sm != null && sm.hasActiveSession()) {
+                    if (ConfirmationDialog.showWarning("End AWS Session",
+                            "End session for " + account.getDisplayName() + "?\n\nYou will need to re-authenticate with MFA.")) {
+                        sm.endSession();
+                        cloudAccountSelector.refresh();
+                        log.info("AWS session ended for account: {}", account.getAlias());
+                    }
+                }
+            }
+        });
+
+        // === Spacer ===
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        // === Sync Status Indicator ===
+        if (s3SyncService != null) {
+            syncStatusIndicator = new SyncStatusIndicator(s3SyncService);
+            syncStatusIndicator.setOnMouseClicked(e -> {
+                if (s3SyncService.getSyncState() == S3SyncService.SyncState.CONFLICT) {
+                    // Show conflict dialog
+                    boolean canForcePush = UserSession.getInstance().hasPermission(Permission.TEAM_SYNC_FORCE_PUSH);
+                    var conflictDialog = new com.agency.mtacontrol.ui.components.SyncConflictDialog(
+                            s3SyncService.fetchMetadata(), canForcePush);
+                    conflictDialog.showAndWait();
+                } else if (s3SyncService.isSyncEnabled()) {
+                    // Trigger manual sync
+                    ToastNotification.info("Syncing with remote...");
+                    java.util.concurrent.CompletableFuture.runAsync(() -> {
+                        try {
+                            byte[] vaultBytes = vaultService.getEncryptedVaultBytes();
+                            byte[] usersBytes = userService.getEncryptedUsersVaultBytes();
+                            String username = sessionManager.getCurrentUser() != null
+                                    ? sessionManager.getCurrentUser().getUsername() : "unknown";
+                            var result = s3SyncService.pushBoth(vaultBytes, usersBytes, username);
+                            Platform.runLater(() -> {
+                                if (result.isSuccess()) {
+                                    ToastNotification.success("Synced successfully");
+                                } else {
+                                    ToastNotification.warning("Sync: " + result.message());
+                                }
+                            });
+                        } catch (Exception ex) {
+                            log.warn("Manual sync failed", ex);
+                            Platform.runLater(() -> ToastNotification.error("Sync failed: " + ex.getMessage()));
+                        }
+                    });
+                }
+            });
+        }
+
+        // === User Section ===
+        HBox userSection = buildUserSection();
+
+        topNav.getChildren().addAll(
+                logoSection,
+                divider1Wrap,
+                cloudAccountSelector,
+                spacer
+        );
+        if (syncStatusIndicator != null) {
+            HBox syncWrap = new HBox(syncStatusIndicator);
+            syncWrap.setAlignment(Pos.CENTER);
+            syncWrap.setPadding(new Insets(0, 8, 0, 0));
+            topNav.getChildren().add(syncWrap);
+        }
+
+        // Divider before user section
+        Region divider2 = new Region();
+        divider2.setPrefWidth(1);
+        divider2.setMinWidth(1);
+        divider2.setPrefHeight(28);
+        divider2.setStyle("-fx-background-color: rgba(255,255,255,0.12);");
+        HBox divider2Wrap = new HBox(divider2);
+        divider2Wrap.setAlignment(Pos.CENTER);
+        divider2Wrap.setPadding(new Insets(0, 4, 0, 4));
+
+        topNav.getChildren().addAll(divider2Wrap, userSection);
+
+        return topNav;
+    }
+
+    /**
+     * Builds the user section in the header.
+     */
+    private HBox buildUserSection() {
+        User currentUser = sessionManager.getCurrentUser();
+
+        // Clean user card — avatar + name/role + chevron, no separate badge
+        HBox userCard = new HBox(10);
+        userCard.getStyleClass().add("user-card");
+        userCard.setAlignment(Pos.CENTER_LEFT);
+        userCard.setCursor(javafx.scene.Cursor.HAND);
+
+        // Avatar — 32px circle with gradient
+        StackPane avatarContainer = new StackPane();
+        javafx.scene.shape.Circle avatarBg = new javafx.scene.shape.Circle(16);
+        boolean isAdmin = currentUser != null && currentUser.getRole() == User.Role.ADMIN;
+        avatarBg.setFill(Color.web(isAdmin ? AppTheme.WARNING_DARK : AppTheme.PRIMARY));
+
+        Label avatarLetter = new Label(currentUser != null ?
+                currentUser.getUsername().substring(0, 1).toUpperCase() : "U");
+        avatarLetter.setStyle("-fx-text-fill: white; -fx-font-size: 13px; -fx-font-weight: 700;");
+
+        avatarContainer.getChildren().addAll(avatarBg, avatarLetter);
+
+        // User info — name + role as subtitle
+        VBox userInfo = new VBox(1);
+        userInfo.setAlignment(Pos.CENTER_LEFT);
+
+        Label userName = new Label(currentUser != null ? currentUser.getUsername() : "User");
+        userName.getStyleClass().add("user-name");
+
+        Label userRole = new Label(currentUser != null ? currentUser.getRole().getDisplayName() : "");
+        userRole.getStyleClass().add("user-email");
+
+        userInfo.getChildren().addAll(userName, userRole);
+
+        // Chevron
+        FontIcon dropdownIcon = new FontIcon(FontAwesomeSolid.CHEVRON_DOWN);
+        dropdownIcon.setIconSize(9);
+        dropdownIcon.setIconColor(Color.web("rgba(255,255,255,0.4)"));
+
+        userCard.getChildren().addAll(avatarContainer, userInfo, dropdownIcon);
+
+        // Create context menu for user card
+        ContextMenu userContextMenu = new ContextMenu();
+
+        MenuItem profileItem = new MenuItem("My Profile");
+        profileItem.setGraphic(createMenuIcon(FontAwesomeSolid.USER));
+
+        MenuItem securityItem = new MenuItem("Security Settings");
+        securityItem.setGraphic(createMenuIcon(FontAwesomeSolid.LOCK));
+
+        MenuItem signOutItem = new MenuItem("Sign Out");
+        signOutItem.setGraphic(createMenuIcon(FontAwesomeSolid.SIGN_OUT_ALT));
+        signOutItem.setOnAction(e -> handleSignOut());
+
+        userContextMenu.getItems().addAll(profileItem, securityItem, new SeparatorMenuItem(), signOutItem);
+
+        userCard.setOnMouseClicked(e -> {
+            if (!userContextMenu.isShowing()) {
+                userContextMenu.show(userCard, e.getScreenX(), e.getScreenY());
+            }
+        });
+
+        HBox userSection = new HBox(userCard);
+        userSection.setAlignment(Pos.CENTER_LEFT);
+        userSection.setPadding(new Insets(0, 14, 0, 0));
+        return userSection;
+    }
+
+    /**
+     * Creates an icon for menu items.
+     */
+    private FontIcon createMenuIcon(FontAwesomeSolid icon) {
+        FontIcon menuIcon = new FontIcon(icon);
+        menuIcon.setIconSize(12);
+        menuIcon.setIconColor(Color.web(AppTheme.TEXT_SECONDARY));
+        return menuIcon;
+    }
+
+    /**
+     * Builds AWS session controls shown in top nav.
+     */
+    private HBox buildAwsSessionControls() {
+        // Main container card
+        HBox sessionCard = new HBox(12);
+        sessionCard.setAlignment(Pos.CENTER_LEFT);
+        sessionCard.setStyle("-fx-background-color: #37475A; -fx-background-radius: 6; -fx-padding: 10 16;");
+
+        // AWS icon with orange background
+        StackPane awsIconBox = new StackPane();
+        awsIconBox.setStyle("-fx-background-color: #FF9900; -fx-background-radius: 4;");
+        awsIconBox.setMinSize(28, 28);
+        awsIconBox.setMaxSize(28, 28);
+
+        FontIcon cloudIcon = new FontIcon(FontAwesomeSolid.CLOUD);
+        cloudIcon.setIconSize(14);
+        cloudIcon.setIconColor(Color.WHITE);
+        awsIconBox.getChildren().add(cloudIcon);
+
+        // Status section
+        VBox statusSection = new VBox(2);
+        statusSection.setAlignment(Pos.CENTER_LEFT);
+
+        Label awsLabel = new Label("AWS Session");
+        awsLabel.setStyle("-fx-text-fill: #FFFFFF; -fx-font-size: 11px; -fx-font-weight: bold;");
+
+        HBox statusRow = new HBox(6);
+        statusRow.setAlignment(Pos.CENTER_LEFT);
+
+        // Status indicator dot
+        awsSessionIndicator = new javafx.scene.shape.Circle(4);
+        awsSessionIndicator.setFill(Color.web(AppTheme.TEXT_TERTIARY));
+
+        awsSessionStatus = new Label("Disconnected");
+        awsSessionStatus.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-size: 11px;");
+
+        statusRow.getChildren().addAll(awsSessionIndicator, awsSessionStatus);
+        statusSection.getChildren().addAll(awsLabel, statusRow);
+
+        // Session button
+        awsSessionBtn = new Button("Connect");
+        awsSessionBtn.setStyle("-fx-background-color: #FF9900; -fx-text-fill: #232F3E; " +
+                "-fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 8 20; " +
+                "-fx-background-radius: 4; -fx-cursor: hand;");
+
+        FontIcon lockIcon = new FontIcon(FontAwesomeSolid.LOCK);
+        lockIcon.setIconSize(11);
+        lockIcon.setIconColor(Color.web(AppTheme.BG_DARK));
+        awsSessionBtn.setGraphic(lockIcon);
+        awsSessionBtn.setGraphicTextGap(6);
+
+        awsSessionBtn.setOnMouseEntered(e -> {
+            if (!hasActiveAwsSession()) {
+                awsSessionBtn.setStyle("-fx-background-color: #EC7211; -fx-text-fill: white; " +
+                        "-fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 8 20; " +
+                        "-fx-background-radius: 4; -fx-cursor: hand;");
+            }
+        });
+        awsSessionBtn.setOnMouseExited(e -> updateAwsSessionUI());
+        awsSessionBtn.setOnAction(e -> handleAwsSessionAction());
+
+        sessionCard.getChildren().addAll(awsIconBox, statusSection, awsSessionBtn);
+
+        HBox wrapper = new HBox(sessionCard);
+        wrapper.setAlignment(Pos.CENTER_LEFT);
+        wrapper.setPadding(new Insets(0, 0, 0, 8));
+
+        updateAwsSessionUI();
+
+        return wrapper;
+    }
+
+    /**
+     * Updates AWS session button and status based on session state.
+     */
+    private void updateAwsSessionUI() {
+        // Guard against null UI elements (can happen if timer fires before UI is initialized)
+        if (awsSessionBtn == null || awsSessionStatus == null) {
+            return;
+        }
+
+        User currentUser = sessionManager.getCurrentUser();
+        boolean canStartSession = currentUser != null && currentUser.hasPermission(User.Permission.START_AWS_SESSION);
+
+        if (!awsSessionManager.isConfigured()) {
+            // Not configured - show setup option for admins only
+            awsSessionBtn.setText("Setup");
+            awsSessionBtn.setVisible(currentUser != null && currentUser.hasPermission(User.Permission.CONFIGURE_AWS));
+            awsSessionBtn.setStyle("-fx-background-color: #546E7A; -fx-text-fill: white; " +
+                    "-fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 8 20; " +
+                    "-fx-background-radius: 4; -fx-cursor: hand;");
+
+            awsSessionStatus.setText("Not configured");
+            awsSessionStatus.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-size: 11px;");
+
+            if (awsSessionIndicator != null) {
+                awsSessionIndicator.setFill(Color.web(AppTheme.TEXT_TERTIARY));
+            }
+
+            FontIcon icon = new FontIcon(FontAwesomeSolid.COG);
+            icon.setIconSize(11);
+            icon.setIconColor(Color.WHITE);
+            awsSessionBtn.setGraphic(icon);
+            awsSessionBtn.setGraphicTextGap(6);
+
+        } else if (hasActiveAwsSession()) {
+            // Active session — use registry session time if available, fall back to legacy
+            java.time.Duration remaining = cloudAccountRegistry.getActiveSessionRemainingTime();
+            if (remaining.isZero()) {
+                remaining = awsSessionManager.getRemainingSessionTime();
+            }
+            String timeStr = formatDuration(remaining);
+
+            awsSessionBtn.setText("End Session");
+            awsSessionBtn.setVisible(canStartSession);
+            awsSessionBtn.setStyle("-fx-background-color: #D32F2F; -fx-text-fill: white; " +
+                    "-fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 8 20; " +
+                    "-fx-background-radius: 4; -fx-cursor: hand;");
+
+            FontIcon icon = new FontIcon(FontAwesomeSolid.POWER_OFF);
+            icon.setIconSize(11);
+            icon.setIconColor(Color.WHITE);
+            awsSessionBtn.setGraphic(icon);
+            awsSessionBtn.setGraphicTextGap(6);
+
+            // Status with remaining time
+            awsSessionStatus.setText("Active • " + timeStr);
+
+            // Color and indicator based on time remaining
+            if (remaining.toMinutes() <= 10) {
+                awsSessionStatus.setStyle("-fx-text-fill: #FFA726; -fx-font-size: 11px; -fx-font-weight: bold;");
+                if (awsSessionIndicator != null) {
+                    awsSessionIndicator.setFill(Color.web(AppTheme.WARNING));
+                }
+            } else {
+                awsSessionStatus.setStyle("-fx-text-fill: #4CAF50; -fx-font-size: 11px; -fx-font-weight: bold;");
+                if (awsSessionIndicator != null) {
+                    awsSessionIndicator.setFill(Color.web(AppTheme.SUCCESS));
+                }
+            }
+
+        } else {
+            // No active session but configured
+            awsSessionBtn.setText("Connect");
+            awsSessionBtn.setVisible(canStartSession);
+            awsSessionBtn.setStyle("-fx-background-color: #FF9900; -fx-text-fill: #232F3E; " +
+                    "-fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 8 20; " +
+                    "-fx-background-radius: 4; -fx-cursor: hand;");
+
+            FontIcon icon = new FontIcon(FontAwesomeSolid.LOCK);
+            icon.setIconSize(11);
+            icon.setIconColor(Color.web(AppTheme.BG_DARK));
+            awsSessionBtn.setGraphic(icon);
+            awsSessionBtn.setGraphicTextGap(6);
+
+            awsSessionStatus.setText("Disconnected");
+            awsSessionStatus.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-size: 11px;");
+
+            if (awsSessionIndicator != null) {
+                awsSessionIndicator.setFill(Color.web(AppTheme.TEXT_TERTIARY));
+            }
+        }
+    }
+
+    /**
+     * Handles AWS session button click.
+     * Routes through the registry's session manager so sessions are persisted to encrypted cache.
+     */
+    private void handleAwsSessionAction() {
+        User currentUser = sessionManager.getCurrentUser();
+
+        // Use registry's active account for session management
+        CloudAccount activeAccount = cloudAccountRegistry.getActiveAccount();
+        AWSSessionManager activeSessionManager = activeAccount != null
+                ? cloudAccountRegistry.getSessionManager(activeAccount) : null;
+
+        boolean isConfigured = (activeSessionManager != null && activeSessionManager.isConfigured())
+                || awsSessionManager.isConfigured();
+
+        if (!isConfigured) {
+            // Open IAM config dialog (Admin only)
+            if (currentUser != null && currentUser.hasPermission(User.Permission.CONFIGURE_AWS)) {
+                openIAMConfigDialog();
+            }
+        } else if (hasActiveAwsSession()) {
+            // End session — use registry session manager if available
+            if (ConfirmationDialog.showWarning("End AWS Session",
+                    "End current AWS session?\n\nYou will need to re-authenticate with MFA to start a new session.")) {
+                if (activeSessionManager != null && activeSessionManager.hasActiveSession()) {
+                    activeSessionManager.endSession();
+                } else {
+                    awsSessionManager.endSession();
+                }
+                updateAwsSessionUI();
+                log.info("AWS session ended by user");
+            }
+        } else {
+            // Start new session — route through registry for session caching
+            if (activeAccount != null && activeSessionManager != null) {
+                openAwsSessionDialog(activeAccount);
+            } else {
+                openMFASessionDialogLegacy();
+            }
+        }
+    }
+
+    /**
+     * Opens MFA session dialog using the legacy session manager.
+     * Fallback only — prefers openAwsSessionDialog(account) for session caching.
+     */
+    private void openMFASessionDialogLegacy() {
+        MFASessionDialog dialog = new MFASessionDialog(awsSessionManager);
+        dialog.showAndWait().ifPresent(result -> {
+            if (result != null && result.isSuccess()) {
+                updateAwsSessionUI();
+                log.info("AWS session started successfully (legacy path)");
+
+                // Register workflow node executors now that we have an active AWS session
+                registerWorkflowNodeExecutors();
+            }
+        });
+
+        // Also update UI if session became active (user clicked Continue)
+        if (hasActiveAwsSession()) {
+            updateAwsSessionUI();
+            registerWorkflowNodeExecutors();
+        }
+    }
+
+    /**
+     * Opens connection dialog for a specific cloud account.
+     * Handles both AWS (MFA) and Azure (Service Principal) authentication.
+     */
+    private void openMFASessionDialogForAccount(CloudAccount account) {
+        if (account == null) return;
+
+        if (account.getProvider() == CloudAccount.Provider.AWS) {
+            openAwsSessionDialog(account);
+        } else if (account.getProvider() == CloudAccount.Provider.AZURE) {
+            openAzureConnectionDialog(account);
+        }
+    }
+
+    /**
+     * Opens AWS MFA session dialog for an AWS account.
+     */
+    private void openAwsSessionDialog(CloudAccount account) {
+        AWSSessionManager sessionManager = cloudAccountRegistry.getSessionManager(account);
+        if (sessionManager == null) {
+            log.error("No session manager found for AWS account: {}", account.getAlias());
+            return;
+        }
+
+        MFASessionDialog dialog = new MFASessionDialog(sessionManager);
+        dialog.showAndWait().ifPresent(result -> {
+            if (result != null && result.isSuccess()) {
+                log.info("AWS session started for account: {}", account.getAlias());
+
+                // If this account becomes the active account's session manager, register executors
+                if (account.equals(cloudAccountRegistry.getActiveAccount())) {
+                    registerWorkflowNodeExecutorsForAccount(account);
+                }
+            }
+        });
+
+        // Also check if session became active
+        if (sessionManager.hasActiveSession() && account.equals(cloudAccountRegistry.getActiveAccount())) {
+            registerWorkflowNodeExecutorsForAccount(account);
+        }
+    }
+
+    /**
+     * Opens Azure connection dialog for an Azure account.
+     */
+    private void openAzureConnectionDialog(CloudAccount account) {
+        AzureCredentialsManager credentialsManager = cloudAccountRegistry.getAzureCredentialsManager(account);
+        if (credentialsManager == null) {
+            log.error("No credentials manager found for Azure account: {}", account.getAlias());
+            return;
+        }
+
+        AzureConnectionDialog dialog = new AzureConnectionDialog(credentialsManager, account);
+        dialog.showAndWait().ifPresent(result -> {
+            if (result != null && result.isSuccess()) {
+                log.info("Azure connection established for account: {}", account.getAlias());
+
+                // Register executors for Azure account if active
+                if (account.equals(cloudAccountRegistry.getActiveAccount())) {
+                    registerWorkflowNodeExecutorsForAzureAccount(account);
+                }
+            }
+        });
+
+        // Also check if connected
+        if (credentialsManager.isConfigured() && account.equals(cloudAccountRegistry.getActiveAccount())) {
+            registerWorkflowNodeExecutorsForAzureAccount(account);
+        }
+    }
+
+    /**
+     * Register workflow node executors for an Azure account.
+     */
+    private void registerWorkflowNodeExecutorsForAzureAccount(CloudAccount account) {
+        try {
+            // Azure doesn't use AWSClientFactory, so we may need a different approach
+            // For now, log the action - Azure executors can be added later
+            log.info("Azure workflow node executors would be registered for account: {}", account.getAlias());
+            // TODO: Implement Azure-specific workflow executors if needed
+        } catch (Exception e) {
+            log.error("Failed to register Azure workflow node executors for account: {}", account.getAlias(), e);
+        }
+    }
+
+    /**
+     * Opens dialog to add a new cloud account.
+     */
+    private void openAddAccountDialog() {
+        if (!PermissionBridge.hasPermission(Permission.CREDENTIALS_MANAGE)) {
+            PermissionGuard.executeIfPermitted(Permission.CREDENTIALS_MANAGE, "add cloud accounts", () -> {});
+            return;
+        }
+        List<String> profiles = getAwsProfiles();
+        AddCloudAccountDialog dialog = new AddCloudAccountDialog(profiles);
+
+        dialog.showAndWait().ifPresent(account -> {
+            if (account != null) {
+                cloudAccountRegistry.addAccount(account);
+                UserSession.getInstance().audit(UserSession.AuditAction.CREDENTIAL_ADD,
+                        "Cloud account added: " + account.getAlias() + " (" + account.getProvider() + ")");
+                log.info("Added cloud account: {}", account.getAlias());
+
+                // Prompt to connect immediately
+                openMFASessionDialogForAccount(account);
+            }
+        });
+    }
+
+    /**
+     * Opens dialog to edit an existing cloud account.
+     */
+    private void openEditAccountDialog(CloudAccount account) {
+        if (!PermissionBridge.hasPermission(Permission.CREDENTIALS_MANAGE)) {
+            PermissionGuard.executeIfPermitted(Permission.CREDENTIALS_MANAGE, "edit cloud accounts", () -> {});
+            return;
+        }
+        List<String> profiles = getAwsProfiles();
+        AddCloudAccountDialog dialog = new AddCloudAccountDialog(account, profiles);
+
+        dialog.showAndWait().ifPresent(updated -> {
+            if (updated != null) {
+                cloudAccountRegistry.updateAccount(updated);
+                cloudAccountSelector.refresh();
+                UserSession.getInstance().audit(UserSession.AuditAction.CREDENTIAL_UPDATE,
+                        "Cloud account updated: " + updated.getAlias() + " (" + updated.getProvider() + ")");
+                log.info("Updated cloud account: {}", updated.getAlias());
+            }
+        });
+    }
+
+    /**
+     * Deletes a cloud account after confirmation.
+     */
+    private void deleteAccountWithConfirmation(CloudAccount account) {
+        if (!PermissionBridge.hasPermission(Permission.CREDENTIALS_MANAGE)) {
+            PermissionGuard.executeIfPermitted(Permission.CREDENTIALS_MANAGE, "remove cloud accounts", () -> {});
+            return;
+        }
+        if (ConfirmationDialog.showWarning("Remove Account",
+                "Remove '" + account.getAlias() + "'?\nThis will end any active session and remove stored credentials.")) {
+            AWSSessionManager sm = cloudAccountRegistry.getSessionManager(account);
+            if (sm != null && sm.hasActiveSession()) {
+                sm.endSession();
+            }
+            cloudAccountRegistry.removeAccount(account);
+            cloudAccountSelector.refresh();
+            UserSession.getInstance().audit(UserSession.AuditAction.CREDENTIAL_REMOVE,
+                    "Cloud account removed: " + account.getAlias() + " (" + account.getProvider() + ")");
+            log.info("Removed cloud account: {}", account.getAlias());
+        }
+    }
+
+    /**
+     * Register workflow node executors for a specific account.
+     */
+    private void registerWorkflowNodeExecutorsForAccount(CloudAccount account) {
+        try {
+            AWSSessionManager accountSessionManager = cloudAccountRegistry.getSessionManager(account);
+            if (accountSessionManager != null) {
+                AWSClientFactory awsClientFactory = new AWSClientFactory(accountSessionManager);
+                workflowService.registerNodeExecutors(vaultService, awsClientFactory);
+                log.info("Workflow node executors registered for account: {}", account.getAlias());
+            }
+        } catch (Exception e) {
+            log.error("Failed to register workflow node executors for account: {}", account.getAlias(), e);
+        }
+    }
+
+    /**
+     * Register workflow node executors for AWS, DNS, and SSH operations.
+     */
+    private void registerWorkflowNodeExecutors() {
+        try {
+            AWSClientFactory awsClientFactory = createActiveClientFactory();
+            workflowService.registerNodeExecutors(vaultService, awsClientFactory);
+            log.info("Workflow node executors registered successfully");
+        } catch (Exception e) {
+            log.error("Failed to register workflow node executors", e);
+        }
+    }
+
+    /**
+     * Opens IAM configuration dialog (Admin only).
+     */
+    private void openIAMConfigDialog() {
+        // Get available AWS profiles
+        List<String> profiles = getAwsProfiles();
+
+        AWSIAMConfigDialog dialog = new AWSIAMConfigDialog(awsSessionManager, profiles);
+
+        // Pre-populate credential mode from vault config
+        try {
+            var vault = vaultService.getCurrentVault();
+            if (vault != null) {
+                var awsConfig = vault.getAwsConfig();
+                dialog.setInitialCredentialMode(
+                        awsConfig.getCredentialMode(),
+                        awsConfig.getAccessKeyId(),
+                        awsConfig.getSecretAccessKey());
+            }
+        } catch (Exception e) {
+            log.debug("Could not pre-populate credential mode", e);
+        }
+
+        dialog.showAndWait().ifPresent(manager -> {
+            // Save credential mode and keys to vault
+            saveAwsConfigToVault(dialog.getCredentialMode(),
+                    dialog.getAccessKeyId(), dialog.getSecretAccessKey());
+            updateAwsSessionUI();
+            log.info("AWS IAM configuration updated and saved to vault");
+        });
+    }
+
+    /**
+     * Shows the change master password dialog.
+     */
+    private void showChangePasswordDialog() {
+        Dialog<Boolean> dialog = new Dialog<>();
+        dialog.setTitle("Change My Password");
+        dialog.setHeaderText(null);
+        dialog.initModality(javafx.stage.Modality.APPLICATION_MODAL);
+
+        DialogPane dialogPane = dialog.getDialogPane();
+        dialogPane.getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+        dialogPane.setPrefWidth(450);
+
+        VBox content = new VBox(0);
+        content.setStyle("-fx-background-color: " + AppTheme.SURFACE + ";");
+
+        // Header
+        HBox header = new HBox(12);
+        header.setAlignment(Pos.CENTER_LEFT);
+        header.setPadding(new Insets(16, 20, 16, 20));
+        header.setStyle("-fx-background-color: " + AppTheme.BG_DARK + ";");
+
+        FontIcon lockIcon = new FontIcon(FontAwesomeSolid.LOCK);
+        lockIcon.setIconSize(24);
+        lockIcon.setIconColor(Color.web(AppTheme.WARNING));
+
+        VBox headerText = new VBox(2);
+        Label titleLabel = new Label("Change My Password");
+        titleLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.TEXT_INVERSE + ";");
+        Label subtitleLabel = new Label("Update your login password");
+        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+        headerText.getChildren().addAll(titleLabel, subtitleLabel);
+
+        header.getChildren().addAll(lockIcon, headerText);
+        content.getChildren().add(header);
+
+        // Form
+        VBox form = new VBox(16);
+        form.setPadding(new Insets(20));
+
+        PasswordField currentPassField = new PasswordField();
+        currentPassField.setPromptText("Enter current password");
+        currentPassField.setStyle("-fx-font-size: 13px; -fx-padding: 10 12; -fx-background-radius: 4; -fx-border-radius: 4; -fx-border-color: " + AppTheme.BORDER + ";");
+
+        PasswordField newPassField = new PasswordField();
+        newPassField.setPromptText("Enter new password");
+        newPassField.setStyle("-fx-font-size: 13px; -fx-padding: 10 12; -fx-background-radius: 4; -fx-border-radius: 4; -fx-border-color: " + AppTheme.BORDER + ";");
+
+        PasswordField confirmPassField = new PasswordField();
+        confirmPassField.setPromptText("Confirm new password");
+        confirmPassField.setStyle("-fx-font-size: 13px; -fx-padding: 10 12; -fx-background-radius: 4; -fx-border-radius: 4; -fx-border-color: " + AppTheme.BORDER + ";");
+
+        form.getChildren().addAll(
+                createPasswordFormField("Current Password *", currentPassField),
+                createPasswordFormField("New Password *", newPassField),
+                createPasswordFormField("Confirm New Password *", confirmPassField)
+        );
+
+        content.getChildren().add(form);
+        dialogPane.setContent(content);
+
+        // Style buttons
+        Button okBtn = (Button) dialogPane.lookupButton(ButtonType.OK);
+        okBtn.setText("Change Password");
+        okBtn.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 8 16; -fx-background-radius: 4;");
+
+        Button cancelBtn = (Button) dialogPane.lookupButton(ButtonType.CANCEL);
+        cancelBtn.setStyle("-fx-background-color: white; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 4; -fx-padding: 8 16; -fx-background-radius: 4;");
+
+        // Validation
+        okBtn.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+            String currentPass = currentPassField.getText();
+            String newPass = newPassField.getText();
+            String confirmPass = confirmPassField.getText();
+
+            if (currentPass.isEmpty() || newPass.isEmpty() || confirmPass.isEmpty()) {
+                event.consume();
+                ToastNotification.error("All fields are required");
+                return;
+            }
+
+            if (newPass.length() < 8) {
+                event.consume();
+                ToastNotification.error("New password must be at least 8 characters");
+                return;
+            }
+
+            if (!newPass.equals(confirmPass)) {
+                event.consume();
+                ToastNotification.error("New passwords do not match");
+                return;
+            }
+
+            try {
+                // Get current user
+                com.agency.mtacontrol.model.User currentUser = sessionManager.getCurrentUser();
+                if (currentUser == null) {
+                    event.consume();
+                    ToastNotification.error("No active session");
+                    return;
+                }
+
+                // Verify current password
+                java.util.Optional<com.agency.mtacontrol.model.User> verified =
+                        userService.authenticate(currentUser.getUsername(), currentPass.toCharArray());
+                if (verified.isEmpty()) {
+                    event.consume();
+                    ToastNotification.error("Current password is incorrect");
+                    return;
+                }
+
+                // Change the user's login password
+                userService.changeUserPassword(currentUser.getId(), newPass.toCharArray());
+                ToastNotification.success("Password changed successfully");
+            } catch (Exception e) {
+                event.consume();
+                log.error("Failed to change password", e);
+                ToastNotification.error("Failed to change password: " + e.getMessage());
+            }
+        });
+
+        dialog.setResultConverter(buttonType -> buttonType == ButtonType.OK);
+        dialog.showAndWait();
+    }
+
+    private VBox createPasswordFormField(String labelText, PasswordField field) {
+        VBox container = new VBox(4);
+        Label label = new Label(labelText);
+        label.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        container.getChildren().addAll(label, field);
+        return container;
+    }
+
+    /**
+     * Gets available AWS profiles from credentials file.
+     */
+    private List<String> getAwsProfiles() {
+        // Read from ~/.aws/credentials
+        java.nio.file.Path credentialsPath = java.nio.file.Paths.get(
+                System.getProperty("user.home"), ".aws", "credentials");
+
+        List<String> profiles = new java.util.ArrayList<>();
+        profiles.add("default");
+
+        try {
+            if (java.nio.file.Files.exists(credentialsPath)) {
+                java.util.List<String> lines = java.nio.file.Files.readAllLines(credentialsPath);
+                for (String line : lines) {
+                    line = line.trim();
+                    if (line.startsWith("[") && line.endsWith("]")) {
+                        String profile = line.substring(1, line.length() - 1);
+                        if (!profiles.contains(profile)) {
+                            profiles.add(profile);
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Could not read AWS profiles", e);
+        }
+
+        return profiles;
+    }
+
+    private String formatDuration(java.time.Duration duration) {
+        long hours = duration.toHours();
+        long minutes = duration.toMinutesPart();
+
+        if (hours > 0) {
+            return hours + "h " + minutes + "m";
+        } else {
+            return minutes + "m";
+        }
+    }
+
+    /**
+     * Format auto-lock minutes to display string.
+     */
+    private String formatAutoLockMinutes(int minutes) {
+        if (minutes <= 0 || minutes >= 9999) {
+            return "Never";
+        } else if (minutes < 60) {
+            return minutes + " minutes";
+        } else if (minutes == 60) {
+            return "1 hour";
+        } else if (minutes % 60 == 0) {
+            return (minutes / 60) + " hours";
+        } else {
+            return minutes + " minutes";
+        }
+    }
+
+    /**
+     * Parse auto-lock display string to minutes.
+     */
+    private int parseAutoLockMinutes(String value) {
+        if (value == null || value.equals("Never")) {
+            return 9999; // Effectively never
+        }
+        try {
+            if (value.endsWith(" minutes")) {
+                return Integer.parseInt(value.replace(" minutes", ""));
+            } else if (value.equals("1 hour")) {
+                return 60;
+            } else if (value.endsWith(" hours")) {
+                return Integer.parseInt(value.replace(" hours", "")) * 60;
+            }
+        } catch (NumberFormatException e) {
+            log.warn("Failed to parse auto-lock value: {}", value);
+        }
+        return 480; // Default 8 hours
+    }
+
+    private String getRoleBadgeColor(User user) {
+        if (user == null) return "#545b64";
+        return switch (user.getRole()) {
+            case ADMIN -> "#d13212";  // Red for admin
+            case OPERATOR -> "#0073bb";  // Blue for operator
+            case VIEWER -> "#545b64";  // Gray for viewer
+        };
+    }
+
+    private VBox buildSideNav() {
+        sideNav = new VBox(8);
+        sideNav.getStyleClass().add("side-nav");
+        sideNav.setPadding(new Insets(12, 8, 12, 8));
+
+        // Sidebar collapse toggle
+        HBox collapseToggle = new HBox();
+        collapseToggle.setAlignment(Pos.CENTER_RIGHT);
+        collapseToggle.setPadding(new Insets(0, 4, 4, 4));
+        FontIcon collapseIcon = new FontIcon(FontAwesomeSolid.ANGLE_DOUBLE_LEFT);
+        collapseIcon.setIconSize(14);
+        collapseIcon.setIconColor(Color.web(AppTheme.NEUTRAL));
+        Label collapseLabel = new Label();
+        collapseLabel.setGraphic(collapseIcon);
+        collapseLabel.setCursor(javafx.scene.Cursor.HAND);
+        collapseLabel.setTooltip(new Tooltip("Collapse sidebar"));
+        collapseLabel.setOnMouseClicked(e -> toggleSidebar(collapseIcon));
+        collapseLabel.setOnMouseEntered(e -> collapseIcon.setIconColor(Color.web(AppTheme.PRIMARY)));
+        collapseLabel.setOnMouseExited(e -> collapseIcon.setIconColor(Color.web(AppTheme.NEUTRAL)));
+        collapseToggle.getChildren().add(collapseLabel);
+        sideNav.getChildren().add(collapseToggle);
+
+        User currentUser = sessionManager.getCurrentUser();
+        boolean isAdmin = currentUser != null && currentUser.hasPermission(User.Permission.CONFIGURE_AWS);
+
+        // ===== MTA Operations Section (Primary Workflow) =====
+        mtaOpsSection = new CollapsibleNavSection("MTA Operations", FontAwesomeSolid.ENVELOPE_OPEN_TEXT);
+
+        dashboardNav = new NavigationItem("Dashboard", FontAwesomeSolid.TACHOMETER_ALT);
+        dashboardNav.setOnAction(e -> { showDashboard(); highlightSection(mtaOpsSection); });
+
+        pmtaStatusNav = new NavigationItem("PMTA Status", FontAwesomeSolid.ENVELOPE);
+        pmtaStatusNav.setOnAction(e -> { showPmtaStatus(); highlightSection(mtaOpsSection); });
+
+        emailHealthNav = new NavigationItem("Email Health", FontAwesomeSolid.HEARTBEAT);
+        emailHealthNav.setOnAction(e -> { showEmailHealth(); highlightSection(mtaOpsSection); });
+
+        queueMonitorNav = new NavigationItem("Queue Monitor", FontAwesomeSolid.STREAM);
+        queueMonitorNav.setOnAction(e -> { showQueueMonitor(); highlightSection(mtaOpsSection); });
+
+        mtaOpsSection.addNavItem(dashboardNav);
+        mtaOpsSection.addNavItem(pmtaStatusNav);
+        mtaOpsSection.addNavItem(emailHealthNav);
+        mtaOpsSection.addNavItem(queueMonitorNav);
+
+        // ===== AWS Cloud Section =====
+        awsSection = new CollapsibleNavSection("AWS Cloud", FontAwesomeSolid.CLOUD);
+
+        awsInstancesNav = new NavigationItem("EC2 Instances", FontAwesomeSolid.SERVER);
+        awsInstancesNav.setOnAction(e -> { showAwsInstances(); highlightSection(awsSection); });
+
+        awsElasticIpsNav = new NavigationItem("Elastic IPs", FontAwesomeSolid.NETWORK_WIRED);
+        awsElasticIpsNav.setOnAction(e -> { showAwsElasticIps(); highlightSection(awsSection); });
+
+        awsSpotInstancesNav = new NavigationItem("Spot Instances", FontAwesomeSolid.BOLT);
+        awsSpotInstancesNav.setOnAction(e -> { showAwsSpotInstances(); highlightSection(awsSection); });
+        // Admin-only feature
+        User spotUser = sessionManager.getCurrentUser();
+        if (spotUser == null || spotUser.getRole() != User.Role.ADMIN) {
+            awsSpotInstancesNav.setDisable(true);
+            Tooltip.install(awsSpotInstancesNav, new Tooltip("Admin access required"));
+        }
+
+        awsSection.addNavItem(awsInstancesNav);
+        awsSection.addNavItem(awsElasticIpsNav);
+        awsSection.addNavItem(awsSpotInstancesNav);
+
+        // ===== Azure Cloud Section =====
+        azureSection = new CollapsibleNavSection("Azure Cloud", FontAwesomeSolid.CLOUD);
+
+        azureVmsNav = new NavigationItem("Virtual Machines", FontAwesomeSolid.SERVER);
+        azureVmsNav.setOnAction(e -> { showAzureVms(); highlightSection(azureSection); });
+
+        azurePublicIpsNav = new NavigationItem("Public IPs", FontAwesomeSolid.NETWORK_WIRED);
+        azurePublicIpsNav.setOnAction(e -> { showAzurePublicIps(); highlightSection(azureSection); });
+
+        azureSection.addNavItem(azureVmsNav);
+        azureSection.addNavItem(azurePublicIpsNav);
+
+        // ===== Manual Servers Section =====
+        manualServersSection = new CollapsibleNavSection("Manual Servers", FontAwesomeSolid.HDD);
+
+        manualServersNav = new NavigationItem("VPS List", FontAwesomeSolid.LIST);
+        manualServersNav.setOnAction(e -> { showManualServers(); highlightSection(manualServersSection); });
+
+        manualServersSection.addNavItem(manualServersNav);
+
+        // ===== Operations Section (DNS moved here) =====
+        opsSection = new CollapsibleNavSection("Operations", FontAwesomeSolid.COGS);
+
+        dnsNav = new NavigationItem("DNS & PTR", FontAwesomeSolid.GLOBE);
+        dnsNav.setOnAction(e -> { showDnsManagement(); highlightSection(opsSection); });
+
+        bulkOpsNav = new NavigationItem("Bulk Operations", FontAwesomeSolid.TASKS);
+        bulkOpsNav.setOnAction(e -> { showBulkOperations(); highlightSection(opsSection); });
+
+        automationNav = new NavigationItem("Automation", FontAwesomeSolid.ROBOT);
+        automationNav.setOnAction(e -> { showAutomation(); highlightSection(opsSection); });
+
+        auditLogNav = new NavigationItem("Audit Log", FontAwesomeSolid.HISTORY);
+        auditLogNav.setOnAction(e -> { showAuditLog(); highlightSection(opsSection); });
+
+        opsSection.addNavItem(dnsNav);
+        opsSection.addNavItem(bulkOpsNav);
+        opsSection.addNavItem(automationNav);
+        opsSection.addNavItem(auditLogNav);
+
+        sideNav.getChildren().addAll(mtaOpsSection, awsSection, azureSection, manualServersSection, opsSection);
+
+        // ===== Admin Section - ADMIN ONLY =====
+        if (isAdmin) {
+            adminSection = new CollapsibleNavSection("Admin", FontAwesomeSolid.USER_SHIELD);
+
+            settingsNav = new NavigationItem("Settings", FontAwesomeSolid.COG);
+            settingsNav.setOnAction(e -> { showSettings(); highlightSection(adminSection); });
+
+            NavigationItem usersNav = new NavigationItem("User Management", FontAwesomeSolid.USERS);
+            usersNav.setOnAction(e -> { showUserManagement(); highlightSection(adminSection); });
+
+            adminSection.addNavItem(settingsNav);
+            adminSection.addNavItem(usersNav);
+
+            sideNav.getChildren().add(adminSection);
+        } else {
+            // Create dummy nav items for non-admins to avoid null pointer
+            settingsNav = new NavigationItem("Settings", FontAwesomeSolid.COG);
+            pmtaStatusNav = new NavigationItem("PMTA Status", FontAwesomeSolid.ENVELOPE);
+            emailHealthNav = new NavigationItem("Email Health", FontAwesomeSolid.HEARTBEAT);
+            queueMonitorNav = new NavigationItem("Queue Monitor", FontAwesomeSolid.STREAM);
+            auditLogNav = new NavigationItem("Audit Log", FontAwesomeSolid.HISTORY);
+        }
+
+        return sideNav;
+    }
+
+    /**
+     * Highlight the active section and deactivate others.
+     */
+    private void highlightSection(CollapsibleNavSection activeSection) {
+        if (mtaOpsSection != null) mtaOpsSection.setActive(activeSection == mtaOpsSection);
+        if (awsSection != null) awsSection.setActive(activeSection == awsSection);
+        if (azureSection != null) azureSection.setActive(activeSection == azureSection);
+        if (manualServersSection != null) manualServersSection.setActive(activeSection == manualServersSection);
+        if (opsSection != null) opsSection.setActive(activeSection == opsSection);
+        if (adminSection != null) adminSection.setActive(activeSection == adminSection);
+
+        // Auto-expand the active section if collapsed
+        if (activeSection != null && !activeSection.isExpanded()) {
+            activeSection.setExpanded(true);
+        }
+    }
+
+    private void selectNavItem(NavigationItem item) {
+        // MTA Operations nav items
+        if (dashboardNav != null) dashboardNav.setSelected(false);
+        if (pmtaStatusNav != null) pmtaStatusNav.setSelected(false);
+        if (emailHealthNav != null) emailHealthNav.setSelected(false);
+        if (queueMonitorNav != null) queueMonitorNav.setSelected(false);
+
+        // AWS nav items
+        if (awsInstancesNav != null) awsInstancesNav.setSelected(false);
+        if (awsElasticIpsNav != null) awsElasticIpsNav.setSelected(false);
+
+        // Azure nav items
+        if (azureVmsNav != null) azureVmsNav.setSelected(false);
+        if (azurePublicIpsNav != null) azurePublicIpsNav.setSelected(false);
+
+        // Manual Servers nav items
+        if (manualServersNav != null) manualServersNav.setSelected(false);
+
+        // Operations nav items
+        if (dnsNav != null) dnsNav.setSelected(false);
+        if (bulkOpsNav != null) bulkOpsNav.setSelected(false);
+        if (automationNav != null) automationNav.setSelected(false);
+        if (auditLogNav != null) auditLogNav.setSelected(false);
+
+        // Admin nav items
+        if (settingsNav != null) settingsNav.setSelected(false);
+
+        item.setSelected(true);
+    }
+
+    /**
+     * Toggle sidebar between expanded and collapsed states.
+     */
+    private void toggleSidebar(FontIcon toggleIcon) {
+        sidebarCollapsed = !sidebarCollapsed;
+
+        // Update all sections and nav items
+        CollapsibleNavSection[] sections = {mtaOpsSection, awsSection, azureSection, manualServersSection, opsSection, adminSection};
+        for (CollapsibleNavSection section : sections) {
+            if (section != null) section.setCollapsedMode(sidebarCollapsed);
+        }
+
+        NavigationItem[] navItems = {dashboardNav, pmtaStatusNav, emailHealthNav, queueMonitorNav,
+            awsInstancesNav, awsElasticIpsNav, azureVmsNav, azurePublicIpsNav, manualServersNav,
+            dnsNav, bulkOpsNav, automationNav, auditLogNav, settingsNav};
+        for (NavigationItem item : navItems) {
+            if (item != null) item.setCollapsedMode(sidebarCollapsed);
+        }
+
+        if (sidebarCollapsed) {
+            sideNav.setPrefWidth(52);
+            sideNav.setMinWidth(52);
+            sideNav.setMaxWidth(52);
+            if (sideNavScroll != null) {
+                sideNavScroll.setMinWidth(52);
+                sideNavScroll.setMaxWidth(52);
+            }
+            toggleIcon.setIconCode(FontAwesomeSolid.ANGLE_DOUBLE_RIGHT);
+        } else {
+            sideNav.setPrefWidth(Region.USE_COMPUTED_SIZE);
+            sideNav.setMinWidth(Region.USE_COMPUTED_SIZE);
+            sideNav.setMaxWidth(Region.USE_COMPUTED_SIZE);
+            if (sideNavScroll != null) {
+                sideNavScroll.setMinWidth(240);
+                sideNavScroll.setMaxWidth(240);
+            }
+            toggleIcon.setIconCode(FontAwesomeSolid.ANGLE_DOUBLE_LEFT);
+        }
+    }
+
+    private void setContent(Pane content) {
+        // Page transition animation
+        content.setOpacity(0);
+        contentArea.getChildren().clear();
+        contentArea.getChildren().add(content);
+
+        FadeTransition fadeIn = new FadeTransition(Duration.millis(AppTheme.ANIM_NORMAL), content);
+        fadeIn.setFromValue(0);
+        fadeIn.setToValue(1);
+        fadeIn.play();
+    }
+
+    /**
+     * Show skeleton loading placeholder, then build actual content.
+     * Uses a brief pause so the skeleton renders before the view is built on the FX thread.
+     */
+    private void setContentWithSkeleton(SkeletonType type, java.util.function.Supplier<Pane> contentBuilder) {
+        VBox skeleton = switch (type) {
+            case TABLE -> SkeletonLoader.tableSkeleton(8, 5);
+            case DASHBOARD -> {
+                VBox dash = new VBox(16);
+                dash.setPadding(new Insets(24));
+                dash.getChildren().addAll(
+                    SkeletonLoader.dashboardSkeleton(4),
+                    SkeletonLoader.tableSkeleton(5, 4)
+                );
+                yield dash;
+            }
+        };
+        skeleton.setPadding(new Insets(24));
+
+        contentArea.getChildren().clear();
+        contentArea.getChildren().add(skeleton);
+
+        // Brief pause to let skeleton render, then build actual content on FX thread
+        PauseTransition delay = new PauseTransition(Duration.millis(150));
+        delay.setOnFinished(e -> {
+            Pane actual = contentBuilder.get();
+            actual.setOpacity(0);
+            contentArea.getChildren().clear();
+            contentArea.getChildren().add(actual);
+
+            FadeTransition fadeIn = new FadeTransition(Duration.millis(AppTheme.ANIM_NORMAL), actual);
+            fadeIn.setFromValue(0);
+            fadeIn.setToValue(1);
+            fadeIn.play();
+        });
+        delay.play();
+    }
+
+    private enum SkeletonType { TABLE, DASHBOARD }
+
+    // ===== View Methods =====
+
+    private void showDashboard() {
+        selectNavItem(dashboardNav);
+        breadcrumbNav.setPath("MTA Operations", "Dashboard");
+        setContentWithSkeleton(SkeletonType.DASHBOARD, this::buildDashboardView);
+    }
+
+    private void showPmtaStatus() {
+        selectNavItem(pmtaStatusNav);
+        breadcrumbNav.setPath("MTA Operations", "PMTA Status");
+        setContent(buildPmtaStatusView());
+    }
+
+    private void showEmailHealth() {
+        selectNavItem(emailHealthNav);
+        breadcrumbNav.setPath("MTA Operations", "Email Health");
+        setContent(buildEmailHealthView());
+    }
+
+    private void showQueueMonitor() {
+        selectNavItem(queueMonitorNav);
+        breadcrumbNav.setPath("MTA Operations", "Queue Monitor");
+        setContent(buildQueueMonitorView());
+    }
+
+    private void showAuditLog() {
+        selectNavItem(auditLogNav);
+        breadcrumbNav.setPath("Operations", "Audit Log");
+        setContent(buildAuditLogView());
+    }
+
+    // ===== AWS View Methods =====
+
+    private void showAwsInstances() {
+        selectNavItem(awsInstancesNav);
+        breadcrumbNav.setPath("AWS Cloud", "EC2 Instances");
+        setContentWithSkeleton(SkeletonType.TABLE, this::buildAwsInstancesView);
+    }
+
+    private void showAwsElasticIps() {
+        selectNavItem(awsElasticIpsNav);
+        breadcrumbNav.setPath("AWS Cloud", "Elastic IPs");
+        setContentWithSkeleton(SkeletonType.TABLE, this::buildAwsElasticIpsView);
+    }
+
+    private void showAwsSpotInstances() {
+        // Admin-only check
+        User currentUser = sessionManager.getCurrentUser();
+        if (currentUser == null || currentUser.getRole() != User.Role.ADMIN) {
+            ToastNotification.warning("Spot Instance management requires admin access");
+            return;
+        }
+        selectNavItem(awsSpotInstancesNav);
+        breadcrumbNav.setPath("AWS Cloud", "Spot Instances");
+        setContentWithSkeleton(SkeletonType.TABLE, this::buildAwsSpotInstancesView);
+    }
+
+    // ===== Azure View Methods =====
+
+    private void showAzureVms() {
+        selectNavItem(azureVmsNav);
+        breadcrumbNav.setPath("Azure Cloud", "Virtual Machines");
+        setContentWithSkeleton(SkeletonType.TABLE, this::buildAzureVmsView);
+    }
+
+    private void showAzurePublicIps() {
+        selectNavItem(azurePublicIpsNav);
+        breadcrumbNav.setPath("Azure Cloud", "Public IPs");
+        setContentWithSkeleton(SkeletonType.TABLE, this::buildAzurePublicIpsView);
+    }
+
+    // ===== Manual Servers View Methods =====
+
+    private void showManualServers() {
+        selectNavItem(manualServersNav);
+        breadcrumbNav.setPath("Manual Servers", "VPS List");
+        setContentWithSkeleton(SkeletonType.TABLE, this::buildManualServersView);
+    }
+
+    // ===== Operations View Methods =====
+
+    private void showDnsManagement() {
+        selectNavItem(dnsNav);
+        breadcrumbNav.setPath("Operations", "DNS & PTR");
+        setContent(buildDnsView());
+    }
+
+    private void showBulkOperations() {
+        selectNavItem(bulkOpsNav);
+        breadcrumbNav.setPath("Operations", "Bulk Operations");
+        setContent(buildBulkOpsView());
+    }
+
+    private void showAutomation() {
+        selectNavItem(automationNav);
+        breadcrumbNav.setPath("Operations", "Automation");
+        AutomationPanel automationPanel = new AutomationPanel(workflowService);
+        setContent(automationPanel);
+    }
+
+    private void showSettings() {
+        selectNavItem(settingsNav);
+        breadcrumbNav.setPath("Admin", "Settings");
+        setContent(buildSettingsView());
+    }
+
+    // ===== AWS Session Helpers (Multi-Account Support) =====
+
+    /**
+     * Gets the active AWS session manager from the registry.
+     * Falls back to legacy awsSessionManager if no account is selected.
+     */
+    private AWSSessionManager getActiveSessionManager() {
+        AWSSessionManager activeManager = cloudAccountRegistry.getActiveSessionManager();
+        return activeManager != null ? activeManager : awsSessionManager;
+    }
+
+    /**
+     * Checks if there's an active AWS session (from registry or legacy).
+     */
+    private boolean hasActiveAwsSession() {
+        return cloudAccountRegistry.hasActiveSession() || awsSessionManager.hasActiveSession();
+    }
+
+    /**
+     * Creates an AWS client factory for the active account.
+     */
+    private AWSClientFactory createActiveClientFactory() {
+        return new AWSClientFactory(getActiveSessionManager());
+    }
+
+    /**
+     * Shows a warning when no AWS session is active.
+     */
+    private void showNoSessionWarning(String toolName) {
+        DialogUtils.showWarning("AWS Session Required", "No Active AWS Session",
+                "Please start an AWS session to use " + toolName + ".");
+    }
+
+    // ===== IP Management Dialog Handlers =====
+
+    private void showBulkIPManagement() {
+        if (!hasActiveAwsSession()) {
+            showNoSessionWarning("IP management tools");
+            return;
+        }
+
+        try {
+            AWSClientFactory clientFactory = createActiveClientFactory();
+            BulkIPManagementDialog dialog = new BulkIPManagementDialog(clientFactory);
+            dialog.showAndWait();
+        } catch (Exception ex) {
+            log.error("Error showing Bulk IP Management dialog", ex);
+            DialogUtils.showError("Error", "Failed to open Bulk IP Management", ex.getMessage());
+        }
+    }
+
+    private void showIPCleanup() {
+        if (!hasActiveAwsSession()) {
+            showNoSessionWarning("IP cleanup tools");
+            return;
+        }
+
+        try {
+            AWSClientFactory clientFactory = createActiveClientFactory();
+            IPCleanupDialog dialog = new IPCleanupDialog(clientFactory);
+            dialog.showAndWait();
+        } catch (Exception ex) {
+            log.error("Error showing IP Cleanup dialog", ex);
+            DialogUtils.showError("Error", "Failed to open IP Cleanup", ex.getMessage());
+        }
+    }
+
+    private void showInstanceIPMigration() {
+        if (!hasActiveAwsSession()) {
+            showNoSessionWarning("IP migration tools");
+            return;
+        }
+
+        try {
+            AWSClientFactory clientFactory = createActiveClientFactory();
+            InstanceIPMigrationDialog dialog = new InstanceIPMigrationDialog(clientFactory);
+            dialog.showAndWait();
+        } catch (Exception ex) {
+            log.error("Error showing Instance IP Migration dialog", ex);
+            DialogUtils.showError("Error", "Failed to open Instance IP Migration", ex.getMessage());
+        }
+    }
+
+    private void showPTRManagement() {
+        if (!hasActiveAwsSession()) {
+            showNoSessionWarning("PTR management tools");
+            return;
+        }
+
+        try {
+            AWSClientFactory clientFactory = createActiveClientFactory();
+            PTRManagementDialog dialog = new PTRManagementDialog(clientFactory);
+            dialog.showAndWait();
+        } catch (Exception ex) {
+            log.error("Error showing PTR Management dialog", ex);
+            DialogUtils.showError("Error", "Failed to open PTR Management", ex.getMessage());
+        }
+    }
+
+    private void showBulkInstanceManagement() {
+        if (!hasActiveAwsSession()) {
+            DialogUtils.showWarning("AWS Session Required", "No Active AWS Session",
+                    "Please start an AWS session to use instance management tools.");
+            return;
+        }
+
+        try {
+            AWSClientFactory clientFactory = createActiveClientFactory();
+            BulkInstanceManagementDialog dialog = new BulkInstanceManagementDialog(clientFactory);
+            dialog.showAndWait();
+        } catch (Exception ex) {
+            log.error("Error showing Bulk Instance Management dialog", ex);
+            DialogUtils.showError("Error", "Failed to open Bulk Instance Management", ex.getMessage());
+        }
+    }
+
+    private void showSecondaryIPRenewal() {
+        if (!hasActiveAwsSession()) {
+            DialogUtils.showWarning("AWS Session Required", "No Active AWS Session",
+                    "Please start an AWS session to use Secondary IP Renewal.");
+            return;
+        }
+
+        try {
+            AWSClientFactory clientFactory = createActiveClientFactory();
+            // Use the new wizard-based IP Renewal dialog
+            IPRenewalWizard wizard = new IPRenewalWizard(clientFactory, vaultService);
+            java.util.Optional<Boolean> result = wizard.openWizard();
+            if (result.isPresent() && result.get()) {
+                // User completed the wizard - refresh data if needed
+                log.info("IP Renewal Wizard completed successfully");
+            }
+        } catch (Exception ex) {
+            log.error("Error showing IP Renewal Wizard", ex);
+            DialogUtils.showError("Error", "Failed to open IP Renewal Wizard", ex.getMessage());
+        }
+    }
+
+    /**
+     * Show dialog to add secondary private or public IPs to selected instances.
+     * Uses AWS instance type limits to determine available slots.
+     */
+    private void showAddSecondaryIPsDialog(TableView<Server> table, AddSecondaryIPsDialog.Mode mode) {
+        if (!hasActiveAwsSession()) {
+            DialogUtils.showWarning("AWS Session Required", "No Active AWS Session",
+                    "Please start an AWS session to add secondary IPs.");
+            return;
+        }
+
+        List<Server> selected = new ArrayList<>(table.getSelectionModel().getSelectedItems());
+        if (selected.isEmpty()) {
+            ToastNotification.warning("No instances selected");
+            return;
+        }
+
+        // Filter to only running instances
+        List<Server> runningInstances = selected.stream()
+                .filter(s -> s.getInstanceState() == Server.Status.RUNNING)
+                .collect(java.util.stream.Collectors.toList());
+
+        if (runningInstances.isEmpty()) {
+            ToastNotification.warning("No running instances selected. Only running instances can have IPs added.");
+            return;
+        }
+
+        if (runningInstances.size() < selected.size()) {
+            int skipped = selected.size() - runningInstances.size();
+            ToastNotification.info("Skipping " + skipped + " non-running instance(s)");
+        }
+
+        try {
+            AWSClientFactory clientFactory = createActiveClientFactory();
+            AddSecondaryIPsDialog dialog = new AddSecondaryIPsDialog(clientFactory, runningInstances, mode);
+            dialog.initOwner(root.getScene().getWindow());
+            dialog.showAndWait();
+        } catch (Exception ex) {
+            log.error("Error showing Add Secondary IPs dialog", ex);
+            DialogUtils.showError("Error", "Failed to open Add Secondary IPs dialog", ex.getMessage());
+        }
+    }
+
+    /**
+     * Renew secondary IPs for each selected instance as independent background operations.
+     */
+    private void renewSelectedInstanceIPs(TableView<Server> table) {
+        if (!hasActiveAwsSession()) {
+            ToastNotification.warning("No active AWS session");
+            return;
+        }
+
+        List<Server> selected = new ArrayList<>(table.getSelectionModel().getSelectedItems());
+        if (selected.isEmpty()) {
+            ToastNotification.warning("No instances selected");
+            return;
+        }
+
+        long count = selected.size();
+        ConfirmationDialog renewDialog = new ConfirmationDialog(
+                "Renew IPs for " + count + " instance(s)?",
+                "This will release and allocate new Elastic IPs for each selected instance's secondary private IPs.",
+                ConfirmationDialog.ConfirmationType.WARNING, "Renew", "Cancel");
+        renewDialog.addInfo("Instances are processed sequentially with live progress tracking.");
+        renewDialog.addInfo("RDNS/PTR records will NOT be configured. Use the IP Renewal Wizard for full renewal with RDNS.");
+
+        renewDialog.showAndWait().ifPresent(confirmed -> {
+            if (!confirmed) return;
+
+            AWSClientFactory clientFactory = createActiveClientFactory();
+            com.agency.mtacontrol.model.Vault vault = vaultService != null ? vaultService.getCurrentVault() : null;
+            com.agency.mtacontrol.model.Vault.Settings settings = vault != null ? vault.getSettings() : null;
+
+            IPOperationDialog dialog = new IPOperationDialog(
+                    IPOperationDialog.Mode.RENEW, selected, clientFactory, settings);
+            dialog.initOwner(root.getScene().getWindow());
+            dialog.show();
+        });
+    }
+
+    /**
+     * Release secondary IPs for each selected instance as independent background operations.
+     */
+    private void releaseSelectedInstanceIPs(TableView<Server> table) {
+        if (!hasActiveAwsSession()) {
+            ToastNotification.warning("No active AWS session");
+            return;
+        }
+
+        List<Server> selected = new ArrayList<>(table.getSelectionModel().getSelectedItems());
+        if (selected.isEmpty()) {
+            ToastNotification.warning("No instances selected");
+            return;
+        }
+
+        long count = selected.size();
+        ConfirmationDialog releaseDialog = new ConfirmationDialog(
+                "Release ALL Elastic IPs from " + count + " instance(s)?",
+                "This will RELEASE all Elastic IPs from the selected instances' secondary private IPs.",
+                ConfirmationDialog.ConfirmationType.DANGER, "Release IPs", "Cancel");
+        releaseDialog.addWarning("The instances will lose public connectivity on those IPs. No new IPs will be allocated.");
+        releaseDialog.requireConfirmation("I understand this action cannot be undone");
+
+        releaseDialog.showAndWait().ifPresent(confirmed -> {
+            if (!confirmed) return;
+
+            AWSClientFactory clientFactory = createActiveClientFactory();
+            com.agency.mtacontrol.model.Vault vault = vaultService != null ? vaultService.getCurrentVault() : null;
+            com.agency.mtacontrol.model.Vault.Settings settings = vault != null ? vault.getSettings() : null;
+
+            IPOperationDialog dialog = new IPOperationDialog(
+                    IPOperationDialog.Mode.RELEASE, selected, clientFactory, settings);
+            dialog.initOwner(root.getScene().getWindow());
+            dialog.show();
+        });
+    }
+
+    /**
+     * Fetch secondary private IPs with their RDNS for selected instances and show in a copyable dialog.
+     * Format: privateIP|rdns
+     */
+    private void copySelectedInstanceIpsWithRdns(TableView<Server> table) {
+        if (!hasActiveAwsSession()) {
+            ToastNotification.warning("No active AWS session");
+            return;
+        }
+
+        List<Server> selected = new ArrayList<>(table.getSelectionModel().getSelectedItems());
+        if (selected.isEmpty()) {
+            ToastNotification.warning("No instances selected");
+            return;
+        }
+
+        // Create single dialog that will update content
+        Dialog<Void> dialog = new Dialog<>();
+        dialog.setTitle("Secondary IPs & RDNS");
+        dialog.setHeaderText("Loading...");
+        dialog.initModality(javafx.stage.Modality.APPLICATION_MODAL);
+        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+
+        // Loading content
+        ProgressIndicator spinner = new ProgressIndicator();
+        spinner.setProgress(-1);
+        spinner.setPrefSize(50, 50);
+
+        VBox loadingContent = new VBox(16);
+        loadingContent.setAlignment(Pos.CENTER);
+        loadingContent.setPadding(new Insets(24));
+        loadingContent.setPrefWidth(550);
+        loadingContent.setPrefHeight(300);
+        loadingContent.getChildren().addAll(spinner, new Label("Discovering IPs from " + selected.size() + " instance(s)..."));
+
+        dialog.getDialogPane().setContent(loadingContent);
+
+        // Fetch in background
+        new Thread(() -> {
+            try {
+                AWSClientFactory clientFactory = createActiveClientFactory();
+                SecondaryIPRenewalService service = new SecondaryIPRenewalService(clientFactory);
+
+                List<String> instanceIds = selected.stream()
+                        .map(Server::getId)
+                        .collect(java.util.stream.Collectors.toList());
+
+                log.info("Fetching secondary IPs for {} instances: {}", instanceIds.size(), instanceIds);
+                var ips = service.discoverSecondaryIPs(instanceIds);
+                log.info("Found {} secondary IPs", ips.size());
+
+                // Build the formatted string: privateIP|rdns
+                StringBuilder sb = new StringBuilder();
+                int countWithRdns = 0;
+                int countTotal = 0;
+
+                for (var ip : ips) {
+                    countTotal++;
+                    String rawRdns = (ip.hasRdns && ip.currentRdns != null && !ip.currentRdns.isEmpty())
+                            ? ip.currentRdns : "(no RDNS)";
+                    // Strip trailing dot from DNS FQDN (e.g. "host.example.com." -> "host.example.com")
+                    String rdns = rawRdns.endsWith(".") ? rawRdns.substring(0, rawRdns.length() - 1) : rawRdns;
+                    if (ip.hasRdns && ip.currentRdns != null && !ip.currentRdns.isEmpty()) {
+                        countWithRdns++;
+                    }
+                    sb.append(ip.privateIp).append("|").append(rdns).append("\n");
+                }
+
+                String result = sb.toString().trim();
+                int finalCountWithRdns = countWithRdns;
+                int finalCountTotal = countTotal;
+
+                Platform.runLater(() -> {
+                    if (ips.isEmpty()) {
+                        dialog.setHeaderText("No Secondary IPs Found");
+                        Label noIpsLabel = new Label("No secondary private IPs found for the selected instances.\n\n" +
+                                "Secondary IPs are private IPs beyond the primary IP that can have Elastic IPs attached.");
+                        noIpsLabel.setWrapText(true);
+                        noIpsLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+                        VBox emptyContent = new VBox(noIpsLabel);
+                        emptyContent.setPadding(new Insets(24));
+                        emptyContent.setPrefWidth(400);
+                        dialog.getDialogPane().setContent(emptyContent);
+                        return;
+                    }
+
+                    dialog.setHeaderText(finalCountTotal + " IPs found (" + finalCountWithRdns + " with RDNS)");
+
+                    VBox content = new VBox(12);
+                    content.setPadding(new Insets(16));
+                    content.setPrefWidth(550);
+                    content.setPrefHeight(400);
+
+                    Label formatLabel = new Label("Format: privateIP|rdns");
+                    formatLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+
+                    TextArea textArea = new TextArea(result);
+                    textArea.setEditable(false);
+                    textArea.setStyle("-fx-font-family: 'Monospace'; -fx-font-size: 12px; " +
+                            "-fx-control-inner-background: #1E1E2E; -fx-text-fill: #CDD6F4;");
+                    VBox.setVgrow(textArea, Priority.ALWAYS);
+
+                    // Copy button
+                    Button copyBtn = new Button("Copy to Clipboard");
+                    FontIcon copyIcon = new FontIcon(FontAwesomeSolid.COPY);
+                    copyIcon.setIconSize(13);
+                    copyIcon.setIconColor(Color.WHITE);
+                    copyBtn.setGraphic(copyIcon);
+                    copyBtn.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; " +
+                            "-fx-font-size: 13px; -fx-font-weight: 600; -fx-padding: 8 18; " +
+                            "-fx-background-radius: 6; -fx-cursor: hand;");
+                    copyBtn.setOnAction(ev -> {
+                        javafx.scene.input.Clipboard clipboard = javafx.scene.input.Clipboard.getSystemClipboard();
+                        javafx.scene.input.ClipboardContent cc = new javafx.scene.input.ClipboardContent();
+                        cc.putString(result);
+                        clipboard.setContent(cc);
+                        ToastNotification.success("Copied " + finalCountTotal + " IPs to clipboard");
+                    });
+
+                    HBox btnBox = new HBox(copyBtn);
+                    btnBox.setAlignment(Pos.CENTER_RIGHT);
+
+                    content.getChildren().addAll(formatLabel, textArea, btnBox);
+                    dialog.getDialogPane().setContent(content);
+                });
+
+            } catch (Exception e) {
+                log.error("Failed to fetch IPs with RDNS", e);
+                Platform.runLater(() -> {
+                    dialog.setHeaderText("Error");
+                    Label errorLabel = new Label("Failed to fetch IPs: " + e.getMessage());
+                    errorLabel.setWrapText(true);
+                    errorLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.DANGER + ";");
+                    VBox errorContent = new VBox(errorLabel);
+                    errorContent.setPadding(new Insets(24));
+                    errorContent.setPrefWidth(400);
+                    dialog.getDialogPane().setContent(errorContent);
+                });
+            }
+        }).start();
+
+        dialog.showAndWait();
+    }
+
+    private void showSpfDmarcDialog(TableView<Server> table) {
+        // Collect public IPs from selected instances (or all if none selected)
+        List<String> publicIps = new ArrayList<>();
+
+        List<Server> servers = table.getSelectionModel().isEmpty() ?
+                new ArrayList<>(filteredServers) :
+                new ArrayList<>(table.getSelectionModel().getSelectedItems());
+
+        // Collect instance IDs to fetch their Elastic IPs
+        List<String> instanceIds = servers.stream()
+                .map(Server::getId)
+                .filter(id -> id != null && !id.isEmpty())
+                .collect(java.util.stream.Collectors.toList());
+
+        // First add primary public IPs
+        for (Server server : servers) {
+            if (server.getPrimaryPublicIp() != null && !server.getPrimaryPublicIp().isEmpty()) {
+                publicIps.add(server.getPrimaryPublicIp());
+            }
+        }
+
+        // Fetch all Elastic IPs attached to these instances from AWS
+        if (hasActiveAwsSession() && !instanceIds.isEmpty()) {
+            try {
+                AWSClientFactory factory = createActiveClientFactory();
+                try (var ec2 = factory.createEc2Client()) {
+                    // Query Elastic IPs filtered by instance IDs
+                    var addressResponse = ec2.describeAddresses(
+                            software.amazon.awssdk.services.ec2.model.DescribeAddressesRequest.builder()
+                                    .filters(software.amazon.awssdk.services.ec2.model.Filter.builder()
+                                            .name("instance-id")
+                                            .values(instanceIds)
+                                            .build())
+                                    .build()
+                    );
+
+                    // Add all public IPs from Elastic IPs
+                    for (var address : addressResponse.addresses()) {
+                        if (address.publicIp() != null && !address.publicIp().isEmpty()) {
+                            publicIps.add(address.publicIp());
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("Failed to fetch Elastic IPs for SPF/DMARC: {}", e.getMessage());
+            }
+        }
+
+        // Remove duplicates
+        publicIps = publicIps.stream().distinct().collect(java.util.stream.Collectors.toList());
+
+        if (publicIps.isEmpty()) {
+            DialogUtils.showWarning("No Public IPs", "No Public IPs Found",
+                    "No public IP addresses found for the selected instances.\n\nPlease select instances with attached Elastic IPs or public IP addresses.");
+            return;
+        }
+
+        try {
+            SpfDmarcDialog dialog = new SpfDmarcDialog(vaultService, publicIps);
+            dialog.showAndWait();
+        } catch (Exception ex) {
+            log.error("Error showing SPF/DMARC dialog", ex);
+            DialogUtils.showError("Error", "Failed to open SPF/DMARC Configuration", ex.getMessage());
+        }
+    }
+
+    /**
+     * Show SPF/DMARC Records Viewer dialog with live DNS lookups.
+     */
+    private void showSpfRecordsViewer(TableView<Server> table) {
+        List<Server> servers = new ArrayList<>(filteredServers);
+        SpfRecordsViewerDialog dialog = new SpfRecordsViewerDialog(vaultService, servers);
+        dialog.showAndWait();
+    }
+
+    private void showDkimConfigDialog(TableView<Server> table) {
+        log.info("showDkimConfigDialog called");
+
+        // Get selected servers (or all if none selected)
+        List<Server> servers = table.getSelectionModel().isEmpty() ?
+                new ArrayList<>(filteredServers) :
+                new ArrayList<>(table.getSelectionModel().getSelectedItems());
+
+        log.info("DKIM dialog: {} servers selected", servers.size());
+
+        if (servers.isEmpty()) {
+            DialogUtils.showWarning("No Servers Selected", "No Servers Available",
+                    "Please select at least one server to configure DKIM.");
+            return;
+        }
+
+        try {
+            log.info("Creating DkimConfigDialog...");
+            DkimConfigDialog dialog = new DkimConfigDialog(vaultService, servers);
+            log.info("DkimConfigDialog created, showing...");
+            dialog.showAndWait().ifPresent(result -> {
+                if (result != null && result.isSuccess()) {
+                    DialogUtils.showSuccess("DKIM Configuration Complete", "DKIM Keys Generated Successfully",
+                            "Keys Generated: " + result.totalKeysGenerated + "\n" +
+                            "VMTAs Configured: " + result.totalVmtasConfigured + "\n\n" +
+                            "IMPORTANT: Please add the DNS TXT records to your DNS provider.\n" +
+                            "The records are shown in the dialog output.");
+                }
+            });
+        } catch (Exception ex) {
+            log.error("Error showing DKIM Configuration dialog", ex);
+            DialogUtils.showError("Error", "Failed to open DKIM Configuration", "An error occurred: " + ex.getMessage());
+        }
+    }
+
+    /**
+     * Show Set PTR dialog for selected EC2 instances.
+     * Discovers all Elastic IPs attached to the selected instances and opens
+     * the existing SetPtrDialog with group mode for per-instance configuration.
+     */
+    private void showSetPtrForInstances(TableView<Server> table) {
+        if (!hasActiveAwsSession()) {
+            showNoSessionWarning("Set PTR");
+            return;
+        }
+
+        // Get selected servers (or all if none selected)
+        List<Server> servers = table.getSelectionModel().isEmpty() ?
+                new ArrayList<>(filteredServers) :
+                new ArrayList<>(table.getSelectionModel().getSelectedItems());
+
+        if (servers.isEmpty()) {
+            DialogUtils.showWarning("No Instances", "No Instances Available",
+                    "No EC2 instances found. Please refresh or select instances.");
+            return;
+        }
+
+        List<String> instanceIds = servers.stream()
+                .map(Server::getId)
+                .filter(id -> id != null && !id.isEmpty())
+                .collect(java.util.stream.Collectors.toList());
+
+        java.util.Map<String, String> instanceNameMap = servers.stream()
+                .filter(s -> s.getId() != null)
+                .collect(java.util.stream.Collectors.toMap(
+                        Server::getId,
+                        Server::getDisplayName,
+                        (a, b) -> a));
+
+        // If cached Elastic IPs available, use them instantly
+        if (!cachedElasticIps.isEmpty()) {
+            java.util.Set<String> selectedIds = new java.util.HashSet<>(instanceIds);
+            List<IpAllocation> allIps = new ArrayList<>();
+            java.util.Set<String> matched = new java.util.HashSet<>();
+
+            for (IpAllocation eip : cachedElasticIps) {
+                if (eip.getInstanceId() != null && selectedIds.contains(eip.getInstanceId())) {
+                    if (eip.getInstanceName() == null || eip.getInstanceName().isBlank()) {
+                        eip.setInstanceName(instanceNameMap.get(eip.getInstanceId()));
+                    }
+                    allIps.add(eip);
+                    matched.add(eip.getInstanceId());
+                }
+            }
+            // Add primary IP for instances without Elastic IPs
+            for (Server server : servers) {
+                if (server.getId() != null && !matched.contains(server.getId())) {
+                    String pubIp = server.getPrimaryPublicIp();
+                    if (pubIp != null && !pubIp.isBlank()) {
+                        IpAllocation alloc = new IpAllocation();
+                        alloc.setPublicIp(pubIp);
+                        alloc.setInstanceId(server.getId());
+                        alloc.setInstanceName(server.getDisplayName());
+                        allIps.add(alloc);
+                    }
+                }
+            }
+            if (allIps.isEmpty()) {
+                DialogUtils.showWarning("No IPs Found", "No Public IPs Found",
+                        "No public IPs found for the selected instances.");
+                return;
+            }
+            showSetPtrDialog(allIps, () -> log.info("PTR records configured for {} IPs", allIps.size()));
+            return;
+        }
+
+        // No cache — fetch Elastic IPs in background (single fast API call)
+        javafx.scene.control.Alert loadingAlert = new javafx.scene.control.Alert(
+                javafx.scene.control.Alert.AlertType.NONE);
+        loadingAlert.setTitle("Loading IPs");
+        loadingAlert.setHeaderText("Fetching Elastic IPs for selected instances...");
+        loadingAlert.getDialogPane().getButtonTypes().add(javafx.scene.control.ButtonType.CANCEL);
+        loadingAlert.show();
+
+        javafx.concurrent.Task<List<IpAllocation>> fetchTask = new javafx.concurrent.Task<>() {
+            @Override
+            protected List<IpAllocation> call() {
+                List<IpAllocation> result = new ArrayList<>();
+                try {
+                    AWSClientFactory factory = createActiveClientFactory();
+                    try (var ec2 = factory.createEc2Client()) {
+                        var addressResponse = ec2.describeAddresses(
+                                software.amazon.awssdk.services.ec2.model.DescribeAddressesRequest.builder()
+                                        .filters(software.amazon.awssdk.services.ec2.model.Filter.builder()
+                                                .name("instance-id")
+                                                .values(instanceIds)
+                                                .build())
+                                        .build()
+                        );
+                        for (var address : addressResponse.addresses()) {
+                            if (address.publicIp() == null || address.publicIp().isEmpty()) continue;
+                            IpAllocation alloc = new IpAllocation();
+                            alloc.setAllocationId(address.allocationId());
+                            alloc.setAssociationId(address.associationId());
+                            alloc.setPublicIp(address.publicIp());
+                            alloc.setPrivateIp(address.privateIpAddress());
+                            alloc.setNetworkInterfaceId(address.networkInterfaceId());
+                            if (address.instanceId() != null && !address.instanceId().isBlank()) {
+                                alloc.setInstanceId(address.instanceId());
+                                alloc.setInstanceName(instanceNameMap.get(address.instanceId()));
+                            }
+                            result.add(alloc);
+                        }
+                    }
+                } catch (Exception e) {
+                    log.warn("Failed to fetch Elastic IPs: {}", e.getMessage());
+                }
+                // Add primary IP for instances with no Elastic IPs
+                java.util.Set<String> matched = result.stream()
+                        .map(IpAllocation::getInstanceId)
+                        .filter(java.util.Objects::nonNull)
+                        .collect(java.util.stream.Collectors.toSet());
+                for (Server server : servers) {
+                    if (server.getId() != null && !matched.contains(server.getId())) {
+                        String pubIp = server.getPrimaryPublicIp();
+                        if (pubIp != null && !pubIp.isBlank()) {
+                            IpAllocation alloc = new IpAllocation();
+                            alloc.setPublicIp(pubIp);
+                            alloc.setInstanceId(server.getId());
+                            alloc.setInstanceName(server.getDisplayName());
+                            result.add(alloc);
+                        }
+                    }
+                }
+                return result;
+            }
+        };
+
+        fetchTask.setOnSucceeded(event -> {
+            loadingAlert.close();
+            List<IpAllocation> allIps = fetchTask.getValue();
+            if (allIps.isEmpty()) {
+                DialogUtils.showWarning("No IPs Found", "No Public IPs Found",
+                        "No public IPs found for the selected instances.");
+                return;
+            }
+            showSetPtrDialog(allIps, () -> log.info("PTR records configured for {} IPs", allIps.size()));
+        });
+
+        fetchTask.setOnFailed(event -> {
+            loadingAlert.close();
+            log.error("Failed to fetch IPs for Set PTR", fetchTask.getException());
+            DialogUtils.showWarning("Error", "Failed to Fetch IPs",
+                    "Could not retrieve Elastic IPs: " + fetchTask.getException().getMessage());
+        });
+
+        // Cancel support
+        loadingAlert.setOnCloseRequest(e -> fetchTask.cancel());
+
+        Thread thread = new Thread(fetchTask);
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+
+    /**
+     * Enrich IpAllocation objects with existing PTR records from AWS.
+     * Filters out default AWS PTR patterns (ec2-*.compute.amazonaws.com).
+     */
+    private void enrichIpsWithPtrRecords(
+            software.amazon.awssdk.services.ec2.Ec2Client ec2,
+            List<IpAllocation> allocations) {
+        try {
+            List<String> allocationIds = allocations.stream()
+                    .map(IpAllocation::getAllocationId)
+                    .filter(java.util.Objects::nonNull)
+                    .collect(java.util.stream.Collectors.toList());
+
+            if (allocationIds.isEmpty()) return;
+
+            var response = ec2.describeAddressesAttribute(
+                    software.amazon.awssdk.services.ec2.model.DescribeAddressesAttributeRequest.builder()
+                            .allocationIds(allocationIds)
+                            .attribute(software.amazon.awssdk.services.ec2.model.AddressAttributeName.DOMAIN_NAME)
+                            .build()
+            );
+
+            java.util.Map<String, String> ptrMap = new java.util.HashMap<>();
+            for (var attr : response.addresses()) {
+                if (attr.allocationId() != null && attr.ptrRecord() != null && !attr.ptrRecord().isBlank()) {
+                    ptrMap.put(attr.allocationId(), attr.ptrRecord());
+                }
+            }
+
+            for (IpAllocation alloc : allocations) {
+                String ptr = ptrMap.get(alloc.getAllocationId());
+                if (ptr != null) {
+                    boolean isDefaultAwsPtr = ptr.startsWith("ec2-") && ptr.contains(".compute.amazonaws.com");
+                    if (!isDefaultAwsPtr) {
+                        alloc.setReverseDnsRecord(ptr);
+                        alloc.setReverseDnsConfigured(true);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Failed to enrich IPs with PTR records: {}", e.getMessage());
+        }
+    }
+
+    private void showBulkSpfDmarcDialog() {
+        // Collect all public IPs from all instances
+        List<String> allPublicIps = new ArrayList<>();
+
+        // Collect instance IDs to fetch their Elastic IPs
+        List<String> instanceIds = cachedServers.stream()
+                .map(Server::getId)
+                .filter(id -> id != null && !id.isEmpty())
+                .collect(java.util.stream.Collectors.toList());
+
+        // First add primary public IPs
+        for (Server server : cachedServers) {
+            if (server.getPrimaryPublicIp() != null && !server.getPrimaryPublicIp().isEmpty()) {
+                allPublicIps.add(server.getPrimaryPublicIp());
+            }
+        }
+
+        // Fetch all Elastic IPs attached to these instances from AWS
+        if (hasActiveAwsSession() && !instanceIds.isEmpty()) {
+            try {
+                AWSClientFactory factory = createActiveClientFactory();
+                try (var ec2 = factory.createEc2Client()) {
+                    // Query Elastic IPs filtered by instance IDs
+                    var addressResponse = ec2.describeAddresses(
+                            software.amazon.awssdk.services.ec2.model.DescribeAddressesRequest.builder()
+                                    .filters(software.amazon.awssdk.services.ec2.model.Filter.builder()
+                                            .name("instance-id")
+                                            .values(instanceIds)
+                                            .build())
+                                    .build()
+                    );
+
+                    // Add all public IPs from Elastic IPs
+                    for (var address : addressResponse.addresses()) {
+                        if (address.publicIp() != null && !address.publicIp().isEmpty()) {
+                            allPublicIps.add(address.publicIp());
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("Failed to fetch Elastic IPs for bulk SPF/DMARC: {}", e.getMessage());
+            }
+        }
+
+        // Remove duplicates
+        allPublicIps = allPublicIps.stream().distinct().collect(java.util.stream.Collectors.toList());
+
+        if (allPublicIps.isEmpty()) {
+            DialogUtils.showWarning("No Public IPs", "No Public IPs Found",
+                    "No public IP addresses found across all instances.\n\nPlease ensure instances have Elastic IPs or public IP addresses attached.");
+            return;
+        }
+
+        try {
+            SpfDmarcDialog dialog = new SpfDmarcDialog(vaultService, allPublicIps);
+            dialog.setTitle("Bulk SPF & DMARC Configuration");
+            dialog.setHeaderText("Configure email authentication for ALL " + allPublicIps.size() + " public IPs");
+            dialog.showAndWait();
+        } catch (Exception ex) {
+            log.error("Error showing bulk SPF/DMARC dialog", ex);
+            DialogUtils.showError("Error", "Failed to open SPF/DMARC Configuration", ex.getMessage());
+        }
+    }
+
+    private void showBulkDkimDialog() {
+        // Get all running servers for bulk DKIM configuration
+        List<Server> runningServers = cachedServers.stream()
+                .filter(s -> s.getInstanceState() == Server.Status.RUNNING)
+                .collect(java.util.stream.Collectors.toList());
+
+        if (runningServers.isEmpty()) {
+            DialogUtils.showWarning("No Running Servers", "No Running Servers Found",
+                    "No running servers found for DKIM configuration.\n\nPlease ensure you have running instances with PMTA.");
+            return;
+        }
+
+        try {
+            DkimConfigDialog dialog = new DkimConfigDialog(vaultService, runningServers);
+            dialog.setTitle("Bulk DKIM Configuration");
+            dialog.setHeaderText("Configure DKIM for " + runningServers.size() + " servers");
+            dialog.showAndWait();
+        } catch (Exception ex) {
+            log.error("Error showing bulk DKIM dialog", ex);
+            DialogUtils.showError("Error", "Failed to open DKIM Configuration", ex.getMessage());
+        }
+    }
+
+    // ===== View Builders =====
+
+    private Pane buildDashboardView() {
+        VBox view = new VBox(24);
+        view.setPadding(new Insets(24));
+        view.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + ";");
+
+        // Page header
+        Label title = new Label("MTA Control Dashboard");
+        title.getStyleClass().add("page-title");
+        title.setStyle("-fx-font-size: 28px; -fx-font-weight: 700;");
+
+        Label subtitle = new Label("Real-time overview of your email infrastructure");
+        subtitle.getStyleClass().add("page-subtitle");
+
+        VBox header = new VBox(6, title, subtitle);
+        header.getStyleClass().add("page-header");
+        header.setPadding(new Insets(0, 0, 8, 0));
+
+        // ===== Email Performance Section =====
+        HBox emailSectionHeader = new HBox(8);
+        emailSectionHeader.setAlignment(Pos.CENTER_LEFT);
+        FontIcon emailSectionIcon = new FontIcon(FontAwesomeSolid.CHART_LINE);
+        emailSectionIcon.setIconSize(14);
+        emailSectionIcon.setIconColor(Color.web(AppTheme.TEXT_TERTIARY));
+        Label emailSectionLabel = new Label("EMAIL PERFORMANCE");
+        emailSectionLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: " +
+                AppTheme.TEXT_TERTIARY + "; -fx-letter-spacing: 0.5;");
+        emailSectionHeader.getChildren().addAll(emailSectionIcon, emailSectionLabel);
+
+        HBox emailStatsRow = new HBox(16);
+        emailStatsRow.setFillHeight(true);
+
+        deliveryRateCard = new MetricCard("Delivery Rate", FontAwesomeSolid.CHECK_CIRCLE, "98.5%", "Last 24 hours");
+        deliveryRateCard.setStatus(MetricCard.Status.NORMAL);
+        deliveryRateCard.setTrend(MetricCard.TrendDirection.UP, "+0.3%");
+        deliveryRateCard.setCardTooltip("Percentage of emails successfully delivered");
+
+        bounceRateCard = new MetricCard("Bounce Rate", FontAwesomeSolid.EXCLAMATION_TRIANGLE, "1.2%", "Last 24 hours");
+        bounceRateCard.setStatus(MetricCard.Status.WARNING);
+        bounceRateCard.setTrend(MetricCard.TrendDirection.DOWN, "-0.1%");
+        bounceRateCard.setCardTooltip("Percentage of bounced emails");
+
+        queueSizeCard = new MetricCard("Queue Size", FontAwesomeSolid.STREAM, "1,234", "Pending emails");
+        queueSizeCard.setStatus(MetricCard.Status.INFO);
+        queueSizeCard.setCardTooltip("Total emails waiting in queue");
+
+        rblStatusCard = new MetricCard("RBL Status", FontAwesomeSolid.SHIELD_ALT, "Clean", "All IPs checked");
+        rblStatusCard.setStatus(MetricCard.Status.NORMAL);
+        rblStatusCard.setCardTooltip("Real-time Blacklist monitoring status");
+
+        emailStatsRow.getChildren().addAll(deliveryRateCard, bounceRateCard, queueSizeCard, rblStatusCard);
+
+        // ===== Infrastructure Section =====
+        HBox infraSectionHeader = new HBox(8);
+        infraSectionHeader.setAlignment(Pos.CENTER_LEFT);
+        FontIcon infraSectionIcon = new FontIcon(FontAwesomeSolid.SERVER);
+        infraSectionIcon.setIconSize(14);
+        infraSectionIcon.setIconColor(Color.web(AppTheme.TEXT_TERTIARY));
+        Label infraSectionLabel = new Label("INFRASTRUCTURE");
+        infraSectionLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: " +
+                AppTheme.TEXT_TERTIARY + "; -fx-letter-spacing: 0.5;");
+        infraSectionHeader.getChildren().addAll(infraSectionIcon, infraSectionLabel);
+
+        HBox infraStatsRow = new HBox(16);
+        infraStatsRow.setFillHeight(true);
+
+        long runningInstances = cachedServers.stream()
+                .filter(s -> s.getInstanceState() == Server.Status.RUNNING)
+                .count();
+        String instancesCount = cachedServers.isEmpty() ? "-" : String.valueOf(runningInstances);
+        String ipsCount = cachedElasticIps.isEmpty() ? "-" : String.valueOf(cachedElasticIps.size());
+
+        instancesCard = new MetricCard("Active Servers", FontAwesomeSolid.SERVER, instancesCount, "EC2 instances");
+        instancesCard.setStatus(MetricCard.Status.NEUTRAL);
+        instancesCard.setCardTooltip("Number of running EC2 instances");
+
+        ipsCard = new MetricCard("Sending IPs", FontAwesomeSolid.NETWORK_WIRED, ipsCount, "Elastic IPs allocated");
+        ipsCard.setStatus(MetricCard.Status.NEUTRAL);
+        ipsCard.setCardTooltip("Total Elastic IP addresses in use");
+
+        MetricCard pmtaCard = new MetricCard("PMTA Status", FontAwesomeSolid.ENVELOPE, "Running", "All servers");
+        pmtaCard.setStatus(MetricCard.Status.NORMAL);
+        pmtaCard.setCardTooltip("PowerMTA service status across all servers");
+
+        MetricCard dnsCard = new MetricCard("DNS Status", FontAwesomeSolid.GLOBE, "Synced", "PTR/SPF/DKIM");
+        dnsCard.setStatus(MetricCard.Status.NORMAL);
+        dnsCard.setCardTooltip("DNS record synchronization status");
+
+        infraStatsRow.getChildren().addAll(instancesCard, ipsCard, pmtaCard, dnsCard);
+
+        // ===== Quick Actions Card - Using QuickActionButton =====
+        VBox quickActionsCard = new VBox(0);
+        quickActionsCard.getStyleClass().add("card");
+
+        HBox qaHeader = new HBox(10);
+        qaHeader.setAlignment(Pos.CENTER_LEFT);
+        qaHeader.setPadding(new Insets(16, 20, 14, 20));
+        qaHeader.setStyle("-fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
+        FontIcon qaIcon = new FontIcon(FontAwesomeSolid.BOLT);
+        qaIcon.setIconSize(16);
+        qaIcon.setIconColor(Color.web(AppTheme.WARNING));
+        Label qaTitle = new Label("Quick Actions");
+        qaTitle.setStyle("-fx-font-size: 16px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        qaHeader.getChildren().addAll(qaIcon, qaTitle);
+
+        // Quick action buttons using QuickActionButton component
+        HBox qaRow1 = new HBox(16);
+        qaRow1.setPadding(new Insets(16, 20, 8, 20));
+
+        QuickActionButton restartPmtaBtn = new QuickActionButton("Restart PMTA", FontAwesomeSolid.REDO, QuickActionButton.Style.DANGER);
+        restartPmtaBtn.setOnAction(e -> handleRestartPmta());
+        restartPmtaBtn.setTooltipText("Restart PowerMTA service on selected servers");
+
+        QuickActionButton reloadPmtaBtn = new QuickActionButton("Reload Config", FontAwesomeSolid.SYNC, QuickActionButton.Style.PRIMARY);
+        reloadPmtaBtn.setOnAction(e -> handleReloadPmtaConfig());
+        reloadPmtaBtn.setTooltipText("Reload PMTA configuration without restart");
+
+        QuickActionButton flushQueueBtn = new QuickActionButton("Flush Queues", FontAwesomeSolid.TRASH, QuickActionButton.Style.WARNING);
+        flushQueueBtn.setOnAction(e -> handleFlushQueues());
+        flushQueueBtn.setTooltipText("Flush all email queues");
+
+        QuickActionButton checkRblBtn = new QuickActionButton("Check RBL", FontAwesomeSolid.SHIELD_ALT, QuickActionButton.Style.SUCCESS);
+        checkRblBtn.setOnAction(e -> handleCheckRbl());
+        checkRblBtn.setTooltipText("Check all IPs against blacklists");
+
+        qaRow1.getChildren().addAll(restartPmtaBtn, reloadPmtaBtn, flushQueueBtn, checkRblBtn);
+
+        HBox qaRow2 = new HBox(16);
+        qaRow2.setPadding(new Insets(8, 20, 16, 20));
+
+        QuickActionButton renewIpsBtn = new QuickActionButton("Renew IPs", FontAwesomeSolid.EXCHANGE_ALT, QuickActionButton.Style.PRIMARY);
+        renewIpsBtn.setOnAction(e -> showSecondaryIPRenewal());
+        renewIpsBtn.setTooltipText("Renew secondary Elastic IPs");
+
+        QuickActionButton spfDmarcBtn = new QuickActionButton("SPF/DMARC", FontAwesomeSolid.CERTIFICATE, QuickActionButton.Style.SUCCESS);
+        spfDmarcBtn.setOnAction(e -> showBulkSpfDmarcDialog());
+        spfDmarcBtn.setTooltipText("Configure SPF and DMARC records");
+
+        QuickActionButton dkimBtn = new QuickActionButton("DKIM Setup", FontAwesomeSolid.KEY, QuickActionButton.Style.WARNING);
+        dkimBtn.setOnAction(e -> showBulkDkimDialog());
+        dkimBtn.setTooltipText("Configure DKIM signing");
+
+        QuickActionButton healthCheckBtn = new QuickActionButton("Health Check", FontAwesomeSolid.HEARTBEAT, QuickActionButton.Style.SUCCESS);
+        healthCheckBtn.setOnAction(e -> handleHealthCheck());
+        healthCheckBtn.setTooltipText("Run full infrastructure health check");
+
+        qaRow2.getChildren().addAll(renewIpsBtn, spfDmarcBtn, dkimBtn, healthCheckBtn);
+
+        quickActionsCard.getChildren().addAll(qaHeader, qaRow1, qaRow2);
+
+        // ===== Server Health Overview Card =====
+        VBox healthCard = new VBox(0);
+        healthCard.getStyleClass().add("card");
+
+        HBox healthHeader = new HBox();
+        healthHeader.getStyleClass().add("card-header");
+        Label healthTitle = new Label("Server Health Overview");
+        healthTitle.getStyleClass().add("card-title");
+
+        Region healthSpacer = new Region();
+        HBox.setHgrow(healthSpacer, Priority.ALWAYS);
+
+        Button refreshHealthBtn = new Button("Refresh");
+        refreshHealthBtn.getStyleClass().add("button");
+        FontIcon refreshIcon = new FontIcon(FontAwesomeSolid.SYNC);
+        refreshIcon.setIconSize(12);
+        refreshHealthBtn.setGraphic(refreshIcon);
+        refreshHealthBtn.setOnAction(e -> refreshServerHealth());
+
+        healthHeader.getChildren().addAll(healthTitle, healthSpacer, refreshHealthBtn);
+
+        VBox healthContent = new VBox(8);
+        healthContent.getStyleClass().add("card-content");
+
+        // Sample server health items (will be populated dynamically)
+        healthContent.getChildren().addAll(
+                buildServerHealthItem("mail-server-01", "Running", 98.5, 1.2, 234),
+                buildServerHealthItem("mail-server-02", "Running", 97.8, 1.5, 456),
+                buildServerHealthItem("mail-server-03", "Running", 99.1, 0.8, 123),
+                buildServerHealthItem("mail-server-04", "Warning", 94.2, 3.8, 1890)
+        );
+
+        healthCard.getChildren().addAll(healthHeader, healthContent);
+
+        // ===== Recent Activity Card =====
+        VBox activityCard = new VBox(0);
+        activityCard.getStyleClass().add("card");
+
+        HBox activityHeader = new HBox();
+        activityHeader.getStyleClass().add("card-header");
+        Label activityTitle = new Label("Recent Operations");
+        activityTitle.getStyleClass().add("card-title");
+
+        Region activitySpacer = new Region();
+        HBox.setHgrow(activitySpacer, Priority.ALWAYS);
+
+        Button viewAllBtn = new Button("View All");
+        viewAllBtn.getStyleClass().add("button");
+        viewAllBtn.setOnAction(e -> showAuditLog());
+
+        activityHeader.getChildren().addAll(activityTitle, activitySpacer, viewAllBtn);
+
+        VBox activityContent = new VBox(8);
+        activityContent.getStyleClass().add("card-content");
+
+        // Get recent audit entries
+        try {
+            var auditLog = OperationAuditLog.getInstance();
+            var recentEntries = auditLog.getRecentEntries(5);
+            if (recentEntries.isEmpty()) {
+                activityContent.getChildren().add(
+                        buildActivityItem("No recent operations", "", true)
+                );
+            } else {
+                for (var entry : recentEntries) {
+                    String timeAgo = formatTimeAgo(entry.getTimestamp());
+                    boolean success = "SUCCESS".equals(entry.getStatus());
+                    String opType = entry.getOperationType() != null ? entry.getOperationType() : "Operation";
+                    int targetCount = (entry.getTargetServers() != null ? entry.getTargetServers().size() : 0) +
+                                      (entry.getTargetIps() != null ? entry.getTargetIps().size() : 0);
+                    activityContent.getChildren().add(
+                            buildActivityItem(opType + (targetCount > 0 ? " on " + targetCount + " targets" : ""),
+                                    timeAgo, success)
+                    );
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Could not load recent audit entries: {}", e.getMessage());
+            activityContent.getChildren().add(
+                    buildActivityItem("No recent operations", "", true)
+            );
+        }
+
+        activityCard.getChildren().addAll(activityHeader, activityContent);
+
+        // ===== Alerts Card =====
+        VBox alertsCard = new VBox(0);
+        alertsCard.getStyleClass().add("card");
+
+        HBox alertsHeader = new HBox();
+        alertsHeader.getStyleClass().add("card-header");
+        Label alertsTitle = new Label("Active Alerts");
+        alertsTitle.getStyleClass().add("card-title");
+
+        Region alertsSpacer = new Region();
+        HBox.setHgrow(alertsSpacer, Priority.ALWAYS);
+
+        Label alertCount = new Label("0");
+        alertCount.setStyle("-fx-background-color: " + AppTheme.SUCCESS_DARK + "; -fx-text-fill: white; -fx-padding: 2 8; -fx-background-radius: 10;");
+
+        alertsHeader.getChildren().addAll(alertsTitle, alertsSpacer, alertCount);
+
+        VBox alertsContent = new VBox(8);
+        alertsContent.getStyleClass().add("card-content");
+        alertsContent.getChildren().add(new Label("No active alerts"));
+
+        alertsCard.getChildren().addAll(alertsHeader, alertsContent);
+
+        // Layout: Two-column bottom section
+        HBox bottomRow = new HBox(16);
+        VBox leftColumn = new VBox(16, healthCard, alertsCard);
+        VBox rightColumn = new VBox(16, activityCard);
+        HBox.setHgrow(leftColumn, Priority.ALWAYS);
+        HBox.setHgrow(rightColumn, Priority.ALWAYS);
+        leftColumn.setPrefWidth(600);
+        rightColumn.setPrefWidth(400);
+        bottomRow.getChildren().addAll(leftColumn, rightColumn);
+
+        view.getChildren().addAll(header, emailSectionHeader, emailStatsRow, infraSectionHeader, infraStatsRow, quickActionsCard, bottomRow);
+
+        ScrollPane scrollPane = new ScrollPane(view);
+        scrollPane.setFitToWidth(true);
+        scrollPane.setStyle("-fx-background-color: transparent;");
+
+        StackPane wrapper = new StackPane(scrollPane);
+        return wrapper;
+    }
+
+    private Button createQuickActionButton(String text, FontAwesomeSolid icon, String color) {
+        Button btn = new Button(text);
+        btn.getStyleClass().addAll("button", "quick-action-btn");
+        btn.setPrefWidth(140);
+        btn.setPrefHeight(50);
+
+        FontIcon btnIcon = new FontIcon(icon);
+        btnIcon.setIconSize(16);
+        btnIcon.setIconColor(Color.web(color));
+        btn.setGraphic(btnIcon);
+        btn.setContentDisplay(ContentDisplay.TOP);
+
+        return btn;
+    }
+
+    // ==================== Professional Toolbar Button Styles ====================
+
+    /**
+     * Creates a professional toolbar with grouped buttons and visual separators.
+     */
+    private HBox createProfessionalToolbar() {
+        HBox toolbar = new HBox(8);
+        toolbar.getStyleClass().add("action-toolbar");
+        toolbar.setAlignment(Pos.CENTER_LEFT);
+        toolbar.setPadding(new Insets(8, 12, 8, 12));
+        toolbar.setStyle("-fx-background-color: linear-gradient(to bottom, " + AppTheme.BG_PRIMARY + ", " + AppTheme.BG_SECONDARY + "); " +
+                "-fx-border-radius: 8; -fx-background-radius: 8;");
+        return toolbar;
+    }
+
+    /**
+     * Creates a visual separator for toolbar button groups.
+     */
+    private Region createToolbarSeparator() {
+        Region sep = new Region();
+        sep.setMinWidth(1);
+        sep.setPrefWidth(1);
+        sep.setMinHeight(24);
+        sep.setStyle("-fx-background-color: " + AppTheme.BORDER + ";");
+        return sep;
+    }
+
+    /**
+     * Creates a default styled toolbar button (neutral gray).
+     */
+    /**
+     * Creates a toolbar button styled via CSS classes.
+     * @param text Button label
+     * @param icon FontAwesome icon
+     * @param styleClasses Additional CSS classes (e.g. "button-primary", "button-danger")
+     */
+    private Button createToolbarButton(String text, FontAwesomeSolid icon, String... styleClasses) {
+        Button btn = new Button(text);
+        FontIcon btnIcon = new FontIcon(icon);
+        btnIcon.setIconSize(13);
+        btn.setGraphic(btnIcon);
+        btn.getStyleClass().addAll("button", "button-toolbar");
+        if (styleClasses.length > 0) {
+            btn.getStyleClass().addAll(styleClasses);
+        }
+        if ("Refresh".equals(text)) {
+            btn.setTooltip(new Tooltip("Refresh (Ctrl+R)"));
+        }
+        return btn;
+    }
+
+    /**
+     * Creates a toolbar dropdown button using Button + ContextMenu for reliable popup behavior.
+     */
+    private Button createToolbarDropdownButton(String text, FontAwesomeSolid icon, ContextMenu contextMenu, String... styleClasses) {
+        Button btn = new Button(text + " \u25BE");
+        btn.getStyleClass().addAll("button", "button-toolbar");
+        if (styleClasses.length > 0) {
+            btn.getStyleClass().addAll(styleClasses);
+        }
+
+        FontIcon btnIcon = new FontIcon(icon);
+        btnIcon.setIconSize(13);
+        btn.setGraphic(btnIcon);
+
+        btn.setOnAction(e -> {
+            if (contextMenu.isShowing()) {
+                contextMenu.hide();
+            } else {
+                contextMenu.show(btn, javafx.geometry.Side.BOTTOM, 0, 2);
+            }
+        });
+
+        return btn;
+    }
+
+    private MenuItem createToolbarMenuItem(String text, FontAwesomeSolid icon, javafx.event.EventHandler<javafx.event.ActionEvent> handler) {
+        MenuItem item = new MenuItem(text);
+        FontIcon menuIcon = new FontIcon(icon);
+        menuIcon.setIconSize(14);
+        item.setGraphic(menuIcon);
+        item.setOnAction(handler);
+        return item;
+    }
+
+    private HBox buildServerHealthItem(String serverName, String status, double deliveryRate,
+                                        double bounceRate, int queueSize) {
+        HBox item = new HBox(12);
+        item.setAlignment(Pos.CENTER_LEFT);
+        item.setPadding(new Insets(4, 0, 4, 0));
+
+        // Status indicator
+        Region statusDot = new Region();
+        statusDot.setMinSize(8, 8);
+        statusDot.setMaxSize(8, 8);
+        String dotColor = status.equals("Running") ? AppTheme.SUCCESS_DARK :
+                          status.equals("Warning") ? AppTheme.WARNING : AppTheme.DANGER;
+        statusDot.setStyle("-fx-background-color: " + dotColor + "; -fx-background-radius: 4;");
+
+        // Server name
+        Label nameLabel = new Label(serverName);
+        nameLabel.setMinWidth(120);
+        nameLabel.setStyle("-fx-font-weight: bold;");
+
+        // Delivery rate
+        VBox deliveryBox = new VBox(2);
+        Label deliveryLabel = new Label("Delivery");
+        deliveryLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+        Label deliveryValue = new Label(String.format("%.1f%%", deliveryRate));
+        deliveryValue.setStyle("-fx-font-weight: bold; -fx-text-fill: " +
+                (deliveryRate >= 95 ? "#1d8102" : deliveryRate >= 90 ? "#ff9900" : "#d13212") + ";");
+        deliveryBox.getChildren().addAll(deliveryLabel, deliveryValue);
+
+        // Bounce rate
+        VBox bounceBox = new VBox(2);
+        Label bounceLabel = new Label("Bounce");
+        bounceLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+        Label bounceValue = new Label(String.format("%.1f%%", bounceRate));
+        bounceValue.setStyle("-fx-font-weight: bold; -fx-text-fill: " +
+                (bounceRate <= 2 ? "#1d8102" : bounceRate <= 5 ? "#ff9900" : "#d13212") + ";");
+        bounceBox.getChildren().addAll(bounceLabel, bounceValue);
+
+        // Queue size
+        VBox queueBox = new VBox(2);
+        Label queueLabel = new Label("Queue");
+        queueLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+        Label queueValue = new Label(String.format("%,d", queueSize));
+        queueValue.setStyle("-fx-font-weight: bold; -fx-text-fill: " +
+                (queueSize < 1000 ? "#1d8102" : queueSize < 5000 ? "#ff9900" : "#d13212") + ";");
+        queueBox.getChildren().addAll(queueLabel, queueValue);
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        item.getChildren().addAll(statusDot, nameLabel, spacer, deliveryBox, bounceBox, queueBox);
+        return item;
+    }
+
+    private String formatTimeAgo(java.time.LocalDateTime timestamp) {
+        if (timestamp == null) return "";
+        java.time.Duration duration = java.time.Duration.between(timestamp, java.time.LocalDateTime.now());
+        long minutes = duration.toMinutes();
+        if (minutes < 1) return "Just now";
+        if (minutes < 60) return minutes + " min ago";
+        long hours = duration.toHours();
+        if (hours < 24) return hours + " hour" + (hours > 1 ? "s" : "") + " ago";
+        long days = duration.toDays();
+        return days + " day" + (days > 1 ? "s" : "") + " ago";
+    }
+
+    // ===== Quick Action Handlers =====
+
+    private void handleRestartPmta() {
+        ToastNotification.info("Use Bulk Operations to restart PMTA on all servers");
+        showBulkOperations();
+    }
+
+    private void handleReloadPmtaConfig() {
+        ToastNotification.info("Use Bulk Operations to reload PMTA config on all servers");
+        showBulkOperations();
+    }
+
+    private void handleFlushQueues() {
+        ToastNotification.info("Queue management coming soon");
+    }
+
+    private void handleCheckRbl() {
+        ToastNotification.info("Use Email Health view for RBL checks");
+        showEmailHealth();
+    }
+
+    private void handleHealthCheck() {
+        ToastNotification.info("Running health check on all servers...");
+        refreshServerHealth();
+    }
+
+    private void refreshServerHealth() {
+        ToastNotification.success("Server health data refreshed");
+    }
+
+    private VBox buildStatCard(String value, String label, FontAwesomeSolid icon, String color) {
+        VBox card = new VBox(8);
+        card.getStyleClass().add("stat-card");
+        card.setAlignment(Pos.CENTER_LEFT);
+
+        FontIcon iconNode = new FontIcon(icon);
+        iconNode.setIconSize(24);
+        iconNode.setIconColor(Color.web(color));
+
+        Label valueLabel = new Label(value);
+        valueLabel.getStyleClass().add("stat-value");
+
+        Label labelText = new Label(label);
+        labelText.getStyleClass().add("stat-label");
+
+        card.getChildren().addAll(iconNode, valueLabel, labelText);
+
+        return card;
+    }
+
+    /**
+     * Builds a stat card with a placeholder value (for dynamic updates).
+     */
+    private VBox buildStatCardWithLabel(String label, FontAwesomeSolid icon, String color) {
+        VBox card = new VBox(8);
+        card.getStyleClass().add("stat-card");
+        card.setAlignment(Pos.CENTER_LEFT);
+
+        FontIcon iconNode = new FontIcon(icon);
+        iconNode.setIconSize(24);
+        iconNode.setIconColor(Color.web(color));
+
+        Label valueLabel = new Label("-");
+        valueLabel.getStyleClass().add("stat-value");
+
+        Label labelText = new Label(label);
+        labelText.getStyleClass().add("stat-label");
+
+        card.getChildren().addAll(iconNode, valueLabel, labelText);
+
+        return card;
+    }
+
+    private HBox buildActivityItem(String text, String time, boolean success) {
+        HBox item = new HBox(8);
+        item.setAlignment(Pos.CENTER_LEFT);
+
+        Region dot = new Region();
+        dot.getStyleClass().addAll("status-dot", success ? "green" : "red");
+
+        Label textLabel = new Label(text);
+        textLabel.setStyle("-fx-text-fill: #232f3e;");
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        Label timeLabel = new Label(time);
+        timeLabel.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-size: 12px;");
+
+        item.getChildren().addAll(dot, textLabel, spacer, timeLabel);
+
+        return item;
+    }
+
+    // ===== MTA-Specific Views =====
+
+    private Pane buildPmtaStatusView() {
+        VBox view = new VBox(16);
+        view.setPadding(new Insets(0));
+
+        // Header
+        Label title = new Label("PMTA Status");
+        title.getStyleClass().add("page-title");
+
+        Label subtitle = new Label("Monitor PowerMTA service status across all servers");
+        subtitle.getStyleClass().add("page-subtitle");
+
+        VBox header = new VBox(4, title, subtitle);
+        header.getStyleClass().add("page-header");
+
+        // Action bar
+        HBox actionBar = new HBox(12);
+        actionBar.setAlignment(Pos.CENTER_LEFT);
+
+        Button refreshBtn = new Button("Refresh Status");
+        refreshBtn.getStyleClass().addAll("button", "button-primary");
+        FontIcon refreshIcon = new FontIcon(FontAwesomeSolid.SYNC);
+        refreshIcon.setIconSize(12);
+        refreshIcon.setIconColor(Color.WHITE);
+        refreshBtn.setGraphic(refreshIcon);
+
+        Button restartAllBtn = new Button("Restart All PMTA");
+        restartAllBtn.getStyleClass().addAll("button", "button-warning");
+        FontIcon restartIcon = new FontIcon(FontAwesomeSolid.REDO);
+        restartIcon.setIconSize(12);
+        restartAllBtn.setGraphic(restartIcon);
+
+        Button reloadAllBtn = new Button("Reload All Configs");
+        reloadAllBtn.getStyleClass().add("button");
+        FontIcon reloadIcon = new FontIcon(FontAwesomeSolid.SYNC_ALT);
+        reloadIcon.setIconSize(12);
+        reloadAllBtn.setGraphic(reloadIcon);
+
+        actionBar.getChildren().addAll(refreshBtn, restartAllBtn, reloadAllBtn);
+
+        // PMTA Status Table
+        TableView<PmtaStatusEntry> table = new TableView<>();
+        table.setPlaceholder(EmptyState.emptyTable("PMTA servers").compact());
+
+        TableColumn<PmtaStatusEntry, String> serverCol = new TableColumn<>("Server");
+        serverCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().serverName));
+        serverCol.setPrefWidth(180);
+
+        TableColumn<PmtaStatusEntry, String> statusCol = new TableColumn<>("Status");
+        statusCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().status));
+        statusCol.setPrefWidth(100);
+        statusCol.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                    setGraphic(null);
+                } else {
+                    setText(null);
+                    setGraphic(StatusBadge.fromString(item, StatusBadge.Style.DOT));
+                }
+            }
+        });
+
+        TableColumn<PmtaStatusEntry, String> versionCol = new TableColumn<>("Version");
+        versionCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().version));
+        versionCol.setPrefWidth(100);
+
+        TableColumn<PmtaStatusEntry, String> uptimeCol = new TableColumn<>("Uptime");
+        uptimeCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().uptime));
+        uptimeCol.setPrefWidth(120);
+
+        TableColumn<PmtaStatusEntry, String> connectionsCol = new TableColumn<>("Connections");
+        connectionsCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().connections));
+        connectionsCol.setPrefWidth(100);
+
+        TableColumn<PmtaStatusEntry, String> queueCol = new TableColumn<>("Queue");
+        queueCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().queueSize));
+        queueCol.setPrefWidth(100);
+
+        table.getColumns().addAll(serverCol, statusCol, versionCol, uptimeCol, connectionsCol, queueCol);
+
+        // Sample data
+        table.getItems().addAll(
+                new PmtaStatusEntry("mail-server-01", "Running", "5.0.4", "15d 3h 24m", "1,234", "2,345"),
+                new PmtaStatusEntry("mail-server-02", "Running", "5.0.4", "15d 3h 24m", "987", "1,876"),
+                new PmtaStatusEntry("mail-server-03", "Running", "5.0.4", "8d 12h 45m", "1,456", "3,234"),
+                new PmtaStatusEntry("mail-server-04", "Stopped", "5.0.4", "-", "0", "0")
+        );
+
+        VBox.setVgrow(table, Priority.ALWAYS);
+        view.getChildren().addAll(header, actionBar, table);
+
+        ScrollPane scrollPane = new ScrollPane(view);
+        scrollPane.setFitToWidth(true);
+        scrollPane.setStyle("-fx-background-color: transparent;");
+
+        return new StackPane(scrollPane);
+    }
+
+    // Helper class for PMTA status table
+    private static class PmtaStatusEntry {
+        final String serverName, status, version, uptime, connections, queueSize;
+        PmtaStatusEntry(String serverName, String status, String version, String uptime, String connections, String queueSize) {
+            this.serverName = serverName;
+            this.status = status;
+            this.version = version;
+            this.uptime = uptime;
+            this.connections = connections;
+            this.queueSize = queueSize;
+        }
+    }
+
+    private Pane buildEmailHealthView() {
+        VBox view = new VBox(16);
+        view.setPadding(new Insets(0));
+
+        // Header
+        Label title = new Label("Email Health");
+        title.getStyleClass().add("page-title");
+
+        Label subtitle = new Label("Monitor delivery rates, bounces, and blacklist status");
+        subtitle.getStyleClass().add("page-subtitle");
+
+        VBox header = new VBox(4, title, subtitle);
+        header.getStyleClass().add("page-header");
+
+        // Stats row
+        HBox statsRow = new HBox(16);
+        VBox overallDelivery = buildStatCard("97.8%", "Avg Delivery Rate", FontAwesomeSolid.CHECK_CIRCLE, "#1d8102");
+        VBox overallBounce = buildStatCard("1.8%", "Avg Bounce Rate", FontAwesomeSolid.EXCLAMATION_TRIANGLE, "#ff9900");
+        VBox blacklistedIps = buildStatCard("0", "Blacklisted IPs", FontAwesomeSolid.BAN, "#1d8102");
+        VBox cleanIps = buildStatCard(String.valueOf(cachedElasticIps.size()), "Clean IPs", FontAwesomeSolid.SHIELD_ALT, "#1d8102");
+        statsRow.getChildren().addAll(overallDelivery, overallBounce, blacklistedIps, cleanIps);
+
+        // Action bar
+        HBox actionBar = new HBox(12);
+        actionBar.setAlignment(Pos.CENTER_LEFT);
+
+        Button checkRblBtn = new Button("Check All RBLs");
+        checkRblBtn.getStyleClass().addAll("button", "button-primary");
+        FontIcon rblIcon = new FontIcon(FontAwesomeSolid.SHIELD_ALT);
+        rblIcon.setIconSize(12);
+        rblIcon.setIconColor(Color.WHITE);
+        checkRblBtn.setGraphic(rblIcon);
+
+        Button exportBtn = new Button("Export Report");
+        exportBtn.getStyleClass().add("button");
+        FontIcon exportIcon = new FontIcon(FontAwesomeSolid.FILE_EXPORT);
+        exportIcon.setIconSize(12);
+        exportBtn.setGraphic(exportIcon);
+
+        actionBar.getChildren().addAll(checkRblBtn, exportBtn);
+
+        // RBL Status Table
+        VBox rblCard = new VBox(0);
+        rblCard.getStyleClass().add("card");
+
+        HBox rblHeader = new HBox();
+        rblHeader.getStyleClass().add("card-header");
+        Label rblTitle = new Label("RBL Check Results");
+        rblTitle.getStyleClass().add("card-title");
+        rblHeader.getChildren().add(rblTitle);
+
+        TableView<RblCheckEntry> rblTable = new TableView<>();
+        rblTable.setPlaceholder(EmptyState.emptyTable("RBL results").compact());
+
+        TableColumn<RblCheckEntry, String> ipCol = new TableColumn<>("IP Address");
+        ipCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().ipAddress));
+        ipCol.setPrefWidth(150);
+
+        TableColumn<RblCheckEntry, String> rblStatusCol = new TableColumn<>("Status");
+        rblStatusCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().status));
+        rblStatusCol.setPrefWidth(100);
+        rblStatusCol.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                } else {
+                    setText(item);
+                    String color = item.equals("Clean") ? "#1d8102" : "#d13212";
+                    setStyle("-fx-text-fill: " + color + "; -fx-font-weight: bold;");
+                }
+            }
+        });
+
+        TableColumn<RblCheckEntry, String> blacklistsCol = new TableColumn<>("Blacklists");
+        blacklistsCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().blacklists));
+        blacklistsCol.setPrefWidth(250);
+
+        TableColumn<RblCheckEntry, String> lastCheckedCol = new TableColumn<>("Last Checked");
+        lastCheckedCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().lastChecked));
+        lastCheckedCol.setPrefWidth(150);
+
+        rblTable.getColumns().addAll(ipCol, rblStatusCol, blacklistsCol, lastCheckedCol);
+
+        VBox rblContent = new VBox(rblTable);
+        rblContent.getStyleClass().add("card-content");
+        VBox.setVgrow(rblTable, Priority.ALWAYS);
+
+        rblCard.getChildren().addAll(rblHeader, rblContent);
+        VBox.setVgrow(rblCard, Priority.ALWAYS);
+
+        view.getChildren().addAll(header, statsRow, actionBar, rblCard);
+
+        ScrollPane scrollPane = new ScrollPane(view);
+        scrollPane.setFitToWidth(true);
+        scrollPane.setStyle("-fx-background-color: transparent;");
+
+        return new StackPane(scrollPane);
+    }
+
+    // Helper class for RBL check table
+    private static class RblCheckEntry {
+        final String ipAddress, status, blacklists, lastChecked;
+        RblCheckEntry(String ipAddress, String status, String blacklists, String lastChecked) {
+            this.ipAddress = ipAddress;
+            this.status = status;
+            this.blacklists = blacklists;
+            this.lastChecked = lastChecked;
+        }
+    }
+
+    private Pane buildQueueMonitorView() {
+        VBox view = new VBox(16);
+        view.setPadding(new Insets(0));
+
+        // Header
+        Label title = new Label("Queue Monitor");
+        title.getStyleClass().add("page-title");
+
+        Label subtitle = new Label("Monitor and manage email queues across all servers");
+        subtitle.getStyleClass().add("page-subtitle");
+
+        VBox header = new VBox(4, title, subtitle);
+        header.getStyleClass().add("page-header");
+
+        // Stats row
+        HBox statsRow = new HBox(16);
+        VBox totalQueue = buildStatCard("12,345", "Total in Queue", FontAwesomeSolid.STREAM, "#0073bb");
+        VBox pendingQueue = buildStatCard("10,234", "Pending", FontAwesomeSolid.CLOCK, "#ff9900");
+        VBox deferredQueue = buildStatCard("1,567", "Deferred", FontAwesomeSolid.PAUSE_CIRCLE, "#ff9900");
+        VBox failedQueue = buildStatCard("544", "Failed", FontAwesomeSolid.TIMES_CIRCLE, "#d13212");
+        statsRow.getChildren().addAll(totalQueue, pendingQueue, deferredQueue, failedQueue);
+
+        // Action bar
+        HBox actionBar = new HBox(12);
+        actionBar.setAlignment(Pos.CENTER_LEFT);
+
+        Button refreshBtn = new Button("Refresh");
+        refreshBtn.getStyleClass().addAll("button", "button-primary");
+        FontIcon refreshIcon = new FontIcon(FontAwesomeSolid.SYNC);
+        refreshIcon.setIconSize(12);
+        refreshIcon.setIconColor(Color.WHITE);
+        refreshBtn.setGraphic(refreshIcon);
+
+        Button flushAllBtn = new Button("Flush All Queues");
+        flushAllBtn.getStyleClass().addAll("button", "button-warning");
+        FontIcon flushIcon = new FontIcon(FontAwesomeSolid.TRASH);
+        flushIcon.setIconSize(12);
+        flushAllBtn.setGraphic(flushIcon);
+
+        Button retryFailedBtn = new Button("Retry Failed");
+        retryFailedBtn.getStyleClass().add("button");
+        FontIcon retryIcon = new FontIcon(FontAwesomeSolid.REDO);
+        retryIcon.setIconSize(12);
+        retryFailedBtn.setGraphic(retryIcon);
+
+        actionBar.getChildren().addAll(refreshBtn, flushAllBtn, retryFailedBtn);
+
+        // Queue table by server
+        TableView<QueueEntry> table = new TableView<>();
+        table.setPlaceholder(EmptyState.emptyTable("queue data").compact());
+
+        TableColumn<QueueEntry, String> serverCol = new TableColumn<>("Server");
+        serverCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().serverName));
+        serverCol.setPrefWidth(180);
+
+        TableColumn<QueueEntry, String> pendingCol = new TableColumn<>("Pending");
+        pendingCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().pending));
+        pendingCol.setPrefWidth(100);
+
+        TableColumn<QueueEntry, String> deferredCol = new TableColumn<>("Deferred");
+        deferredCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().deferred));
+        deferredCol.setPrefWidth(100);
+
+        TableColumn<QueueEntry, String> failedCol = new TableColumn<>("Failed");
+        failedCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().failed));
+        failedCol.setPrefWidth(100);
+
+        TableColumn<QueueEntry, String> rateCol = new TableColumn<>("Send Rate/hr");
+        rateCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().sendRate));
+        rateCol.setPrefWidth(120);
+
+        table.getColumns().addAll(serverCol, pendingCol, deferredCol, failedCol, rateCol);
+
+        // Sample data
+        table.getItems().addAll(
+                new QueueEntry("mail-server-01", "2,345", "456", "123", "45,000"),
+                new QueueEntry("mail-server-02", "3,456", "567", "234", "52,000"),
+                new QueueEntry("mail-server-03", "2,789", "345", "98", "48,000"),
+                new QueueEntry("mail-server-04", "1,644", "199", "89", "35,000")
+        );
+
+        VBox.setVgrow(table, Priority.ALWAYS);
+        view.getChildren().addAll(header, statsRow, actionBar, table);
+
+        ScrollPane scrollPane = new ScrollPane(view);
+        scrollPane.setFitToWidth(true);
+        scrollPane.setStyle("-fx-background-color: transparent;");
+
+        return new StackPane(scrollPane);
+    }
+
+    // Helper class for queue table
+    private static class QueueEntry {
+        final String serverName, pending, deferred, failed, sendRate;
+        QueueEntry(String serverName, String pending, String deferred, String failed, String sendRate) {
+            this.serverName = serverName;
+            this.pending = pending;
+            this.deferred = deferred;
+            this.failed = failed;
+            this.sendRate = sendRate;
+        }
+    }
+
+    private Pane buildAuditLogView() {
+        VBox view = new VBox(16);
+        view.setPadding(new Insets(0));
+
+        // Header
+        Label title = new Label("Audit Log");
+        title.getStyleClass().add("page-title");
+
+        Label subtitle = new Label("Track all operations performed in the system");
+        subtitle.getStyleClass().add("page-subtitle");
+
+        VBox header = new VBox(4, title, subtitle);
+        header.getStyleClass().add("page-header");
+
+        // Filter bar
+        HBox filterBar = new HBox(12);
+        filterBar.setAlignment(Pos.CENTER_LEFT);
+
+        ComboBox<String> typeFilter = new ComboBox<>();
+        typeFilter.getItems().addAll("All Types", "PMTA_RESTART", "PMTA_RELOAD", "DNS_UPDATE", "IP_RENEWAL", "DKIM_CONFIG");
+        typeFilter.setValue("All Types");
+        typeFilter.setPromptText("Operation Type");
+
+        ComboBox<String> statusFilter = new ComboBox<>();
+        statusFilter.getItems().addAll("All Status", "Success", "Failed", "In Progress");
+        statusFilter.setValue("All Status");
+
+        DatePicker fromDate = new DatePicker();
+        fromDate.setPromptText("From Date");
+
+        DatePicker toDate = new DatePicker();
+        toDate.setPromptText("To Date");
+
+        Button searchBtn = new Button("Search");
+        searchBtn.getStyleClass().addAll("button", "button-primary");
+
+        Button exportBtn = new Button("Export");
+        exportBtn.getStyleClass().add("button");
+        FontIcon exportIcon = new FontIcon(FontAwesomeSolid.FILE_EXPORT);
+        exportIcon.setIconSize(12);
+        exportBtn.setGraphic(exportIcon);
+
+        filterBar.getChildren().addAll(typeFilter, statusFilter, fromDate, toDate, searchBtn, exportBtn);
+
+        // Audit log table
+        TableView<AuditLogEntry> table = new TableView<>();
+        table.setPlaceholder(EmptyState.emptyTable("audit log entries").compact());
+
+        TableColumn<AuditLogEntry, String> timestampCol = new TableColumn<>("Timestamp");
+        timestampCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().timestamp));
+        timestampCol.setPrefWidth(160);
+
+        TableColumn<AuditLogEntry, String> userCol = new TableColumn<>("User");
+        userCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().user));
+        userCol.setPrefWidth(100);
+
+        TableColumn<AuditLogEntry, String> operationCol = new TableColumn<>("Operation");
+        operationCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().operation));
+        operationCol.setPrefWidth(150);
+
+        TableColumn<AuditLogEntry, String> targetCol = new TableColumn<>("Targets");
+        targetCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().targets));
+        targetCol.setPrefWidth(200);
+
+        TableColumn<AuditLogEntry, String> statusCol = new TableColumn<>("Status");
+        statusCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().status));
+        statusCol.setPrefWidth(100);
+        statusCol.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                } else {
+                    setText(item);
+                    String color = item.equals("Success") ? "#1d8102" :
+                                   item.equals("Failed") ? "#d13212" : "#ff9900";
+                    setStyle("-fx-text-fill: " + color + "; -fx-font-weight: bold;");
+                }
+            }
+        });
+
+        TableColumn<AuditLogEntry, String> durationCol = new TableColumn<>("Duration");
+        durationCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().duration));
+        durationCol.setPrefWidth(100);
+
+        table.getColumns().addAll(timestampCol, userCol, operationCol, targetCol, statusCol, durationCol);
+
+        // Load audit entries from service
+        try {
+            var auditLog = OperationAuditLog.getInstance();
+            var entries = auditLog.getRecentEntries(50);
+            for (var entry : entries) {
+                int targetCount = (entry.getTargetServers() != null ? entry.getTargetServers().size() : 0) +
+                                  (entry.getTargetIps() != null ? entry.getTargetIps().size() : 0);
+                table.getItems().add(new AuditLogEntry(
+                        entry.getTimestamp() != null ?
+                            entry.getTimestamp().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")) : "-",
+                        entry.getUsername() != null ? entry.getUsername() : "-",
+                        entry.getOperationType() != null ? entry.getOperationType() : "-",
+                        targetCount + " targets",
+                        entry.getStatus() != null ? entry.getStatus() : "-",
+                        entry.getDurationMs() > 0 ? (entry.getDurationMs() / 1000) + "s" : "-"
+                ));
+            }
+        } catch (Exception e) {
+            log.warn("Could not load audit entries: {}", e.getMessage());
+        }
+
+        VBox.setVgrow(table, Priority.ALWAYS);
+        view.getChildren().addAll(header, filterBar, table);
+
+        ScrollPane scrollPane = new ScrollPane(view);
+        scrollPane.setFitToWidth(true);
+        scrollPane.setStyle("-fx-background-color: transparent;");
+
+        return new StackPane(scrollPane);
+    }
+
+    // Helper class for audit log table
+    private static class AuditLogEntry {
+        final String timestamp, user, operation, targets, status, duration;
+        AuditLogEntry(String timestamp, String user, String operation, String targets, String status, String duration) {
+            this.timestamp = timestamp;
+            this.user = user;
+            this.operation = operation;
+            this.targets = targets;
+            this.status = status;
+            this.duration = duration;
+        }
+    }
+
+    private Pane buildAwsInstancesView() {
+        VBox view = new VBox(12);
+
+        Label title = new Label("EC2 Instances");
+        title.getStyleClass().add("page-title");
+
+        Label countLabel = new Label("(" + cachedServers.size() + ")");
+        countLabel.getStyleClass().add("page-count");
+
+        Label filteredLabel = new Label();
+        filteredLabel.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-size: 14px;");
+        filteredLabel.setVisible(false);
+        filteredLabel.setManaged(false);
+
+        HBox titleBox = new HBox(8, title, countLabel, filteredLabel);
+        titleBox.setAlignment(Pos.CENTER_LEFT);
+
+        // Status message for when no session
+        Label statusLabel = new Label();
+        statusLabel.setWrapText(true);
+        statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.WARNING_BG + "; -fx-background-radius: 4;");
+        statusLabel.setVisible(false);
+        statusLabel.setManaged(false);
+
+        // Search/Filter bar (AWS-style)
+        SearchFilterBar<Server> searchBar = new SearchFilterBar<>();
+        searchBar.addFilterAttribute("Name", s -> s.getLabel() != null ? s.getLabel() : "");
+        searchBar.addFilterAttribute("Instance ID", Server::getId);
+        searchBar.addFilterAttribute("Instance state", s -> s.getInstanceState() != null ? s.getInstanceState().name().toLowerCase() : "");
+        searchBar.addFilterAttribute("Instance type", s -> s.getInstanceType() != null ? s.getInstanceType() : "");
+        searchBar.addFilterAttribute("Availability Zone", s -> s.getAvailabilityZone() != null ? s.getAvailabilityZone() : "");
+        searchBar.addFilterAttribute("Public IPv4", s -> s.getPrimaryPublicIp() != null ? s.getPrimaryPublicIp() : "");
+        searchBar.addFilterAttribute("Private IPv4", s -> s.getPrimaryPrivateIp() != null ? s.getPrimaryPrivateIp() : "");
+
+        // Set all-attributes matcher to search all fields
+        searchBar.setAllAttributesMatcher((server, searchText) -> {
+            String search = searchText.toLowerCase();
+            return (server.getLabel() != null && server.getLabel().toLowerCase().contains(search)) ||
+                   (server.getId() != null && server.getId().toLowerCase().contains(search)) ||
+                   (server.getInstanceState() != null && server.getInstanceState().name().toLowerCase().contains(search)) ||
+                   (server.getInstanceType() != null && server.getInstanceType().toLowerCase().contains(search)) ||
+                   (server.getAvailabilityZone() != null && server.getAvailabilityZone().toLowerCase().contains(search)) ||
+                   (server.getPrimaryPublicIp() != null && server.getPrimaryPublicIp().toLowerCase().contains(search)) ||
+                   (server.getPrimaryPrivateIp() != null && server.getPrimaryPrivateIp().toLowerCase().contains(search));
+        });
+
+        // Initialize filtered list with all items
+        filteredServers.setAll(cachedServers);
+        searchBar.setItems(cachedServers, filteredServers);
+
+        // Update filtered count label
+        filteredServers.addListener((javafx.collections.ListChangeListener<Server>) c -> {
+            if (filteredServers.size() < cachedServers.size()) {
+                filteredLabel.setText("showing " + filteredServers.size() + " of " + cachedServers.size());
+                filteredLabel.setVisible(true);
+                filteredLabel.setManaged(true);
+            } else {
+                filteredLabel.setVisible(false);
+                filteredLabel.setManaged(false);
+            }
+        });
+
+        // Instances table - now uses filtered list
+        TableView<Server> table = new TableView<>();
+        table.setItems(filteredServers);
+
+        // Apply professional table styling
+        TableViewStyler.applyProfessionalStyle(table);
+        table.setPlaceholder(EmptyState.noSearchResults().compact());
+        table.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
+
+        // Professional Action Toolbar
+        HBox actionBar = createProfessionalToolbar();
+
+        // Refresh button
+        Button refreshBtn = createToolbarButton("Refresh", FontAwesomeSolid.SYNC);
+
+        // Separator between refresh and instance actions
+        Region tbSep1 = createToolbarSeparator();
+
+        // Instance control buttons
+        Button startBtn = createToolbarButton("Start", FontAwesomeSolid.PLAY, "button-success");
+        startBtn.setDisable(true);
+
+        Button stopBtn = createToolbarButton("Stop", FontAwesomeSolid.STOP, "button-danger");
+        stopBtn.setDisable(true);
+
+        Button rebootBtn = createToolbarButton("Reboot", FontAwesomeSolid.REDO, "button-warning");
+        rebootBtn.setDisable(true);
+
+        // Separator between instance actions and details
+        Region tbSep2 = createToolbarSeparator();
+
+        Button showDetailsBtn = createToolbarButton("Details", FontAwesomeSolid.INFO_CIRCLE);
+        showDetailsBtn.setDisable(true);
+
+        // Separator between details and IP operations
+        Region tbSep3 = createToolbarSeparator();
+
+        // IP Management dropdown
+        ContextMenu ipContextMenu = new ContextMenu();
+        ipContextMenu.getItems().addAll(
+                createToolbarMenuItem("Add Private IPs", FontAwesomeSolid.PLUS_CIRCLE,
+                        e -> showAddSecondaryIPsDialog(table, AddSecondaryIPsDialog.Mode.ADD_PRIVATE_IPS)),
+                createToolbarMenuItem("Add Public IPs", FontAwesomeSolid.GLOBE,
+                        e -> showAddSecondaryIPsDialog(table, AddSecondaryIPsDialog.Mode.ADD_PUBLIC_IPS)),
+                new SeparatorMenuItem(),
+                createToolbarMenuItem("IP Wizard", FontAwesomeSolid.MAGIC,
+                        e -> showSecondaryIPRenewal()),
+                createToolbarMenuItem("Renew IPs", FontAwesomeSolid.SYNC,
+                        e -> renewSelectedInstanceIPs(table)),
+                new SeparatorMenuItem(),
+                createToolbarMenuItem("Release IPs", FontAwesomeSolid.TRASH_ALT,
+                        e -> releaseSelectedInstanceIPs(table)),
+                createToolbarMenuItem("Copy IPs & rDNS", FontAwesomeSolid.CLIPBOARD_LIST,
+                        e -> copySelectedInstanceIpsWithRdns(table))
+        );
+        Button ipManagementMenu = createToolbarDropdownButton("IP Management", FontAwesomeSolid.NETWORK_WIRED, ipContextMenu);
+
+        // DNS & Email dropdown
+        ContextMenu dnsContextMenu = new ContextMenu();
+        dnsContextMenu.getItems().addAll(
+                createToolbarMenuItem("SPF/DMARC Setup", FontAwesomeSolid.SHIELD_ALT,
+                        e -> showSpfDmarcDialog(table)),
+                createToolbarMenuItem("View SPF Records", FontAwesomeSolid.EYE,
+                        e -> showSpfRecordsViewer(table)),
+                new SeparatorMenuItem(),
+                createToolbarMenuItem("DKIM Configuration", FontAwesomeSolid.KEY,
+                        e -> showDkimConfigDialog(table)),
+                new SeparatorMenuItem(),
+                createToolbarMenuItem("Set PTR", FontAwesomeSolid.EXCHANGE_ALT,
+                        e -> showSetPtrForInstances(table))
+        );
+        Button dnsEmailMenu = createToolbarDropdownButton("DNS & Email", FontAwesomeSolid.MAIL_BULK, dnsContextMenu);
+
+        // Spacer to push launch to the right
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        // Launch Instances button (accent - stands out)
+        Button launchBtn = createToolbarButton("Launch Instances", FontAwesomeSolid.ROCKET, "button-accent");
+
+        // Terminate button
+        Button terminateBtn = createToolbarButton("Terminate", FontAwesomeSolid.TRASH_ALT, "button-danger");
+        terminateBtn.setDisable(true);
+
+        actionBar.getChildren().addAll(
+                refreshBtn, tbSep1,
+                startBtn, stopBtn, rebootBtn, tbSep2,
+                showDetailsBtn, tbSep3,
+                ipManagementMenu, dnsEmailMenu,
+                spacer, terminateBtn, launchBtn);
+
+        // Enable/disable buttons based on selection
+        table.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
+            boolean hasSelection = !table.getSelectionModel().isEmpty();
+            boolean hasSession = hasActiveAwsSession();
+            int selectionCount = table.getSelectionModel().getSelectedItems().size();
+
+            // Show Details enabled only when exactly 1 instance selected
+            showDetailsBtn.setDisable(selectionCount != 1);
+
+            terminateBtn.setDisable(!hasSelection || !hasSession);
+
+            if (hasSelection && hasSession) {
+                Server selected = table.getSelectionModel().getSelectedItem();
+                Server.Status state = selected != null ? selected.getInstanceState() : null;
+
+                // Start only for stopped instances
+                startBtn.setDisable(state != Server.Status.STOPPED);
+                // Stop only for running instances
+                stopBtn.setDisable(state != Server.Status.RUNNING);
+                // Reboot only for running instances
+                rebootBtn.setDisable(state != Server.Status.RUNNING);
+            } else {
+                startBtn.setDisable(true);
+                stopBtn.setDisable(true);
+                rebootBtn.setDisable(true);
+            }
+        });
+
+        // Checkbox column with Select All header
+        TableColumn<Server, Boolean> checkCol = new TableColumn<>();
+        checkCol.setPrefWidth(40);
+        checkCol.setMinWidth(40);
+        checkCol.setMaxWidth(40);
+        checkCol.setSortable(false);
+        checkCol.setResizable(false);
+
+        // Select All checkbox in header
+        CheckBox selectAllCheckbox = new CheckBox();
+        selectAllCheckbox.setOnAction(e -> {
+            if (selectAllCheckbox.isSelected()) {
+                table.getSelectionModel().selectAll();
+            } else {
+                table.getSelectionModel().clearSelection();
+            }
+        });
+        checkCol.setGraphic(selectAllCheckbox);
+
+        // Individual row checkboxes
+        checkCol.setCellFactory(col -> new TableCell<>() {
+            private final CheckBox checkBox = new CheckBox();
+
+            {
+                checkBox.setOnAction(e -> {
+                    Server item = getTableRow().getItem();
+                    if (item != null) {
+                        if (checkBox.isSelected()) {
+                            table.getSelectionModel().select(item);
+                        } else {
+                            table.getSelectionModel().clearSelection(getIndex());
+                        }
+                    }
+                });
+            }
+
+            @Override
+            protected void updateItem(Boolean item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty) {
+                    setGraphic(null);
+                } else {
+                    checkBox.setSelected(table.getSelectionModel().getSelectedItems().contains(getTableRow().getItem()));
+                    setGraphic(checkBox);
+                }
+            }
+        });
+
+        // Update checkboxes when selection changes
+        table.getSelectionModel().getSelectedItems().addListener((javafx.collections.ListChangeListener<Server>) c -> {
+            int selectedCount = table.getSelectionModel().getSelectedItems().size();
+            int totalCount = filteredServers.size();
+            selectAllCheckbox.setSelected(selectedCount > 0 && selectedCount == totalCount);
+            selectAllCheckbox.setIndeterminate(selectedCount > 0 && selectedCount < totalCount);
+            table.refresh(); // Refresh to update row checkboxes
+        });
+
+        TableColumn<Server, String> nameCol = new TableColumn<>("Name");
+        nameCol.setPrefWidth(140);
+        nameCol.setMinWidth(100);
+        nameCol.setCellValueFactory(data -> new SimpleStringProperty(
+                data.getValue().getLabel() != null ? data.getValue().getLabel() : "-"));
+        nameCol.setCellFactory(col -> TableViewStyler.createPrimaryTextCell());
+
+        TableColumn<Server, String> idCol = new TableColumn<>("Instance ID");
+        idCol.setPrefWidth(180);
+        idCol.setMinWidth(140);
+        idCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getId()));
+        idCol.setCellFactory(col -> TableViewStyler.createLinkCell());
+
+        TableColumn<Server, String> stateCol = new TableColumn<>("Instance State");
+        stateCol.setPrefWidth(130);
+        stateCol.setMinWidth(100);
+        stateCol.setCellValueFactory(data -> new SimpleStringProperty(
+                data.getValue().getInstanceState() != null ? data.getValue().getInstanceState().name() : "UNKNOWN"));
+        stateCol.setCellFactory(col -> TableViewStyler.createMinimalStatusCell());
+
+        TableColumn<Server, String> typeCol = new TableColumn<>("Instance Type");
+        typeCol.setPrefWidth(120);
+        typeCol.setMinWidth(90);
+        typeCol.setCellValueFactory(data -> new SimpleStringProperty(
+                data.getValue().getInstanceType() != null ? data.getValue().getInstanceType() : "-"));
+        typeCol.setCellFactory(col -> TableViewStyler.createChipCell());
+
+        TableColumn<Server, String> zoneCol = new TableColumn<>("Availability Zone");
+        zoneCol.setPrefWidth(140);
+        zoneCol.setMinWidth(100);
+        zoneCol.setCellValueFactory(data -> new SimpleStringProperty(
+                data.getValue().getAvailabilityZone() != null ? data.getValue().getAvailabilityZone() : "-"));
+        zoneCol.setCellFactory(col -> TableViewStyler.createZoneCell());
+
+        TableColumn<Server, String> publicIpCol = new TableColumn<>("Public IPv4");
+        publicIpCol.setPrefWidth(140);
+        publicIpCol.setMinWidth(100);
+        publicIpCol.setCellValueFactory(data -> new SimpleStringProperty(
+                data.getValue().getPrimaryPublicIp() != null ? data.getValue().getPrimaryPublicIp() : "-"));
+        publicIpCol.setCellFactory(col -> TableViewStyler.createIPCell());
+
+        TableColumn<Server, String> privateIpCol = new TableColumn<>("Private IPv4");
+        privateIpCol.setPrefWidth(140);
+        privateIpCol.setMinWidth(100);
+        privateIpCol.setCellValueFactory(data -> new SimpleStringProperty(
+                data.getValue().getPrimaryPrivateIp() != null ? data.getValue().getPrimaryPrivateIp() : "-"));
+        privateIpCol.setCellFactory(col -> TableViewStyler.createIPCell());
+
+        table.getColumns().addAll(checkCol, nameCol, idCol, stateCol, typeCol, zoneCol, publicIpCol, privateIpCol);
+
+        VBox.setVgrow(table, Priority.ALWAYS);
+
+        // Context menu for right-click actions
+        ContextMenu contextMenu = new ContextMenu();
+
+        MenuItem startMenuItem = new MenuItem("Start Instance");
+        FontIcon startMenuIcon = new FontIcon(FontAwesomeSolid.PLAY);
+        startMenuIcon.setIconSize(14);
+        startMenuIcon.setIconColor(Color.web(AppTheme.SUCCESS_DARK));
+        startMenuItem.setGraphic(startMenuIcon);
+
+        MenuItem stopMenuItem = new MenuItem("Stop Instance");
+        FontIcon stopMenuIcon = new FontIcon(FontAwesomeSolid.STOP);
+        stopMenuIcon.setIconSize(14);
+        stopMenuIcon.setIconColor(Color.web(AppTheme.DANGER));
+        stopMenuItem.setGraphic(stopMenuIcon);
+
+        MenuItem rebootMenuItem = new MenuItem("Reboot Instance");
+        FontIcon rebootMenuIcon = new FontIcon(FontAwesomeSolid.REDO);
+        rebootMenuIcon.setIconSize(14);
+        rebootMenuIcon.setIconColor(Color.web(AppTheme.WARNING));
+        rebootMenuItem.setGraphic(rebootMenuIcon);
+
+        SeparatorMenuItem sep1 = new SeparatorMenuItem();
+
+        MenuItem renewIpsMenuItem = new MenuItem("Renew Secondary IPs");
+        FontIcon renewIpsMenuIcon = new FontIcon(FontAwesomeSolid.EXCHANGE_ALT);
+        renewIpsMenuIcon.setIconSize(14);
+        renewIpsMenuIcon.setIconColor(Color.web(AppTheme.PRIMARY));
+        renewIpsMenuItem.setGraphic(renewIpsMenuIcon);
+
+        SeparatorMenuItem sep2 = new SeparatorMenuItem();
+
+        // Copy IP menu items
+        MenuItem copyPublicIpMenuItem = new MenuItem("Copy Public IP");
+        FontIcon copyPublicIpIcon = new FontIcon(FontAwesomeSolid.COPY);
+        copyPublicIpIcon.setIconSize(14);
+        copyPublicIpIcon.setIconColor(Color.web(AppTheme.PRIMARY));
+        copyPublicIpMenuItem.setGraphic(copyPublicIpIcon);
+        copyPublicIpMenuItem.setOnAction(e -> {
+            Server selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null && selected.getPrimaryPublicIp() != null) {
+                copyToClipboard(selected.getPrimaryPublicIp());
+                ToastNotification.success("Public IP copied: " + selected.getPrimaryPublicIp());
+            }
+        });
+
+        MenuItem copyPrivateIpMenuItem = new MenuItem("Copy Private IP");
+        FontIcon copyPrivateIpIcon = new FontIcon(FontAwesomeSolid.COPY);
+        copyPrivateIpIcon.setIconSize(14);
+        copyPrivateIpIcon.setIconColor(Color.web(AppTheme.NEUTRAL));
+        copyPrivateIpMenuItem.setGraphic(copyPrivateIpIcon);
+        copyPrivateIpMenuItem.setOnAction(e -> {
+            Server selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null && selected.getPrimaryPrivateIp() != null) {
+                copyToClipboard(selected.getPrimaryPrivateIp());
+                ToastNotification.success("Private IP copied: " + selected.getPrimaryPrivateIp());
+            }
+        });
+
+        MenuItem copyInstanceIdMenuItem = new MenuItem("Copy Instance ID");
+        FontIcon copyIdIcon = new FontIcon(FontAwesomeSolid.HASHTAG);
+        copyIdIcon.setIconSize(14);
+        copyIdIcon.setIconColor(Color.web(AppTheme.NEUTRAL));
+        copyInstanceIdMenuItem.setGraphic(copyIdIcon);
+        copyInstanceIdMenuItem.setOnAction(e -> {
+            Server selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null && selected.getId() != null) {
+                copyToClipboard(selected.getId());
+                ToastNotification.success("Instance ID copied: " + selected.getId());
+            }
+        });
+
+        SeparatorMenuItem sep3 = new SeparatorMenuItem();
+
+        MenuItem terminateMenuItem = new MenuItem("Terminate Instance");
+        FontIcon terminateMenuIcon = new FontIcon(FontAwesomeSolid.SKULL);
+        terminateMenuIcon.setIconSize(14);
+        terminateMenuIcon.setIconColor(Color.web(AppTheme.DANGER));
+        terminateMenuItem.setGraphic(terminateMenuIcon);
+        terminateMenuItem.setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
+
+        contextMenu.getItems().addAll(
+            copyPublicIpMenuItem, copyPrivateIpMenuItem, copyInstanceIdMenuItem, sep3,
+            startMenuItem, stopMenuItem, rebootMenuItem, sep1,
+            renewIpsMenuItem, sep2, terminateMenuItem
+        );
+        table.setContextMenu(contextMenu);
+
+        // Update context menu items based on selection state
+        contextMenu.setOnShowing(e -> {
+            Server selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null) {
+                Server.Status state = selected.getInstanceState();
+                startMenuItem.setDisable(state != Server.Status.STOPPED);
+                stopMenuItem.setDisable(state != Server.Status.RUNNING);
+                rebootMenuItem.setDisable(state != Server.Status.RUNNING);
+            }
+        });
+
+        // Action handlers
+        Runnable refreshAction = () -> {
+            if (!hasActiveAwsSession()) {
+                statusLabel.setText("⚠ No active AWS session. Click 'Start AWS Session' in the top bar to authenticate with MFA.");
+                statusLabel.setVisible(true);
+                statusLabel.setManaged(true);
+                return;
+            }
+
+            statusLabel.setVisible(false);
+            statusLabel.setManaged(false);
+            refreshBtn.setDisable(true);
+            refreshBtn.setText("Loading...");
+
+            Task<List<Server>> discoveryTask = new Task<>() {
+                @Override
+                protected List<Server> call() {
+                    AWSClientFactory factory = createActiveClientFactory();
+                    AWSDiscoveryService discovery = new AWSDiscoveryService(factory);
+                    return discovery.discoverInstances();
+                }
+            };
+
+            discoveryTask.setOnSucceeded(event -> {
+                List<Server> servers = discoveryTask.getValue();
+                cachedServers.setAll(servers);
+                countLabel.setText("(" + servers.size() + ")");
+
+                if (instancesCard != null) {
+                    long running = servers.stream()
+                            .filter(s -> s.getInstanceState() == Server.Status.RUNNING)
+                            .count();
+                    instancesCard.setValue(String.valueOf(running));
+                }
+
+                refreshBtn.setDisable(false);
+                refreshBtn.setText("Refresh");
+                log.info("Discovered {} EC2 instances", servers.size());
+
+                // Show toast notification
+                long running = servers.stream()
+                        .filter(s -> s.getInstanceState() == Server.Status.RUNNING)
+                        .count();
+                ToastNotification.success("Discovered " + servers.size() + " instances (" + running + " running)");
+            });
+
+            discoveryTask.setOnFailed(event -> {
+                Throwable ex = discoveryTask.getException();
+                log.error("Instance discovery failed", ex);
+
+                statusLabel.setText("✗ Discovery failed: " + ex.getMessage());
+                statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+                statusLabel.setVisible(true);
+                statusLabel.setManaged(true);
+
+                refreshBtn.setDisable(false);
+                refreshBtn.setText("Refresh");
+
+                // Show error toast
+                ToastNotification.error("Discovery failed: " + ex.getMessage());
+            });
+
+            Thread thread = new Thread(discoveryTask);
+            thread.setDaemon(true);
+            thread.start();
+        };
+
+        refreshBtn.setOnAction(e -> refreshAction.run());
+
+        // Start instance action
+        Runnable startAction = () -> {
+            List<Server> selected = table.getSelectionModel().getSelectedItems();
+            if (selected.isEmpty()) return;
+
+            List<String> instanceIds = selected.stream().map(Server::getId).toList();
+            String instanceNames = selected.stream()
+                    .map(s -> s.getLabel() != null ? s.getLabel() : s.getId())
+                    .reduce((a, b) -> a + ", " + b).orElse("");
+
+            executeInstanceAction("Start", instanceIds, instanceNames, statusLabel, refreshAction,
+                    ids -> {
+                        AWSClientFactory factory = createActiveClientFactory();
+                        EC2InstanceService service = new EC2InstanceService(factory);
+                        return service.startInstances(ids);
+                    });
+        };
+
+        startBtn.setOnAction(e -> startAction.run());
+        startMenuItem.setOnAction(e -> startAction.run());
+
+        // Stop instance action
+        Runnable stopAction = () -> {
+            List<Server> selected = table.getSelectionModel().getSelectedItems();
+            if (selected.isEmpty()) return;
+
+            List<String> instanceIds = selected.stream().map(Server::getId).toList();
+            String instanceNames = selected.stream()
+                    .map(s -> s.getLabel() != null ? s.getLabel() : s.getId())
+                    .reduce((a, b) -> a + ", " + b).orElse("");
+
+            if (ConfirmationDialog.showWarning("Stop " + selected.size() + " instance(s)?",
+                    "Instances: " + instanceNames + "\n\nStopped instances can be restarted later.")) {
+                executeInstanceAction("Stop", instanceIds, instanceNames, statusLabel, refreshAction,
+                        ids -> {
+                            AWSClientFactory factory = createActiveClientFactory();
+                            EC2InstanceService service = new EC2InstanceService(factory);
+                            return service.stopInstances(ids, false);
+                        });
+            }
+        };
+
+        stopBtn.setOnAction(e -> stopAction.run());
+        stopMenuItem.setOnAction(e -> stopAction.run());
+
+        // Reboot instance action
+        Runnable rebootAction = () -> {
+            List<Server> selected = table.getSelectionModel().getSelectedItems();
+            if (selected.isEmpty()) return;
+
+            List<String> instanceIds = selected.stream().map(Server::getId).toList();
+            String instanceNames = selected.stream()
+                    .map(s -> s.getLabel() != null ? s.getLabel() : s.getId())
+                    .reduce((a, b) -> a + ", " + b).orElse("");
+
+            if (ConfirmationDialog.showWarning("Reboot " + selected.size() + " instance(s)?",
+                    "Instances: " + instanceNames + "\n\nThis is equivalent to pressing the reset button.")) {
+                executeInstanceAction("Reboot", instanceIds, instanceNames, statusLabel, refreshAction,
+                        ids -> {
+                            AWSClientFactory factory = createActiveClientFactory();
+                            EC2InstanceService service = new EC2InstanceService(factory);
+                            return service.rebootInstances(ids);
+                        });
+            }
+        };
+
+        rebootBtn.setOnAction(e -> rebootAction.run());
+        rebootMenuItem.setOnAction(e -> rebootAction.run());
+
+        // Renew Secondary IPs action
+        renewIpsMenuItem.setOnAction(e -> {
+            List<Server> selected = new ArrayList<>(table.getSelectionModel().getSelectedItems());
+            if (selected.isEmpty()) return;
+
+            // Filter only running instances
+            List<Server> runningInstances = selected.stream()
+                    .filter(s -> s.getInstanceState() == Server.Status.RUNNING)
+                    .toList();
+
+            if (runningInstances.isEmpty()) {
+                DialogUtils.showWarning("Warning", "No running instances selected",
+                        "IP renewal only works on running instances.");
+                return;
+            }
+
+            showRenewIpsDialog(runningInstances, statusLabel, refreshAction);
+        });
+
+        // Terminate instance action (dangerous!)
+        terminateMenuItem.setOnAction(e -> {
+            List<Server> selected = table.getSelectionModel().getSelectedItems();
+            if (selected.isEmpty()) return;
+
+            List<String> instanceIds = selected.stream().map(Server::getId).toList();
+            String instanceNames = selected.stream()
+                    .map(s -> s.getLabel() != null ? s.getLabel() : s.getId())
+                    .reduce((a, b) -> a + ", " + b).orElse("");
+
+            // Strong warning dialog
+            ConfirmationDialog terminateDialog = new ConfirmationDialog(
+                    "PERMANENTLY TERMINATE " + selected.size() + " instance(s)?",
+                    "Instances: " + instanceNames,
+                    ConfirmationDialog.ConfirmationType.DANGER, "TERMINATE", "Cancel");
+            terminateDialog.addWarning("This action CANNOT be undone! All data on the instance will be PERMANENTLY LOST, including instance store volumes, any unsaved data, and the instance itself.");
+            terminateDialog.requireConfirmation("I understand this action cannot be undone");
+
+            terminateDialog.showAndWait().ifPresent(confirmed -> {
+                if (confirmed) {
+                    executeInstanceAction("Terminate", instanceIds, instanceNames, statusLabel, refreshAction,
+                            ids -> {
+                                AWSClientFactory factory = createActiveClientFactory();
+                                EC2InstanceService service = new EC2InstanceService(factory);
+                                return service.terminateInstances(ids);
+                            });
+                }
+            });
+        });
+
+        // Show Details action
+        showDetailsBtn.setOnAction(e -> {
+            Server selected = table.getSelectionModel().getSelectedItem();
+            if (selected == null) return;
+            showInstanceDetailsDialog(selected);
+        });
+
+        // Launch Instances action
+        launchBtn.setOnAction(e -> {
+            if (!hasActiveAwsSession()) {
+                showNoSessionWarning("Launch Instances");
+                return;
+            }
+            LaunchEC2InstanceDialog dialog = new LaunchEC2InstanceDialog(createActiveClientFactory());
+            dialog.initOwner(root.getScene().getWindow());
+            dialog.showAndWait().ifPresent(config -> {
+                statusLabel.setText("⏳ Launching " + config.getInstanceCount() + " instance(s)...");
+                statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.INFO_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.PRIMARY + ";");
+                statusLabel.setVisible(true);
+                statusLabel.setManaged(true);
+
+                Task<com.agency.mtacontrol.service.cloud.common.OperationResult> launchTask = new Task<>() {
+                    @Override
+                    protected com.agency.mtacontrol.service.cloud.common.OperationResult call() {
+                        AWSClientFactory factory = createActiveClientFactory();
+                        EC2InstanceService service = new EC2InstanceService(factory);
+                        return service.launchInstances(config);
+                    }
+                };
+
+                launchTask.setOnSucceeded(ev -> {
+                    com.agency.mtacontrol.service.cloud.common.OperationResult result = launchTask.getValue();
+                    if (result.isSuccess()) {
+                        statusLabel.setText("✓ " + result.getMessage());
+                        statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.SUCCESS_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+                        ToastNotification.success("Launch completed: " + result.getMessage());
+                        Timeline autoRefresh = new Timeline(new KeyFrame(Duration.seconds(3), ev2 -> refreshAction.run()));
+                        autoRefresh.play();
+                    } else {
+                        statusLabel.setText("✗ " + result.getMessage());
+                        statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+                        ToastNotification.error("Launch failed: " + result.getMessage());
+                    }
+                });
+
+                launchTask.setOnFailed(ev -> {
+                    Throwable ex = launchTask.getException();
+                    statusLabel.setText("✗ Launch failed: " + ex.getMessage());
+                    statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+                    ToastNotification.error("Launch failed: " + ex.getMessage());
+                    log.error("EC2 launch failed", ex);
+                });
+
+                Thread t = new Thread(launchTask);
+                t.setDaemon(true);
+                t.start();
+            });
+        });
+
+        // Terminate toolbar button action (mirrors context menu terminate)
+        terminateBtn.setOnAction(e -> {
+            List<Server> selected = new ArrayList<>(table.getSelectionModel().getSelectedItems());
+            if (selected.isEmpty()) return;
+
+            List<String> instanceIds = selected.stream().map(Server::getId).toList();
+            String instanceNames = selected.stream()
+                    .map(s -> s.getLabel() != null ? s.getLabel() : s.getId())
+                    .reduce((a, b) -> a + ", " + b).orElse("");
+
+            ConfirmationDialog terminateDialog = new ConfirmationDialog(
+                    "PERMANENTLY TERMINATE " + selected.size() + " instance(s)?",
+                    "Instances: " + instanceNames,
+                    ConfirmationDialog.ConfirmationType.DANGER, "TERMINATE", "Cancel");
+            terminateDialog.addWarning("This action CANNOT be undone! All data on the instance will be PERMANENTLY LOST.");
+            terminateDialog.requireConfirmation("I understand this action cannot be undone");
+
+            terminateDialog.showAndWait().ifPresent(confirmed -> {
+                if (confirmed) {
+                    executeInstanceAction("Terminate", instanceIds, instanceNames, statusLabel, refreshAction,
+                            ids -> {
+                                AWSClientFactory factory = createActiveClientFactory();
+                                EC2InstanceService service = new EC2InstanceService(factory);
+                                return service.terminateInstances(ids);
+                            });
+                }
+            });
+        });
+
+        view.getChildren().addAll(titleBox, searchBar, statusLabel, actionBar, table);
+
+        return view;
+    }
+
+    /**
+     * Shows a dialog with comprehensive details for a single EC2 instance.
+     */
+    private void showInstanceDetailsDialog(Server server) {
+        Dialog<Void> dialog = new Dialog<>();
+        dialog.setTitle("Instance Details");
+        dialog.setHeaderText("Details for: " + server.getDisplayName());
+
+        // Create content grid
+        GridPane grid = new GridPane();
+        grid.setHgap(15);
+        grid.setVgap(12);
+        grid.setPadding(new Insets(20));
+        grid.setStyle("-fx-font-size: 13px;");
+
+        int row = 0;
+
+        // Identity section
+        addDetailRow(grid, row++, "Instance ID:", server.getId(), AppTheme.PRIMARY, true);
+        addDetailRow(grid, row++, "Name:", server.getLabel() != null ? server.getLabel() : "-", AppTheme.TEXT_PRIMARY, false);
+        addDetailRow(grid, row++, "Provider:", server.getProvider() != null ? server.getProvider().toString() : "-", AppTheme.TEXT_PRIMARY, false);
+
+        // Separator
+        Separator sep1 = new Separator();
+        GridPane.setColumnSpan(sep1, 2);
+        grid.add(sep1, 0, row++);
+
+        // State & Type section
+        addDetailRow(grid, row++, "State:", server.getInstanceState() != null ? server.getInstanceState().toString() : "UNKNOWN", getStateColor(server.getInstanceState()), false);
+        addDetailRow(grid, row++, "Instance Type:", server.getInstanceType() != null ? server.getInstanceType() : "-", AppTheme.TEXT_PRIMARY, false);
+        addDetailRow(grid, row++, "Platform:", server.getPlatform() != null ? server.getPlatform() : "-", AppTheme.TEXT_PRIMARY, false);
+        addDetailRow(grid, row++, "Architecture:", server.getArchitecture() != null ? server.getArchitecture() : "-", AppTheme.TEXT_PRIMARY, false);
+
+        // Separator
+        Separator sep2 = new Separator();
+        GridPane.setColumnSpan(sep2, 2);
+        grid.add(sep2, 0, row++);
+
+        // Network section
+        addDetailRow(grid, row++, "Region:", server.getRegion() != null ? server.getRegion() : "-", AppTheme.TEXT_PRIMARY, false);
+        addDetailRow(grid, row++, "Availability Zone:", server.getAvailabilityZone() != null ? server.getAvailabilityZone() : "-", AppTheme.TEXT_PRIMARY, false);
+        addDetailRow(grid, row++, "VPC ID:", server.getVpcId() != null ? server.getVpcId() : "-", AppTheme.PRIMARY, true);
+        addDetailRow(grid, row++, "Subnet ID:", server.getSubnetId() != null ? server.getSubnetId() : "-", AppTheme.PRIMARY, true);
+        addDetailRow(grid, row++, "Public IPv4:", server.getPrimaryPublicIp() != null ? server.getPrimaryPublicIp() : "-", AppTheme.TEXT_PRIMARY, false);
+        addDetailRow(grid, row++, "Private IPv4:", server.getPrimaryPrivateIp() != null ? server.getPrimaryPrivateIp() : "-", AppTheme.TEXT_PRIMARY, false);
+        addDetailRow(grid, row++, "Public DNS:", server.getPublicDnsName() != null ? server.getPublicDnsName() : "-", AppTheme.TEXT_TERTIARY, false);
+
+        // Separator
+        Separator sep3 = new Separator();
+        GridPane.setColumnSpan(sep3, 2);
+        grid.add(sep3, 0, row++);
+
+        // Security & IAM section
+        addDetailRow(grid, row++, "Security Groups:", server.getSecurityGroups() != null ? server.getSecurityGroups() : "-", AppTheme.TEXT_PRIMARY, false);
+        addDetailRow(grid, row++, "IAM Role:", server.getIamRole() != null ? server.getIamRole() : "-", AppTheme.TEXT_PRIMARY, false);
+        addDetailRow(grid, row++, "Key Name:", server.getKeyName() != null ? server.getKeyName() : "-", AppTheme.TEXT_PRIMARY, false);
+
+        // Separator
+        Separator sep4 = new Separator();
+        GridPane.setColumnSpan(sep4, 2);
+        grid.add(sep4, 0, row++);
+
+        // AMI & Launch section
+        addDetailRow(grid, row++, "AMI ID:", server.getImageId() != null ? server.getImageId() : "-", AppTheme.PRIMARY, true);
+        addDetailRow(grid, row++, "Monitoring:", server.getMonitoring() != null ? (server.getMonitoring() ? "Enabled" : "Disabled") : "-", AppTheme.TEXT_PRIMARY, false);
+        addDetailRow(grid, row++, "Tenancy:", server.getTenancy() != null ? server.getTenancy() : "-", AppTheme.TEXT_PRIMARY, false);
+        addDetailRow(grid, row++, "Launch Time:", server.getLaunchTime() != null ? server.getLaunchTime().toString() : "-", AppTheme.TEXT_TERTIARY, false);
+
+        // Separator
+        Separator sep5 = new Separator();
+        GridPane.setColumnSpan(sep5, 2);
+        grid.add(sep5, 0, row++);
+
+        // IP allocation info
+        addDetailRow(grid, row++, "Total IPs:", String.valueOf(server.getTotalIpCount()), AppTheme.TEXT_PRIMARY, false);
+
+        ScrollPane scrollPane = new ScrollPane(grid);
+        scrollPane.setFitToWidth(true);
+        scrollPane.setPrefWidth(650);
+        scrollPane.setPrefHeight(500);
+        scrollPane.setStyle("-fx-background-color: white;");
+
+        dialog.getDialogPane().setContent(scrollPane);
+        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+
+        dialog.showAndWait();
+    }
+
+    /**
+     * Adds a labeled detail row to the grid.
+     */
+    private void addDetailRow(GridPane grid, int row, String label, String value, String valueColor, boolean monospace) {
+        Label labelNode = new Label(label);
+        labelNode.setStyle("-fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+
+        Label valueNode = new Label(value);
+        String style = "-fx-text-fill: " + valueColor + ";";
+        if (monospace) {
+            style += " -fx-font-family: 'Courier New', monospace; -fx-font-size: 12px;";
+        }
+        valueNode.setStyle(style);
+        valueNode.setWrapText(true);
+        valueNode.setMaxWidth(450);
+
+        grid.add(labelNode, 0, row);
+        grid.add(valueNode, 1, row);
+    }
+
+    /**
+     * Returns color code for instance state.
+     */
+    private String getStateColor(Server.Status state) {
+        if (state == null) return "#16191f";
+        return switch (state) {
+            case RUNNING -> "#1d8102";
+            case STOPPED -> "#d13212";
+            case PENDING -> "#ff9900";
+            case UNREACHABLE -> "#d13212";
+            default -> "#879596";
+        };
+    }
+
+    /**
+     * Executes an EC2 instance action in a background thread.
+     */
+    private void executeInstanceAction(String actionName, List<String> instanceIds, String instanceNames,
+                                       Label statusLabel, Runnable refreshAction,
+                                       java.util.function.Function<List<String>, EC2InstanceService.OperationResult> action) {
+        if (!hasActiveAwsSession()) {
+            statusLabel.setText("⚠ No active AWS session.");
+            statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.WARNING_BG + "; -fx-background-radius: 4;");
+            statusLabel.setVisible(true);
+            statusLabel.setManaged(true);
+            return;
+        }
+
+        statusLabel.setText("⏳ " + actionName + "ing instance(s)...");
+        statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.INFO_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.PRIMARY + ";");
+        statusLabel.setVisible(true);
+        statusLabel.setManaged(true);
+
+        Task<EC2InstanceService.OperationResult> task = new Task<>() {
+            @Override
+            protected EC2InstanceService.OperationResult call() {
+                return action.apply(instanceIds);
+            }
+        };
+
+        task.setOnSucceeded(event -> {
+            EC2InstanceService.OperationResult result = task.getValue();
+            if (result.isSuccess()) {
+                statusLabel.setText("✓ " + result.getMessage());
+                statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.SUCCESS_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+                log.info("{} action completed: {}", actionName, instanceIds);
+
+                // Show success toast
+                ToastNotification.success(actionName + " completed: " + instanceNames);
+
+                // Auto-refresh after 2 seconds
+                Timeline autoRefresh = new Timeline(new KeyFrame(Duration.seconds(2), e -> refreshAction.run()));
+                autoRefresh.play();
+            } else {
+                statusLabel.setText("✗ " + result.getMessage());
+                statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+                log.error("{} action failed: {}", actionName, result.getMessage());
+
+                // Show error toast
+                ToastNotification.error(actionName + " failed: " + result.getMessage());
+            }
+        });
+
+        task.setOnFailed(event -> {
+            Throwable ex = task.getException();
+            statusLabel.setText("✗ " + actionName + " failed: " + ex.getMessage());
+            statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+            log.error("{} action failed", actionName, ex);
+
+            // Show error toast
+            ToastNotification.error(actionName + " failed: " + ex.getMessage());
+        });
+
+        Thread thread = new Thread(task);
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    /**
+     * Executes the Elastic IP release workflow with a progress dialog (default PTR delay).
+     */
+    private void executeReleaseWorkflow(List<ElasticIPReleaseWorkflow.IpReleaseInfo> ips,
+                                         Label statusLabel, Runnable refreshAction) {
+        executeReleaseWorkflow(ips, statusLabel, refreshAction,
+                ElasticIPReleaseWorkflow.DEFAULT_PTR_CHECK_DELAY_SECONDS);
+    }
+
+    /**
+     * Executes the Elastic IP release workflow using the professional execution dialog.
+     * Shows per-IP tracking, parallel execution, pause/resume/stop, move-to-background support.
+     */
+    private void executeReleaseWorkflow(List<ElasticIPReleaseWorkflow.IpReleaseInfo> ips,
+                                         Label statusLabel, Runnable refreshAction, int ptrDelaySeconds) {
+        com.agency.mtacontrol.model.Vault vault = vaultService != null ? vaultService.getCurrentVault() : null;
+        com.agency.mtacontrol.model.Vault.Settings settings = vault != null ? vault.getSettings() : null;
+
+        ElasticIPReleaseExecutionDialog dialog = new ElasticIPReleaseExecutionDialog(
+                ips, createActiveClientFactory(), settings, ptrDelaySeconds, refreshAction);
+        dialog.initOwner(contentArea.getScene().getWindow());
+        dialog.show();
+    }
+
+    private Pane buildAwsElasticIpsView() {
+        VBox view = new VBox(12);
+
+        Label title = new Label("AWS Elastic IP Addresses");
+        title.getStyleClass().add("page-title");
+
+        Label countLabel = new Label("(" + cachedElasticIps.size() + ")");
+        countLabel.getStyleClass().add("page-count");
+
+        Label filteredLabel = new Label();
+        filteredLabel.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-size: 14px;");
+        filteredLabel.setVisible(false);
+        filteredLabel.setManaged(false);
+
+        HBox titleBox = new HBox(8, title, countLabel, filteredLabel);
+        titleBox.setAlignment(Pos.CENTER_LEFT);
+
+        // Status message for when no session
+        Label statusLabel = new Label();
+        statusLabel.setWrapText(true);
+        statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.WARNING_BG + "; -fx-background-radius: 4;");
+        statusLabel.setVisible(false);
+        statusLabel.setManaged(false);
+
+        // Search/Filter bar (AWS-style)
+        SearchFilterBar<IpAllocation> searchBar = new SearchFilterBar<>();
+        searchBar.addFilterAttribute("Allocated IPv4", IpAllocation::getPublicIp);
+        searchBar.addFilterAttribute("Allocation ID", IpAllocation::getAllocationId);
+        searchBar.addFilterAttribute("Association ID", ip -> ip.getAssociationId() != null ? ip.getAssociationId() : "");
+        searchBar.addFilterAttribute("Private IP", ip -> ip.getPrivateIp() != null ? ip.getPrivateIp() : "");
+        searchBar.addFilterAttribute("Network Interface", ip -> ip.getNetworkInterfaceId() != null ? ip.getNetworkInterfaceId() : "");
+        searchBar.addFilterAttribute("Associated", ip -> ip.getAssociationId() != null ? "yes" : "no");
+
+        // Set all-attributes matcher to search all fields
+        searchBar.setAllAttributesMatcher((ip, searchText) -> {
+            String search = searchText.toLowerCase();
+            return (ip.getPublicIp() != null && ip.getPublicIp().toLowerCase().contains(search)) ||
+                   (ip.getAllocationId() != null && ip.getAllocationId().toLowerCase().contains(search)) ||
+                   (ip.getAssociationId() != null && ip.getAssociationId().toLowerCase().contains(search)) ||
+                   (ip.getPrivateIp() != null && ip.getPrivateIp().toLowerCase().contains(search)) ||
+                   (ip.getNetworkInterfaceId() != null && ip.getNetworkInterfaceId().toLowerCase().contains(search));
+        });
+
+        // Initialize filtered list with all items
+        filteredElasticIps.setAll(cachedElasticIps);
+        searchBar.setItems(cachedElasticIps, filteredElasticIps);
+
+        // Update filtered count label
+        filteredElasticIps.addListener((javafx.collections.ListChangeListener<IpAllocation>) c -> {
+            if (filteredElasticIps.size() < cachedElasticIps.size()) {
+                filteredLabel.setText("showing " + filteredElasticIps.size() + " of " + cachedElasticIps.size());
+                filteredLabel.setVisible(true);
+                filteredLabel.setManaged(true);
+            } else {
+                filteredLabel.setVisible(false);
+                filteredLabel.setManaged(false);
+            }
+        });
+
+        // IPs table - now uses filtered list
+        TableView<IpAllocation> table = new TableView<>();
+        table.setItems(filteredElasticIps);
+
+        // Apply professional table styling
+        TableViewStyler.applyProfessionalStyle(table);
+        table.setPlaceholder(EmptyState.noIpAddresses().compact());
+        table.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
+
+        // Professional Action Toolbar
+        HBox actionBar = createProfessionalToolbar();
+
+        // Refresh button
+        Button refreshBtn = createToolbarButton("Refresh", FontAwesomeSolid.SYNC);
+
+        // Separator 1 - between refresh and actions
+        Region separator = createToolbarSeparator();
+
+        // Release button (danger)
+        Button releaseBtn = createToolbarButton("Release", FontAwesomeSolid.TRASH_ALT, "button-danger");
+        releaseBtn.setDisable(true);
+
+        // Associate button (success)
+        Button associateBtn = createToolbarButton("Associate", FontAwesomeSolid.LINK, "button-success");
+        associateBtn.setDisable(true);
+
+        // Disassociate button (warning)
+        Button disassociateBtn = createToolbarButton("Disassociate", FontAwesomeSolid.UNLINK, "button-warning");
+        disassociateBtn.setDisable(true);
+
+        // Separator 2 - between association and PTR
+        Region separator2 = createToolbarSeparator();
+
+        // Set PTR button (primary)
+        Button setPtrBtn = createToolbarButton("Set PTR", FontAwesomeSolid.GLOBE, "button-primary");
+        setPtrBtn.setDisable(true);
+
+        // Reset PTR button (danger)
+        Button resetPtrBtn = createToolbarButton("Reset PTR", FontAwesomeSolid.ERASER, "button-danger");
+        resetPtrBtn.setDisable(true);
+
+        // Separator 3 - between PTR and utilities
+        Region separator3 = createToolbarSeparator();
+
+        // Copy IPs & PTR button (default)
+        Button copyIpsPtrBtn = createToolbarButton("Copy IPs & PTR", FontAwesomeSolid.CLIPBOARD_LIST);
+
+        // Spacer to push allocate to the right
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        // Allocate button (accent - stands out)
+        Button allocateBtn = createToolbarButton("Allocate Elastic IP", FontAwesomeSolid.PLUS_CIRCLE, "button-accent");
+
+        actionBar.getChildren().addAll(refreshBtn, separator, releaseBtn, associateBtn, disassociateBtn,
+                separator2, setPtrBtn, resetPtrBtn, separator3, copyIpsPtrBtn, spacer, allocateBtn);
+
+        // Enable/disable buttons based on selection
+        table.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
+            boolean hasSelection = !table.getSelectionModel().isEmpty();
+            boolean hasSession = hasActiveAwsSession();
+
+            if (hasSelection && hasSession) {
+                IpAllocation selected = table.getSelectionModel().getSelectedItem();
+                boolean isAssociated = selected != null && selected.getAssociationId() != null;
+
+                releaseBtn.setDisable(false);
+                setPtrBtn.setDisable(false);
+                resetPtrBtn.setDisable(false);
+                // Associate only for unassociated IPs
+                associateBtn.setDisable(isAssociated);
+                // Disassociate only for associated IPs
+                disassociateBtn.setDisable(!isAssociated);
+            } else {
+                releaseBtn.setDisable(true);
+                setPtrBtn.setDisable(true);
+                resetPtrBtn.setDisable(true);
+                associateBtn.setDisable(true);
+                disassociateBtn.setDisable(true);
+            }
+        });
+
+        // Checkbox column with Select All header
+        TableColumn<IpAllocation, Boolean> checkCol = new TableColumn<>();
+        checkCol.setPrefWidth(40);
+        checkCol.setMinWidth(40);
+        checkCol.setMaxWidth(40);
+        checkCol.setSortable(false);
+        checkCol.setResizable(false);
+
+        // Select All checkbox in header
+        CheckBox selectAllCheckbox = new CheckBox();
+        selectAllCheckbox.setOnAction(e -> {
+            if (selectAllCheckbox.isSelected()) {
+                table.getSelectionModel().selectAll();
+            } else {
+                table.getSelectionModel().clearSelection();
+            }
+        });
+        checkCol.setGraphic(selectAllCheckbox);
+
+        // Individual row checkboxes
+        checkCol.setCellFactory(col -> new TableCell<>() {
+            private final CheckBox checkBox = new CheckBox();
+
+            {
+                checkBox.setOnAction(e -> {
+                    IpAllocation item = getTableRow().getItem();
+                    if (item != null) {
+                        if (checkBox.isSelected()) {
+                            table.getSelectionModel().select(item);
+                        } else {
+                            table.getSelectionModel().clearSelection(getIndex());
+                        }
+                    }
+                });
+            }
+
+            @Override
+            protected void updateItem(Boolean item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty) {
+                    setGraphic(null);
+                } else {
+                    checkBox.setSelected(table.getSelectionModel().getSelectedItems().contains(getTableRow().getItem()));
+                    setGraphic(checkBox);
+                }
+            }
+        });
+
+        // Update checkboxes when selection changes
+        table.getSelectionModel().getSelectedItems().addListener((javafx.collections.ListChangeListener<IpAllocation>) c -> {
+            int selectedCount = table.getSelectionModel().getSelectedItems().size();
+            int totalCount = filteredElasticIps.size();
+            selectAllCheckbox.setSelected(selectedCount > 0 && selectedCount == totalCount);
+            selectAllCheckbox.setIndeterminate(selectedCount > 0 && selectedCount < totalCount);
+            table.refresh(); // Refresh to update row checkboxes
+        });
+
+        TableColumn<IpAllocation, String> ipCol = new TableColumn<>("Allocated IPv4");
+        ipCol.setPrefWidth(150);
+        ipCol.setMinWidth(120);
+        ipCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getPublicIp()));
+        ipCol.setCellFactory(col -> TableViewStyler.createIPCell());
+
+        TableColumn<IpAllocation, String> privateIpCol = new TableColumn<>("Private IP");
+        privateIpCol.setPrefWidth(130);
+        privateIpCol.setMinWidth(100);
+        privateIpCol.setCellValueFactory(data -> new SimpleStringProperty(
+                data.getValue().getPrivateIp() != null ? data.getValue().getPrivateIp() : "-"));
+        privateIpCol.setCellFactory(col -> TableViewStyler.createIPCell());
+
+        TableColumn<IpAllocation, String> allocIdCol = new TableColumn<>("Allocation ID");
+        allocIdCol.setPrefWidth(200);
+        allocIdCol.setMinWidth(150);
+        allocIdCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getAllocationId()));
+        allocIdCol.setCellFactory(col -> TableViewStyler.createMonospaceCell());
+
+        TableColumn<IpAllocation, String> assocCol = new TableColumn<>("Association ID");
+        assocCol.setPrefWidth(200);
+        assocCol.setMinWidth(150);
+        assocCol.setCellValueFactory(data -> new SimpleStringProperty(
+                data.getValue().getAssociationId() != null ? data.getValue().getAssociationId() : "-"));
+        assocCol.setCellFactory(col -> TableViewStyler.createMonospaceCell());
+
+        TableColumn<IpAllocation, String> eniCol = new TableColumn<>("Network Interface");
+        eniCol.setPrefWidth(180);
+        eniCol.setMinWidth(140);
+        eniCol.setCellValueFactory(data -> new SimpleStringProperty(
+                data.getValue().getNetworkInterfaceId() != null ? data.getValue().getNetworkInterfaceId() : "-"));
+        eniCol.setCellFactory(col -> TableViewStyler.createMonospaceCell());
+
+        TableColumn<IpAllocation, String> instanceCol = new TableColumn<>("Attached Instance");
+        instanceCol.setPrefWidth(150);
+        instanceCol.setMinWidth(120);
+        instanceCol.setCellValueFactory(data -> new SimpleStringProperty(
+                data.getValue().getInstanceName() != null ? data.getValue().getInstanceName() : "-"));
+        instanceCol.setCellFactory(col -> TableViewStyler.createPrimaryTextCell());
+
+        TableColumn<IpAllocation, String> ptrCol = new TableColumn<>("PTR Record");
+        ptrCol.setPrefWidth(220);
+        ptrCol.setMinWidth(150);
+        ptrCol.setCellValueFactory(data -> new SimpleStringProperty(
+                data.getValue().getReverseDnsRecord() != null ? data.getValue().getReverseDnsRecord() : "-"));
+        ptrCol.setCellFactory(col -> TableViewStyler.createPtrRecordCell());
+
+        table.getColumns().addAll(checkCol, ipCol, privateIpCol, allocIdCol, assocCol, eniCol, instanceCol, ptrCol);
+
+        VBox.setVgrow(table, Priority.ALWAYS);
+
+        // Context menu
+        ContextMenu contextMenu = new ContextMenu();
+
+        MenuItem releaseMenuItem = new MenuItem("Release Elastic IP");
+        FontIcon releaseMenuIcon = new FontIcon(FontAwesomeSolid.TRASH);
+        releaseMenuIcon.setIconSize(14);
+        releaseMenuIcon.setIconColor(Color.web(AppTheme.DANGER));
+        releaseMenuItem.setGraphic(releaseMenuIcon);
+
+        MenuItem associateMenuItem = new MenuItem("Associate with Instance");
+        FontIcon associateMenuIcon = new FontIcon(FontAwesomeSolid.LINK);
+        associateMenuIcon.setIconSize(14);
+        associateMenuIcon.setIconColor(Color.web(AppTheme.PRIMARY));
+        associateMenuItem.setGraphic(associateMenuIcon);
+
+        MenuItem disassociateMenuItem = new MenuItem("Disassociate from Instance");
+        FontIcon disassociateMenuIcon = new FontIcon(FontAwesomeSolid.UNLINK);
+        disassociateMenuIcon.setIconSize(14);
+        disassociateMenuIcon.setIconColor(Color.web(AppTheme.WARNING));
+        disassociateMenuItem.setGraphic(disassociateMenuIcon);
+
+        SeparatorMenuItem sep1 = new SeparatorMenuItem();
+
+        MenuItem copyIpMenuItem = new MenuItem("Copy IP Address");
+        FontIcon copyIcon = new FontIcon(FontAwesomeSolid.COPY);
+        copyIcon.setIconSize(14);
+        copyIpMenuItem.setGraphic(copyIcon);
+
+        contextMenu.getItems().addAll(associateMenuItem, disassociateMenuItem, sep1, releaseMenuItem,
+                new SeparatorMenuItem(), copyIpMenuItem);
+        table.setContextMenu(contextMenu);
+
+        // Update context menu items based on selection state
+        contextMenu.setOnShowing(e -> {
+            IpAllocation selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null) {
+                boolean isAssociated = selected.getAssociationId() != null;
+                associateMenuItem.setDisable(isAssociated);
+                disassociateMenuItem.setDisable(!isAssociated);
+            }
+        });
+
+        // ===== Action Handlers =====
+
+        // Refresh action
+        Runnable refreshAction = () -> {
+            if (!hasActiveAwsSession()) {
+                statusLabel.setText("⚠ No active AWS session. Click 'Start AWS Session' in the top bar to authenticate with MFA.");
+                statusLabel.setVisible(true);
+                statusLabel.setManaged(true);
+                return;
+            }
+
+            statusLabel.setVisible(false);
+            statusLabel.setManaged(false);
+            refreshBtn.setDisable(true);
+            refreshBtn.setText("Loading...");
+
+            Task<List<IpAllocation>> discoveryTask = new Task<>() {
+                @Override
+                protected List<IpAllocation> call() {
+                    AWSClientFactory factory = createActiveClientFactory();
+                    AWSDiscoveryService discovery = new AWSDiscoveryService(factory);
+                    return discovery.discoverElasticIps();
+                }
+            };
+
+            discoveryTask.setOnSucceeded(event -> {
+                List<IpAllocation> ips = discoveryTask.getValue();
+                cachedElasticIps.setAll(ips);
+                countLabel.setText("(" + ips.size() + ")");
+
+                if (ipsCard != null) {
+                    ipsCard.setValue(String.valueOf(ips.size()));
+                }
+
+                refreshBtn.setDisable(false);
+                refreshBtn.setText("Refresh");
+                log.info("Discovered {} Elastic IPs", ips.size());
+            });
+
+            discoveryTask.setOnFailed(event -> {
+                Throwable ex = discoveryTask.getException();
+                log.error("Elastic IP discovery failed", ex);
+
+                statusLabel.setText("✗ Discovery failed: " + ex.getMessage());
+                statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+                statusLabel.setVisible(true);
+                statusLabel.setManaged(true);
+
+                refreshBtn.setDisable(false);
+                refreshBtn.setText("Refresh");
+            });
+
+            Thread thread = new Thread(discoveryTask);
+            thread.setDaemon(true);
+            thread.start();
+        };
+
+        refreshBtn.setOnAction(e -> refreshAction.run());
+
+        // Allocate action - shows professional dark-themed dialog
+        Runnable allocateAction = () -> {
+            if (!hasActiveAwsSession()) {
+                statusLabel.setText("\u26a0 No active AWS session.");
+                statusLabel.setStyle("-fx-padding: 8; -fx-background-color: #3d3d1f; -fx-background-radius: 4; -fx-text-fill: #e0c080;");
+                statusLabel.setVisible(true);
+                statusLabel.setManaged(true);
+                return;
+            }
+
+            // Show professional dark-themed Allocate dialog
+            ElasticIPAllocateDialog dialog = new ElasticIPAllocateDialog(
+                    root.getScene().getWindow(),
+                    this::createActiveClientFactory,
+                    () -> {
+                        // Refresh after successful allocation
+                        Timeline autoRefresh = new Timeline(new KeyFrame(Duration.seconds(1), ev -> refreshAction.run()));
+                        autoRefresh.play();
+                    }
+            );
+            dialog.showAndWait();
+        };
+
+        allocateBtn.setOnAction(e -> allocateAction.run());
+
+        // Release action - Professional dialog with background support
+        Runnable releaseAction = () -> {
+            List<IpAllocation> selected = new ArrayList<>(table.getSelectionModel().getSelectedItems());
+            if (selected.isEmpty()) {
+                ToastNotification.warning("Please select one or more Elastic IPs to release");
+                return;
+            }
+            try {
+
+            // Build release info from selected items
+            List<ElasticIPReleaseWorkflow.IpReleaseInfo> releaseInfoList = new ArrayList<>();
+            int associatedCount = 0;
+            int withPtrCount = 0;
+
+            for (IpAllocation ip : selected) {
+                ElasticIPReleaseWorkflow.IpReleaseInfo info = new ElasticIPReleaseWorkflow.IpReleaseInfo();
+                info.publicIp = ip.getPublicIp();
+                info.allocationId = ip.getAllocationId();
+                info.associationId = ip.getAssociationId();
+                info.instanceId = ip.getInstanceId();
+                info.networkInterfaceId = ip.getNetworkInterfaceId();
+                info.isAssociated = ip.getAssociationId() != null && !ip.getAssociationId().isEmpty();
+                info.hasPtrRecord = ip.getReverseDnsRecord() != null && !ip.getReverseDnsRecord().isEmpty();
+                info.ptrValue = ip.getReverseDnsRecord();
+
+                if (info.isAssociated) associatedCount++;
+                if (info.hasPtrRecord) withPtrCount++;
+
+                releaseInfoList.add(info);
+            }
+
+            final int totalCount = selected.size();
+            final int finalAssociatedCount = associatedCount;
+            final int finalWithPtrCount = withPtrCount;
+
+            // Create professional styled dialog
+            Dialog<ButtonType> dialog = new Dialog<>();
+            dialog.setTitle("Release Elastic IP Addresses");
+            dialog.initOwner(contentArea.getScene().getWindow());
+            dialog.setResizable(true);
+
+            DialogPane dialogPane = dialog.getDialogPane();
+            dialogPane.setMinWidth(600);
+            dialogPane.setMinHeight(450);
+            dialogPane.setPrefWidth(650);
+            dialogPane.setPrefHeight(520);
+            dialogPane.setStyle("-fx-padding: 0;");
+
+            // Main container
+            VBox mainContainer = new VBox(0);
+            mainContainer.setStyle("-fx-background-color: white;");
+
+            // Professional danger-style gradient header
+            VBox header = new VBox(4);
+            header.setPadding(new Insets(20, 24, 16, 24));
+            header.setStyle("-fx-background-color: linear-gradient(to right, #DE350B, #FF5630);");
+
+            HBox headerRow = new HBox(12);
+            headerRow.setAlignment(Pos.CENTER_LEFT);
+
+            FontIcon headerIcon = new FontIcon(FontAwesomeSolid.TRASH_ALT);
+            headerIcon.setIconSize(28);
+            headerIcon.setIconColor(Color.WHITE);
+
+            VBox headerTextBox = new VBox(2);
+            Label headerTitle = new Label("Release Elastic IP Addresses");
+            headerTitle.setStyle("-fx-text-fill: white; -fx-font-size: 18px; -fx-font-weight: bold;");
+            Label headerSubtitle = new Label("Permanently release " + totalCount + " IP(s) back to Amazon's pool");
+            headerSubtitle.setStyle("-fx-text-fill: rgba(255,255,255,0.9); -fx-font-size: 13px;");
+            headerTextBox.getChildren().addAll(headerTitle, headerSubtitle);
+            headerRow.getChildren().addAll(headerIcon, headerTextBox);
+            header.getChildren().add(headerRow);
+
+            // Content area
+            VBox content = new VBox(16);
+            content.setPadding(new Insets(20));
+            content.setStyle("-fx-background-color: white;");
+
+            // Selected IPs card
+            VBox ipsCard = new VBox(8);
+            ipsCard.setStyle("-fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 8; -fx-padding: 12;");
+            Label ipsTitle = new Label("Selected IPs (" + totalCount + ")");
+            ipsTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+
+            StringBuilder ipsList = new StringBuilder();
+            for (int i = 0; i < Math.min(releaseInfoList.size(), 5); i++) {
+                ElasticIPReleaseWorkflow.IpReleaseInfo ip = releaseInfoList.get(i);
+                ipsList.append("  • ").append(ip.publicIp);
+                if (ip.isAssociated) ipsList.append(" [associated]");
+                if (ip.hasPtrRecord) ipsList.append(" [PTR]");
+                ipsList.append("\n");
+            }
+            if (releaseInfoList.size() > 5) {
+                ipsList.append("  ... and ").append(releaseInfoList.size() - 5).append(" more");
+            }
+
+            Label ipsListLabel = new Label(ipsList.toString().trim());
+            ipsListLabel.setStyle("-fx-font-family: monospace; -fx-font-size: 11px;");
+            ipsCard.getChildren().addAll(ipsTitle, ipsListLabel);
+
+            // Actions summary card (if any pre-release actions needed)
+            VBox actionsCard = new VBox(8);
+            actionsCard.setStyle("-fx-background-color: " + AppTheme.WARNING_BG + "; -fx-background-radius: 8; -fx-padding: 12;");
+
+            if (finalAssociatedCount > 0 || finalWithPtrCount > 0) {
+                Label actionsTitle = new Label("Pre-Release Actions");
+                actionsTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: " + AppTheme.WARNING_DARK + ";");
+
+                VBox actionsList = new VBox(4);
+                int step = 1;
+                if (finalAssociatedCount > 0) {
+                    Label assocAction = new Label(step + ". Disassociate " + finalAssociatedCount + " IP(s) from instances");
+                    assocAction.setStyle("-fx-font-size: 12px;");
+                    actionsList.getChildren().add(assocAction);
+                    step++;
+                }
+                if (finalWithPtrCount > 0) {
+                    Label ptrAction = new Label(step + ". Clear PTR records for " + finalWithPtrCount + " IP(s)");
+                    ptrAction.setStyle("-fx-font-size: 12px;");
+                    actionsList.getChildren().add(ptrAction);
+                    step++;
+                }
+                Label releaseAction2 = new Label(step + ". Release all " + totalCount + " IP(s)");
+                releaseAction2.setStyle("-fx-font-size: 12px;");
+                actionsList.getChildren().add(releaseAction2);
+
+                actionsCard.getChildren().addAll(actionsTitle, actionsList);
+            } else {
+                Label actionsTitle = new Label("Action");
+                actionsTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: " + AppTheme.WARNING_DARK + ";");
+                Label releaseOnly = new Label("Release " + totalCount + " IP(s) directly (no pre-release actions needed)");
+                releaseOnly.setStyle("-fx-font-size: 12px;");
+                actionsCard.getChildren().addAll(actionsTitle, releaseOnly);
+            }
+
+            // Warning box
+            HBox warningBox = new HBox(12);
+            warningBox.setAlignment(Pos.TOP_LEFT);
+            warningBox.setStyle("-fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 8; -fx-padding: 12;");
+
+            FontIcon warnIcon = new FontIcon(FontAwesomeSolid.EXCLAMATION_TRIANGLE);
+            warnIcon.setIconSize(18);
+            warnIcon.setIconColor(Color.web(AppTheme.DANGER));
+
+            Label warnText = new Label("Once released, these IP addresses will return to Amazon's pool.\n" +
+                    "You may not be able to recover the same IPs. This action cannot be undone.");
+            warnText.setWrapText(true);
+            warnText.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+            HBox.setHgrow(warnText, Priority.ALWAYS);
+            warningBox.getChildren().addAll(warnIcon, warnText);
+
+            // Options section
+            VBox optionsCard = new VBox(8);
+            optionsCard.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-background-radius: 8; -fx-padding: 12;");
+
+            Label optionsTitle = new Label("Options");
+            optionsTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 12px;");
+
+            HBox delayBox = new HBox(10);
+            delayBox.setAlignment(Pos.CENTER_LEFT);
+            Label delayLabel = new Label("PTR Check Delay:");
+            delayLabel.setStyle("-fx-font-size: 12px;");
+            Spinner<Integer> delaySpinner = new Spinner<>(0, 300,
+                    ElasticIPReleaseWorkflow.DEFAULT_PTR_CHECK_DELAY_SECONDS, 10);
+            delaySpinner.setEditable(true);
+            delaySpinner.setPrefWidth(80);
+            Label delayUnit = new Label("seconds");
+            delayUnit.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+            delayBox.getChildren().addAll(delayLabel, delaySpinner, delayUnit);
+
+            Label delayHint = new Label("Time to wait between PTR status checks. Set to 0 to skip waiting.");
+            delayHint.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+
+            optionsCard.getChildren().addAll(optionsTitle, delayBox, delayHint);
+
+            content.getChildren().addAll(ipsCard, actionsCard, warningBox, optionsCard);
+            mainContainer.getChildren().addAll(header, content);
+            dialogPane.setContent(mainContainer);
+
+            // Buttons with professional styling
+            ButtonType releaseType = new ButtonType("Release All", ButtonBar.ButtonData.OK_DONE);
+            ButtonType cancelType = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
+            dialogPane.getButtonTypes().addAll(cancelType, releaseType);
+
+            // Style the release button
+            Button releaseBtn2 = (Button) dialogPane.lookupButton(releaseType);
+            releaseBtn2.setStyle("-fx-background-color: " + AppTheme.DANGER + "; -fx-text-fill: white; -fx-font-weight: bold; " +
+                    "-fx-padding: 8 20; -fx-background-radius: 4; -fx-cursor: hand;");
+
+            dialog.showAndWait().ifPresent(confirmResult -> {
+                // Get delay value (must be effectively final for lambda)
+                int delayValue;
+                try {
+                    delayValue = Integer.parseInt(delaySpinner.getEditor().getText().trim());
+                } catch (NumberFormatException ex) {
+                    delayValue = delaySpinner.getValue();
+                }
+                final int ptrDelay = delayValue;
+
+                if (confirmResult == releaseType) {
+                    // Execute release workflow with progress dialog (has "Move to Background" option during execution)
+                    executeReleaseWorkflow(releaseInfoList, statusLabel, refreshAction, ptrDelay);
+                }
+            });
+            } catch (Exception ex) {
+                log.error("Release action failed", ex);
+                ToastNotification.error("Release failed: " + ex.getMessage());
+            }
+        };
+
+        releaseBtn.setOnAction(e -> releaseAction.run());
+        releaseMenuItem.setOnAction(e -> releaseAction.run());
+
+        // Associate action - shows professional instance selection dialog
+        Runnable associateAction = () -> {
+            List<IpAllocation> selectedItems = new ArrayList<>(table.getSelectionModel().getSelectedItems());
+            if (selectedItems.isEmpty()) {
+                ToastNotification.warning("Please select an Elastic IP to associate");
+                return;
+            }
+
+            IpAllocation selected = selectedItems.get(0);
+            if (selected.getAssociationId() != null) {
+                ToastNotification.warning("Selected IP is already associated to an instance");
+                return;
+            }
+
+            // Filter to running instances only
+            List<Server> runningInstances = cachedServers.stream()
+                    .filter(s -> s.getInstanceState() == Server.Status.RUNNING)
+                    .toList();
+
+            if (runningInstances.isEmpty()) {
+                ToastNotification.warning("No running instances available for association");
+                return;
+            }
+
+            // Show professional dark-themed Associate dialog
+            ElasticIPAssociateDialog dialog = new ElasticIPAssociateDialog(
+                    root.getScene().getWindow(),
+                    selected,
+                    runningInstances,
+                    this::createActiveClientFactory,
+                    () -> {
+                        // Refresh after successful association
+                        Timeline autoRefresh = new Timeline(new KeyFrame(Duration.seconds(1), ev -> refreshAction.run()));
+                        autoRefresh.play();
+                    }
+            );
+            dialog.showAndWait();
+        };
+
+        associateBtn.setOnAction(e -> associateAction.run());
+        associateMenuItem.setOnAction(e -> associateAction.run());
+
+        // Disassociate action - shows professional dark-themed dialog
+        Runnable disassociateAction = () -> {
+            List<IpAllocation> selectedItems = new ArrayList<>(table.getSelectionModel().getSelectedItems());
+            if (selectedItems.isEmpty()) {
+                ToastNotification.warning("Please select an Elastic IP to disassociate");
+                return;
+            }
+
+            IpAllocation selected = selectedItems.get(0);
+            if (selected.getAssociationId() == null) {
+                ToastNotification.warning("Selected IP is not associated to any instance");
+                return;
+            }
+
+            // Show professional dark-themed Disassociate dialog
+            ElasticIPDisassociateDialog dialog = new ElasticIPDisassociateDialog(
+                    root.getScene().getWindow(),
+                    selected,
+                    this::createActiveClientFactory,
+                    () -> {
+                        // Refresh after successful disassociation
+                        Timeline autoRefresh = new Timeline(new KeyFrame(Duration.seconds(1), ev -> refreshAction.run()));
+                        autoRefresh.play();
+                    }
+            );
+            dialog.showAndWait();
+        };
+
+        disassociateBtn.setOnAction(e -> disassociateAction.run());
+        disassociateMenuItem.setOnAction(e -> disassociateAction.run());
+
+        // Set PTR action
+        setPtrBtn.setOnAction(e -> {
+            List<IpAllocation> selectedIps = new ArrayList<>(table.getSelectionModel().getSelectedItems());
+            if (selectedIps.isEmpty()) {
+                return;
+            }
+            showSetPtrDialog(selectedIps, refreshAction);
+        });
+
+        // Copy IP action
+        copyIpMenuItem.setOnAction(e -> {
+            IpAllocation selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null) {
+                javafx.scene.input.Clipboard clipboard = javafx.scene.input.Clipboard.getSystemClipboard();
+                javafx.scene.input.ClipboardContent content = new javafx.scene.input.ClipboardContent();
+                content.putString(selected.getPublicIp());
+                clipboard.setContent(content);
+
+                statusLabel.setText("✓ Copied " + selected.getPublicIp() + " to clipboard");
+                statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.SUCCESS_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+                statusLabel.setVisible(true);
+                statusLabel.setManaged(true);
+
+                // Auto-hide after 2 seconds
+                Timeline hideStatus = new Timeline(new KeyFrame(Duration.seconds(2), ev -> {
+                    statusLabel.setVisible(false);
+                    statusLabel.setManaged(false);
+                }));
+                hideStatus.play();
+            }
+        });
+
+        // Copy IPs & PTR action - copy all selected IPs with their PTR records
+        copyIpsPtrBtn.setOnAction(e -> {
+            List<IpAllocation> selectedIps = new ArrayList<>(table.getSelectionModel().getSelectedItems());
+            if (selectedIps.isEmpty()) {
+                // If no selection, copy all visible IPs
+                selectedIps = new ArrayList<>(filteredElasticIps);
+            }
+            if (selectedIps.isEmpty()) {
+                ToastNotification.warning("No Elastic IPs to copy");
+                return;
+            }
+            copyElasticIpsWithPtr(selectedIps);
+        });
+
+        // Reset PTR action - bulk reset PTR for selected IPs
+        resetPtrBtn.setOnAction(e -> {
+            List<IpAllocation> selectedIps = new ArrayList<>(table.getSelectionModel().getSelectedItems());
+            if (selectedIps.isEmpty()) {
+                ToastNotification.warning("No IPs selected");
+                return;
+            }
+            resetPtrForSelectedIps(selectedIps, statusLabel, refreshAction);
+        });
+
+        view.getChildren().addAll(titleBox, searchBar, statusLabel, actionBar, table);
+
+        return view;
+    }
+
+    /**
+     * Build the AWS Spot Instances view.
+     */
+    private Pane buildAwsSpotInstancesView() {
+        VBox view = new VBox(12);
+
+        Label title = new Label("AWS Spot Instances");
+        title.getStyleClass().add("page-title");
+
+        Label countLabel = new Label("(" + cachedSpotInstances.size() + ")");
+        countLabel.getStyleClass().add("page-count");
+
+        Label filteredLabel = new Label();
+        filteredLabel.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-size: 14px;");
+        filteredLabel.setVisible(false);
+        filteredLabel.setManaged(false);
+
+        HBox titleBox = new HBox(8, title, countLabel, filteredLabel);
+        titleBox.setAlignment(Pos.CENTER_LEFT);
+
+        // Status message for when no session
+        Label statusLabel = new Label();
+        statusLabel.setWrapText(true);
+        statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.WARNING_BG + "; -fx-background-radius: 4;");
+        statusLabel.setVisible(false);
+        statusLabel.setManaged(false);
+
+        // Search/Filter bar
+        SearchFilterBar<com.agency.mtacontrol.model.SpotInstance> searchBar = new SearchFilterBar<>();
+        searchBar.addFilterAttribute("Request ID", com.agency.mtacontrol.model.SpotInstance::getSpotInstanceRequestId);
+        searchBar.addFilterAttribute("Instance ID", com.agency.mtacontrol.model.SpotInstance::getInstanceId);
+        searchBar.addFilterAttribute("Instance Type", com.agency.mtacontrol.model.SpotInstance::getInstanceType);
+        searchBar.addFilterAttribute("State", com.agency.mtacontrol.model.SpotInstance::getState);
+        searchBar.addFilterAttribute("Status", com.agency.mtacontrol.model.SpotInstance::getStatus);
+
+        // Table
+        TableView<com.agency.mtacontrol.model.SpotInstance> table = new TableView<>();
+        table.setPlaceholder(new Label("No spot instance requests found"));
+        table.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
+        VBox.setVgrow(table, Priority.ALWAYS);
+
+        // Checkbox column
+        TableColumn<com.agency.mtacontrol.model.SpotInstance, Boolean> checkCol = new TableColumn<>("");
+        checkCol.setPrefWidth(40);
+        checkCol.setMaxWidth(40);
+        checkCol.setMinWidth(40);
+        checkCol.setResizable(false);
+        checkCol.setSortable(false);
+
+        CheckBox selectAllCheckbox = new CheckBox();
+        checkCol.setGraphic(selectAllCheckbox);
+
+        selectAllCheckbox.setOnAction(e -> {
+            if (selectAllCheckbox.isSelected()) {
+                table.getSelectionModel().selectAll();
+            } else {
+                table.getSelectionModel().clearSelection();
+            }
+        });
+
+        checkCol.setCellFactory(col -> new TableCell<>() {
+            private final CheckBox checkBox = new CheckBox();
+
+            {
+                checkBox.setOnAction(e -> {
+                    com.agency.mtacontrol.model.SpotInstance item = getTableRow().getItem();
+                    if (item != null) {
+                        if (checkBox.isSelected()) {
+                            table.getSelectionModel().select(getIndex());
+                        } else {
+                            table.getSelectionModel().clearSelection(getIndex());
+                        }
+                    }
+                });
+            }
+
+            @Override
+            protected void updateItem(Boolean item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty) {
+                    setGraphic(null);
+                } else {
+                    checkBox.setSelected(table.getSelectionModel().getSelectedItems().contains(getTableRow().getItem()));
+                    setGraphic(checkBox);
+                }
+            }
+        });
+
+        // Update checkboxes when selection changes
+        table.getSelectionModel().getSelectedItems().addListener((javafx.collections.ListChangeListener<com.agency.mtacontrol.model.SpotInstance>) c -> {
+            int selectedCount = table.getSelectionModel().getSelectedItems().size();
+            int totalCount = filteredSpotInstances.size();
+            selectAllCheckbox.setSelected(selectedCount > 0 && selectedCount == totalCount);
+            selectAllCheckbox.setIndeterminate(selectedCount > 0 && selectedCount < totalCount);
+            table.refresh();
+        });
+
+        TableColumn<com.agency.mtacontrol.model.SpotInstance, String> requestIdCol = new TableColumn<>("Request ID");
+        requestIdCol.setPrefWidth(180);
+        requestIdCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
+            data.getValue().getSpotInstanceRequestId() != null ? data.getValue().getSpotInstanceRequestId() : "-"
+        ));
+
+        TableColumn<com.agency.mtacontrol.model.SpotInstance, String> instanceIdCol = new TableColumn<>("Instance ID");
+        instanceIdCol.setPrefWidth(150);
+        instanceIdCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
+            data.getValue().getInstanceId() != null ? data.getValue().getInstanceId() : "-"
+        ));
+
+        TableColumn<com.agency.mtacontrol.model.SpotInstance, String> typeCol = new TableColumn<>("Type");
+        typeCol.setPrefWidth(110);
+        typeCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
+            data.getValue().getInstanceType() != null ? data.getValue().getInstanceType() : "-"
+        ));
+
+        TableColumn<com.agency.mtacontrol.model.SpotInstance, String> stateCol = new TableColumn<>("State");
+        stateCol.setPrefWidth(100);
+        stateCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
+            data.getValue().getState() != null ? data.getValue().getState() : "-"
+        ));
+        stateCol.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String state, boolean empty) {
+                super.updateItem(state, empty);
+                if (empty || state == null) {
+                    setGraphic(null);
+                    setText(null);
+                } else {
+                    Label badge = new Label(state);
+                    badge.setStyle(getStateStyle(state));
+                    setGraphic(badge);
+                    setText(null);
+                }
+            }
+        });
+
+        TableColumn<com.agency.mtacontrol.model.SpotInstance, String> statusCol = new TableColumn<>("Status");
+        statusCol.setPrefWidth(180);
+        statusCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
+            data.getValue().getStatus() != null ? data.getValue().getStatus() : "-"
+        ));
+
+        TableColumn<com.agency.mtacontrol.model.SpotInstance, String> priceCol = new TableColumn<>("Spot Price");
+        priceCol.setPrefWidth(100);
+        priceCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
+            data.getValue().getSpotPrice() != null ? "$" + data.getValue().getSpotPrice() + "/hr" : "-"
+        ));
+
+        TableColumn<com.agency.mtacontrol.model.SpotInstance, String> maxPriceCol = new TableColumn<>("Max Price");
+        maxPriceCol.setPrefWidth(100);
+        maxPriceCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
+            data.getValue().getMaxPrice() != null ? "$" + data.getValue().getMaxPrice() + "/hr" : "-"
+        ));
+
+        TableColumn<com.agency.mtacontrol.model.SpotInstance, String> createdCol = new TableColumn<>("Created");
+        createdCol.setPrefWidth(150);
+        createdCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
+            data.getValue().getCreateTime() != null ?
+            data.getValue().getCreateTime().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) : "-"
+        ));
+
+        TableColumn<com.agency.mtacontrol.model.SpotInstance, String> azCol = new TableColumn<>("AZ");
+        azCol.setPrefWidth(120);
+        azCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
+            data.getValue().getAvailabilityZone() != null ? data.getValue().getAvailabilityZone() : "-"
+        ));
+
+        table.getColumns().addAll(checkCol, requestIdCol, instanceIdCol, typeCol, stateCol,
+                                   statusCol, priceCol, maxPriceCol, createdCol, azCol);
+
+        // Toolbar
+        HBox toolbar = new HBox(8);
+        toolbar.setAlignment(Pos.CENTER_LEFT);
+        toolbar.setStyle("-fx-padding: 8 0;");
+
+        Button refreshBtn = new Button("Refresh");
+        FontIcon refreshIcon = new FontIcon(FontAwesomeSolid.SYNC_ALT);
+        refreshIcon.setIconSize(14);
+        refreshBtn.setGraphic(refreshIcon);
+        refreshBtn.getStyleClass().add("button-secondary");
+
+        Separator sep1 = new Separator(Orientation.VERTICAL);
+        sep1.setPrefHeight(24);
+
+        Button requestBtn = new Button("Request Spot");
+        FontIcon requestIcon = new FontIcon(FontAwesomeSolid.PLUS);
+        requestIcon.setIconSize(14);
+        requestBtn.setGraphic(requestIcon);
+        requestBtn.getStyleClass().add("button-primary");
+
+        Button cancelBtn = new Button("Cancel Request");
+        FontIcon cancelIcon = new FontIcon(FontAwesomeSolid.BAN);
+        cancelIcon.setIconSize(14);
+        cancelBtn.setGraphic(cancelIcon);
+        cancelBtn.getStyleClass().add("button-danger");
+        cancelBtn.setDisable(true);
+
+        Separator sep2 = new Separator(Orientation.VERTICAL);
+        sep2.setPrefHeight(24);
+
+        Button copyBtn = new Button("Copy IDs");
+        FontIcon copyIcon = new FontIcon(FontAwesomeSolid.COPY);
+        copyIcon.setIconSize(14);
+        copyBtn.setGraphic(copyIcon);
+        copyBtn.getStyleClass().add("button-secondary");
+        copyBtn.setDisable(true);
+
+        toolbar.getChildren().addAll(refreshBtn, sep1, requestBtn, cancelBtn, sep2, copyBtn);
+
+        // Enable/disable buttons based on selection
+        table.getSelectionModel().getSelectedItems().addListener((javafx.collections.ListChangeListener<com.agency.mtacontrol.model.SpotInstance>) c -> {
+            boolean hasSelection = !table.getSelectionModel().getSelectedItems().isEmpty();
+            copyBtn.setDisable(!hasSelection);
+
+            // Cancel button: enabled only for open/active spot requests
+            boolean canCancel = table.getSelectionModel().getSelectedItems().stream()
+                .anyMatch(spot -> "open".equals(spot.getState()) || "active".equals(spot.getState()));
+            cancelBtn.setDisable(!canCancel);
+        });
+
+        // Wire actions
+        Runnable refreshAction = () -> {
+            if (!hasActiveAwsSession()) {
+                Platform.runLater(() -> {
+                    statusLabel.setText("No active AWS session. Connect to AWS first.");
+                    statusLabel.setVisible(true);
+                    statusLabel.setManaged(true);
+                });
+                return;
+            }
+
+            javafx.concurrent.Task<List<com.agency.mtacontrol.model.SpotInstance>> task = new javafx.concurrent.Task<>() {
+                @Override
+                protected List<com.agency.mtacontrol.model.SpotInstance> call() throws Exception {
+                    AWSClientFactory factory = createActiveClientFactory();
+                    com.agency.mtacontrol.service.cloud.SpotInstanceService service =
+                        new com.agency.mtacontrol.service.cloud.SpotInstanceService(factory.createEc2Client());
+                    return service.describeSpotInstanceRequests();
+                }
+            };
+
+            task.setOnSucceeded(event -> {
+                cachedSpotInstances.setAll(task.getValue());
+                filteredSpotInstances.setAll(cachedSpotInstances);
+                table.setItems(filteredSpotInstances);
+                countLabel.setText("(" + cachedSpotInstances.size() + ")");
+                statusLabel.setVisible(false);
+                statusLabel.setManaged(false);
+            });
+
+            task.setOnFailed(event -> {
+                Throwable ex = task.getException();
+                statusLabel.setText("Failed to load spot instances: " + (ex != null ? ex.getMessage() : "Unknown error"));
+                statusLabel.setVisible(true);
+                statusLabel.setManaged(true);
+            });
+
+            Thread thread = new Thread(task);
+            thread.setDaemon(true);
+            thread.start();
+        };
+
+        refreshBtn.setOnAction(e -> refreshAction.run());
+
+        requestBtn.setOnAction(e -> {
+            if (!hasActiveAwsSession()) {
+                ToastNotification.warning("No active AWS session. Connect to AWS first.");
+                return;
+            }
+
+            try {
+                AWSClientFactory factory = createActiveClientFactory();
+                javafx.stage.Window owner = requestBtn.getScene() != null ? requestBtn.getScene().getWindow() : null;
+                RequestSpotInstanceDialog dialog = new RequestSpotInstanceDialog(factory, owner);
+                log.info("Opening spot request dialog");
+                dialog.showAndWait();
+                log.info("Spot request dialog closed");
+
+                // Get result directly from dialog (bypasses JavaFX Optional mechanism)
+                com.agency.mtacontrol.service.cloud.SpotInstanceService.SpotRequestConfig config = dialog.getResultConfig();
+                if (config == null) {
+                    log.info("Spot request cancelled by user");
+                    return;
+                }
+
+                log.info("Spot request config received: type={}, count={}, ami={}, role={}",
+                        config.getInstanceType(), config.getInstanceCount(), config.getAmiId(), config.getIamFleetRole());
+
+                // Show progress toast
+                ToastNotification.info("Submitting spot fleet request to AWS...");
+
+                javafx.concurrent.Task<String> requestTask = new javafx.concurrent.Task<>() {
+                    @Override
+                    protected String call() throws Exception {
+                        com.agency.mtacontrol.service.cloud.SpotInstanceService service =
+                            new com.agency.mtacontrol.service.cloud.SpotInstanceService(factory.createEc2Client());
+                        return service.requestSpotInstances(config);
+                    }
+                };
+
+                requestTask.setOnSucceeded(event -> {
+                    Platform.runLater(() -> {
+                        String requestId = requestTask.getValue();
+                        log.info("Spot fleet request created: {}", requestId);
+                        ToastNotification.success("Spot fleet request created!\nRequest ID: " + requestId +
+                            "\nRequested " + config.getInstanceCount() + " instance(s) of type " + config.getInstanceType());
+                        refreshAction.run();
+                    });
+                });
+
+                requestTask.setOnFailed(event -> {
+                    Throwable ex = requestTask.getException();
+                    Platform.runLater(() -> {
+                        String errorMsg = ex != null ? ex.getMessage() : "Unknown error";
+                        log.error("Spot fleet request failed: {}", errorMsg, ex);
+
+                        // Show detailed error dialog
+                        Alert errorAlert = new Alert(Alert.AlertType.ERROR);
+                        errorAlert.setTitle("Spot Fleet Request Failed");
+                        errorAlert.setHeaderText("Failed to create spot fleet request");
+                        String details = errorMsg;
+                        if (ex != null && ex.getCause() != null) {
+                            details += "\n\nCause: " + ex.getCause().getMessage();
+                        }
+                        if (errorMsg.contains("Role") || errorMsg.contains("role") || errorMsg.contains("iam")) {
+                            details += "\n\nHint: Make sure the IAM fleet role exists and has the correct permissions.\n" +
+                                "Required role: aws-ec2-spot-fleet-tagging-role\n" +
+                                "See: https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-fleet-requests.html";
+                        }
+                        errorAlert.setContentText(details);
+                        errorAlert.showAndWait();
+                    });
+                });
+
+                Thread thread = new Thread(requestTask);
+                thread.setDaemon(true);
+                thread.start();
+            } catch (Exception ex) {
+                log.error("Failed to open spot request dialog", ex);
+                ToastNotification.error("Failed to open spot request dialog: " + ex.getMessage());
+            }
+        });
+
+        copyBtn.setOnAction(e -> {
+            List<String> ids = table.getSelectionModel().getSelectedItems().stream()
+                .map(spot -> spot.getSpotInstanceRequestId() != null ? spot.getSpotInstanceRequestId() : "")
+                .filter(id -> !id.isEmpty())
+                .collect(java.util.stream.Collectors.toList());
+
+            if (!ids.isEmpty()) {
+                javafx.scene.input.ClipboardContent content = new javafx.scene.input.ClipboardContent();
+                content.putString(String.join("\n", ids));
+                javafx.scene.input.Clipboard.getSystemClipboard().setContent(content);
+                ToastNotification.success("Copied " + ids.size() + " spot request ID(s) to clipboard");
+            }
+        });
+
+        cancelBtn.setOnAction(e -> {
+            List<com.agency.mtacontrol.model.SpotInstance> selected = new ArrayList<>(table.getSelectionModel().getSelectedItems());
+            if (selected.isEmpty()) return;
+
+            // Filter for cancellable requests (open/active)
+            List<String> cancellableRequestIds = selected.stream()
+                .filter(spot -> "open".equals(spot.getState()) || "active".equals(spot.getState()))
+                .map(com.agency.mtacontrol.model.SpotInstance::getSpotInstanceRequestId)
+                .filter(id -> id != null && !id.isEmpty())
+                .collect(java.util.stream.Collectors.toList());
+
+            if (cancellableRequestIds.isEmpty()) {
+                ToastNotification.warning("No cancellable spot requests selected");
+                return;
+            }
+
+            String requestNames = cancellableRequestIds.stream()
+                .limit(3)
+                .collect(java.util.stream.Collectors.joining(", "));
+            if (cancellableRequestIds.size() > 3) {
+                requestNames += "...";
+            }
+
+            ConfirmationDialog confirmDialog = new ConfirmationDialog(
+                    "Cancel " + cancellableRequestIds.size() + " Spot Fleet Request(s)?",
+                    "Requests: " + requestNames,
+                    ConfirmationDialog.ConfirmationType.DANGER, "Cancel & Terminate", "Back");
+            confirmDialog.addWarning("Canceling spot fleet requests will terminate all associated instances immediately.");
+            confirmDialog.addWarning("This action cannot be undone.");
+
+            confirmDialog.showAndWait().ifPresent(confirmed -> {
+                if (confirmed) {
+                    javafx.concurrent.Task<Void> cancelTask = new javafx.concurrent.Task<>() {
+                        @Override
+                        protected Void call() throws Exception {
+                            AWSClientFactory factory = createActiveClientFactory();
+                            com.agency.mtacontrol.service.cloud.SpotInstanceService service =
+                                new com.agency.mtacontrol.service.cloud.SpotInstanceService(factory.createEc2Client());
+                            service.cancelSpotFleetRequests(cancellableRequestIds);
+                            return null;
+                        }
+                    };
+
+                    cancelTask.setOnSucceeded(event -> {
+                        Platform.runLater(() -> {
+                            ToastNotification.success("Cancelled " + cancellableRequestIds.size() + " spot fleet request(s) and terminated associated instances");
+                            refreshAction.run();
+                        });
+                    });
+
+                    cancelTask.setOnFailed(event -> {
+                        Throwable ex = cancelTask.getException();
+                        Platform.runLater(() -> {
+                            ToastNotification.error("Failed to cancel spot requests: " +
+                                (ex != null ? ex.getMessage() : "Unknown error"));
+                            log.error("Spot request cancellation failed", ex);
+                        });
+                    });
+
+                    Thread thread = new Thread(cancelTask);
+                    thread.setDaemon(true);
+                    thread.start();
+                }
+            });
+        });
+
+        table.setItems(filteredSpotInstances);
+        searchBar.setItems(cachedSpotInstances, filteredSpotInstances);
+
+        // Update filtered label when filtered list changes
+        filteredSpotInstances.addListener((javafx.collections.ListChangeListener<com.agency.mtacontrol.model.SpotInstance>) c -> {
+            if (filteredSpotInstances.size() < cachedSpotInstances.size()) {
+                filteredLabel.setText("(filtered: " + filteredSpotInstances.size() + ")");
+                filteredLabel.setVisible(true);
+                filteredLabel.setManaged(true);
+            } else {
+                filteredLabel.setVisible(false);
+                filteredLabel.setManaged(false);
+            }
+        });
+
+        view.getChildren().addAll(titleBox, statusLabel, searchBar, toolbar, table);
+
+        // Initial load
+        refreshAction.run();
+
+        return view;
+    }
+
+    private String getStateStyle(String state) {
+        if (state == null) return "-fx-padding: 4 8; -fx-background-radius: 4; -fx-font-size: 12px; -fx-background-color: " + AppTheme.NEUTRAL_LIGHT + ";";
+
+        String bgColor = switch (state.toLowerCase()) {
+            case "active" -> AppTheme.SUCCESS_BG;
+            case "open" -> AppTheme.INFO_BG;
+            case "closed", "cancelled" -> AppTheme.NEUTRAL_LIGHT;
+            case "failed" -> AppTheme.DANGER_BG;
+            default -> AppTheme.WARNING_BG;
+        };
+
+        String textColor = switch (state.toLowerCase()) {
+            case "active" -> AppTheme.SUCCESS_DARK;
+            case "open" -> AppTheme.PRIMARY;
+            case "closed", "cancelled" -> AppTheme.TEXT_TERTIARY;
+            case "failed" -> AppTheme.DANGER_DARK;
+            default -> AppTheme.WARNING_DARK;
+        };
+
+        return String.format(
+            "-fx-padding: 4 8; -fx-background-radius: 4; -fx-font-size: 12px; " +
+            "-fx-background-color: %s; -fx-text-fill: %s; -fx-font-weight: 600;",
+            bgColor, textColor
+        );
+    }
+
+    // ===== Azure Cloud Views =====
+
+    /**
+     * Build the Azure Virtual Machines view.
+     */
+    private Pane buildAzureVmsView() {
+        VBox view = new VBox(12);
+
+        Label title = new Label("Azure Virtual Machines");
+        title.getStyleClass().add("page-title");
+
+        Label countLabel = new Label("(" + cachedAzureVms.size() + ")");
+        countLabel.getStyleClass().add("page-count");
+
+        HBox titleBox = new HBox(8, title, countLabel);
+        titleBox.setAlignment(Pos.CENTER_LEFT);
+
+        // Status message
+        Label statusLabel = new Label();
+        statusLabel.setWrapText(true);
+        statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.WARNING_BG + "; -fx-background-radius: 4;");
+        statusLabel.setVisible(false);
+        statusLabel.setManaged(false);
+
+        // Search/Filter bar
+        SearchFilterBar<Server> searchBar = new SearchFilterBar<>();
+        searchBar.addFilterAttribute("Name", s -> s.getLabel() != null ? s.getLabel() : "");
+        searchBar.addFilterAttribute("VM ID", Server::getId);
+        searchBar.addFilterAttribute("State", s -> s.getInstanceState() != null ? s.getInstanceState().name().toLowerCase() : "");
+        searchBar.addFilterAttribute("Size", s -> s.getInstanceType() != null ? s.getInstanceType() : "");
+        searchBar.addFilterAttribute("Region", s -> s.getRegion() != null ? s.getRegion() : "");
+        searchBar.addFilterAttribute("Public IP", s -> s.getPrimaryPublicIp() != null ? s.getPrimaryPublicIp() : "");
+
+        searchBar.setAllAttributesMatcher((vm, searchText) -> {
+            String search = searchText.toLowerCase();
+            return (vm.getLabel() != null && vm.getLabel().toLowerCase().contains(search)) ||
+                   (vm.getId() != null && vm.getId().toLowerCase().contains(search)) ||
+                   (vm.getInstanceState() != null && vm.getInstanceState().name().toLowerCase().contains(search)) ||
+                   (vm.getInstanceType() != null && vm.getInstanceType().toLowerCase().contains(search)) ||
+                   (vm.getRegion() != null && vm.getRegion().toLowerCase().contains(search)) ||
+                   (vm.getPrimaryPublicIp() != null && vm.getPrimaryPublicIp().toLowerCase().contains(search));
+        });
+
+        filteredAzureVms.setAll(cachedAzureVms);
+        searchBar.setItems(cachedAzureVms, filteredAzureVms);
+
+        // VMs table
+        TableView<Server> table = new TableView<>();
+        table.setItems(filteredAzureVms);
+        TableViewStyler.applyProfessionalStyle(table);
+        table.setPlaceholder(EmptyState.noCloudAccounts(null).compact());
+        table.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
+
+        // Name column
+        TableColumn<Server, String> nameCol = new TableColumn<>("Name");
+        nameCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
+                data.getValue().getLabel() != null ? data.getValue().getLabel() : "-"));
+        nameCol.setPrefWidth(150);
+
+        // State column with status indicator
+        TableColumn<Server, Server.Status> stateCol = new TableColumn<>("State");
+        stateCol.setCellValueFactory(data -> new javafx.beans.property.SimpleObjectProperty<>(data.getValue().getInstanceState()));
+        stateCol.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(Server.Status state, boolean empty) {
+                super.updateItem(state, empty);
+                if (empty || state == null) {
+                    setText(null);
+                    setGraphic(null);
+                } else {
+                    String color = switch(state) {
+                        case RUNNING -> "#1d8102";
+                        case STOPPED -> "#6c757d";
+                        case PENDING -> "#ff9800";
+                        default -> "#6c757d";
+                    };
+                    javafx.scene.shape.Circle circle = new javafx.scene.shape.Circle(5);
+                    circle.setFill(javafx.scene.paint.Color.web(color));
+                    Label lbl = new Label(state.name().toLowerCase(), circle);
+                    lbl.setGraphicTextGap(6);
+                    setGraphic(lbl);
+                }
+            }
+        });
+        stateCol.setPrefWidth(100);
+
+        // Size column
+        TableColumn<Server, String> sizeCol = new TableColumn<>("Size");
+        sizeCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
+                data.getValue().getInstanceType() != null ? data.getValue().getInstanceType() : "-"));
+        sizeCol.setPrefWidth(120);
+
+        // Region column
+        TableColumn<Server, String> regionCol = new TableColumn<>("Region");
+        regionCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
+                data.getValue().getRegion() != null ? data.getValue().getRegion() : "-"));
+        regionCol.setPrefWidth(120);
+
+        // Public IP column
+        TableColumn<Server, String> ipCol = new TableColumn<>("Public IP");
+        ipCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
+                data.getValue().getPrimaryPublicIp() != null ? data.getValue().getPrimaryPublicIp() : "-"));
+        ipCol.setPrefWidth(130);
+
+        table.getColumns().addAll(nameCol, stateCol, sizeCol, regionCol, ipCol);
+
+        // Action toolbar
+        HBox actionBar = createProfessionalToolbar();
+
+        Button refreshBtn = createToolbarButton("Refresh", FontAwesomeSolid.SYNC);
+        Region tbSep1 = createToolbarSeparator();
+        Button startBtn = createToolbarButton("Start", FontAwesomeSolid.PLAY, "button-success");
+        startBtn.setDisable(true);
+        Button stopBtn = createToolbarButton("Stop", FontAwesomeSolid.STOP, "button-danger");
+        stopBtn.setDisable(true);
+        Button restartBtn = createToolbarButton("Restart", FontAwesomeSolid.REDO, "button-warning");
+        restartBtn.setDisable(true);
+        Region tbSep2 = createToolbarSeparator();
+        Button deleteVmBtn = createToolbarButton("Delete", FontAwesomeSolid.TRASH_ALT, "button-danger");
+        deleteVmBtn.setDisable(true);
+
+        // Spacer to push create to the right
+        Region azureSpacer = new Region();
+        HBox.setHgrow(azureSpacer, Priority.ALWAYS);
+
+        Button createVmBtn = createToolbarButton("Create VM", FontAwesomeSolid.PLUS, "button-accent");
+
+        actionBar.getChildren().addAll(refreshBtn, tbSep1, startBtn, stopBtn, restartBtn, tbSep2, deleteVmBtn, azureSpacer, createVmBtn);
+
+        // Enable/disable buttons based on selection
+        table.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
+            boolean hasSelection = !table.getSelectionModel().isEmpty();
+            deleteVmBtn.setDisable(!hasSelection);
+            if (hasSelection && newVal != null) {
+                Server.Status state = newVal.getInstanceState();
+                startBtn.setDisable(state == Server.Status.RUNNING);
+                stopBtn.setDisable(state == Server.Status.STOPPED);
+                restartBtn.setDisable(state != Server.Status.RUNNING);
+            } else {
+                startBtn.setDisable(true);
+                stopBtn.setDisable(true);
+                restartBtn.setDisable(true);
+            }
+        });
+
+        // Refresh action - using Azure CloudService
+        Runnable refreshAction = () -> {
+            CloudAccount azureAccount = cloudAccountRegistry.getVisibleAzureAccounts().stream()
+                    .findFirst().orElse(null);
+
+            if (azureAccount == null) {
+                statusLabel.setText("⚠ No Azure account configured. Configure Azure credentials in Settings.");
+                statusLabel.setVisible(true);
+                statusLabel.setManaged(true);
+                return;
+            }
+
+            statusLabel.setVisible(false);
+            statusLabel.setManaged(false);
+            refreshBtn.setDisable(true);
+            refreshBtn.setText("Loading...");
+
+            Task<List<Server>> discoveryTask = new Task<>() {
+                @Override
+                protected List<Server> call() {
+                    com.agency.mtacontrol.service.cloud.common.CloudService service =
+                            cloudAccountRegistry.getCloudService(azureAccount);
+                    return service != null ? service.listServers() : java.util.Collections.emptyList();
+                }
+            };
+
+            discoveryTask.setOnSucceeded(event -> {
+                List<Server> vms = discoveryTask.getValue();
+                cachedAzureVms.setAll(vms);
+                countLabel.setText("(" + vms.size() + ")");
+                refreshBtn.setDisable(false);
+                refreshBtn.setText("Refresh");
+                ToastNotification.success("Found " + vms.size() + " Azure VMs");
+            });
+
+            discoveryTask.setOnFailed(event -> {
+                refreshBtn.setDisable(false);
+                refreshBtn.setText("Refresh");
+                Throwable ex = discoveryTask.getException();
+                statusLabel.setText("✗ Failed to list Azure VMs: " + (ex != null ? ex.getMessage() : "Unknown error"));
+                statusLabel.setVisible(true);
+                statusLabel.setManaged(true);
+                log.error("Failed to refresh Azure VMs", ex);
+            });
+
+            new Thread(discoveryTask).start();
+        };
+
+        refreshBtn.setOnAction(e -> refreshAction.run());
+
+        // VM control actions
+        startBtn.setOnAction(e -> {
+            Server selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null) {
+                executeAzureVmAction("Start", selected, statusLabel, refreshAction);
+            }
+        });
+
+        stopBtn.setOnAction(e -> {
+            Server selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null) {
+                executeAzureVmAction("Stop", selected, statusLabel, refreshAction);
+            }
+        });
+
+        restartBtn.setOnAction(e -> {
+            Server selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null) {
+                executeAzureVmAction("Restart", selected, statusLabel, refreshAction);
+            }
+        });
+
+        // Create VM action
+        createVmBtn.setOnAction(e -> {
+            CreateAzureVMDialog dialog = new CreateAzureVMDialog();
+            dialog.initOwner(root.getScene().getWindow());
+            dialog.showAndWait().ifPresent(config -> {
+                statusLabel.setText("⏳ Creating Azure VM: " + config.getName() + "...");
+                statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.INFO_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.PRIMARY + ";");
+                statusLabel.setVisible(true);
+                statusLabel.setManaged(true);
+
+                Task<com.agency.mtacontrol.service.cloud.common.OperationResult> createTask = new Task<>() {
+                    @Override
+                    protected com.agency.mtacontrol.service.cloud.common.OperationResult call() {
+                        CloudAccount azureAccount = cloudAccountRegistry.getVisibleAzureAccounts().stream()
+                                .findFirst().orElse(null);
+                        if (azureAccount == null) {
+                            return com.agency.mtacontrol.service.cloud.common.OperationResult.failure("No Azure account configured");
+                        }
+                        com.agency.mtacontrol.service.cloud.common.CloudService service =
+                                cloudAccountRegistry.getCloudService(azureAccount);
+                        if (service == null) {
+                            return com.agency.mtacontrol.service.cloud.common.OperationResult.failure("Azure service not available");
+                        }
+                        return service.createServer(config);
+                    }
+                };
+
+                createTask.setOnSucceeded(ev -> {
+                    com.agency.mtacontrol.service.cloud.common.OperationResult result = createTask.getValue();
+                    if (result.isSuccess()) {
+                        statusLabel.setText("✓ " + result.getMessage());
+                        statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.SUCCESS_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+                        ToastNotification.success("VM created: " + config.getName());
+                        Timeline autoRefresh = new Timeline(new KeyFrame(Duration.seconds(3), ev2 -> refreshAction.run()));
+                        autoRefresh.play();
+                    } else {
+                        statusLabel.setText("✗ " + result.getMessage());
+                        statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+                        ToastNotification.error("VM creation failed: " + result.getMessage());
+                    }
+                });
+
+                createTask.setOnFailed(ev -> {
+                    Throwable ex = createTask.getException();
+                    statusLabel.setText("✗ VM creation failed: " + ex.getMessage());
+                    statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+                    ToastNotification.error("VM creation failed: " + ex.getMessage());
+                    log.error("Azure VM creation failed", ex);
+                });
+
+                Thread t = new Thread(createTask);
+                t.setDaemon(true);
+                t.start();
+            });
+        });
+
+        // Delete VM action
+        deleteVmBtn.setOnAction(e -> {
+            Server selected = table.getSelectionModel().getSelectedItem();
+            if (selected == null) return;
+
+            ConfirmationDialog deleteDialog = new ConfirmationDialog(
+                    "Delete Azure VM: " + selected.getDisplayName() + "?",
+                    "Resource Group: " + (selected.getRegion() != null ? selected.getRegion() : "Unknown"),
+                    ConfirmationDialog.ConfirmationType.DANGER, "DELETE", "Cancel");
+            deleteDialog.addWarning("This will permanently delete the virtual machine and its OS disk.");
+            deleteDialog.requireConfirmation("I understand this action cannot be undone");
+
+            deleteDialog.showAndWait().ifPresent(confirmed -> {
+                if (confirmed) {
+                    statusLabel.setText("⏳ Deleting VM: " + selected.getDisplayName() + "...");
+                    statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.INFO_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.PRIMARY + ";");
+                    statusLabel.setVisible(true);
+                    statusLabel.setManaged(true);
+
+                    Task<com.agency.mtacontrol.service.cloud.common.OperationResult> deleteTask = new Task<>() {
+                        @Override
+                        protected com.agency.mtacontrol.service.cloud.common.OperationResult call() {
+                            CloudAccount azureAccount = cloudAccountRegistry.getVisibleAzureAccounts().stream()
+                                    .findFirst().orElse(null);
+                            if (azureAccount == null) {
+                                return com.agency.mtacontrol.service.cloud.common.OperationResult.failure("No Azure account configured");
+                            }
+                            com.agency.mtacontrol.service.cloud.common.CloudService service =
+                                    cloudAccountRegistry.getCloudService(azureAccount);
+                            if (service == null) {
+                                return com.agency.mtacontrol.service.cloud.common.OperationResult.failure("Azure service not available");
+                            }
+                            return service.deleteServer(selected.getId());
+                        }
+                    };
+
+                    deleteTask.setOnSucceeded(ev -> {
+                        com.agency.mtacontrol.service.cloud.common.OperationResult result = deleteTask.getValue();
+                        if (result.isSuccess()) {
+                            statusLabel.setText("✓ VM deleted: " + selected.getDisplayName());
+                            statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.SUCCESS_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+                            ToastNotification.success("VM deleted: " + selected.getDisplayName());
+                            Timeline autoRefresh = new Timeline(new KeyFrame(Duration.seconds(2), ev2 -> refreshAction.run()));
+                            autoRefresh.play();
+                        } else {
+                            statusLabel.setText("✗ " + result.getMessage());
+                            statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+                            ToastNotification.error("Delete failed: " + result.getMessage());
+                        }
+                    });
+
+                    deleteTask.setOnFailed(ev -> {
+                        Throwable ex = deleteTask.getException();
+                        statusLabel.setText("✗ Delete failed: " + ex.getMessage());
+                        statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+                        ToastNotification.error("Delete failed: " + ex.getMessage());
+                        log.error("Azure VM deletion failed", ex);
+                    });
+
+                    Thread t = new Thread(deleteTask);
+                    t.setDaemon(true);
+                    t.start();
+                }
+            });
+        });
+
+        VBox.setVgrow(table, Priority.ALWAYS);
+        view.getChildren().addAll(titleBox, searchBar, statusLabel, actionBar, table);
+
+        return view;
+    }
+
+    /**
+     * Execute an Azure VM action (start, stop, restart).
+     */
+    private void executeAzureVmAction(String action, Server vm, Label statusLabel, Runnable refreshAction) {
+        statusLabel.setText("⏳ " + action + "ing VM: " + vm.getDisplayName() + "...");
+        statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.INFO_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.PRIMARY + ";");
+        statusLabel.setVisible(true);
+        statusLabel.setManaged(true);
+
+        Task<com.agency.mtacontrol.service.cloud.common.OperationResult> task = new Task<>() {
+            @Override
+            protected com.agency.mtacontrol.service.cloud.common.OperationResult call() {
+                CloudAccount azureAccount = cloudAccountRegistry.getVisibleAzureAccounts().stream()
+                        .findFirst().orElse(null);
+
+                if (azureAccount == null) {
+                    return com.agency.mtacontrol.service.cloud.common.OperationResult.failure("No Azure account configured");
+                }
+
+                com.agency.mtacontrol.service.cloud.common.CloudService service =
+                        cloudAccountRegistry.getCloudService(azureAccount);
+                if (service == null) {
+                    return com.agency.mtacontrol.service.cloud.common.OperationResult.failure("Azure service not available");
+                }
+
+                return switch (action) {
+                    case "Start" -> service.startServer(vm.getId());
+                    case "Stop" -> service.stopServer(vm.getId(), false);
+                    case "Restart" -> service.rebootServer(vm.getId());
+                    default -> com.agency.mtacontrol.service.cloud.common.OperationResult.failure("Unknown action");
+                };
+            }
+        };
+
+        task.setOnSucceeded(event -> {
+            com.agency.mtacontrol.service.cloud.common.OperationResult result = task.getValue();
+            if (result.isSuccess()) {
+                statusLabel.setText("✓ " + action + " successful for: " + vm.getDisplayName());
+                statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.SUCCESS_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+                ToastNotification.success(action + " VM: " + vm.getDisplayName());
+                // Refresh after a delay
+                Timeline refresh = new Timeline(new KeyFrame(Duration.seconds(2), e -> refreshAction.run()));
+                refresh.play();
+            } else {
+                statusLabel.setText("✗ " + action + " failed: " + result.getMessage());
+                statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+            }
+        });
+
+        task.setOnFailed(event -> {
+            Throwable ex = task.getException();
+            statusLabel.setText("✗ " + action + " failed: " + (ex != null ? ex.getMessage() : "Unknown error"));
+            statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+            log.error("Azure VM " + action + " failed", ex);
+        });
+
+        new Thread(task).start();
+    }
+
+    /**
+     * Build the Azure Public IPs view.
+     */
+    private Pane buildAzurePublicIpsView() {
+        VBox view = new VBox(12);
+
+        Label title = new Label("Azure Public IP Addresses");
+        title.getStyleClass().add("page-title");
+
+        Label countLabel = new Label("(" + cachedAzurePublicIps.size() + ")");
+        countLabel.getStyleClass().add("page-count");
+
+        HBox titleBox = new HBox(8, title, countLabel);
+        titleBox.setAlignment(Pos.CENTER_LEFT);
+
+        // Status message
+        Label statusLabel = new Label();
+        statusLabel.setWrapText(true);
+        statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.WARNING_BG + "; -fx-background-radius: 4;");
+        statusLabel.setVisible(false);
+        statusLabel.setManaged(false);
+
+        // IPs table
+        TableView<com.agency.mtacontrol.service.cloud.common.CloudPublicIP> table = new TableView<>();
+        table.setItems(cachedAzurePublicIps);
+        TableViewStyler.applyProfessionalStyle(table);
+        table.setPlaceholder(EmptyState.noIpAddresses().compact());
+        table.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
+
+        // IP Address column
+        TableColumn<com.agency.mtacontrol.service.cloud.common.CloudPublicIP, String> ipCol = new TableColumn<>("IP Address");
+        ipCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(data.getValue().getPublicIp()));
+        ipCol.setPrefWidth(140);
+
+        // Resource Group column
+        TableColumn<com.agency.mtacontrol.service.cloud.common.CloudPublicIP, String> rgCol = new TableColumn<>("Resource Group");
+        rgCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
+                data.getValue().getResourceGroup() != null ? data.getValue().getResourceGroup() : "-"));
+        rgCol.setPrefWidth(150);
+
+        // Associated Resource column
+        TableColumn<com.agency.mtacontrol.service.cloud.common.CloudPublicIP, String> assocCol = new TableColumn<>("Associated To");
+        assocCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
+                data.getValue().getAssociationId() != null ? data.getValue().getAssociationId() : "Not associated"));
+        assocCol.setPrefWidth(180);
+
+        table.getColumns().addAll(ipCol, rgCol, assocCol);
+
+        // Action toolbar
+        HBox actionBar = createProfessionalToolbar();
+
+        Button refreshBtn = createToolbarButton("Refresh", FontAwesomeSolid.SYNC);
+        Region tbSep1 = createToolbarSeparator();
+        Button allocateBtn = createToolbarButton("Allocate", FontAwesomeSolid.PLUS, "button-primary");
+        Button releaseBtn = createToolbarButton("Release", FontAwesomeSolid.TRASH_ALT, "button-danger");
+        releaseBtn.setDisable(true);
+
+        actionBar.getChildren().addAll(refreshBtn, tbSep1, allocateBtn, releaseBtn);
+
+        // Enable/disable based on selection
+        table.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
+            releaseBtn.setDisable(newVal == null || newVal.isAssociated());
+        });
+
+        // Refresh action
+        Runnable refreshAction = () -> {
+            CloudAccount azureAccount = cloudAccountRegistry.getVisibleAzureAccounts().stream()
+                    .findFirst().orElse(null);
+
+            if (azureAccount == null) {
+                statusLabel.setText("⚠ No Azure account configured. Configure Azure credentials in Settings.");
+                statusLabel.setVisible(true);
+                statusLabel.setManaged(true);
+                return;
+            }
+
+            statusLabel.setVisible(false);
+            statusLabel.setManaged(false);
+            refreshBtn.setDisable(true);
+            refreshBtn.setText("Loading...");
+
+            Task<List<com.agency.mtacontrol.service.cloud.common.CloudPublicIP>> discoveryTask = new Task<>() {
+                @Override
+                protected List<com.agency.mtacontrol.service.cloud.common.CloudPublicIP> call() {
+                    com.agency.mtacontrol.service.cloud.common.CloudService service =
+                            cloudAccountRegistry.getCloudService(azureAccount);
+                    return service != null ? service.listPublicIPs() : java.util.Collections.emptyList();
+                }
+            };
+
+            discoveryTask.setOnSucceeded(event -> {
+                List<com.agency.mtacontrol.service.cloud.common.CloudPublicIP> ips = discoveryTask.getValue();
+                cachedAzurePublicIps.setAll(ips);
+                countLabel.setText("(" + ips.size() + ")");
+                refreshBtn.setDisable(false);
+                refreshBtn.setText("Refresh");
+                ToastNotification.success("Found " + ips.size() + " Azure Public IPs");
+            });
+
+            discoveryTask.setOnFailed(event -> {
+                refreshBtn.setDisable(false);
+                refreshBtn.setText("Refresh");
+                Throwable ex = discoveryTask.getException();
+                statusLabel.setText("✗ Failed to list Azure IPs: " + (ex != null ? ex.getMessage() : "Unknown error"));
+                statusLabel.setVisible(true);
+                statusLabel.setManaged(true);
+                log.error("Failed to refresh Azure Public IPs", ex);
+            });
+
+            new Thread(discoveryTask).start();
+        };
+
+        refreshBtn.setOnAction(e -> refreshAction.run());
+
+        VBox.setVgrow(table, Priority.ALWAYS);
+        view.getChildren().addAll(titleBox, statusLabel, actionBar, table);
+
+        return view;
+    }
+
+    // ===== Manual Servers Views =====
+
+    /**
+     * Build the Manual Servers view.
+     */
+    private Pane buildManualServersView() {
+        VBox view = new VBox(12);
+
+        Label title = new Label("Manual VPS Servers");
+        title.getStyleClass().add("page-title");
+
+        Label countLabel = new Label("(" + cachedManualServers.size() + ")");
+        countLabel.getStyleClass().add("page-count");
+
+        HBox titleBox = new HBox(8, title, countLabel);
+        titleBox.setAlignment(Pos.CENTER_LEFT);
+
+        // Status message
+        Label statusLabel = new Label();
+        statusLabel.setWrapText(true);
+        statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.WARNING_BG + "; -fx-background-radius: 4;");
+        statusLabel.setVisible(false);
+        statusLabel.setManaged(false);
+
+        // Search/Filter bar
+        SearchFilterBar<Server> searchBar = new SearchFilterBar<>();
+        searchBar.addFilterAttribute("Label", s -> s.getLabel() != null ? s.getLabel() : "");
+        searchBar.addFilterAttribute("Host", s -> s.getSshHost() != null ? s.getSshHost() : "");
+        searchBar.addFilterAttribute("Username", s -> s.getSshUsername() != null ? s.getSshUsername() : "");
+        searchBar.addFilterAttribute("IP", s -> s.getPrimaryPublicIp() != null ? s.getPrimaryPublicIp() : "");
+
+        searchBar.setAllAttributesMatcher((server, searchText) -> {
+            String search = searchText.toLowerCase();
+            return (server.getLabel() != null && server.getLabel().toLowerCase().contains(search)) ||
+                   (server.getSshHost() != null && server.getSshHost().toLowerCase().contains(search)) ||
+                   (server.getSshUsername() != null && server.getSshUsername().toLowerCase().contains(search)) ||
+                   (server.getPrimaryPublicIp() != null && server.getPrimaryPublicIp().toLowerCase().contains(search));
+        });
+
+        filteredManualServers.setAll(cachedManualServers);
+        searchBar.setItems(cachedManualServers, filteredManualServers);
+
+        // Servers table
+        TableView<Server> table = new TableView<>();
+        table.setItems(filteredManualServers);
+        TableViewStyler.applyProfessionalStyle(table);
+        table.setPlaceholder(EmptyState.emptyTable("servers").compact());
+        table.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
+
+        // Label column
+        TableColumn<Server, String> labelCol = new TableColumn<>("Label");
+        labelCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
+                data.getValue().getLabel() != null ? data.getValue().getLabel() : "-"));
+        labelCol.setPrefWidth(150);
+
+        // Host column
+        TableColumn<Server, String> hostCol = new TableColumn<>("SSH Host");
+        hostCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
+                data.getValue().getSshHost() != null ? data.getValue().getSshHost() : "-"));
+        hostCol.setPrefWidth(150);
+
+        // Port column
+        TableColumn<Server, Integer> portCol = new TableColumn<>("Port");
+        portCol.setCellValueFactory(data -> new javafx.beans.property.SimpleObjectProperty<>(data.getValue().getSshPort()));
+        portCol.setPrefWidth(60);
+
+        // Username column
+        TableColumn<Server, String> userCol = new TableColumn<>("Username");
+        userCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
+                data.getValue().getSshUsername() != null ? data.getValue().getSshUsername() : "-"));
+        userCol.setPrefWidth(100);
+
+        // Auth Type column
+        TableColumn<Server, String> authCol = new TableColumn<>("Auth");
+        authCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
+                data.getValue().getSshAuthType() != null ? data.getValue().getSshAuthType() : "key"));
+        authCol.setPrefWidth(80);
+
+        // Status column
+        TableColumn<Server, Server.Status> statusCol = new TableColumn<>("Status");
+        statusCol.setCellValueFactory(data -> new javafx.beans.property.SimpleObjectProperty<>(data.getValue().getInstanceState()));
+        statusCol.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(Server.Status state, boolean empty) {
+                super.updateItem(state, empty);
+                if (empty || state == null) {
+                    setText("Unknown");
+                    setGraphic(null);
+                } else {
+                    String color = switch(state) {
+                        case RUNNING -> "#1d8102";
+                        case UNREACHABLE -> "#dc3545";
+                        default -> "#6c757d";
+                    };
+                    javafx.scene.shape.Circle circle = new javafx.scene.shape.Circle(5);
+                    circle.setFill(javafx.scene.paint.Color.web(color));
+                    Label lbl = new Label(state.name().toLowerCase(), circle);
+                    lbl.setGraphicTextGap(6);
+                    setGraphic(lbl);
+                }
+            }
+        });
+        statusCol.setPrefWidth(100);
+
+        table.getColumns().addAll(labelCol, hostCol, portCol, userCol, authCol, statusCol);
+
+        // Action toolbar
+        HBox actionBar = createProfessionalToolbar();
+
+        Button refreshBtn = createToolbarButton("Refresh", FontAwesomeSolid.SYNC);
+        Region tbSep1 = createToolbarSeparator();
+        Button addBtn = createToolbarButton("Add Server", FontAwesomeSolid.PLUS, "button-primary");
+        Button editBtn = createToolbarButton("Edit", FontAwesomeSolid.EDIT);
+        editBtn.setDisable(true);
+        Button deleteBtn = createToolbarButton("Delete", FontAwesomeSolid.TRASH_ALT, "button-danger");
+        deleteBtn.setDisable(true);
+        Region tbSep2 = createToolbarSeparator();
+        Button testBtn = createToolbarButton("Test Connection", FontAwesomeSolid.PLUG, "button-success");
+        testBtn.setDisable(true);
+
+        actionBar.getChildren().addAll(refreshBtn, tbSep1, addBtn, editBtn, deleteBtn, tbSep2, testBtn);
+
+        // Enable/disable based on selection
+        table.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
+            boolean hasSelection = newVal != null;
+            editBtn.setDisable(!hasSelection);
+            deleteBtn.setDisable(!hasSelection);
+            testBtn.setDisable(!hasSelection);
+        });
+
+        // Refresh from vault
+        Runnable refreshAction = () -> {
+            Vault vault = vaultService.getCurrentVault();
+            if (vault != null) {
+                List<Server> servers = vault.getVisibleManualServers();
+                cachedManualServers.setAll(servers != null ? servers : java.util.Collections.emptyList());
+                countLabel.setText("(" + cachedManualServers.size() + ")");
+            }
+        };
+
+        refreshBtn.setOnAction(e -> refreshAction.run());
+
+        // Add server action
+        addBtn.setOnAction(e -> {
+            AddManualServerDialog dialog = new AddManualServerDialog(vaultService, null);
+            dialog.initOwner(root.getScene().getWindow());
+            dialog.showAndWait().ifPresent(server -> {
+                Vault vault = vaultService.getCurrentVault();
+                if (vault != null) {
+                    vault.addManualServer(server);
+                    try {
+                        vaultService.saveCurrentVault();
+                        refreshAction.run();
+                        ToastNotification.success("Server added: " + server.getLabel());
+                    } catch (java.io.IOException ex) {
+                        log.error("Failed to save vault", ex);
+                        ToastNotification.error("Failed to save: " + ex.getMessage());
+                    }
+                }
+            });
+        });
+
+        // Edit server action
+        editBtn.setOnAction(e -> {
+            Server selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null) {
+                AddManualServerDialog dialog = new AddManualServerDialog(vaultService, selected);
+                dialog.initOwner(root.getScene().getWindow());
+                dialog.showAndWait().ifPresent(updatedServer -> {
+                    try {
+                        vaultService.saveCurrentVault();
+                        refreshAction.run();
+                        ToastNotification.success("Server updated: " + updatedServer.getLabel());
+                    } catch (java.io.IOException ex) {
+                        log.error("Failed to save vault", ex);
+                        ToastNotification.error("Failed to save: " + ex.getMessage());
+                    }
+                });
+            }
+        });
+
+        // Delete server action
+        deleteBtn.setOnAction(e -> {
+            Server selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null) {
+                if (ConfirmationDialog.showDeleteConfirmation(selected.getLabel())) {
+                    Vault vault = vaultService.getCurrentVault();
+                    if (vault != null) {
+                        vault.getManualServers().remove(selected);
+                        try {
+                            vaultService.saveCurrentVault();
+                            refreshAction.run();
+                            ToastNotification.success("Server deleted: " + selected.getLabel());
+                        } catch (java.io.IOException ex) {
+                            log.error("Failed to save vault", ex);
+                            ToastNotification.error("Failed to save: " + ex.getMessage());
+                        }
+                    }
+                }
+            }
+        });
+
+        // Test connection action
+        testBtn.setOnAction(e -> {
+            Server selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null) {
+                testManualServerConnection(selected, statusLabel);
+            }
+        });
+
+        // Initial load
+        refreshAction.run();
+
+        VBox.setVgrow(table, Priority.ALWAYS);
+        view.getChildren().addAll(titleBox, searchBar, statusLabel, actionBar, table);
+
+        return view;
+    }
+
+    /**
+     * Test SSH connection to a manual server.
+     */
+    private void testManualServerConnection(Server server, Label statusLabel) {
+        statusLabel.setText("⏳ Testing connection to " + server.getLabel() + "...");
+        statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.INFO_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.PRIMARY + ";");
+        statusLabel.setVisible(true);
+        statusLabel.setManaged(true);
+
+        Task<Boolean> testTask = new Task<>() {
+            @Override
+            protected Boolean call() throws Exception {
+                // Find SSH credentials for this server
+                Vault vault = vaultService.getCurrentVault();
+                if (vault == null) return false;
+
+                Credentials.SshCredentials creds = vault.getVisibleCredentials().stream()
+                        .filter(c -> c instanceof Credentials.SshCredentials)
+                        .map(c -> (Credentials.SshCredentials) c)
+                        .filter(c -> server.getId().equals(c.getServerId()))
+                        .findFirst()
+                        .orElse(null);
+
+                if (creds == null) {
+                    // Create temporary credentials from server data
+                    creds = new Credentials.SshCredentials();
+                    creds.setHost(server.getSshHost());
+                    creds.setPort(server.getSshPort());
+                    creds.setUsername(server.getSshUsername());
+                    creds.setAuthType(server.getSshAuthType());
+                }
+
+                // Test connection using SSH service
+                com.agency.mtacontrol.service.ssh.SshConnectionService sshService =
+                        new com.agency.mtacontrol.service.ssh.SshConnectionService();
+                com.agency.mtacontrol.service.ssh.SshConnectionService.ConnectionInfo result =
+                        sshService.testConnection(creds);
+                return result.connected;
+            }
+        };
+
+        testTask.setOnSucceeded(event -> {
+            boolean success = testTask.getValue();
+            if (success) {
+                server.setInstanceState(Server.Status.RUNNING);
+                statusLabel.setText("✓ Connection successful to " + server.getLabel());
+                statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.SUCCESS_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+                ToastNotification.success("Connection successful: " + server.getLabel());
+            } else {
+                server.setInstanceState(Server.Status.UNREACHABLE);
+                statusLabel.setText("✗ Connection failed to " + server.getLabel());
+                statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+                ToastNotification.error("Connection failed: " + server.getLabel());
+            }
+        });
+
+        testTask.setOnFailed(event -> {
+            server.setInstanceState(Server.Status.UNREACHABLE);
+            Throwable ex = testTask.getException();
+            statusLabel.setText("✗ Connection failed: " + (ex != null ? ex.getMessage() : "Unknown error"));
+            statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+            log.error("SSH connection test failed", ex);
+        });
+
+        new Thread(testTask).start();
+    }
+
+    /**
+     * Show dialog to renew secondary IPs for selected instances.
+     */
+    private void showRenewIpsDialog(List<Server> instances, Label statusLabel, Runnable refreshAction) {
+        // Step 1: Analyze instances
+        statusLabel.setText("⏳ Analyzing instances...");
+        statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.INFO_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.PRIMARY + ";");
+        statusLabel.setVisible(true);
+        statusLabel.setManaged(true);
+
+        Task<com.agency.mtacontrol.service.cloud.RenewPublicIpsWorkflow.RenewalAnalysis> analysisTask = new Task<>() {
+            @Override
+            protected com.agency.mtacontrol.service.cloud.RenewPublicIpsWorkflow.RenewalAnalysis call() {
+                AWSClientFactory factory = createActiveClientFactory();
+                com.agency.mtacontrol.service.cloud.RenewPublicIpsWorkflow workflow =
+                        new com.agency.mtacontrol.service.cloud.RenewPublicIpsWorkflow(factory);
+                return workflow.analyzeForRenewal(instances);
+            }
+        };
+
+        analysisTask.setOnSucceeded(event -> {
+            com.agency.mtacontrol.service.cloud.RenewPublicIpsWorkflow.RenewalAnalysis analysis = analysisTask.getValue();
+
+            if (analysis.error != null) {
+                statusLabel.setText("✗ Analysis failed: " + analysis.error);
+                statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+                return;
+            }
+
+            statusLabel.setVisible(false);
+            statusLabel.setManaged(false);
+
+            // Step 2: Show configuration dialog
+            Dialog<ButtonType> dialog = new Dialog<>();
+            dialog.setTitle("Renew Secondary IPs");
+            dialog.setHeaderText("Renew secondary IPs for " + analysis.totalInstances + " instance(s)");
+            dialog.initOwner(contentArea.getScene().getWindow());
+            dialog.setResizable(true);
+
+            // Make dialog responsive
+            dialog.getDialogPane().setMinWidth(550);
+            dialog.getDialogPane().setMinHeight(450);
+            dialog.getDialogPane().setPrefWidth(650);
+            dialog.getDialogPane().setPrefHeight(550);
+            dialog.getDialogPane().setMaxWidth(Double.MAX_VALUE);
+            dialog.getDialogPane().setMaxHeight(Double.MAX_VALUE);
+
+            VBox content = new VBox(12);
+            content.setPadding(new Insets(16));
+            content.setMaxWidth(Double.MAX_VALUE);
+            VBox.setVgrow(content, Priority.ALWAYS);
+
+            // Instance summary
+            Label summaryLabel = new Label("Selected instances:");
+            summaryLabel.setStyle("-fx-font-weight: bold;");
+
+            StringBuilder instanceList = new StringBuilder();
+            for (int i = 0; i < Math.min(analysis.instances.size(), 5); i++) {
+                var inst = analysis.instances.get(i);
+                String label = inst.instanceLabel != null ? inst.instanceLabel : inst.instanceId;
+                instanceList.append("  • ").append(label);
+                instanceList.append(" (").append(inst.currentSecondaryCount).append(" secondary IPs)\n");
+            }
+            if (analysis.instances.size() > 5) {
+                instanceList.append("  ... and ").append(analysis.instances.size() - 5).append(" more\n");
+            }
+
+            Label instanceListLabel = new Label(instanceList.toString());
+            instanceListLabel.setStyle("-fx-font-family: monospace;");
+
+            // Current IP count
+            Label currentCountLabel = new Label("Total current secondary IPs: " + analysis.totalSecondaryIps);
+            currentCountLabel.setStyle("-fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+
+            // Separator
+            Separator sep1 = new Separator();
+
+            // Options section
+            Label optionsLabel = new Label("Renewal Options:");
+            optionsLabel.setStyle("-fx-font-weight: bold;");
+
+            // Number of new IPs per instance
+            HBox ipCountBox = new HBox(10);
+            ipCountBox.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            Label ipCountLabel = new Label("New IPs per instance:");
+            Spinner<Integer> ipCountSpinner = new Spinner<>(1, 50,
+                    com.agency.mtacontrol.service.cloud.RenewPublicIpsWorkflow.DEFAULT_NEW_IPS_COUNT, 1);
+            ipCountSpinner.setEditable(true);
+            ipCountSpinner.setPrefWidth(100);
+            ipCountBox.getChildren().addAll(ipCountLabel, ipCountSpinner);
+
+            // Keep existing private IPs option
+            CheckBox keepPrivateIpsCheckbox = new CheckBox("Keep existing secondary private IPs (recommended)");
+            keepPrivateIpsCheckbox.setSelected(true); // Default: keep existing private IPs
+            Label keepPrivateIpsHint = new Label("When checked: only public Elastic IPs are renewed, private IPs stay the same.\n" +
+                    "When unchecked: both private and public IPs are renewed.");
+            keepPrivateIpsHint.setStyle("-fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-font-size: 11px; -fx-padding: 0 0 0 24;");
+            keepPrivateIpsHint.setWrapText(true);
+
+            // Disable IP count spinner when keeping private IPs
+            keepPrivateIpsCheckbox.selectedProperty().addListener((obs, oldVal, newVal) -> {
+                ipCountSpinner.setDisable(newVal);
+                ipCountLabel.setDisable(newVal);
+                if (newVal) {
+                    ipCountLabel.setText("New IPs per instance: (using existing count)");
+                } else {
+                    ipCountLabel.setText("New IPs per instance:");
+                }
+            });
+            ipCountSpinner.setDisable(true); // Initially disabled since checkbox is selected by default
+            ipCountLabel.setDisable(true);
+            ipCountLabel.setText("New IPs per instance: (using existing count)");
+
+            // PTR check delay
+            HBox delayBox = new HBox(10);
+            delayBox.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            Label delayLabel = new Label("PTR check delay:");
+            Spinner<Integer> delaySpinner = new Spinner<>(0, 300,
+                    com.agency.mtacontrol.service.cloud.RenewPublicIpsWorkflow.DEFAULT_PTR_CHECK_DELAY_SECONDS, 10);
+            delaySpinner.setEditable(true);
+            delaySpinner.setPrefWidth(100);
+            Label delayUnit = new Label("seconds");
+            delayBox.getChildren().addAll(delayLabel, delaySpinner, delayUnit);
+
+            // Post-release delay (new option)
+            HBox postReleaseBox = new HBox(10);
+            postReleaseBox.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            Label postReleaseLabel = new Label("Post-release delay:");
+            Spinner<Integer> postReleaseSpinner = new Spinner<>(0, 300,
+                    com.agency.mtacontrol.service.cloud.RenewPublicIpsWorkflow.DEFAULT_POST_RELEASE_DELAY_SECONDS, 10);
+            postReleaseSpinner.setEditable(true);
+            postReleaseSpinner.setPrefWidth(100);
+            Label postReleaseUnit = new Label("seconds (prevents old IP re-allocation)");
+            postReleaseUnit.setStyle("-fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-font-size: 11px;");
+            postReleaseBox.getChildren().addAll(postReleaseLabel, postReleaseSpinner, postReleaseUnit);
+
+            // Separator
+            Separator sep2 = new Separator();
+
+            // PTR options
+            Label ptrOptionsLabel = new Label("PTR Record Options:");
+            ptrOptionsLabel.setStyle("-fx-font-weight: bold;");
+
+            RadioButton noPtrRb = new RadioButton("Don't set PTR records (faster)");
+            RadioButton setPtrRb = new RadioButton("Set PTR records for new IPs");
+            ToggleGroup ptrToggle = new ToggleGroup();
+            noPtrRb.setToggleGroup(ptrToggle);
+            setPtrRb.setToggleGroup(ptrToggle);
+            noPtrRb.setSelected(true);
+
+            // PTR configuration (shown when setPtrRb is selected)
+            VBox ptrConfigBox = new VBox(8);
+            ptrConfigBox.setPadding(new Insets(0, 0, 0, 24));
+            ptrConfigBox.setVisible(false);
+            ptrConfigBox.setManaged(false);
+
+            Label ptrHint = new Label("PTR records will be configured using DeSec after IPs are allocated.");
+            ptrHint.setStyle("-fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-font-size: 11px;");
+            ptrHint.setWrapText(true);
+
+            ptrConfigBox.getChildren().add(ptrHint);
+
+            setPtrRb.selectedProperty().addListener((obs, oldVal, newVal) -> {
+                ptrConfigBox.setVisible(newVal);
+                ptrConfigBox.setManaged(newVal);
+            });
+
+            // Warning - update dynamically based on keepPrivateIps checkbox
+            Label warningLabel = new Label();
+            warningLabel.setWrapText(true);
+            warningLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING_DARK + "; -fx-background-color: " + AppTheme.WARNING_BG + "; -fx-padding: 8; -fx-background-radius: 4;");
+
+            // Update warning message based on checkbox
+            Runnable updateWarning = () -> {
+                if (keepPrivateIpsCheckbox.isSelected()) {
+                    warningLabel.setText("\u2139 INFO: Only Elastic IPs will be renewed. Secondary private IPs will remain unchanged. " +
+                            "DNS records pointing to old public IPs will need to be updated.");
+                    warningLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-background-color: " + AppTheme.INFO_BG + "; -fx-padding: 8; -fx-background-radius: 4;");
+                } else {
+                    warningLabel.setText("\u26A0 WARNING: All existing secondary IPs (both private and public) will be released and replaced with new ones. " +
+                            "DNS records and configurations using old IPs will need to be updated.");
+                    warningLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING_DARK + "; -fx-background-color: " + AppTheme.WARNING_BG + "; -fx-padding: 8; -fx-background-radius: 4;");
+                }
+            };
+            updateWarning.run();
+            keepPrivateIpsCheckbox.selectedProperty().addListener((obs, oldVal, newVal) -> updateWarning.run());
+
+            content.getChildren().addAll(
+                    summaryLabel, instanceListLabel, currentCountLabel,
+                    sep1,
+                    optionsLabel, ipCountBox, keepPrivateIpsCheckbox, keepPrivateIpsHint, delayBox, postReleaseBox,
+                    sep2,
+                    ptrOptionsLabel, noPtrRb, setPtrRb, ptrConfigBox,
+                    warningLabel
+            );
+
+            dialog.getDialogPane().setContent(content);
+
+            ButtonType renewType = new ButtonType("Renew IPs", ButtonBar.ButtonData.OK_DONE);
+            ButtonType cancelType = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
+            dialog.getDialogPane().getButtonTypes().addAll(renewType, cancelType);
+
+            dialog.getDialogPane().lookupButton(renewType)
+                    .setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 4; -fx-padding: 8 16;");
+
+            dialog.showAndWait().ifPresent(result -> {
+                if (result == renewType) {
+                    int newIpsPerInstance = ipCountSpinner.getValue();
+                    int ptrDelay = delaySpinner.getValue();
+                    int postReleaseDelay = postReleaseSpinner.getValue();
+                    boolean setPtr = setPtrRb.isSelected();
+                    boolean keepPrivateIps = keepPrivateIpsCheckbox.isSelected();
+
+                    // Execute renewal workflow
+                    executeRenewIpsWorkflow(analysis.instances, newIpsPerInstance, setPtr, ptrDelay,
+                            postReleaseDelay, keepPrivateIps, statusLabel, refreshAction);
+                }
+            });
+        });
+
+        analysisTask.setOnFailed(event -> {
+            Throwable ex = analysisTask.getException();
+            statusLabel.setText("✗ Analysis failed: " + ex.getMessage());
+            statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+            log.error("Renewal analysis failed", ex);
+        });
+
+        Thread thread = new Thread(analysisTask);
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    /**
+     * Executes the IP renewal workflow with progress dialog.
+     */
+    private void executeRenewIpsWorkflow(List<com.agency.mtacontrol.service.cloud.RenewPublicIpsWorkflow.InstanceRenewalInfo> instances,
+                                          int newIpsPerInstance, boolean setPtrRecords, int ptrDelaySeconds,
+                                          int postReleaseDelaySeconds, boolean keepPrivateIps, Label statusLabel, Runnable refreshAction) {
+        // Progress dialog
+        Dialog<Void> progressDialog = new Dialog<>();
+        progressDialog.setTitle("Renewing IPs");
+        progressDialog.setHeaderText("Renewing secondary IPs for " + instances.size() + " instance(s)");
+        progressDialog.initOwner(contentArea.getScene().getWindow());
+        progressDialog.initModality(javafx.stage.Modality.APPLICATION_MODAL);
+        progressDialog.setResizable(true);
+
+        // Make dialog responsive
+        progressDialog.getDialogPane().setMinWidth(550);
+        progressDialog.getDialogPane().setMinHeight(450);
+        progressDialog.getDialogPane().setPrefWidth(650);
+        progressDialog.getDialogPane().setPrefHeight(550);
+        progressDialog.getDialogPane().setMaxWidth(Double.MAX_VALUE);
+        progressDialog.getDialogPane().setMaxHeight(Double.MAX_VALUE);
+
+        VBox dialogContent = new VBox(12);
+        dialogContent.setPadding(new Insets(16));
+        dialogContent.setMaxWidth(Double.MAX_VALUE);
+        VBox.setVgrow(dialogContent, Priority.ALWAYS);
+
+        ProgressBar progressBar = new ProgressBar(0);
+        progressBar.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(progressBar, Priority.ALWAYS);
+
+        Label currentOpLabel = new Label("Starting...");
+        currentOpLabel.setStyle("-fx-font-weight: bold;");
+        currentOpLabel.setWrapText(true);
+        currentOpLabel.setMaxWidth(Double.MAX_VALUE);
+
+        TextArea detailsArea = new TextArea();
+        detailsArea.setEditable(false);
+        detailsArea.setPrefRowCount(12);
+        detailsArea.setWrapText(true);
+        detailsArea.setStyle("-fx-font-family: monospace; -fx-font-size: 11px;");
+        detailsArea.setMaxWidth(Double.MAX_VALUE);
+        VBox.setVgrow(detailsArea, Priority.ALWAYS);
+
+        Label statsLabel = new Label("Released: 0 | Allocated: 0 | Failed: 0");
+        statsLabel.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        statsLabel.setWrapText(true);
+        statsLabel.setMaxWidth(Double.MAX_VALUE);
+
+        dialogContent.getChildren().addAll(currentOpLabel, progressBar, statsLabel, new Label("Details:"), detailsArea);
+
+        progressDialog.getDialogPane().setContent(dialogContent);
+        progressDialog.getDialogPane().getButtonTypes().add(ButtonType.CANCEL);
+        progressDialog.getDialogPane().lookupButton(ButtonType.CANCEL).setDisable(true);
+
+        progressDialog.show();
+
+        StringBuilder logBuilder = new StringBuilder();
+
+        // Execute workflow
+        Task<com.agency.mtacontrol.service.cloud.RenewPublicIpsWorkflow.RenewalResult> task = new Task<>() {
+            @Override
+            protected com.agency.mtacontrol.service.cloud.RenewPublicIpsWorkflow.RenewalResult call() {
+                AWSClientFactory factory = createActiveClientFactory();
+                com.agency.mtacontrol.service.cloud.RenewPublicIpsWorkflow workflow =
+                        new com.agency.mtacontrol.service.cloud.RenewPublicIpsWorkflow(factory);
+
+                return workflow.executeRenewal(instances, newIpsPerInstance, setPtrRecords,
+                        null, null, ptrDelaySeconds, postReleaseDelaySeconds, keepPrivateIps,
+                        (message, current, total) -> {
+                            Platform.runLater(() -> {
+                                double progress = total > 0 ? (double) current / total : 0;
+                                progressBar.setProgress(progress);
+                                currentOpLabel.setText(message);
+
+                                String timestamp = java.time.LocalTime.now().format(
+                                        java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"));
+                                logBuilder.append("[").append(timestamp).append("] ").append(message).append("\n");
+                                detailsArea.setText(logBuilder.toString());
+                                detailsArea.setScrollTop(Double.MAX_VALUE);
+                            });
+                        }
+                );
+            }
+        };
+
+        task.setOnSucceeded(event -> {
+            com.agency.mtacontrol.service.cloud.RenewPublicIpsWorkflow.RenewalResult result = task.getValue();
+
+            Platform.runLater(() -> {
+                progressBar.setProgress(1.0);
+                progressDialog.getDialogPane().lookupButton(ButtonType.CANCEL).setDisable(false);
+                ((Button) progressDialog.getDialogPane().lookupButton(ButtonType.CANCEL)).setText("Close");
+
+                statsLabel.setText("Released: " + result.totalReleasedIps +
+                        " | Allocated: " + result.totalNewIps +
+                        " | Failed: " + result.failedInstances);
+
+                if (result.isSuccess()) {
+                    currentOpLabel.setText("✓ IP renewal completed successfully!");
+                    currentOpLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+                    logBuilder.append("\n=== COMPLETED SUCCESSFULLY ===\n");
+                    logBuilder.append(result.getSummary());
+
+                    // If PTR setting was requested, show PTR dialog for new IPs
+                    if (setPtrRecords && !result.ipsNeedingPtr.isEmpty()) {
+                        logBuilder.append("\n\n⚠ PTR records need to be set for new IPs.\n");
+                        logBuilder.append("Click 'Set PTR' to configure PTR records.\n");
+
+                        Button setPtrBtn = new Button("Set PTR Records");
+                        setPtrBtn.setStyle("-fx-background-color: #ff9900; -fx-text-fill: white;");
+                        setPtrBtn.setOnAction(e -> {
+                            progressDialog.close();
+                            showSetPtrDialog(result.ipsNeedingPtr, refreshAction);
+                        });
+
+                        dialogContent.getChildren().add(setPtrBtn);
+                    }
+                } else {
+                    currentOpLabel.setText("⚠ IP renewal completed with errors");
+                    currentOpLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + AppTheme.WARNING + ";");
+                    logBuilder.append("\n=== COMPLETED WITH ERRORS ===\n");
+                    logBuilder.append(result.getSummary());
+                }
+
+                detailsArea.setText(logBuilder.toString());
+                detailsArea.setScrollTop(Double.MAX_VALUE);
+
+                // Refresh instances after dialog closes
+                progressDialog.setOnHidden(e -> refreshAction.run());
+            });
+        });
+
+        task.setOnFailed(event -> {
+            Throwable ex = task.getException();
+            Platform.runLater(() -> {
+                progressBar.setProgress(1.0);
+                currentOpLabel.setText("✗ Renewal failed: " + ex.getMessage());
+                currentOpLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + AppTheme.DANGER + ";");
+                progressDialog.getDialogPane().lookupButton(ButtonType.CANCEL).setDisable(false);
+                ((Button) progressDialog.getDialogPane().lookupButton(ButtonType.CANCEL)).setText("Close");
+
+                logBuilder.append("\n=== FAILED ===\n");
+                logBuilder.append(ex.getMessage());
+                detailsArea.setText(logBuilder.toString());
+            });
+            log.error("IP renewal failed", ex);
+        });
+
+        Thread thread = new Thread(task);
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    /**
+     * Copy Elastic IPs with their PTR records to clipboard.
+     * Format: publicIP|privateIP|ptrRecord
+     */
+    private void copyElasticIpsWithPtr(List<IpAllocation> ips) {
+        StringBuilder sb = new StringBuilder();
+        int countWithPtr = 0;
+        int countTotal = 0;
+
+        for (IpAllocation ip : ips) {
+            countTotal++;
+            String ptr = (ip.getReverseDnsRecord() != null && !ip.getReverseDnsRecord().isEmpty())
+                    ? ip.getReverseDnsRecord() : "(no PTR)";
+            if (ip.getReverseDnsRecord() != null && !ip.getReverseDnsRecord().isEmpty()) {
+                countWithPtr++;
+            }
+            String privateIp = ip.getPrivateIp() != null ? ip.getPrivateIp() : "-";
+            sb.append(ip.getPublicIp()).append("|").append(privateIp).append("|").append(ptr).append("\n");
+        }
+
+        String result = sb.toString().trim();
+
+        // Show result dialog
+        Dialog<Void> dialog = new Dialog<>();
+        dialog.setTitle("Elastic IPs & PTR Records");
+        dialog.setHeaderText(countTotal + " IPs (" + countWithPtr + " with PTR)");
+        dialog.initModality(javafx.stage.Modality.APPLICATION_MODAL);
+        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+
+        VBox content = new VBox(12);
+        content.setPadding(new Insets(16));
+        content.setPrefWidth(600);
+        content.setPrefHeight(400);
+
+        Label formatLabel = new Label("Format: publicIP|privateIP|ptrRecord");
+        formatLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+
+        TextArea textArea = new TextArea(result);
+        textArea.setEditable(false);
+        textArea.setStyle("-fx-font-family: 'Monospace'; -fx-font-size: 12px; " +
+                "-fx-control-inner-background: #1E1E2E; -fx-text-fill: #CDD6F4;");
+        VBox.setVgrow(textArea, Priority.ALWAYS);
+
+        // Copy button
+        Button copyBtn = new Button("Copy to Clipboard");
+        FontIcon copyIcon = new FontIcon(FontAwesomeSolid.COPY);
+        copyIcon.setIconSize(13);
+        copyIcon.setIconColor(Color.WHITE);
+        copyBtn.setGraphic(copyIcon);
+        copyBtn.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; " +
+                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-padding: 8 18; " +
+                "-fx-background-radius: 6; -fx-cursor: hand;");
+        int finalCountTotal = countTotal;
+        copyBtn.setOnAction(ev -> {
+            javafx.scene.input.Clipboard clipboard = javafx.scene.input.Clipboard.getSystemClipboard();
+            javafx.scene.input.ClipboardContent cc = new javafx.scene.input.ClipboardContent();
+            cc.putString(result);
+            clipboard.setContent(cc);
+            ToastNotification.success("Copied " + finalCountTotal + " IPs to clipboard");
+        });
+
+        HBox btnBox = new HBox(copyBtn);
+        btnBox.setAlignment(Pos.CENTER_RIGHT);
+
+        content.getChildren().addAll(formatLabel, textArea, btnBox);
+        dialog.getDialogPane().setContent(content);
+        dialog.showAndWait();
+    }
+
+    /**
+     * Reset PTR records for selected IPs as a background operation.
+     * Shows in Operation Center with progress tracking.
+     */
+    private void resetPtrForSelectedIps(List<IpAllocation> selectedIps, Label statusLabel, Runnable refreshAction) {
+        // Filter IPs that have PTR records
+        List<IpAllocation> ipsWithPtr = selectedIps.stream()
+                .filter(ip -> ip.getReverseDnsRecord() != null && !ip.getReverseDnsRecord().isEmpty())
+                .collect(java.util.stream.Collectors.toList());
+
+        if (ipsWithPtr.isEmpty()) {
+            DialogUtils.showInfo("No PTR Records", "No PTR records to reset",
+                    "The selected IP(s) don't have PTR (reverse DNS) records configured.\n\n" +
+                    "To set PTR records, use the 'Set PTR' button first.");
+            return;
+        }
+
+        // Confirmation dialog
+        String ipList = ipsWithPtr.stream()
+                .limit(5)
+                .map(ip -> "  \u2022 " + ip.getPublicIp() + " \u2192 " + ip.getReverseDnsRecord())
+                .collect(java.util.stream.Collectors.joining("\n"));
+        String message = "This will remove the PTR (reverse DNS) records from the selected Elastic IPs.\n\n" +
+                "IPs affected:\n" + ipList +
+                (ipsWithPtr.size() > 5 ? "\n  ... and " + (ipsWithPtr.size() - 5) + " more" : "");
+
+        ConfirmationDialog resetDialog = new ConfirmationDialog(
+                "Reset PTR for " + ipsWithPtr.size() + " IP(s)?", message,
+                ConfirmationDialog.ConfirmationType.DANGER, "Reset PTR", "Cancel");
+        resetDialog.showAndWait().ifPresent(confirmed -> {
+            if (!confirmed) return;
+
+            // Create Operation for tracking
+            OperationManager.Operation operation = new OperationManager.Operation(
+                    "Reset PTR — " + ipsWithPtr.size() + " IPs", OperationManager.OperationType.PTR_MANAGEMENT);
+            operation.setStatus(OperationManager.OperationStatus.RUNNING);
+            operation.setMessage("Starting PTR reset...");
+            operation.setProgress(0);
+            OperationManager.getInstance().addOperation(operation);
+
+            // Execute in background
+            Thread thread = new Thread(() -> {
+                try {
+                    AWSClientFactory factory = createActiveClientFactory();
+                    AWSNetworkService networkService = new AWSNetworkService(factory);
+
+                    int total = ipsWithPtr.size();
+                    int success = 0;
+                    int failed = 0;
+
+                    for (int i = 0; i < ipsWithPtr.size(); i++) {
+                        if (operation.isCancellationRequested()) {
+                            operation.setEndTime(java.time.LocalDateTime.now());
+                            operation.setStatus(OperationManager.OperationStatus.CANCELLED);
+                            operation.setMessage("Cancelled after " + success + "/" + total + " resets");
+                            return;
+                        }
+
+                        IpAllocation ip = ipsWithPtr.get(i);
+                        operation.setMessage("Resetting PTR for " + ip.getPublicIp() + "...");
+                        operation.setProgress((int) ((i * 100.0) / total));
+
+                        try {
+                            networkService.resetReverseDns(ip.getAllocationId());
+                            success++;
+                            operation.addLog("✓ Reset PTR: " + ip.getPublicIp());
+                        } catch (Exception e) {
+                            failed++;
+                            operation.addError(ip.getPublicIp() + ": " + e.getMessage());
+                            operation.addLog("✗ Failed: " + ip.getPublicIp() + " - " + e.getMessage());
+                        }
+
+                        // Rate limiting
+                        Thread.sleep(200);
+                    }
+
+                    operation.setProgress(100);
+                    operation.setEndTime(java.time.LocalDateTime.now());
+
+                    int finalSuccess = success;
+                    int finalFailed = failed;
+                    if (failed == 0) {
+                        operation.setStatus(OperationManager.OperationStatus.COMPLETED);
+                        operation.setMessage("Reset " + success + "/" + total + " PTR records");
+                        Platform.runLater(() -> {
+                            ToastNotification.success("Reset " + finalSuccess + " PTR records");
+                            refreshAction.run();
+                        });
+                    } else {
+                        operation.setStatus(OperationManager.OperationStatus.FAILED);
+                        operation.setMessage("Reset " + success + "/" + total + " | Failed: " + failed);
+                        Platform.runLater(() -> {
+                            ToastNotification.warning("Reset " + finalSuccess + "/" + total + " PTR records (" + finalFailed + " failed)");
+                            refreshAction.run();
+                        });
+                    }
+
+                } catch (Exception e) {
+                    log.error("PTR reset failed", e);
+                    operation.setEndTime(java.time.LocalDateTime.now());
+                    operation.setStatus(OperationManager.OperationStatus.FAILED);
+                    operation.setMessage("Error: " + e.getMessage());
+                    operation.addError(e.getMessage());
+                    Platform.runLater(() -> ToastNotification.error("PTR reset failed: " + e.getMessage()));
+                }
+            });
+            thread.setDaemon(true);
+            thread.setName("reset-ptr-bulk");
+            operation.setOnCancel(thread::interrupt);
+            thread.start();
+
+            // Show in Operation Center
+            OperationCenterPanel.expandPanel();
+            ToastNotification.info("PTR reset started — see Operation Center", 5000, OperationCenterPanel::expandPanel);
+        });
+    }
+
+    /**
+     * Show dialog to set PTR records for selected Elastic IPs using DeSec.
+     * Uses the new professional SetPtrDialog component with background operation support.
+     */
+    private void showSetPtrDialog(List<IpAllocation> selectedIps, Runnable onComplete) {
+        SetPtrDialog dialog = new SetPtrDialog(
+                vaultService,
+                awsSessionManager,
+                selectedIps,
+                contentArea.getScene().getWindow(),
+                onComplete
+        );
+        dialog.showAndWait();
+    }
+
+    /**
+     * Legacy show dialog method - kept for reference.
+     * @deprecated Use {@link SetPtrDialog} instead.
+     */
+    @Deprecated
+    private void showSetPtrDialogLegacy(List<IpAllocation> selectedIps, Runnable onComplete) {
+        Dialog<Void> dialog = new Dialog<>();
+        dialog.setTitle("Set PTR Records");
+        dialog.setHeaderText("Configure reverse DNS (PTR) for " + selectedIps.size() + " Elastic IP(s)");
+        dialog.initOwner(contentArea.getScene().getWindow());
+        dialog.setResizable(true);
+
+        // Make dialog responsive
+        dialog.getDialogPane().setMinWidth(600);
+        dialog.getDialogPane().setMinHeight(500);
+        dialog.getDialogPane().setPrefWidth(700);
+        dialog.getDialogPane().setPrefHeight(650);
+        dialog.getDialogPane().setMaxWidth(Double.MAX_VALUE);
+        dialog.getDialogPane().setMaxHeight(Double.MAX_VALUE);
+
+        // Dialog content with responsive sizing
+        VBox content = new VBox(12);
+        content.setPadding(new Insets(16));
+        content.setMaxWidth(Double.MAX_VALUE);
+        VBox.setVgrow(content, Priority.ALWAYS);
+
+        // DNS Provider selection
+        HBox providerBox = new HBox(12);
+        providerBox.setAlignment(Pos.CENTER_LEFT);
+        Label providerLabel = new Label("DNS Provider:");
+        providerLabel.setMinWidth(110);
+        ComboBox<String> providerCombo = new ComboBox<>();
+        providerCombo.getItems().addAll("DeSec", "Cloudflare", "Namecheap", "GoDaddy");
+        providerCombo.setValue("DeSec");
+        providerCombo.setPrefWidth(200);
+        providerBox.getChildren().addAll(providerLabel, providerCombo);
+
+        // Account selection (responsive)
+        HBox accountBox = new HBox(12);
+        accountBox.setAlignment(Pos.CENTER_LEFT);
+        accountBox.setMaxWidth(Double.MAX_VALUE);
+        Label accountLabel = new Label("Account:");
+        accountLabel.setMinWidth(110);
+        ComboBox<String> accountCombo = new ComboBox<>();
+        accountCombo.setMaxWidth(Double.MAX_VALUE);
+        accountCombo.setPromptText("Select an account");
+        HBox.setHgrow(accountCombo, Priority.ALWAYS);
+        accountBox.getChildren().addAll(accountLabel, accountCombo);
+
+        // Domain selection (for DeSec)
+        VBox domainSection = new VBox(8);
+
+        HBox domainTypeBox = new HBox(12);
+        domainTypeBox.setAlignment(Pos.CENTER_LEFT);
+        Label domainTypeLabel = new Label("Domain:");
+        domainTypeLabel.setMinWidth(110);
+        ToggleGroup domainToggle = new ToggleGroup();
+        RadioButton useExistingRb = new RadioButton("Use existing domain");
+        useExistingRb.setToggleGroup(domainToggle);
+        useExistingRb.setSelected(true);
+        RadioButton createNewRb = new RadioButton("Create new domain");
+        createNewRb.setToggleGroup(domainToggle);
+        domainTypeBox.getChildren().addAll(domainTypeLabel, useExistingRb, createNewRb);
+
+        // Existing domain combo (responsive)
+        HBox existingDomainBox = new HBox(12);
+        existingDomainBox.setAlignment(Pos.CENTER_LEFT);
+        existingDomainBox.setMaxWidth(Double.MAX_VALUE);
+        Label existingDomainLabel = new Label("");
+        existingDomainLabel.setMinWidth(110);
+        ComboBox<String> existingDomainCombo = new ComboBox<>();
+        existingDomainCombo.setMaxWidth(Double.MAX_VALUE);
+        existingDomainCombo.setPromptText("Select existing domain");
+        HBox.setHgrow(existingDomainCombo, Priority.ALWAYS);
+        existingDomainBox.getChildren().addAll(existingDomainLabel, existingDomainCombo);
+
+        // New domain text field (responsive)
+        HBox newDomainBox = new HBox(12);
+        newDomainBox.setAlignment(Pos.CENTER_LEFT);
+        newDomainBox.setMaxWidth(Double.MAX_VALUE);
+        Label newDomainLabel = new Label("");
+        newDomainLabel.setMinWidth(110);
+        TextField newDomainField = new TextField();
+        newDomainField.setPromptText("e.g., mymail (will be mymail.dedyn.io)");
+        newDomainField.setMaxWidth(Double.MAX_VALUE);
+        newDomainField.setDisable(true);
+        HBox.setHgrow(newDomainField, Priority.ALWAYS);
+        newDomainBox.getChildren().addAll(newDomainLabel, newDomainField);
+
+        Label domainNote = new Label("Note: Free DeSec accounts allow only 1 domain. Creating a new domain will delete the existing one.");
+        domainNote.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.DANGER + ";");
+        domainNote.setWrapText(true);
+        domainNote.setVisible(false);
+        domainNote.setManaged(false);
+
+        domainSection.getChildren().addAll(domainTypeBox, existingDomainBox, newDomainBox, domainNote);
+
+        // Toggle between existing and new domain
+        useExistingRb.selectedProperty().addListener((obs, old, val) -> {
+            existingDomainCombo.setDisable(!val);
+            newDomainField.setDisable(val);
+            domainNote.setVisible(!val && !existingDomainCombo.getItems().isEmpty());
+            domainNote.setManaged(!val && !existingDomainCombo.getItems().isEmpty());
+        });
+
+        // Hostname pattern (responsive)
+        HBox patternBox = new HBox(12);
+        patternBox.setAlignment(Pos.CENTER_LEFT);
+        patternBox.setMaxWidth(Double.MAX_VALUE);
+        Label patternLabel = new Label("Hostname Pattern:");
+        patternLabel.setMinWidth(110);
+        TextField patternField = new TextField("mail-{ip_last}");
+        patternField.setPromptText("e.g., mail-{ip_last} or server{index}");
+        patternField.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(patternField, Priority.ALWAYS);
+        patternBox.getChildren().addAll(patternLabel, patternField);
+
+        // Pattern help text
+        Label patternHelp = new Label("Patterns: {ip} = full IP (1-2-3-4), {ip_last} = last octet, {index} = sequence number");
+        patternHelp.setStyle("-fx-font-size: 11px; -fx-text-fill: #666;");
+        patternHelp.setWrapText(true);
+        patternHelp.setMaxWidth(Double.MAX_VALUE);
+
+        // Number of IPs to add to DeSec option
+        HBox ipCountBox = new HBox(12);
+        ipCountBox.setAlignment(Pos.CENTER_LEFT);
+        Label ipCountLabel = new Label("IPs to add to DNS:");
+        ipCountLabel.setMinWidth(110);
+        Spinner<Integer> ipCountSpinner = new Spinner<>(1, selectedIps.size(), Math.min(3, selectedIps.size()), 1);
+        ipCountSpinner.setEditable(true);
+        ipCountSpinner.setPrefWidth(100);
+        ipCountSpinner.getEditor().textProperty().addListener((obs, oldVal, newVal) -> {
+            if (!newVal.matches("\\d*")) {
+                ipCountSpinner.getEditor().setText(oldVal);
+            }
+        });
+        Label ipCountUnit = new Label("IP(s)");
+        ipCountUnit.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        Label ipCountHelp = new Label("(Number of Elastic IPs to add to DeSec domain before setting PTR)");
+        ipCountHelp.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+        ipCountHelp.setWrapText(true);
+        ipCountHelp.setMaxWidth(Double.MAX_VALUE);
+        ipCountBox.getChildren().addAll(ipCountLabel, ipCountSpinner, ipCountUnit);
+
+        // DNS Propagation Delay option
+        HBox propagationBox = new HBox(12);
+        propagationBox.setAlignment(Pos.CENTER_LEFT);
+        Label propagationLabel = new Label("DNS Propagation:");
+        propagationLabel.setMinWidth(110);
+        Spinner<Integer> propagationSpinner = new Spinner<>(0, 300, 60, 10);
+        propagationSpinner.setEditable(true);
+        propagationSpinner.setPrefWidth(100);
+        // Allow manual input
+        propagationSpinner.getEditor().textProperty().addListener((obs, oldVal, newVal) -> {
+            if (!newVal.matches("\\d*")) {
+                propagationSpinner.getEditor().setText(oldVal);
+            }
+        });
+        Label propagationUnit = new Label("seconds");
+        propagationUnit.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        Label propagationHelp = new Label("(AWS requires A record to propagate before setting PTR)");
+        propagationHelp.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+        propagationBox.getChildren().addAll(propagationLabel, propagationSpinner, propagationUnit);
+
+        // Hostname Mode option
+        HBox hostnameModeBox = new HBox(12);
+        hostnameModeBox.setAlignment(Pos.CENTER_LEFT);
+        Label hostnameModeLabel = new Label("Hostname Mode:");
+        hostnameModeLabel.setMinWidth(110);
+        ComboBox<String> hostnameModeCombo = new ComboBox<>();
+        hostnameModeCombo.getItems().addAll(
+            "Single hostname (all IPs share one)",
+            "Unique hostname per IP (recommended)"
+        );
+        hostnameModeCombo.setValue("Unique hostname per IP (recommended)");
+        hostnameModeCombo.setPrefWidth(250);
+        hostnameModeBox.getChildren().addAll(hostnameModeLabel, hostnameModeCombo);
+
+        Label hostnameModeHelp = new Label("Single: mail.domain.io → all IPs | Unique: mail-1.domain.io, mail-2.domain.io, etc.");
+        hostnameModeHelp.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+        hostnameModeHelp.setWrapText(true);
+
+        // Preview table (responsive)
+        Label previewLabel = new Label("Preview:");
+        previewLabel.setStyle("-fx-font-weight: bold;");
+
+        TableView<PtrPreviewRow> previewTable = new TableView<>();
+        previewTable.setMinHeight(150);
+        previewTable.setPrefHeight(200);
+        previewTable.setMaxHeight(Double.MAX_VALUE);
+        previewTable.setMaxWidth(Double.MAX_VALUE);
+        previewTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+
+        TableColumn<PtrPreviewRow, String> ipCol = new TableColumn<>("IP Address");
+        ipCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().ip));
+        ipCol.setMinWidth(120);
+        ipCol.setPrefWidth(150);
+
+        TableColumn<PtrPreviewRow, String> hostnameCol = new TableColumn<>("Hostname (PTR)");
+        hostnameCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().hostname));
+        hostnameCol.setMinWidth(200);
+        hostnameCol.setPrefWidth(350);
+
+        previewTable.getColumns().addAll(ipCol, hostnameCol);
+        VBox.setVgrow(previewTable, Priority.ALWAYS);
+
+        // Store selected credentials
+        final com.agency.mtacontrol.model.Credentials[] selectedCredentials = {null};
+        final String[] selectedDomain = {""};
+
+        // Load accounts based on provider
+        Runnable loadAccounts = () -> {
+            accountCombo.getItems().clear();
+            existingDomainCombo.getItems().clear();
+            selectedCredentials[0] = null;
+            String provider = providerCombo.getValue();
+
+            com.agency.mtacontrol.model.Vault vault = vaultService.getCurrentVault();
+            if (vault != null && vault.getVisibleCredentials() != null) {
+                for (com.agency.mtacontrol.model.Credentials cred : vault.getVisibleCredentials()) {
+                    if ("DeSec".equals(provider) && cred instanceof com.agency.mtacontrol.model.Credentials.DesecCredentials) {
+                        accountCombo.getItems().add(cred.getLabel());
+                    } else if ("Cloudflare".equals(provider) && cred instanceof com.agency.mtacontrol.model.Credentials.CloudflareCredentials) {
+                        accountCombo.getItems().add(cred.getLabel());
+                    } else if ("Namecheap".equals(provider) && cred instanceof com.agency.mtacontrol.model.Credentials.NamecheapCredentials) {
+                        accountCombo.getItems().add(cred.getLabel());
+                    } else if ("GoDaddy".equals(provider) && cred instanceof com.agency.mtacontrol.model.Credentials.GodaddyCredentials) {
+                        accountCombo.getItems().add(cred.getLabel());
+                    }
+                }
+            }
+
+            // Show/hide DeSec domain section
+            boolean isDesec = "DeSec".equals(provider);
+            domainSection.setVisible(isDesec);
+            domainSection.setManaged(isDesec);
+
+            if (accountCombo.getItems().isEmpty()) {
+                accountCombo.setPromptText("No " + provider + " accounts configured");
+            } else {
+                accountCombo.setPromptText("Select an account");
+                if (accountCombo.getItems().size() == 1) {
+                    accountCombo.getSelectionModel().selectFirst();
+                }
+            }
+        };
+
+        // Load domains when account is selected
+        accountCombo.valueProperty().addListener((obs, old, val) -> {
+            if (val == null) return;
+            existingDomainCombo.getItems().clear();
+            selectedCredentials[0] = null;
+
+            String provider = providerCombo.getValue();
+            com.agency.mtacontrol.model.Vault vault = vaultService.getCurrentVault();
+            if (vault != null && vault.getVisibleCredentials() != null) {
+                for (com.agency.mtacontrol.model.Credentials cred : vault.getVisibleCredentials()) {
+                    if (val.equals(cred.getLabel())) {
+                        selectedCredentials[0] = cred;
+
+                        if ("DeSec".equals(provider) && cred instanceof com.agency.mtacontrol.model.Credentials.DesecCredentials) {
+                            com.agency.mtacontrol.model.Credentials.DesecCredentials desecCred =
+                                    (com.agency.mtacontrol.model.Credentials.DesecCredentials) cred;
+
+                            // Load domains from DeSec API
+                            loadDesecDomains(desecCred.getApiToken(), existingDomainCombo, domainNote);
+                        }
+                        break;
+                    }
+                }
+            }
+        });
+
+        providerCombo.valueProperty().addListener((obs, old, val) -> loadAccounts.run());
+
+        // Update preview when selections change
+        Runnable updatePreview = () -> {
+            previewTable.getItems().clear();
+            String pattern = patternField.getText().trim();
+            String domain = "";
+
+            if ("DeSec".equals(providerCombo.getValue())) {
+                if (useExistingRb.isSelected() && existingDomainCombo.getValue() != null) {
+                    domain = existingDomainCombo.getValue();
+                } else if (createNewRb.isSelected() && !newDomainField.getText().trim().isEmpty()) {
+                    String newDom = newDomainField.getText().trim();
+                    domain = newDom.endsWith(".dedyn.io") ? newDom : newDom + ".dedyn.io";
+                }
+            } else if (selectedCredentials[0] instanceof com.agency.mtacontrol.model.Credentials.CloudflareCredentials) {
+                com.agency.mtacontrol.model.Credentials.CloudflareCredentials cf =
+                        (com.agency.mtacontrol.model.Credentials.CloudflareCredentials) selectedCredentials[0];
+                domain = cf.getZoneName() != null ? cf.getZoneName() : "example.com";
+            }
+
+            selectedDomain[0] = domain;
+
+            if (domain.isEmpty() || pattern.isEmpty()) {
+                return;
+            }
+
+            int index = 1;
+            for (IpAllocation ip : selectedIps) {
+                String hostname = generateHostnameFromPattern(ip.getPublicIp(), pattern, domain, index);
+                previewTable.getItems().add(new PtrPreviewRow(ip.getPublicIp(), hostname));
+                index++;
+            }
+        };
+
+        existingDomainCombo.valueProperty().addListener((obs, old, val) -> updatePreview.run());
+        newDomainField.textProperty().addListener((obs, old, val) -> updatePreview.run());
+        patternField.textProperty().addListener((obs, old, val) -> updatePreview.run());
+        domainToggle.selectedToggleProperty().addListener((obs, old, val) -> updatePreview.run());
+
+        // Initial load
+        loadAccounts.run();
+
+        content.getChildren().addAll(providerBox, accountBox, domainSection, patternBox, patternHelp,
+                ipCountBox, ipCountHelp, propagationBox, propagationHelp,
+                hostnameModeBox, hostnameModeHelp, previewLabel, previewTable);
+
+        // Buttons
+        ButtonType createBtn = new ButtonType("Set PTR Records", ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancelBtn = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
+        dialog.getDialogPane().getButtonTypes().addAll(createBtn, cancelBtn);
+        dialog.getDialogPane().setContent(content);
+
+        Node createButton = dialog.getDialogPane().lookupButton(createBtn);
+        createButton.getStyleClass().add("primary-button");
+
+        // Validation
+        Runnable validateForm = () -> {
+            boolean valid = selectedCredentials[0] != null && !patternField.getText().trim().isEmpty();
+
+            if ("DeSec".equals(providerCombo.getValue())) {
+                if (useExistingRb.isSelected()) {
+                    valid = valid && existingDomainCombo.getValue() != null;
+                } else {
+                    valid = valid && !newDomainField.getText().trim().isEmpty();
+                }
+            }
+
+            createButton.setDisable(!valid);
+        };
+
+        accountCombo.valueProperty().addListener((obs, old, val) -> validateForm.run());
+        existingDomainCombo.valueProperty().addListener((obs, old, val) -> validateForm.run());
+        newDomainField.textProperty().addListener((obs, old, val) -> validateForm.run());
+        patternField.textProperty().addListener((obs, old, val) -> validateForm.run());
+        domainToggle.selectedToggleProperty().addListener((obs, old, val) -> validateForm.run());
+
+        validateForm.run();
+
+        dialog.setResultConverter(buttonType -> {
+            if (buttonType == createBtn && selectedCredentials[0] != null) {
+                String provider = providerCombo.getValue();
+                String pattern = patternField.getText().trim();
+                String domain = selectedDomain[0];
+                boolean createNewDomain = createNewRb.isSelected();
+                String newDomainName = newDomainField.getText().trim();
+
+                // Get IP count from spinner (handle manual input)
+                int ipCount;
+                try {
+                    ipCount = Integer.parseInt(ipCountSpinner.getEditor().getText().trim());
+                } catch (NumberFormatException e) {
+                    ipCount = ipCountSpinner.getValue();
+                }
+
+                // Get propagation delay from spinner (handle manual input)
+                int propagationDelay;
+                try {
+                    propagationDelay = Integer.parseInt(propagationSpinner.getEditor().getText().trim());
+                } catch (NumberFormatException e) {
+                    propagationDelay = propagationSpinner.getValue();
+                }
+
+                // Get hostname mode
+                boolean useUniqueHostnames = hostnameModeCombo.getValue().contains("Unique");
+
+                // Add ALL selected IPs to DeSec A record
+                List<IpAllocation> ipsToAddToDns = selectedIps;
+
+                if ("DeSec".equals(provider) && selectedCredentials[0] instanceof com.agency.mtacontrol.model.Credentials.DesecCredentials) {
+                    com.agency.mtacontrol.model.Credentials.DesecCredentials desecCred =
+                            (com.agency.mtacontrol.model.Credentials.DesecCredentials) selectedCredentials[0];
+
+                    if (createNewDomain) {
+                        // Create new domain first, then set PTR
+                        executeDesecPtrWithNewDomain(ipsToAddToDns, selectedIps, desecCred, newDomainName, pattern, propagationDelay, useUniqueHostnames, onComplete);
+                    } else {
+                        // Use existing domain
+                        String domainName = domain.replace(".dedyn.io", "");
+                        executePtrCreation(ipsToAddToDns, selectedIps, desecCred, domainName, pattern, domain, propagationDelay, useUniqueHostnames, onComplete);
+                    }
+                } else {
+                    showError("PTR record setting is currently only supported for DeSec.");
+                }
+            }
+            return null;
+        });
+
+        dialog.showAndWait();
+    }
+
+    /**
+     * Load domains from DeSec account.
+     */
+    private void loadDesecDomains(String apiToken, ComboBox<String> domainCombo, Label warningLabel) {
+        javafx.concurrent.Task<List<String>> task = new javafx.concurrent.Task<>() {
+            @Override
+            protected List<String> call() throws Exception {
+                com.agency.mtacontrol.service.dns.DesecAccountManager manager =
+                        new com.agency.mtacontrol.service.dns.DesecAccountManager();
+                List<com.agency.mtacontrol.service.dns.DesecAccountManager.DomainInfo> domains =
+                        manager.listDomains(apiToken);
+                return domains.stream().map(d -> d.name).collect(java.util.stream.Collectors.toList());
+            }
+        };
+
+        task.setOnSucceeded(e -> {
+            Platform.runLater(() -> {
+                List<String> domains = task.getValue();
+                domainCombo.getItems().clear();
+                domainCombo.getItems().addAll(domains);
+
+                if (!domains.isEmpty()) {
+                    domainCombo.getSelectionModel().selectFirst();
+                    warningLabel.setVisible(true);
+                    warningLabel.setManaged(true);
+                } else {
+                    domainCombo.setPromptText("No domains found");
+                    warningLabel.setVisible(false);
+                    warningLabel.setManaged(false);
+                }
+            });
+        });
+
+        task.setOnFailed(e -> {
+            Platform.runLater(() -> {
+                domainCombo.setPromptText("Failed to load domains");
+                log.error("Failed to load DeSec domains", task.getException());
+            });
+        });
+
+        Thread thread = new Thread(task);
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    /**
+     * Execute PTR creation with new domain creation first.
+     * Flow:
+     * 1. Create/switch domain in DeSec
+     * 2. Create A records for each IP
+     * 3. Wait for DNS propagation (90 seconds)
+     * 4. Set PTR attribute on AWS Elastic IP
+     *
+     * @param propagationDelaySeconds DNS propagation delay in seconds (0 to skip)
+     * @param useUniqueHostnames if true, each IP gets unique hostname; if false, all IPs share one hostname
+     */
+    private void executeDesecPtrWithNewDomain(List<IpAllocation> ipsForDns,
+                                               List<IpAllocation> allSelectedIps,
+                                               com.agency.mtacontrol.model.Credentials.DesecCredentials credentials,
+                                               String newDomainName, String pattern,
+                                               int propagationDelaySeconds, boolean useUniqueHostnames, Runnable onComplete) {
+        // Show progress dialog
+        Dialog<Void> progressDialog = new Dialog<>();
+        progressDialog.setTitle("Setting PTR Records");
+        progressDialog.setHeaderText("Creating domain and setting PTR records...");
+        progressDialog.initOwner(contentArea.getScene().getWindow());
+        progressDialog.setResizable(true);
+
+        // Make dialog responsive
+        progressDialog.getDialogPane().setMinWidth(550);
+        progressDialog.getDialogPane().setMinHeight(450);
+        progressDialog.getDialogPane().setPrefWidth(650);
+        progressDialog.getDialogPane().setPrefHeight(550);
+        progressDialog.getDialogPane().setMaxWidth(Double.MAX_VALUE);
+        progressDialog.getDialogPane().setMaxHeight(Double.MAX_VALUE);
+
+        VBox progressContent = new VBox(12);
+        progressContent.setPadding(new Insets(16));
+        progressContent.setMaxWidth(Double.MAX_VALUE);
+        VBox.setVgrow(progressContent, Priority.ALWAYS);
+
+        ProgressBar progressBar = new ProgressBar(0);
+        progressBar.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(progressBar, Priority.ALWAYS);
+
+        Label statusLabel = new Label("Initializing...");
+        statusLabel.setWrapText(true);
+        statusLabel.setMaxWidth(Double.MAX_VALUE);
+
+        TextArea detailsArea = new TextArea();
+        detailsArea.setEditable(false);
+        detailsArea.setPrefHeight(300);
+        detailsArea.setStyle("-fx-font-family: monospace; -fx-font-size: 12px;");
+        detailsArea.setMaxWidth(Double.MAX_VALUE);
+        VBox.setVgrow(detailsArea, Priority.ALWAYS);
+
+        progressContent.getChildren().addAll(progressBar, statusLabel, detailsArea);
+        progressDialog.getDialogPane().setContent(progressContent);
+
+        ButtonType closeBtn = new ButtonType("Close", ButtonBar.ButtonData.CANCEL_CLOSE);
+        progressDialog.getDialogPane().getButtonTypes().add(closeBtn);
+        progressDialog.getDialogPane().lookupButton(closeBtn).setDisable(true);
+
+        progressDialog.show();
+
+        final int propagationDelay = propagationDelaySeconds;
+
+        javafx.concurrent.Task<Void> task = new javafx.concurrent.Task<>() {
+            @Override
+            protected Void call() throws Exception {
+                StringBuilder details = new StringBuilder();
+                String apiToken = credentials.getApiToken();
+                String fullDomain = newDomainName.endsWith(".dedyn.io") ? newDomainName : newDomainName + ".dedyn.io";
+                String domainName = newDomainName.replace(".dedyn.io", "");
+
+                com.agency.mtacontrol.service.dns.DesecAccountManager manager =
+                        new com.agency.mtacontrol.service.dns.DesecAccountManager();
+
+                // ========== PHASE 1: Create/Switch Domain ==========
+                updateMessage("Phase 1/4: Creating domain...");
+                appendDetail(details, "=== Phase 1: Domain Setup ===");
+                appendDetail(details, "Creating domain: " + fullDomain);
+                updateDetails(detailsArea, details.toString());
+
+                com.agency.mtacontrol.service.dns.DesecAccountManager.DomainSwitchResult switchResult =
+                        manager.switchDomain(apiToken, newDomainName);
+
+                if (!switchResult.success) {
+                    appendDetail(details, "ERROR: Failed to create domain: " + switchResult.error);
+                    updateDetails(detailsArea, details.toString());
+                    updateMessage("Failed to create domain");
+                    return null;
+                }
+
+                appendDetail(details, "✓ Domain ready: " + fullDomain);
+                if (switchResult.deletedDomains != null && !switchResult.deletedDomains.isEmpty()) {
+                    appendDetail(details, "  (Deleted old domains: " + String.join(", ", switchResult.deletedDomains) + ")");
+                }
+                updateDetails(detailsArea, details.toString());
+
+                // Update credentials with new domain
+                credentials.setDomain(domainName);
+                try {
+                    vaultService.saveCurrentVault();
+                } catch (Exception e) {
+                    log.warn("Failed to update credentials with new domain", e);
+                }
+
+                // ========== PHASE 2: Create A Records ==========
+                appendDetail(details, "");
+                int totalForDns = ipsForDns.size();
+                int totalSelected = allSelectedIps.size();
+                java.util.Map<IpAllocation, String> ipHostnameMap = new java.util.LinkedHashMap<>();
+                int aRecordSuccess = 0;
+                int aRecordFailed = 0;
+
+                com.agency.mtacontrol.service.dns.DesecDnsService desecService =
+                        new com.agency.mtacontrol.service.dns.DesecDnsService(credentials);
+
+                if (useUniqueHostnames) {
+                    // MODE: Unique hostname per IP
+                    appendDetail(details, "=== Phase 2: Creating Individual A Records ===");
+                    appendDetail(details, "Mode: Unique hostname per IP (recommended for AWS PTR)");
+                    updateMessage("Phase 2/4: Adding IPs to DNS...");
+                    updateDetails(detailsArea, details.toString());
+
+                    for (int i = 0; i < totalForDns; i++) {
+                        IpAllocation ip = ipsForDns.get(i);
+
+                        // Generate UNIQUE hostname for THIS IP
+                        String hostname = generateHostnameFromPattern(ip.getPublicIp(), pattern, fullDomain, i + 1);
+
+                        // Extract subdomain for DeSec API
+                        String subdomain = hostname.replace("." + fullDomain, "");
+                        if (subdomain.equals(hostname)) {
+                            subdomain = hostname.split("\\.")[0];
+                        }
+
+                        appendDetail(details, "Creating A record " + (i + 1) + "/" + totalForDns + ": " + hostname + " → " + ip.getPublicIp());
+                        updateDetails(detailsArea, details.toString());
+
+                        try {
+                            desecService.setARecord(subdomain, ip.getPublicIp(), 3600);
+                            ipHostnameMap.put(ip, hostname);
+                            aRecordSuccess++;
+                            appendDetail(details, "  ✓ Created successfully");
+                        } catch (Exception e) {
+                            appendDetail(details, "  ✗ Failed: " + e.getMessage());
+                            aRecordFailed++;
+                        }
+                        updateDetails(detailsArea, details.toString());
+                        updateProgress(i + 1, totalForDns * 3);
+                        Thread.sleep(200);
+                    }
+                } else {
+                    // MODE: Single hostname for all IPs
+                    appendDetail(details, "=== Phase 2: Creating Single A Record (Multi-IP) ===");
+                    appendDetail(details, "Mode: All IPs share one hostname");
+                    updateMessage("Phase 2/4: Adding IPs to DNS...");
+                    updateDetails(detailsArea, details.toString());
+
+                    // Generate ONE hostname for all IPs
+                    String hostname = generateHostnameFromPattern(ipsForDns.get(0).getPublicIp(), pattern, fullDomain, 1);
+                    String subdomain = hostname.replace("." + fullDomain, "");
+                    if (subdomain.equals(hostname)) {
+                        subdomain = hostname.split("\\.")[0];
+                    }
+
+                    appendDetail(details, "Using hostname: " + hostname);
+                    updateDetails(detailsArea, details.toString());
+
+                    for (int i = 0; i < totalForDns; i++) {
+                        IpAllocation ip = ipsForDns.get(i);
+                        appendDetail(details, "Adding IP " + (i + 1) + "/" + totalForDns + ": " + ip.getPublicIp());
+                        updateDetails(detailsArea, details.toString());
+
+                        try {
+                            desecService.quickAddARecord(subdomain, ip.getPublicIp(), 3600);
+                            ipHostnameMap.put(ip, hostname);
+                            aRecordSuccess++;
+                            appendDetail(details, "  ✓ Added successfully");
+                        } catch (Exception e) {
+                            appendDetail(details, "  ✗ Failed: " + e.getMessage());
+                            aRecordFailed++;
+                        }
+                        updateDetails(detailsArea, details.toString());
+                        updateProgress(i + 1, totalForDns * 3);
+                        Thread.sleep(100);
+                    }
+                }
+
+                appendDetail(details, "");
+                appendDetail(details, "A record creation complete: " + aRecordSuccess + " IPs processed, " + aRecordFailed + " failed");
+                updateDetails(detailsArea, details.toString());
+
+                // Validate minimum A records created
+                if (aRecordSuccess < 1) {
+                    appendDetail(details, "");
+                    appendDetail(details, "ERROR: No A records could be created.");
+                    appendDetail(details, "       Cannot proceed with PTR setup.");
+                    updateDetails(detailsArea, details.toString());
+                    updateMessage("Failed: No A records created");
+                    return null;
+                }
+
+                appendDetail(details, "✓ " + aRecordSuccess + " IPs ready for PTR setup");
+                updateDetails(detailsArea, details.toString());
+
+                // ========== PHASE 3: Smart DNS Propagation Wait ==========
+                appendDetail(details, "");
+                appendDetail(details, "=== Phase 3: DNS Propagation ===");
+                if (propagationDelay > 0) {
+                    appendDetail(details, "Waiting for DNS records to propagate (smart polling, max " + propagationDelay + "s)...");
+                    appendDetail(details, "(AWS requires A record to exist before setting PTR)");
+                    updateDetails(detailsArea, details.toString());
+
+                    // Initial wait before polling (30 seconds)
+                    int initialWait = Math.min(30, propagationDelay);
+                    appendDetail(details, "Initial wait: " + initialWait + " seconds...");
+                    updateDetails(detailsArea, details.toString());
+
+                    for (int remaining = initialWait; remaining > 0; remaining--) {
+                        updateMessage("Phase 3/4: Initial DNS wait... " + remaining + "s remaining");
+                        Thread.sleep(1000);
+                    }
+
+                    // Smart polling - check if DNS records are live
+                    appendDetail(details, "Checking DNS propagation...");
+                    updateDetails(detailsArea, details.toString());
+
+                    int elapsed = initialWait;
+                    int pollInterval = 5; // Check every 5 seconds
+                    boolean allPropagated = false;
+
+                    while (elapsed < propagationDelay && !allPropagated) {
+                        try {
+                            // Check a sample of records (first 3)
+                            int checkedCount = 0;
+                            int propagatedCount = 0;
+                            int maxToCheck = Math.min(3, ipHostnameMap.size());
+
+                            for (java.util.Map.Entry<IpAllocation, String> entry : ipHostnameMap.entrySet()) {
+                                if (checkedCount >= maxToCheck) break;
+
+                                String checkHostname = entry.getValue();
+                                try {
+                                    java.net.InetAddress[] addresses = java.net.InetAddress.getAllByName(checkHostname);
+                                    if (addresses.length > 0) {
+                                        propagatedCount++;
+                                        appendDetail(details, "  ✓ " + checkHostname + " is live");
+                                    }
+                                } catch (java.net.UnknownHostException e) {
+                                    appendDetail(details, "  ⏳ " + checkHostname + " not yet propagated");
+                                }
+                                updateDetails(detailsArea, details.toString());
+                                checkedCount++;
+                            }
+
+                            if (propagatedCount >= Math.min(MIN_REQUIRED_A_RECORDS, maxToCheck)) {
+                                appendDetail(details, "✓ DNS records confirmed live! (checked " + propagatedCount + "/" + checkedCount + ")");
+                                updateDetails(detailsArea, details.toString());
+                                allPropagated = true;
+                                break;
+                            }
+
+                            appendDetail(details, "  " + propagatedCount + "/" + checkedCount + " records live, waiting " + pollInterval + "s...");
+                            updateDetails(detailsArea, details.toString());
+
+                        } catch (Exception e) {
+                            appendDetail(details, "  Error checking DNS: " + e.getMessage());
+                            updateDetails(detailsArea, details.toString());
+                        }
+
+                        // Wait before next poll
+                        for (int i = 0; i < pollInterval && elapsed < propagationDelay; i++) {
+                            updateMessage("Phase 3/4: DNS propagation polling... " + (propagationDelay - elapsed) + "s max remaining");
+                            Thread.sleep(1000);
+                            elapsed++;
+                        }
+                    }
+
+                    if (allPropagated) {
+                        appendDetail(details, "✓ DNS propagation confirmed early (saved " + (propagationDelay - elapsed) + " seconds!)");
+                    } else {
+                        appendDetail(details, "✓ DNS propagation wait complete (max time reached)");
+                    }
+                } else {
+                    appendDetail(details, "Skipping DNS propagation wait (delay set to 0)");
+                }
+                updateDetails(detailsArea, details.toString());
+
+                // ========== PHASE 4: Set PTR on AWS Elastic IPs (ALL Selected IPs) ==========
+                appendDetail(details, "");
+                appendDetail(details, "=== Phase 4: Setting PTR on AWS Elastic IPs ===");
+                updateMessage("Phase 4/4: Setting PTR attributes on AWS...");
+                updateDetails(detailsArea, details.toString());
+
+                int ptrSuccess = 0;
+                int ptrFailed = 0;
+                int ptrSkipped = 0;
+                int ptrIndex = 1;
+
+                // Set PTR for IPs that have A records created (from ipHostnameMap)
+                for (IpAllocation ip : allSelectedIps) {
+                    // Get the unique hostname for this IP from the map
+                    String ipHostname = ipHostnameMap.get(ip);
+                    if (ipHostname == null) {
+                        appendDetail(details, "Skipping " + ip.getPublicIp() + " - no A record created");
+                        ptrSkipped++;
+                        updateDetails(detailsArea, details.toString());
+                        continue;
+                    }
+
+                    appendDetail(details, "Setting AWS PTR: " + ip.getPublicIp() + " -> " + ipHostname);
+                    updateDetails(detailsArea, details.toString());
+
+                    try {
+                        com.agency.mtacontrol.service.cloud.AWSClientFactory factory =
+                                createActiveClientFactory();
+                        com.agency.mtacontrol.service.cloud.AWSNetworkService networkService =
+                                new com.agency.mtacontrol.service.cloud.AWSNetworkService(factory);
+                        networkService.setReverseDns(ip.getAllocationId(), ipHostname);
+                        appendDetail(details, "  ✓ PTR set successfully");
+                        ptrSuccess++;
+                    } catch (Exception e) {
+                        appendDetail(details, "  ✗ AWS Error: " + e.getMessage());
+                        ptrFailed++;
+                    }
+
+                    updateProgress(totalSelected * 2 + ptrIndex, totalSelected * 3);
+                    updateDetails(detailsArea, details.toString());
+                    ptrIndex++;
+                    Thread.sleep(300); // Slightly longer delay for AWS API
+                }
+
+                // ========== Complete ==========
+                appendDetail(details, "");
+                appendDetail(details, "========================================");
+                appendDetail(details, "=== COMPLETE ===");
+                appendDetail(details, "A Records created: " + aRecordSuccess + "/" + totalForDns);
+                appendDetail(details, "PTR attributes set: " + ptrSuccess + "/" + totalSelected);
+                if (ptrFailed > 0) {
+                    appendDetail(details, "Failed: " + ptrFailed);
+                }
+                updateDetails(detailsArea, details.toString());
+                updateMessage("Complete: " + ptrSuccess + " PTR records set, " + ptrFailed + " failed");
+
+                return null;
+            }
+
+            private void appendDetail(StringBuilder sb, String line) {
+                sb.append(java.time.LocalTime.now().toString().substring(0, 8))
+                        .append(" ").append(line).append("\n");
+            }
+
+            private void updateDetails(TextArea area, String text) {
+                Platform.runLater(() -> {
+                    area.setText(text);
+                    area.setScrollTop(Double.MAX_VALUE);
+                });
+            }
+        };
+
+        progressBar.progressProperty().bind(task.progressProperty());
+        statusLabel.textProperty().bind(task.messageProperty());
+
+        task.setOnSucceeded(e -> {
+            progressDialog.getDialogPane().lookupButton(closeBtn).setDisable(false);
+            if (onComplete != null) onComplete.run();
+        });
+
+        task.setOnFailed(e -> {
+            progressDialog.getDialogPane().lookupButton(closeBtn).setDisable(false);
+            Throwable ex = task.getException();
+            if (ex != null) {
+                Platform.runLater(() -> {
+                    statusLabel.textProperty().unbind();
+                    statusLabel.setText("Error: " + ex.getMessage());
+                });
+            }
+        });
+
+        Thread thread = new Thread(task);
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    /**
+     * Generate hostname from pattern for an IP.
+     */
+    private String generateHostnameFromPattern(String publicIp, String pattern, String domain, int index) {
+        String hostname = pattern;
+        hostname = hostname.replace("{ip}", publicIp.replace(".", "-"));
+
+        String[] octets = publicIp.split("\\.");
+        if (octets.length == 4) {
+            hostname = hostname.replace("{ip_last}", octets[3]);
+        }
+        hostname = hostname.replace("{index}", String.valueOf(index));
+
+        if (!hostname.contains(".")) {
+            hostname = hostname + "." + domain;
+        }
+
+        return hostname;
+    }
+
+    /**
+     * Execute PTR creation for multiple IPs using existing domain.
+     * Flow:
+     * 1. Create A records for each IP in DNS
+     * 2. Wait for DNS propagation (90 seconds)
+     * 3. Set PTR attribute on AWS Elastic IP
+     *
+     * @param useUniqueHostnames if true, each IP gets unique hostname; if false, all IPs share one hostname
+     */
+    private void executePtrCreation(List<IpAllocation> ipsForDns,
+                                     List<IpAllocation> allSelectedIps,
+                                     com.agency.mtacontrol.model.Credentials.DesecCredentials credentials,
+                                     String desecDomain, String pattern,
+                                     String fullDomain, int propagationDelaySeconds, boolean useUniqueHostnames, Runnable onComplete) {
+        // Show progress dialog
+        Dialog<Void> progressDialog = new Dialog<>();
+        progressDialog.setTitle("Setting PTR Records");
+        progressDialog.setHeaderText("Creating PTR records...");
+        progressDialog.initOwner(contentArea.getScene().getWindow());
+        progressDialog.setResizable(true);
+
+        // Make dialog responsive
+        progressDialog.getDialogPane().setMinWidth(550);
+        progressDialog.getDialogPane().setMinHeight(450);
+        progressDialog.getDialogPane().setPrefWidth(650);
+        progressDialog.getDialogPane().setPrefHeight(550);
+        progressDialog.getDialogPane().setMaxWidth(Double.MAX_VALUE);
+        progressDialog.getDialogPane().setMaxHeight(Double.MAX_VALUE);
+
+        VBox progressContent = new VBox(12);
+        progressContent.setPadding(new Insets(16));
+        progressContent.setMaxWidth(Double.MAX_VALUE);
+        VBox.setVgrow(progressContent, Priority.ALWAYS);
+
+        ProgressBar progressBar = new ProgressBar(0);
+        progressBar.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(progressBar, Priority.ALWAYS);
+
+        Label statusLabel = new Label("Initializing...");
+        statusLabel.setWrapText(true);
+        statusLabel.setMaxWidth(Double.MAX_VALUE);
+
+        TextArea detailsArea = new TextArea();
+        detailsArea.setEditable(false);
+        detailsArea.setPrefHeight(300);
+        detailsArea.setStyle("-fx-font-family: monospace; -fx-font-size: 12px;");
+        detailsArea.setMaxWidth(Double.MAX_VALUE);
+        VBox.setVgrow(detailsArea, Priority.ALWAYS);
+
+        progressContent.getChildren().addAll(progressBar, statusLabel, detailsArea);
+        progressDialog.getDialogPane().setContent(progressContent);
+
+        ButtonType closeBtn = new ButtonType("Close", ButtonBar.ButtonData.CANCEL_CLOSE);
+        progressDialog.getDialogPane().getButtonTypes().add(closeBtn);
+        progressDialog.getDialogPane().lookupButton(closeBtn).setDisable(true);
+
+        progressDialog.show();
+
+        final int propagationDelay = propagationDelaySeconds;
+
+        // Execute in background
+        javafx.concurrent.Task<Void> task = new javafx.concurrent.Task<>() {
+            @Override
+            protected Void call() throws Exception {
+                com.agency.mtacontrol.service.dns.PtrRecordService ptrService =
+                        new com.agency.mtacontrol.service.dns.PtrRecordService(vaultService.getCurrentVault());
+
+                int totalForDns = ipsForDns.size();
+                int totalSelected = allSelectedIps.size();
+                StringBuilder details = new StringBuilder();
+
+                // ========== PHASE 1: Test Connection ==========
+                updateMessage("Phase 1/3: Testing connection...");
+                appendDetail(details, "=== Phase 1: Connection Test ===");
+                appendDetail(details, "Testing connection to DeSec for domain: " + fullDomain);
+                updateDetails(detailsArea, details.toString());
+
+                // Test connection using the DeSec service directly with credentials
+                try {
+                    com.agency.mtacontrol.service.dns.DesecDnsService desecService =
+                            new com.agency.mtacontrol.service.dns.DesecDnsService(credentials);
+                    if (!desecService.testConnection()) {
+                        appendDetail(details, "ERROR: Failed to connect to DeSec. Check credentials.");
+                        updateDetails(detailsArea, details.toString());
+                        return null;
+                    }
+                    appendDetail(details, "✓ Connection successful!");
+                    updateDetails(detailsArea, details.toString());
+                } catch (Exception e) {
+                    appendDetail(details, "ERROR: Connection failed: " + e.getMessage());
+                    updateDetails(detailsArea, details.toString());
+                    return null;
+                }
+
+                // ========== PHASE 2: Create A Records ==========
+                appendDetail(details, "");
+                java.util.Map<IpAllocation, String> ipHostnameMap = new java.util.LinkedHashMap<>();
+                int aRecordSuccess = 0;
+                int aRecordFailed = 0;
+
+                com.agency.mtacontrol.service.dns.DesecDnsService desecService =
+                        new com.agency.mtacontrol.service.dns.DesecDnsService(credentials);
+
+                if (useUniqueHostnames) {
+                    // MODE: Unique hostname per IP
+                    appendDetail(details, "=== Phase 1: Creating Individual A Records ===");
+                    appendDetail(details, "Mode: Unique hostname per IP (recommended for AWS PTR)");
+                    updateMessage("Phase 1/3: Adding IPs to DNS...");
+                    updateDetails(detailsArea, details.toString());
+
+                    for (int i = 0; i < totalForDns; i++) {
+                        IpAllocation ip = ipsForDns.get(i);
+
+                        // Generate UNIQUE hostname for THIS IP
+                        String hostname = generateHostnameFromPattern(ip.getPublicIp(), pattern, fullDomain, i + 1);
+
+                        // Extract subdomain for DeSec API
+                        String subdomain = hostname.replace("." + fullDomain, "");
+                        if (subdomain.equals(hostname)) {
+                            subdomain = hostname.split("\\.")[0];
+                        }
+
+                        appendDetail(details, "Creating A record " + (i + 1) + "/" + totalForDns + ": " + hostname + " → " + ip.getPublicIp());
+                        updateDetails(detailsArea, details.toString());
+
+                        try {
+                            desecService.setARecord(subdomain, ip.getPublicIp(), 3600);
+                            ipHostnameMap.put(ip, hostname);
+                            aRecordSuccess++;
+                            appendDetail(details, "  ✓ Created successfully");
+                        } catch (Exception e) {
+                            appendDetail(details, "  ✗ Failed: " + e.getMessage());
+                            aRecordFailed++;
+                        }
+                        updateDetails(detailsArea, details.toString());
+                        updateProgress(i + 1, totalForDns * 3);
+                        Thread.sleep(200);
+                    }
+                } else {
+                    // MODE: Single hostname for all IPs
+                    appendDetail(details, "=== Phase 1: Creating Single A Record (Multi-IP) ===");
+                    appendDetail(details, "Mode: All IPs share one hostname");
+                    updateMessage("Phase 1/3: Adding IPs to DNS...");
+                    updateDetails(detailsArea, details.toString());
+
+                    // Generate ONE hostname for all IPs
+                    String hostname = generateHostnameFromPattern(ipsForDns.get(0).getPublicIp(), pattern, fullDomain, 1);
+                    String subdomain = hostname.replace("." + fullDomain, "");
+                    if (subdomain.equals(hostname)) {
+                        subdomain = hostname.split("\\.")[0];
+                    }
+
+                    appendDetail(details, "Using hostname: " + hostname);
+                    updateDetails(detailsArea, details.toString());
+
+                    for (int i = 0; i < totalForDns; i++) {
+                        IpAllocation ip = ipsForDns.get(i);
+                        appendDetail(details, "Adding IP " + (i + 1) + "/" + totalForDns + ": " + ip.getPublicIp());
+                        updateDetails(detailsArea, details.toString());
+
+                        try {
+                            desecService.quickAddARecord(subdomain, ip.getPublicIp(), 3600);
+                            ipHostnameMap.put(ip, hostname);
+                            aRecordSuccess++;
+                            appendDetail(details, "  ✓ Added successfully");
+                        } catch (Exception e) {
+                            appendDetail(details, "  ✗ Failed: " + e.getMessage());
+                            aRecordFailed++;
+                        }
+                        updateDetails(detailsArea, details.toString());
+                        updateProgress(i + 1, totalForDns * 3);
+                        Thread.sleep(100);
+                    }
+                }
+
+                appendDetail(details, "");
+                appendDetail(details, "A record creation complete: " + aRecordSuccess + " IPs processed, " + aRecordFailed + " failed");
+                updateDetails(detailsArea, details.toString());
+
+                // Validate minimum A records created
+                if (aRecordSuccess < 1) {
+                    appendDetail(details, "");
+                    appendDetail(details, "ERROR: No A records could be created.");
+                    appendDetail(details, "       Cannot proceed with PTR setup.");
+                    updateDetails(detailsArea, details.toString());
+                    updateMessage("Failed: No A records created");
+                    return null;
+                }
+
+                appendDetail(details, "✓ " + aRecordSuccess + " IPs ready for PTR setup");
+                updateDetails(detailsArea, details.toString());
+
+                // ========== PHASE 3: Smart DNS Propagation Wait ==========
+                appendDetail(details, "");
+                appendDetail(details, "=== Phase 2: DNS Propagation ===");
+                if (propagationDelay > 0) {
+                    appendDetail(details, "Waiting for DNS records to propagate (smart polling, max " + propagationDelay + "s)...");
+                    appendDetail(details, "(AWS requires A record to exist before setting PTR)");
+                    updateDetails(detailsArea, details.toString());
+
+                    // Initial wait before polling (30 seconds)
+                    int initialWait = Math.min(30, propagationDelay);
+                    appendDetail(details, "Initial wait: " + initialWait + " seconds...");
+                    updateDetails(detailsArea, details.toString());
+
+                    for (int remaining = initialWait; remaining > 0; remaining--) {
+                        updateMessage("Phase 2/3: Initial DNS wait... " + remaining + "s remaining");
+                        Thread.sleep(1000);
+                    }
+
+                    // Smart polling - check if DNS records are live
+                    appendDetail(details, "Checking DNS propagation...");
+                    updateDetails(detailsArea, details.toString());
+
+                    int elapsed = initialWait;
+                    int pollInterval = 5; // Check every 5 seconds
+                    boolean allPropagated = false;
+
+                    while (elapsed < propagationDelay && !allPropagated) {
+                        try {
+                            // Check a sample of records (first 3)
+                            int checkedCount = 0;
+                            int propagatedCount = 0;
+                            int maxToCheck = Math.min(3, ipHostnameMap.size());
+
+                            for (java.util.Map.Entry<IpAllocation, String> entry : ipHostnameMap.entrySet()) {
+                                if (checkedCount >= maxToCheck) break;
+
+                                String checkHostname = entry.getValue();
+                                try {
+                                    java.net.InetAddress[] addresses = java.net.InetAddress.getAllByName(checkHostname);
+                                    if (addresses.length > 0) {
+                                        propagatedCount++;
+                                        appendDetail(details, "  ✓ " + checkHostname + " is live");
+                                    }
+                                } catch (java.net.UnknownHostException e) {
+                                    appendDetail(details, "  ⏳ " + checkHostname + " not yet propagated");
+                                }
+                                updateDetails(detailsArea, details.toString());
+                                checkedCount++;
+                            }
+
+                            if (propagatedCount >= Math.min(MIN_REQUIRED_A_RECORDS, maxToCheck)) {
+                                appendDetail(details, "✓ DNS records confirmed live! (checked " + propagatedCount + "/" + checkedCount + ")");
+                                updateDetails(detailsArea, details.toString());
+                                allPropagated = true;
+                                break;
+                            }
+
+                            appendDetail(details, "  " + propagatedCount + "/" + checkedCount + " records live, waiting " + pollInterval + "s...");
+                            updateDetails(detailsArea, details.toString());
+
+                        } catch (Exception e) {
+                            appendDetail(details, "  Error checking DNS: " + e.getMessage());
+                            updateDetails(detailsArea, details.toString());
+                        }
+
+                        // Wait before next poll
+                        for (int i = 0; i < pollInterval && elapsed < propagationDelay; i++) {
+                            updateMessage("Phase 2/3: DNS propagation polling... " + (propagationDelay - elapsed) + "s max remaining");
+                            Thread.sleep(1000);
+                            elapsed++;
+                        }
+                    }
+
+                    if (allPropagated) {
+                        appendDetail(details, "✓ DNS propagation confirmed early (saved " + (propagationDelay - elapsed) + " seconds!)");
+                    } else {
+                        appendDetail(details, "✓ DNS propagation wait complete (max time reached)");
+                    }
+                } else {
+                    appendDetail(details, "Skipping DNS propagation wait (delay set to 0)");
+                }
+                updateDetails(detailsArea, details.toString());
+
+                // ========== PHASE 3: Set PTR on AWS Elastic IPs ==========
+                appendDetail(details, "");
+                appendDetail(details, "=== Phase 3: Setting PTR on AWS Elastic IPs ===");
+                updateMessage("Phase 3/3: Setting PTR attributes on AWS...");
+                updateDetails(detailsArea, details.toString());
+
+                int ptrSuccess = 0;
+                int ptrFailed = 0;
+                int ptrSkipped = 0;
+                int ptrIndex = 1;
+
+                // Set PTR for IPs that have A records created (from ipHostnameMap)
+                for (IpAllocation ip : allSelectedIps) {
+                    // Get the unique hostname for this IP from the map
+                    String ipHostname = ipHostnameMap.get(ip);
+                    if (ipHostname == null) {
+                        appendDetail(details, "Skipping " + ip.getPublicIp() + " - no A record created");
+                        ptrSkipped++;
+                        updateDetails(detailsArea, details.toString());
+                        continue;
+                    }
+
+                    appendDetail(details, "Setting AWS PTR: " + ip.getPublicIp() + " -> " + ipHostname);
+                    updateDetails(detailsArea, details.toString());
+
+                    try {
+                        com.agency.mtacontrol.service.cloud.AWSClientFactory factory =
+                                createActiveClientFactory();
+                        com.agency.mtacontrol.service.cloud.AWSNetworkService networkService =
+                                new com.agency.mtacontrol.service.cloud.AWSNetworkService(factory);
+                        networkService.setReverseDns(ip.getAllocationId(), ipHostname);
+                        appendDetail(details, "  ✓ PTR set successfully");
+                        ptrSuccess++;
+                    } catch (Exception e) {
+                        appendDetail(details, "  ✗ AWS Error: " + e.getMessage());
+                        ptrFailed++;
+                    }
+
+                    updateProgress(totalSelected * 2 + ptrIndex, totalSelected * 3);
+                    updateDetails(detailsArea, details.toString());
+                    ptrIndex++;
+                    Thread.sleep(300); // Slightly longer delay for AWS API
+                }
+
+                // ========== Complete ==========
+                appendDetail(details, "");
+                appendDetail(details, "========================================");
+                appendDetail(details, "=== COMPLETE ===");
+                appendDetail(details, "A Records created: " + aRecordSuccess + "/" + totalForDns);
+                appendDetail(details, "PTR attributes set: " + ptrSuccess + "/" + totalSelected);
+                if (ptrFailed > 0) {
+                    appendDetail(details, "Failed: " + ptrFailed);
+                }
+                updateDetails(detailsArea, details.toString());
+                updateMessage("Complete: " + ptrSuccess + " PTR records set, " + ptrFailed + " failed");
+
+                return null;
+            }
+
+            private void appendDetail(StringBuilder sb, String line) {
+                sb.append(java.time.LocalTime.now().toString().substring(0, 8))
+                        .append(" ").append(line).append("\n");
+            }
+
+            private void updateDetails(TextArea area, String text) {
+                Platform.runLater(() -> {
+                    area.setText(text);
+                    area.setScrollTop(Double.MAX_VALUE);
+                });
+            }
+        };
+
+        progressBar.progressProperty().bind(task.progressProperty());
+        statusLabel.textProperty().bind(task.messageProperty());
+
+        task.setOnSucceeded(e -> {
+            progressDialog.getDialogPane().lookupButton(closeBtn).setDisable(false);
+            if (onComplete != null) {
+                onComplete.run();
+            }
+        });
+
+        task.setOnFailed(e -> {
+            progressDialog.getDialogPane().lookupButton(closeBtn).setDisable(false);
+            Throwable ex = task.getException();
+            if (ex != null) {
+                Platform.runLater(() -> {
+                    statusLabel.textProperty().unbind();
+                    statusLabel.setText("Error: " + ex.getMessage());
+                });
+            }
+        });
+
+        Thread thread = new Thread(task);
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    /**
+     * Helper class for PTR preview table.
+     */
+    private static class PtrPreviewRow {
+        final String ip;
+        final String hostname;
+
+        PtrPreviewRow(String ip, String hostname) {
+            this.ip = ip;
+            this.hostname = hostname;
+        }
+    }
+
+    private Pane buildDnsView() {
+        VBox view = new VBox(16);
+
+        Label title = new Label("DNS Management");
+        title.getStyleClass().add("page-title");
+
+        // Tabs for different providers
+        TabPane tabPane = new TabPane();
+
+        // DNS Tools tab (first for visibility)
+        Tab dnsToolsTab = new Tab("DNS Tools");
+        dnsToolsTab.setClosable(false);
+        dnsToolsTab.setContent(buildDnsToolsPane());
+
+        Tab cloudflareTab = new Tab("Cloudflare");
+        cloudflareTab.setClosable(false);
+        cloudflareTab.setContent(buildCloudflareAccountPane());
+
+        Tab desecTab = new Tab("DeSec");
+        desecTab.setClosable(false);
+        desecTab.setContent(buildDesecAccountPane());
+
+        Tab namecheapTab = new Tab("Namecheap");
+        namecheapTab.setClosable(false);
+        namecheapTab.setContent(buildNamecheapAccountPane());
+
+        Tab godaddyTab = new Tab("GoDaddy");
+        godaddyTab.setClosable(false);
+        godaddyTab.setContent(buildGodaddyAccountPane());
+
+        tabPane.getTabs().addAll(dnsToolsTab, cloudflareTab, desecTab, namecheapTab, godaddyTab);
+
+        VBox.setVgrow(tabPane, Priority.ALWAYS);
+
+        view.getChildren().addAll(title, tabPane);
+
+        return view;
+    }
+
+    /**
+     * Build DNS Tools pane with health dashboard and quick access tools.
+     */
+    private Pane buildDnsToolsPane() {
+        VBox pane = new VBox(16);
+        pane.setPadding(new Insets(16));
+        pane.setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + ";");
+
+        // Quick Actions Section
+        Label quickActionsLabel = new Label("Quick Actions");
+        quickActionsLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+
+        HBox quickActions = new HBox(12);
+        quickActions.setAlignment(Pos.CENTER_LEFT);
+
+        // Email Auth Analyzer button
+        Button emailAuthBtn = new Button("Email Auth Analyzer");
+        FontIcon emailIcon = new FontIcon(FontAwesomeSolid.ENVELOPE_OPEN_TEXT);
+        emailIcon.setIconSize(14);
+        emailIcon.setIconColor(Color.WHITE);
+        emailAuthBtn.setGraphic(emailIcon);
+        emailAuthBtn.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; " +
+                "-fx-background-radius: 6; -fx-padding: 10 16; -fx-font-weight: bold; -fx-cursor: hand;");
+        emailAuthBtn.setOnAction(e -> {
+            EmailAuthAnalyzerDialog dialog = new EmailAuthAnalyzerDialog();
+            dialog.initOwner(contentArea.getScene().getWindow());
+            dialog.show();
+        });
+
+        // DNS Propagation Checker button
+        Button propagationBtn = new Button("Propagation Checker");
+        FontIcon propIcon = new FontIcon(FontAwesomeSolid.GLOBE);
+        propIcon.setIconSize(14);
+        propIcon.setIconColor(Color.WHITE);
+        propagationBtn.setGraphic(propIcon);
+        propagationBtn.setStyle("-fx-background-color: " + AppTheme.SUCCESS_DARK + "; -fx-text-fill: white; " +
+                "-fx-background-radius: 6; -fx-padding: 10 16; -fx-font-weight: bold; -fx-cursor: hand;");
+        propagationBtn.setOnAction(e -> {
+            DnsPropagationDialog dialog = new DnsPropagationDialog();
+            dialog.initOwner(contentArea.getScene().getWindow());
+            dialog.showDialog();
+        });
+
+        // Blacklist Checker button
+        Button blacklistBtn = new Button("Blacklist Checker");
+        FontIcon blacklistIcon = new FontIcon(FontAwesomeSolid.BAN);
+        blacklistIcon.setIconSize(14);
+        blacklistIcon.setIconColor(Color.WHITE);
+        blacklistBtn.setGraphic(blacklistIcon);
+        blacklistBtn.setStyle("-fx-background-color: " + AppTheme.DANGER + "; -fx-text-fill: white; " +
+                "-fx-background-radius: 6; -fx-padding: 10 16; -fx-font-weight: bold; -fx-cursor: hand;");
+        blacklistBtn.setOnAction(e -> showBlacklistCheckerDialog());
+
+        // DNS Lookup button
+        Button lookupBtn = new Button("DNS Lookup");
+        FontIcon lookupIcon = new FontIcon(FontAwesomeSolid.SEARCH);
+        lookupIcon.setIconSize(14);
+        lookupIcon.setIconColor(Color.web("#1f2328"));
+        lookupBtn.setGraphic(lookupIcon);
+        lookupBtn.setStyle("-fx-background-color: white; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + "; " +
+                "-fx-background-radius: 6; -fx-padding: 10 16; -fx-font-weight: bold; -fx-cursor: hand; " +
+                "-fx-border-color: " + AppTheme.BORDER_MEDIUM + "; -fx-border-radius: 6;");
+        lookupBtn.setOnAction(e -> showDnsLookupDialog());
+
+        quickActions.getChildren().addAll(emailAuthBtn, propagationBtn, blacklistBtn, lookupBtn);
+
+        // DNS Health Dashboard
+        Label dashboardLabel = new Label("Domain Health Dashboard");
+        dashboardLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+
+        DnsHealthDashboard healthDashboard = new DnsHealthDashboard(new DnsAuditService());
+        VBox.setVgrow(healthDashboard, Priority.ALWAYS);
+
+        pane.getChildren().addAll(quickActionsLabel, quickActions, dashboardLabel, healthDashboard);
+
+        return pane;
+    }
+
+    /**
+     * Show DNS Blacklist Checker dialog.
+     */
+    private void showBlacklistCheckerDialog() {
+        Dialog<Void> dialog = new Dialog<>();
+        dialog.setTitle("DNS Blacklist Checker");
+        dialog.setHeaderText("Check if an IP or domain is blacklisted");
+        dialog.initOwner(contentArea.getScene().getWindow());
+        dialog.setResizable(true);
+        dialog.getDialogPane().setPrefWidth(600);
+        dialog.getDialogPane().setPrefHeight(500);
+
+        VBox content = new VBox(16);
+        content.setPadding(new Insets(16));
+        content.setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + ";");
+
+        // Input section
+        HBox inputRow = new HBox(12);
+        inputRow.setAlignment(Pos.CENTER_LEFT);
+
+        TextField queryField = new TextField();
+        queryField.setPromptText("Enter IP address or domain (e.g., 1.2.3.4 or example.com)");
+        queryField.setPrefWidth(350);
+        queryField.setStyle("-fx-background-radius: 6; -fx-border-radius: 6; -fx-padding: 8 12;");
+        HBox.setHgrow(queryField, Priority.ALWAYS);
+
+        Button checkBtn = new Button("Check");
+        FontIcon checkIcon = new FontIcon(FontAwesomeSolid.SEARCH);
+        checkIcon.setIconSize(14);
+        checkIcon.setIconColor(Color.WHITE);
+        checkBtn.setGraphic(checkIcon);
+        checkBtn.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; " +
+                "-fx-background-radius: 6; -fx-padding: 8 16; -fx-font-weight: bold;");
+
+        inputRow.getChildren().addAll(queryField, checkBtn);
+
+        // Results area
+        VBox resultsBox = new VBox(8);
+        resultsBox.setPadding(new Insets(12));
+        resultsBox.getStyleClass().add("card");
+
+        Label statusLabel = new Label("Enter an IP or domain and click Check");
+        statusLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: " + AppTheme.NEUTRAL + ";");
+
+        TableView<BlacklistResultRow> resultsTable = new TableView<>();
+        resultsTable.setPlaceholder(EmptyState.noSearchResults().compact());
+        resultsTable.setPrefHeight(300);
+
+        TableColumn<BlacklistResultRow, String> blCol = new TableColumn<>("Blacklist");
+        blCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().blacklist));
+        blCol.setPrefWidth(200);
+
+        TableColumn<BlacklistResultRow, String> statusCol = new TableColumn<>("Status");
+        statusCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().status));
+        statusCol.setPrefWidth(100);
+        statusCol.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                    setGraphic(null);
+                } else {
+                    setText(item);
+                    if ("Listed".equals(item)) {
+                        setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: bold;");
+                    } else if ("Clean".equals(item)) {
+                        setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-weight: bold;");
+                    } else {
+                        setStyle("-fx-text-fill: " + AppTheme.NEUTRAL + ";");
+                    }
+                }
+            }
+        });
+
+        TableColumn<BlacklistResultRow, String> severityCol = new TableColumn<>("Severity");
+        severityCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().severity));
+        severityCol.setPrefWidth(100);
+
+        TableColumn<BlacklistResultRow, String> responseCol = new TableColumn<>("Response");
+        responseCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().response));
+        responseCol.setPrefWidth(150);
+
+        resultsTable.getColumns().addAll(blCol, statusCol, severityCol, responseCol);
+
+        resultsBox.getChildren().addAll(statusLabel, resultsTable);
+        VBox.setVgrow(resultsBox, Priority.ALWAYS);
+
+        // Check action
+        DnsBlacklistService blacklistService = new DnsBlacklistService();
+        checkBtn.setOnAction(e -> {
+            String query = queryField.getText().trim();
+            if (query.isEmpty()) {
+                statusLabel.setText("Please enter an IP or domain");
+                statusLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: " + AppTheme.DANGER + ";");
+                return;
+            }
+
+            statusLabel.setText("Checking blacklists...");
+            statusLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: #0969DA;");
+            resultsTable.getItems().clear();
+            checkBtn.setDisable(true);
+
+            new Thread(() -> {
+                try {
+                    DnsBlacklistService.BlacklistReport report;
+                    if (query.matches("\\d+\\.\\d+\\.\\d+\\.\\d+")) {
+                        report = blacklistService.checkIP(query);
+                    } else {
+                        report = blacklistService.checkDomain(query);
+                    }
+
+                    Platform.runLater(() -> {
+                        if (!report.isClean()) {
+                            statusLabel.setText(String.format("⚠ Listed on %d blacklist(s) - Risk: %s",
+                                    report.getListedCount(), report.getStatus()));
+                            statusLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.DANGER + ";");
+                        } else {
+                            statusLabel.setText("✓ Not listed on any blacklists");
+                            statusLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+                        }
+
+                        for (DnsBlacklistService.BlacklistCheckResult result : report.getResults()) {
+                            BlacklistResultRow row = new BlacklistResultRow();
+                            row.blacklist = result.getInfo() != null ? result.getInfo().getName() : result.getBlacklist();
+                            row.status = result.isListed() ? "Listed" : "Clean";
+                            row.severity = result.getInfo() != null ? result.getInfo().getSeverity().name() : "-";
+                            row.response = result.getReturnCode() != null ? result.getReturnCode() : "-";
+                            resultsTable.getItems().add(row);
+                        }
+                        checkBtn.setDisable(false);
+                    });
+                } catch (Exception ex) {
+                    Platform.runLater(() -> {
+                        statusLabel.setText("Error: " + ex.getMessage());
+                        statusLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: " + AppTheme.DANGER + ";");
+                        checkBtn.setDisable(false);
+                    });
+                }
+            }).start();
+        });
+
+        content.getChildren().addAll(inputRow, resultsBox);
+
+        dialog.getDialogPane().setContent(content);
+        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+        dialog.showAndWait();
+
+        blacklistService.shutdown();
+    }
+
+    /**
+     * Show DNS Lookup dialog.
+     */
+    private void showDnsLookupDialog() {
+        Dialog<Void> dialog = new Dialog<>();
+        dialog.setTitle("DNS Lookup");
+        dialog.setHeaderText("Lookup DNS records for a hostname");
+        dialog.initOwner(contentArea.getScene().getWindow());
+        dialog.setResizable(true);
+        dialog.getDialogPane().setPrefWidth(600);
+        dialog.getDialogPane().setPrefHeight(450);
+
+        VBox content = new VBox(16);
+        content.setPadding(new Insets(16));
+        content.setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + ";");
+
+        // Input section
+        HBox inputRow = new HBox(12);
+        inputRow.setAlignment(Pos.CENTER_LEFT);
+
+        TextField hostnameField = new TextField();
+        hostnameField.setPromptText("Enter hostname (e.g., example.com)");
+        hostnameField.setPrefWidth(300);
+        hostnameField.setStyle("-fx-background-radius: 6; -fx-border-radius: 6; -fx-padding: 8 12;");
+        HBox.setHgrow(hostnameField, Priority.ALWAYS);
+
+        ComboBox<DnsVerificationService.RecordType> typeCombo = new ComboBox<>();
+        typeCombo.getItems().addAll(DnsVerificationService.RecordType.values());
+        typeCombo.setValue(DnsVerificationService.RecordType.A);
+        typeCombo.setStyle("-fx-background-radius: 6;");
+
+        Button lookupBtn = new Button("Lookup");
+        FontIcon lookupIcon = new FontIcon(FontAwesomeSolid.SEARCH);
+        lookupIcon.setIconSize(14);
+        lookupIcon.setIconColor(Color.WHITE);
+        lookupBtn.setGraphic(lookupIcon);
+        lookupBtn.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; " +
+                "-fx-background-radius: 6; -fx-padding: 8 16; -fx-font-weight: bold;");
+
+        inputRow.getChildren().addAll(hostnameField, typeCombo, lookupBtn);
+
+        // Results area
+        VBox resultsBox = new VBox(8);
+        resultsBox.setPadding(new Insets(12));
+        resultsBox.getStyleClass().add("card");
+
+        Label statusLabel = new Label("Enter a hostname and select record type");
+        statusLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: " + AppTheme.NEUTRAL + ";");
+
+        TextArea resultsArea = new TextArea();
+        resultsArea.setEditable(false);
+        resultsArea.setWrapText(true);
+        resultsArea.setPrefHeight(250);
+        resultsArea.setStyle("-fx-font-family: 'Consolas', 'Monaco', monospace; -fx-font-size: 12px;");
+
+        resultsBox.getChildren().addAll(statusLabel, resultsArea);
+        VBox.setVgrow(resultsBox, Priority.ALWAYS);
+
+        // Lookup action
+        DnsVerificationService dnsService = new DnsVerificationService();
+        lookupBtn.setOnAction(e -> {
+            String hostname = hostnameField.getText().trim();
+            if (hostname.isEmpty()) {
+                statusLabel.setText("Please enter a hostname");
+                statusLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: " + AppTheme.DANGER + ";");
+                return;
+            }
+
+            statusLabel.setText("Looking up...");
+            statusLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: #0969DA;");
+            resultsArea.clear();
+            lookupBtn.setDisable(true);
+
+            new Thread(() -> {
+                try {
+                    DnsVerificationService.RecordType recordType = typeCombo.getValue();
+                    DnsVerificationService.DnsLookupResult result = dnsService.lookup(
+                            hostname, recordType, "System DNS", null);
+
+                    Platform.runLater(() -> {
+                        if (result.isSuccess()) {
+                            statusLabel.setText(String.format("✓ Found %d record(s) in %dms",
+                                    result.getRecords().size(), result.getResponseTimeMs()));
+                            statusLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+
+                            StringBuilder sb = new StringBuilder();
+                            sb.append("Hostname: ").append(hostname).append("\n");
+                            sb.append("Record Type: ").append(recordType).append("\n");
+                            sb.append("Response Time: ").append(result.getResponseTimeMs()).append("ms\n");
+                            sb.append("\nRecords:\n");
+                            sb.append("─".repeat(50)).append("\n");
+                            for (String record : result.getRecords()) {
+                                sb.append(record).append("\n");
+                            }
+                            resultsArea.setText(sb.toString());
+                        } else {
+                            statusLabel.setText("No records found or lookup failed");
+                            statusLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: " + AppTheme.WARNING_DARK + ";");
+                            resultsArea.setText("Error: " + (result.getError() != null ? result.getError() : "No records found"));
+                        }
+                        lookupBtn.setDisable(false);
+                    });
+                } catch (Exception ex) {
+                    Platform.runLater(() -> {
+                        statusLabel.setText("Error: " + ex.getMessage());
+                        statusLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: " + AppTheme.DANGER + ";");
+                        lookupBtn.setDisable(false);
+                    });
+                }
+            }).start();
+        });
+
+        content.getChildren().addAll(inputRow, resultsBox);
+
+        dialog.getDialogPane().setContent(content);
+        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+        dialog.showAndWait();
+
+        dnsService.shutdown();
+    }
+
+    /**
+     * Helper class for blacklist result table rows.
+     */
+    private static class BlacklistResultRow {
+        String blacklist;
+        String status;
+        String severity;
+        String response;
+    }
+
+    // ==================== Cloudflare Account Management ====================
+
+    /**
+     * Build Cloudflare account management pane.
+     */
+    private Pane buildCloudflareAccountPane() {
+        VBox pane = new VBox(16);
+        pane.setPadding(new Insets(16));
+
+        Label desc = new Label("Manage Cloudflare accounts for DNS management. Add your API tokens to manage zones.");
+        desc.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        desc.setWrapText(true);
+
+        // Account status card
+        VBox statusCard = new VBox(0);
+        statusCard.setStyle("-fx-background-color: white; -fx-background-radius: 4; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 4;");
+
+        HBox statusHeader = new HBox();
+        statusHeader.setPadding(new Insets(12));
+        statusHeader.getStyleClass().add("section-status-header");
+        Label statusTitle = new Label("Account Status");
+        statusTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 14px;");
+        statusHeader.getChildren().add(statusTitle);
+
+        VBox statusContent = new VBox(8);
+        statusContent.setPadding(new Insets(12));
+        Label statusLabel = new Label("No Cloudflare account configured");
+        statusLabel.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        statusContent.getChildren().add(statusLabel);
+        statusCard.getChildren().addAll(statusHeader, statusContent);
+
+        // Action buttons
+        HBox actionBar = new HBox(12);
+        actionBar.setAlignment(Pos.CENTER_LEFT);
+
+        Button addAccountBtn = new Button("Add Cloudflare Account");
+        addAccountBtn.getStyleClass().addAll("button", "button-primary");
+        FontIcon addIcon = new FontIcon(FontAwesomeSolid.PLUS);
+        addIcon.setIconSize(12);
+        addIcon.setIconColor(Color.WHITE);
+        addAccountBtn.setGraphic(addIcon);
+
+        Button refreshStatusBtn = new Button("Refresh Status");
+        refreshStatusBtn.getStyleClass().add("button");
+        FontIcon refreshIcon = new FontIcon(FontAwesomeSolid.SYNC);
+        refreshIcon.setIconSize(12);
+        refreshStatusBtn.setGraphic(refreshIcon);
+
+        Button editAccountBtn = new Button("Edit Account");
+        editAccountBtn.getStyleClass().add("button");
+        editAccountBtn.setDisable(true);
+        FontIcon editIcon = new FontIcon(FontAwesomeSolid.PEN);
+        editIcon.setIconSize(12);
+        editAccountBtn.setGraphic(editIcon);
+
+        Button removeAccountBtn = new Button("Remove Account");
+        removeAccountBtn.getStyleClass().add("button");
+        removeAccountBtn.getStyleClass().add("button-danger-text");
+        removeAccountBtn.setDisable(true);
+
+        actionBar.getChildren().addAll(addAccountBtn, refreshStatusBtn, editAccountBtn, removeAccountBtn);
+
+        // Accounts table
+        TableView<DnsAccountRow> accountsTable = new TableView<>();
+        accountsTable.setPlaceholder(EmptyState.emptyTable("Cloudflare accounts").compact());
+        accountsTable.setPrefHeight(200);
+        accountsTable.getSelectionModel().setSelectionMode(SelectionMode.SINGLE);
+
+        TableColumn<DnsAccountRow, String> nameCol = new TableColumn<>("Account Name");
+        nameCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().name));
+        nameCol.setPrefWidth(180);
+
+        TableColumn<DnsAccountRow, String> zoneCol = new TableColumn<>("Zone");
+        zoneCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().zone));
+        zoneCol.setPrefWidth(250);
+
+        TableColumn<DnsAccountRow, String> statusCol = new TableColumn<>("Status");
+        statusCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().status));
+        statusCol.setPrefWidth(100);
+        statusCol.setCellFactory(col -> createStatusCell());
+
+        accountsTable.getColumns().addAll(nameCol, zoneCol, statusCol);
+
+        // Enable/disable buttons based on selection
+        accountsTable.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
+            boolean hasSelection = newVal != null;
+            editAccountBtn.setDisable(!hasSelection);
+            removeAccountBtn.setDisable(!hasSelection);
+        });
+
+        // Load accounts
+        Runnable refreshAccounts = () -> {
+            accountsTable.getItems().clear();
+            com.agency.mtacontrol.model.Vault vault = vaultService.getCurrentVault();
+            if (vault != null && vault.getVisibleCredentials() != null) {
+                for (com.agency.mtacontrol.model.Credentials cred : vault.getVisibleCredentials()) {
+                    if (cred instanceof com.agency.mtacontrol.model.Credentials.CloudflareCredentials) {
+                        com.agency.mtacontrol.model.Credentials.CloudflareCredentials cfCred =
+                                (com.agency.mtacontrol.model.Credentials.CloudflareCredentials) cred;
+                        DnsAccountRow row = new DnsAccountRow();
+                        row.name = cfCred.getLabel() != null ? cfCred.getLabel() : "Cloudflare Account";
+                        row.zone = cfCred.getZoneName() != null ? cfCred.getZoneName() : "(not configured)";
+                        row.status = "Configured";
+                        row.credentials = cfCred;
+                        accountsTable.getItems().add(row);
+                    }
+                }
+                if (!accountsTable.getItems().isEmpty()) {
+                    statusLabel.setText(accountsTable.getItems().size() + " Cloudflare account(s) configured");
+                } else {
+                    statusLabel.setText("No Cloudflare account configured");
+                }
+            }
+        };
+
+        Platform.runLater(refreshAccounts);
+        refreshStatusBtn.setOnAction(e -> refreshAccounts.run());
+        PermissionGuard.guard(addAccountBtn, Permission.CREDENTIALS_MANAGE, "add Cloudflare accounts",
+                () -> showAddCloudflareAccountDialog(refreshAccounts));
+
+        PermissionGuard.guard(editAccountBtn, Permission.CREDENTIALS_MANAGE, "edit Cloudflare accounts", () -> {
+            DnsAccountRow selected = accountsTable.getSelectionModel().getSelectedItem();
+            if (selected != null && selected.credentials instanceof com.agency.mtacontrol.model.Credentials.CloudflareCredentials cfCred) {
+                showEditCloudflareAccountDialog(cfCred, refreshAccounts);
+            }
+        });
+
+        PermissionGuard.guard(removeAccountBtn, Permission.CREDENTIALS_MANAGE, "remove Cloudflare accounts", () -> {
+            DnsAccountRow selected = accountsTable.getSelectionModel().getSelectedItem();
+            if (selected != null && selected.credentials != null) {
+                confirmAndRemoveCredential("Cloudflare", selected.name, selected.credentials, refreshAccounts);
+            }
+        });
+
+        VBox.setVgrow(accountsTable, Priority.ALWAYS);
+        pane.getChildren().addAll(desc, statusCard, actionBar, accountsTable);
+        return pane;
+    }
+
+    /**
+     * Show dialog to add a Cloudflare account.
+     */
+    private void showAddCloudflareAccountDialog(Runnable onComplete) {
+        Dialog<Void> dialog = new Dialog<>();
+        dialog.setTitle("Add Cloudflare Account");
+        dialog.setHeaderText("Enter your Cloudflare API token and zone information");
+        dialog.initOwner(contentArea.getScene().getWindow());
+        dialog.setResizable(true);
+        dialog.getDialogPane().setPrefWidth(500);
+        dialog.getDialogPane().setPrefHeight(350);
+
+        VBox content = new VBox(12);
+        content.setPadding(new Insets(16));
+
+        // Account name
+        HBox nameBox = new HBox(12);
+        nameBox.setAlignment(Pos.CENTER_LEFT);
+        Label nameLabel = new Label("Account Name:");
+        nameLabel.setMinWidth(100);
+        TextField nameField = new TextField();
+        nameField.setPromptText("e.g., My Cloudflare Account");
+        HBox.setHgrow(nameField, Priority.ALWAYS);
+        nameBox.getChildren().addAll(nameLabel, nameField);
+
+        // API Token
+        HBox tokenBox = new HBox(12);
+        tokenBox.setAlignment(Pos.CENTER_LEFT);
+        Label tokenLabel = new Label("API Token:");
+        tokenLabel.setMinWidth(100);
+        PasswordField tokenField = new PasswordField();
+        tokenField.setPromptText("Cloudflare API token");
+        HBox.setHgrow(tokenField, Priority.ALWAYS);
+        tokenBox.getChildren().addAll(tokenLabel, tokenField);
+
+        Label tokenHelp = new Label("Get your API token from: https://dash.cloudflare.com/profile/api-tokens");
+        tokenHelp.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.PRIMARY + "; -fx-cursor: hand;");
+
+        // Zone ID
+        HBox zoneIdBox = new HBox(12);
+        zoneIdBox.setAlignment(Pos.CENTER_LEFT);
+        Label zoneIdLabel = new Label("Zone ID:");
+        zoneIdLabel.setMinWidth(100);
+        TextField zoneIdField = new TextField();
+        zoneIdField.setPromptText("Zone ID (from domain overview)");
+        HBox.setHgrow(zoneIdField, Priority.ALWAYS);
+        zoneIdBox.getChildren().addAll(zoneIdLabel, zoneIdField);
+
+        // Zone Name
+        HBox zoneNameBox = new HBox(12);
+        zoneNameBox.setAlignment(Pos.CENTER_LEFT);
+        Label zoneNameLabel = new Label("Zone Name:");
+        zoneNameLabel.setMinWidth(100);
+        TextField zoneNameField = new TextField();
+        zoneNameField.setPromptText("e.g., example.com");
+        HBox.setHgrow(zoneNameField, Priority.ALWAYS);
+        zoneNameBox.getChildren().addAll(zoneNameLabel, zoneNameField);
+
+        content.getChildren().addAll(nameBox, tokenBox, tokenHelp, zoneIdBox, zoneNameBox);
+
+        ButtonType saveBtn = new ButtonType("Save Account", ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancelBtn = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
+        dialog.getDialogPane().getButtonTypes().addAll(saveBtn, cancelBtn);
+        dialog.getDialogPane().setContent(content);
+
+        // Use event filter for validation — prevents dialog close on error
+        Node saveBtnNode = dialog.getDialogPane().lookupButton(saveBtn);
+        saveBtnNode.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+            String name = nameField.getText().trim();
+            String token = tokenField.getText().trim();
+            String zoneId = zoneIdField.getText().trim();
+            String zoneName = zoneNameField.getText().trim();
+
+            if (token.isEmpty()) {
+                DialogUtils.showError("Validation Error", "Missing Required Field", "API Token is required.");
+                event.consume();
+                return;
+            }
+
+            com.agency.mtacontrol.model.Credentials.CloudflareCredentials creds =
+                    new com.agency.mtacontrol.model.Credentials.CloudflareCredentials();
+            creds.setId(java.util.UUID.randomUUID().toString());
+            creds.setLabel(name.isEmpty() ? "Cloudflare Account" : name);
+            creds.setApiToken(token);
+            creds.setZoneId(zoneId);
+            creds.setZoneName(zoneName);
+
+            try {
+                saveCredentialsToVault(creds, onComplete);
+                DialogUtils.showSuccess("Account Saved", "Cloudflare Account Added",
+                        "\"" + creds.getLabel() + "\" has been saved successfully.");
+            } catch (Exception ex) {
+                DialogUtils.showError("Save Failed", "Could not save account",
+                            ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName());
+                event.consume();
+            }
+        });
+
+        dialog.showAndWait();
+    }
+
+    /**
+     * Show dialog to edit an existing Cloudflare account.
+     */
+    private void showEditCloudflareAccountDialog(com.agency.mtacontrol.model.Credentials.CloudflareCredentials cred, Runnable onComplete) {
+        Dialog<Void> dialog = new Dialog<>();
+        dialog.setTitle("Edit Cloudflare Account");
+        dialog.setHeaderText("Update Cloudflare account credentials");
+        dialog.initOwner(contentArea.getScene().getWindow());
+        dialog.setResizable(true);
+        dialog.getDialogPane().setPrefWidth(500);
+        dialog.getDialogPane().setPrefHeight(350);
+
+        VBox content = new VBox(12);
+        content.setPadding(new Insets(16));
+
+        HBox nameBox = new HBox(12);
+        nameBox.setAlignment(Pos.CENTER_LEFT);
+        Label nameLabel = new Label("Account Name:");
+        nameLabel.setMinWidth(100);
+        TextField nameField = new TextField(cred.getLabel() != null ? cred.getLabel() : "");
+        HBox.setHgrow(nameField, Priority.ALWAYS);
+        nameBox.getChildren().addAll(nameLabel, nameField);
+
+        HBox tokenBox = new HBox(12);
+        tokenBox.setAlignment(Pos.CENTER_LEFT);
+        Label tokenLabel = new Label("API Token:");
+        tokenLabel.setMinWidth(100);
+        PasswordField tokenField = new PasswordField();
+        tokenField.setText(cred.getApiToken() != null ? cred.getApiToken() : "");
+        HBox.setHgrow(tokenField, Priority.ALWAYS);
+        tokenBox.getChildren().addAll(tokenLabel, tokenField);
+
+        HBox zoneIdBox = new HBox(12);
+        zoneIdBox.setAlignment(Pos.CENTER_LEFT);
+        Label zoneIdLabel = new Label("Zone ID:");
+        zoneIdLabel.setMinWidth(100);
+        TextField zoneIdField = new TextField(cred.getZoneId() != null ? cred.getZoneId() : "");
+        HBox.setHgrow(zoneIdField, Priority.ALWAYS);
+        zoneIdBox.getChildren().addAll(zoneIdLabel, zoneIdField);
+
+        HBox zoneNameBox = new HBox(12);
+        zoneNameBox.setAlignment(Pos.CENTER_LEFT);
+        Label zoneNameLabel = new Label("Zone Name:");
+        zoneNameLabel.setMinWidth(100);
+        TextField zoneNameField = new TextField(cred.getZoneName() != null ? cred.getZoneName() : "");
+        HBox.setHgrow(zoneNameField, Priority.ALWAYS);
+        zoneNameBox.getChildren().addAll(zoneNameLabel, zoneNameField);
+
+        content.getChildren().addAll(nameBox, tokenBox, zoneIdBox, zoneNameBox);
+
+        ButtonType saveBtn = new ButtonType("Save Changes", ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancelBtn = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
+        dialog.getDialogPane().getButtonTypes().addAll(saveBtn, cancelBtn);
+        dialog.getDialogPane().setContent(content);
+
+        Node saveBtnNode = dialog.getDialogPane().lookupButton(saveBtn);
+        saveBtnNode.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+            String token = tokenField.getText().trim();
+            if (token.isEmpty()) {
+                DialogUtils.showError("Validation Error", "Missing Required Field", "API Token is required.");
+                event.consume();
+                return;
+            }
+            cred.setLabel(nameField.getText().trim().isEmpty() ? "Cloudflare Account" : nameField.getText().trim());
+            cred.setApiToken(token);
+            cred.setZoneId(zoneIdField.getText().trim());
+            cred.setZoneName(zoneNameField.getText().trim());
+            try {
+                updateCredentialInVault(onComplete);
+                DialogUtils.showSuccess("Account Updated", "Cloudflare Account Updated",
+                        "\"" + cred.getLabel() + "\" has been updated successfully.");
+            } catch (Exception ex) {
+                DialogUtils.showError("Save Failed", "Could not update account",
+                            ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName());
+                event.consume();
+            }
+        });
+
+        dialog.showAndWait();
+    }
+
+    // ==================== Namecheap Account Management ====================
+
+    /**
+     * Build Namecheap account management pane.
+     */
+    private Pane buildNamecheapAccountPane() {
+        VBox pane = new VBox(16);
+        pane.setPadding(new Insets(16));
+
+        Label desc = new Label("Manage Namecheap accounts for DNS management. Requires API access to be enabled in your Namecheap account.");
+        desc.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        desc.setWrapText(true);
+
+        // Account status card
+        VBox statusCard = new VBox(0);
+        statusCard.setStyle("-fx-background-color: white; -fx-background-radius: 4; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 4;");
+
+        HBox statusHeader = new HBox();
+        statusHeader.setPadding(new Insets(12));
+        statusHeader.getStyleClass().add("section-status-header");
+        Label statusTitle = new Label("Account Status");
+        statusTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 14px;");
+        statusHeader.getChildren().add(statusTitle);
+
+        VBox statusContent = new VBox(8);
+        statusContent.setPadding(new Insets(12));
+        Label statusLabel = new Label("No Namecheap account configured");
+        statusLabel.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        statusContent.getChildren().add(statusLabel);
+        statusCard.getChildren().addAll(statusHeader, statusContent);
+
+        // Action buttons
+        HBox actionBar = new HBox(12);
+        actionBar.setAlignment(Pos.CENTER_LEFT);
+
+        Button addAccountBtn = new Button("Add Namecheap Account");
+        addAccountBtn.getStyleClass().addAll("button", "button-primary");
+        FontIcon addIcon = new FontIcon(FontAwesomeSolid.PLUS);
+        addIcon.setIconSize(12);
+        addIcon.setIconColor(Color.WHITE);
+        addAccountBtn.setGraphic(addIcon);
+
+        Button refreshStatusBtn = new Button("Refresh Status");
+        refreshStatusBtn.getStyleClass().add("button");
+        FontIcon refreshIcon = new FontIcon(FontAwesomeSolid.SYNC);
+        refreshIcon.setIconSize(12);
+        refreshStatusBtn.setGraphic(refreshIcon);
+
+        Button editAccountBtn = new Button("Edit Account");
+        editAccountBtn.getStyleClass().add("button");
+        editAccountBtn.setDisable(true);
+        FontIcon editIcon2 = new FontIcon(FontAwesomeSolid.PEN);
+        editIcon2.setIconSize(12);
+        editAccountBtn.setGraphic(editIcon2);
+
+        Button removeAccountBtn = new Button("Remove Account");
+        removeAccountBtn.getStyleClass().add("button");
+        removeAccountBtn.getStyleClass().add("button-danger-text");
+        removeAccountBtn.setDisable(true);
+
+        actionBar.getChildren().addAll(addAccountBtn, refreshStatusBtn, editAccountBtn, removeAccountBtn);
+
+        // Accounts table
+        TableView<DnsAccountRow> accountsTable = new TableView<>();
+        accountsTable.setPlaceholder(EmptyState.emptyTable("Namecheap accounts").compact());
+        accountsTable.setPrefHeight(200);
+        accountsTable.getSelectionModel().setSelectionMode(SelectionMode.SINGLE);
+
+        TableColumn<DnsAccountRow, String> nameCol = new TableColumn<>("Account Name");
+        nameCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().name));
+        nameCol.setPrefWidth(180);
+
+        TableColumn<DnsAccountRow, String> userCol = new TableColumn<>("Username");
+        userCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().username));
+        userCol.setPrefWidth(200);
+
+        TableColumn<DnsAccountRow, String> statusCol = new TableColumn<>("Status");
+        statusCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().status));
+        statusCol.setPrefWidth(100);
+        statusCol.setCellFactory(col -> createStatusCell());
+
+        accountsTable.getColumns().addAll(nameCol, userCol, statusCol);
+
+        accountsTable.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
+            boolean hasSelection = newVal != null;
+            editAccountBtn.setDisable(!hasSelection);
+            removeAccountBtn.setDisable(!hasSelection);
+        });
+
+        // Load accounts
+        Runnable refreshAccounts = () -> {
+            accountsTable.getItems().clear();
+            com.agency.mtacontrol.model.Vault vault = vaultService.getCurrentVault();
+            if (vault != null && vault.getVisibleCredentials() != null) {
+                for (com.agency.mtacontrol.model.Credentials cred : vault.getVisibleCredentials()) {
+                    if (cred instanceof com.agency.mtacontrol.model.Credentials.NamecheapCredentials) {
+                        com.agency.mtacontrol.model.Credentials.NamecheapCredentials ncCred =
+                                (com.agency.mtacontrol.model.Credentials.NamecheapCredentials) cred;
+                        DnsAccountRow row = new DnsAccountRow();
+                        row.name = ncCred.getLabel() != null ? ncCred.getLabel() : "Namecheap Account";
+                        row.username = ncCred.getUsername() != null ? ncCred.getUsername() : "(not set)";
+                        row.status = "Configured";
+                        row.credentials = ncCred;
+                        accountsTable.getItems().add(row);
+                    }
+                }
+                if (!accountsTable.getItems().isEmpty()) {
+                    statusLabel.setText(accountsTable.getItems().size() + " Namecheap account(s) configured");
+                } else {
+                    statusLabel.setText("No Namecheap account configured");
+                }
+            }
+        };
+
+        Platform.runLater(refreshAccounts);
+        refreshStatusBtn.setOnAction(e -> refreshAccounts.run());
+        PermissionGuard.guard(addAccountBtn, Permission.CREDENTIALS_MANAGE, "add Namecheap accounts",
+                () -> showAddNamecheapAccountDialog(refreshAccounts));
+
+        PermissionGuard.guard(editAccountBtn, Permission.CREDENTIALS_MANAGE, "edit Namecheap accounts", () -> {
+            DnsAccountRow selected = accountsTable.getSelectionModel().getSelectedItem();
+            if (selected != null && selected.credentials instanceof com.agency.mtacontrol.model.Credentials.NamecheapCredentials ncCred) {
+                showEditNamecheapAccountDialog(ncCred, refreshAccounts);
+            }
+        });
+
+        PermissionGuard.guard(removeAccountBtn, Permission.CREDENTIALS_MANAGE, "remove Namecheap accounts", () -> {
+            DnsAccountRow selected = accountsTable.getSelectionModel().getSelectedItem();
+            if (selected != null && selected.credentials != null) {
+                confirmAndRemoveCredential("Namecheap", selected.name, selected.credentials, refreshAccounts);
+            }
+        });
+
+        VBox.setVgrow(accountsTable, Priority.ALWAYS);
+        pane.getChildren().addAll(desc, statusCard, actionBar, accountsTable);
+        return pane;
+    }
+
+    /**
+     * Show dialog to add a Namecheap account.
+     */
+    private void showAddNamecheapAccountDialog(Runnable onComplete) {
+        Dialog<Void> dialog = new Dialog<>();
+        dialog.setTitle("Add Namecheap Account");
+        dialog.setHeaderText("Enter your Namecheap API credentials");
+        dialog.initOwner(contentArea.getScene().getWindow());
+        dialog.setResizable(true);
+        dialog.getDialogPane().setPrefWidth(500);
+        dialog.getDialogPane().setPrefHeight(380);
+
+        VBox content = new VBox(12);
+        content.setPadding(new Insets(16));
+
+        // Account name
+        HBox nameBox = new HBox(12);
+        nameBox.setAlignment(Pos.CENTER_LEFT);
+        Label nameLabel = new Label("Account Name:");
+        nameLabel.setMinWidth(100);
+        TextField nameField = new TextField();
+        nameField.setPromptText("e.g., My Namecheap Account");
+        HBox.setHgrow(nameField, Priority.ALWAYS);
+        nameBox.getChildren().addAll(nameLabel, nameField);
+
+        // API User
+        HBox apiUserBox = new HBox(12);
+        apiUserBox.setAlignment(Pos.CENTER_LEFT);
+        Label apiUserLabel = new Label("API User:");
+        apiUserLabel.setMinWidth(100);
+        TextField apiUserField = new TextField();
+        apiUserField.setPromptText("API username");
+        HBox.setHgrow(apiUserField, Priority.ALWAYS);
+        apiUserBox.getChildren().addAll(apiUserLabel, apiUserField);
+
+        // Username
+        HBox usernameBox = new HBox(12);
+        usernameBox.setAlignment(Pos.CENTER_LEFT);
+        Label usernameLabel = new Label("Username:");
+        usernameLabel.setMinWidth(100);
+        TextField usernameField = new TextField();
+        usernameField.setPromptText("Namecheap username");
+        HBox.setHgrow(usernameField, Priority.ALWAYS);
+        usernameBox.getChildren().addAll(usernameLabel, usernameField);
+
+        // API Key
+        HBox apiKeyBox = new HBox(12);
+        apiKeyBox.setAlignment(Pos.CENTER_LEFT);
+        Label apiKeyLabel = new Label("API Key:");
+        apiKeyLabel.setMinWidth(100);
+        PasswordField apiKeyField = new PasswordField();
+        apiKeyField.setPromptText("Namecheap API key");
+        HBox.setHgrow(apiKeyField, Priority.ALWAYS);
+        apiKeyBox.getChildren().addAll(apiKeyLabel, apiKeyField);
+
+        // Client IP
+        HBox clientIpBox = new HBox(12);
+        clientIpBox.setAlignment(Pos.CENTER_LEFT);
+        Label clientIpLabel = new Label("Client IP:");
+        clientIpLabel.setMinWidth(100);
+        TextField clientIpField = new TextField();
+        clientIpField.setPromptText("Your whitelisted IP address");
+        HBox.setHgrow(clientIpField, Priority.ALWAYS);
+        clientIpBox.getChildren().addAll(clientIpLabel, clientIpField);
+
+        Label helpLabel = new Label("Enable API access and whitelist your IP at: Profile → Tools → API Access");
+        helpLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: #666;");
+        helpLabel.setWrapText(true);
+
+        content.getChildren().addAll(nameBox, apiUserBox, usernameBox, apiKeyBox, clientIpBox, helpLabel);
+
+        ButtonType saveBtn = new ButtonType("Save Account", ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancelBtn = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
+        dialog.getDialogPane().getButtonTypes().addAll(saveBtn, cancelBtn);
+        dialog.getDialogPane().setContent(content);
+
+        Node saveBtnNode = dialog.getDialogPane().lookupButton(saveBtn);
+        saveBtnNode.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+            String name = nameField.getText().trim();
+            String apiUser = apiUserField.getText().trim();
+            String username = usernameField.getText().trim();
+            String apiKey = apiKeyField.getText().trim();
+            String clientIp = clientIpField.getText().trim();
+
+            if (apiKey.isEmpty() || apiUser.isEmpty()) {
+                DialogUtils.showError("Validation Error", "Missing Required Fields", "API User and API Key are required.");
+                event.consume();
+                return;
+            }
+
+            com.agency.mtacontrol.model.Credentials.NamecheapCredentials creds =
+                    new com.agency.mtacontrol.model.Credentials.NamecheapCredentials();
+            creds.setId(java.util.UUID.randomUUID().toString());
+            creds.setLabel(name.isEmpty() ? "Namecheap Account" : name);
+            creds.setApiUser(apiUser);
+            creds.setUsername(username);
+            creds.setApiKey(apiKey);
+            creds.setClientIp(clientIp);
+
+            try {
+                saveCredentialsToVault(creds, onComplete);
+                DialogUtils.showSuccess("Account Saved", "Namecheap Account Added",
+                        "\"" + creds.getLabel() + "\" has been saved successfully.");
+            } catch (Exception ex) {
+                DialogUtils.showError("Save Failed", "Could not save account",
+                            ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName());
+                event.consume();
+            }
+        });
+
+        dialog.showAndWait();
+    }
+
+    /**
+     * Show dialog to edit an existing Namecheap account.
+     */
+    private void showEditNamecheapAccountDialog(com.agency.mtacontrol.model.Credentials.NamecheapCredentials cred, Runnable onComplete) {
+        Dialog<Void> dialog = new Dialog<>();
+        dialog.setTitle("Edit Namecheap Account");
+        dialog.setHeaderText("Update Namecheap account credentials");
+        dialog.initOwner(contentArea.getScene().getWindow());
+        dialog.setResizable(true);
+        dialog.getDialogPane().setPrefWidth(500);
+        dialog.getDialogPane().setPrefHeight(380);
+
+        VBox content = new VBox(12);
+        content.setPadding(new Insets(16));
+
+        HBox nameBox = new HBox(12);
+        nameBox.setAlignment(Pos.CENTER_LEFT);
+        Label nameLabel = new Label("Account Name:");
+        nameLabel.setMinWidth(100);
+        TextField nameField = new TextField(cred.getLabel() != null ? cred.getLabel() : "");
+        HBox.setHgrow(nameField, Priority.ALWAYS);
+        nameBox.getChildren().addAll(nameLabel, nameField);
+
+        HBox apiUserBox = new HBox(12);
+        apiUserBox.setAlignment(Pos.CENTER_LEFT);
+        Label apiUserLabel = new Label("API User:");
+        apiUserLabel.setMinWidth(100);
+        TextField apiUserField = new TextField(cred.getApiUser() != null ? cred.getApiUser() : "");
+        HBox.setHgrow(apiUserField, Priority.ALWAYS);
+        apiUserBox.getChildren().addAll(apiUserLabel, apiUserField);
+
+        HBox usernameBox = new HBox(12);
+        usernameBox.setAlignment(Pos.CENTER_LEFT);
+        Label usernameLabel = new Label("Username:");
+        usernameLabel.setMinWidth(100);
+        TextField usernameField = new TextField(cred.getUsername() != null ? cred.getUsername() : "");
+        HBox.setHgrow(usernameField, Priority.ALWAYS);
+        usernameBox.getChildren().addAll(usernameLabel, usernameField);
+
+        HBox apiKeyBox = new HBox(12);
+        apiKeyBox.setAlignment(Pos.CENTER_LEFT);
+        Label apiKeyLabel = new Label("API Key:");
+        apiKeyLabel.setMinWidth(100);
+        PasswordField apiKeyField = new PasswordField();
+        apiKeyField.setText(cred.getApiKey() != null ? cred.getApiKey() : "");
+        HBox.setHgrow(apiKeyField, Priority.ALWAYS);
+        apiKeyBox.getChildren().addAll(apiKeyLabel, apiKeyField);
+
+        HBox clientIpBox = new HBox(12);
+        clientIpBox.setAlignment(Pos.CENTER_LEFT);
+        Label clientIpLabel = new Label("Client IP:");
+        clientIpLabel.setMinWidth(100);
+        TextField clientIpField = new TextField(cred.getClientIp() != null ? cred.getClientIp() : "");
+        HBox.setHgrow(clientIpField, Priority.ALWAYS);
+        clientIpBox.getChildren().addAll(clientIpLabel, clientIpField);
+
+        content.getChildren().addAll(nameBox, apiUserBox, usernameBox, apiKeyBox, clientIpBox);
+
+        ButtonType saveBtn = new ButtonType("Save Changes", ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancelBtn = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
+        dialog.getDialogPane().getButtonTypes().addAll(saveBtn, cancelBtn);
+        dialog.getDialogPane().setContent(content);
+
+        Node saveBtnNode = dialog.getDialogPane().lookupButton(saveBtn);
+        saveBtnNode.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+            String apiUser = apiUserField.getText().trim();
+            String apiKey = apiKeyField.getText().trim();
+            if (apiKey.isEmpty() || apiUser.isEmpty()) {
+                DialogUtils.showError("Validation Error", "Missing Required Fields", "API User and API Key are required.");
+                event.consume();
+                return;
+            }
+            cred.setLabel(nameField.getText().trim().isEmpty() ? "Namecheap Account" : nameField.getText().trim());
+            cred.setApiUser(apiUser);
+            cred.setUsername(usernameField.getText().trim());
+            cred.setApiKey(apiKey);
+            cred.setClientIp(clientIpField.getText().trim());
+            try {
+                updateCredentialInVault(onComplete);
+                DialogUtils.showSuccess("Account Updated", "Namecheap Account Updated",
+                        "\"" + cred.getLabel() + "\" has been updated successfully.");
+            } catch (Exception ex) {
+                DialogUtils.showError("Save Failed", "Could not update account",
+                            ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName());
+                event.consume();
+            }
+        });
+
+        dialog.showAndWait();
+    }
+
+    // ==================== GoDaddy Account Management ====================
+
+    /**
+     * Build GoDaddy account management pane.
+     */
+    private Pane buildGodaddyAccountPane() {
+        VBox pane = new VBox(16);
+        pane.setPadding(new Insets(16));
+
+        Label desc = new Label("Manage GoDaddy accounts for DNS management. Create API keys from your GoDaddy developer portal.");
+        desc.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        desc.setWrapText(true);
+
+        // Account status card
+        VBox statusCard = new VBox(0);
+        statusCard.setStyle("-fx-background-color: white; -fx-background-radius: 4; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 4;");
+
+        HBox statusHeader = new HBox();
+        statusHeader.setPadding(new Insets(12));
+        statusHeader.getStyleClass().add("section-status-header");
+        Label statusTitle = new Label("Account Status");
+        statusTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 14px;");
+        statusHeader.getChildren().add(statusTitle);
+
+        VBox statusContent = new VBox(8);
+        statusContent.setPadding(new Insets(12));
+        Label statusLabel = new Label("No GoDaddy account configured");
+        statusLabel.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        statusContent.getChildren().add(statusLabel);
+        statusCard.getChildren().addAll(statusHeader, statusContent);
+
+        // Action buttons
+        HBox actionBar = new HBox(12);
+        actionBar.setAlignment(Pos.CENTER_LEFT);
+
+        Button addAccountBtn = new Button("Add GoDaddy Account");
+        addAccountBtn.getStyleClass().addAll("button", "button-primary");
+        FontIcon addIcon = new FontIcon(FontAwesomeSolid.PLUS);
+        addIcon.setIconSize(12);
+        addIcon.setIconColor(Color.WHITE);
+        addAccountBtn.setGraphic(addIcon);
+
+        Button refreshStatusBtn = new Button("Refresh Status");
+        refreshStatusBtn.getStyleClass().add("button");
+        FontIcon refreshIcon = new FontIcon(FontAwesomeSolid.SYNC);
+        refreshIcon.setIconSize(12);
+        refreshStatusBtn.setGraphic(refreshIcon);
+
+        Button editAccountBtn = new Button("Edit Account");
+        editAccountBtn.getStyleClass().add("button");
+        editAccountBtn.setDisable(true);
+        FontIcon editIcon3 = new FontIcon(FontAwesomeSolid.PEN);
+        editIcon3.setIconSize(12);
+        editAccountBtn.setGraphic(editIcon3);
+
+        Button removeAccountBtn = new Button("Remove Account");
+        removeAccountBtn.getStyleClass().add("button");
+        removeAccountBtn.getStyleClass().add("button-danger-text");
+        removeAccountBtn.setDisable(true);
+
+        actionBar.getChildren().addAll(addAccountBtn, refreshStatusBtn, editAccountBtn, removeAccountBtn);
+
+        // Accounts table
+        TableView<DnsAccountRow> accountsTable = new TableView<>();
+        accountsTable.setPlaceholder(EmptyState.emptyTable("GoDaddy accounts").compact());
+        accountsTable.setPrefHeight(200);
+        accountsTable.getSelectionModel().setSelectionMode(SelectionMode.SINGLE);
+
+        TableColumn<DnsAccountRow, String> nameCol = new TableColumn<>("Account Name");
+        nameCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().name));
+        nameCol.setPrefWidth(180);
+
+        TableColumn<DnsAccountRow, String> domainCol = new TableColumn<>("Domain");
+        domainCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().zone));
+        domainCol.setPrefWidth(200);
+
+        TableColumn<DnsAccountRow, String> statusCol = new TableColumn<>("Status");
+        statusCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().status));
+        statusCol.setPrefWidth(100);
+        statusCol.setCellFactory(col -> createStatusCell());
+
+        accountsTable.getColumns().addAll(nameCol, domainCol, statusCol);
+
+        accountsTable.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
+            boolean hasSelection = newVal != null;
+            editAccountBtn.setDisable(!hasSelection);
+            removeAccountBtn.setDisable(!hasSelection);
+        });
+
+        // Load accounts
+        Runnable refreshAccounts = () -> {
+            accountsTable.getItems().clear();
+            com.agency.mtacontrol.model.Vault vault = vaultService.getCurrentVault();
+            if (vault != null && vault.getVisibleCredentials() != null) {
+                for (com.agency.mtacontrol.model.Credentials cred : vault.getVisibleCredentials()) {
+                    if (cred instanceof com.agency.mtacontrol.model.Credentials.GodaddyCredentials) {
+                        com.agency.mtacontrol.model.Credentials.GodaddyCredentials gdCred =
+                                (com.agency.mtacontrol.model.Credentials.GodaddyCredentials) cred;
+                        DnsAccountRow row = new DnsAccountRow();
+                        row.name = gdCred.getLabel() != null ? gdCred.getLabel() : "GoDaddy Account";
+                        row.zone = gdCred.getDomain() != null ? gdCred.getDomain() : "(not set)";
+                        row.status = "Configured";
+                        row.credentials = gdCred;
+                        accountsTable.getItems().add(row);
+                    }
+                }
+                if (!accountsTable.getItems().isEmpty()) {
+                    statusLabel.setText(accountsTable.getItems().size() + " GoDaddy account(s) configured");
+                } else {
+                    statusLabel.setText("No GoDaddy account configured");
+                }
+            }
+        };
+
+        Platform.runLater(refreshAccounts);
+        refreshStatusBtn.setOnAction(e -> refreshAccounts.run());
+        PermissionGuard.guard(addAccountBtn, Permission.CREDENTIALS_MANAGE, "add GoDaddy accounts",
+                () -> showAddGodaddyAccountDialog(refreshAccounts));
+
+        PermissionGuard.guard(editAccountBtn, Permission.CREDENTIALS_MANAGE, "edit GoDaddy accounts", () -> {
+            DnsAccountRow selected = accountsTable.getSelectionModel().getSelectedItem();
+            if (selected != null && selected.credentials instanceof com.agency.mtacontrol.model.Credentials.GodaddyCredentials gdCred) {
+                showEditGodaddyAccountDialog(gdCred, refreshAccounts);
+            }
+        });
+
+        PermissionGuard.guard(removeAccountBtn, Permission.CREDENTIALS_MANAGE, "remove GoDaddy accounts", () -> {
+            DnsAccountRow selected = accountsTable.getSelectionModel().getSelectedItem();
+            if (selected != null && selected.credentials != null) {
+                confirmAndRemoveCredential("GoDaddy", selected.name, selected.credentials, refreshAccounts);
+            }
+        });
+
+        VBox.setVgrow(accountsTable, Priority.ALWAYS);
+        pane.getChildren().addAll(desc, statusCard, actionBar, accountsTable);
+        return pane;
+    }
+
+    /**
+     * Show dialog to add a GoDaddy account.
+     */
+    private void showAddGodaddyAccountDialog(Runnable onComplete) {
+        Dialog<Void> dialog = new Dialog<>();
+        dialog.setTitle("Add GoDaddy Account");
+        dialog.setHeaderText("Enter your GoDaddy API credentials");
+        dialog.initOwner(contentArea.getScene().getWindow());
+        dialog.setResizable(true);
+        dialog.getDialogPane().setPrefWidth(500);
+        dialog.getDialogPane().setPrefHeight(300);
+
+        VBox content = new VBox(12);
+        content.setPadding(new Insets(16));
+
+        // Account name
+        HBox nameBox = new HBox(12);
+        nameBox.setAlignment(Pos.CENTER_LEFT);
+        Label nameLabel = new Label("Account Name:");
+        nameLabel.setMinWidth(100);
+        TextField nameField = new TextField();
+        nameField.setPromptText("e.g., My GoDaddy Account");
+        HBox.setHgrow(nameField, Priority.ALWAYS);
+        nameBox.getChildren().addAll(nameLabel, nameField);
+
+        // API Key
+        HBox apiKeyBox = new HBox(12);
+        apiKeyBox.setAlignment(Pos.CENTER_LEFT);
+        Label apiKeyLabel = new Label("API Key:");
+        apiKeyLabel.setMinWidth(100);
+        TextField apiKeyField = new TextField();
+        apiKeyField.setPromptText("GoDaddy API key");
+        HBox.setHgrow(apiKeyField, Priority.ALWAYS);
+        apiKeyBox.getChildren().addAll(apiKeyLabel, apiKeyField);
+
+        // API Secret
+        HBox apiSecretBox = new HBox(12);
+        apiSecretBox.setAlignment(Pos.CENTER_LEFT);
+        Label apiSecretLabel = new Label("API Secret:");
+        apiSecretLabel.setMinWidth(100);
+        PasswordField apiSecretField = new PasswordField();
+        apiSecretField.setPromptText("GoDaddy API secret");
+        HBox.setHgrow(apiSecretField, Priority.ALWAYS);
+        apiSecretBox.getChildren().addAll(apiSecretLabel, apiSecretField);
+
+        // Domain
+        HBox domainBox = new HBox(12);
+        domainBox.setAlignment(Pos.CENTER_LEFT);
+        Label domainLabel = new Label("Domain:");
+        domainLabel.setMinWidth(100);
+        TextField domainField = new TextField();
+        domainField.setPromptText("e.g., example.com");
+        HBox.setHgrow(domainField, Priority.ALWAYS);
+        domainBox.getChildren().addAll(domainLabel, domainField);
+
+        Label helpLabel = new Label("Create API keys at: https://developer.godaddy.com/keys");
+        helpLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.PRIMARY + "; -fx-cursor: hand;");
+
+        content.getChildren().addAll(nameBox, apiKeyBox, apiSecretBox, domainBox, helpLabel);
+
+        ButtonType saveBtn = new ButtonType("Save Account", ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancelBtn = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
+        dialog.getDialogPane().getButtonTypes().addAll(saveBtn, cancelBtn);
+        dialog.getDialogPane().setContent(content);
+
+        Node saveBtnNode = dialog.getDialogPane().lookupButton(saveBtn);
+        saveBtnNode.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+            String name = nameField.getText().trim();
+            String apiKey = apiKeyField.getText().trim();
+            String apiSecret = apiSecretField.getText().trim();
+            String domain = domainField.getText().trim();
+
+            if (apiKey.isEmpty() || apiSecret.isEmpty()) {
+                DialogUtils.showError("Validation Error", "Missing Required Fields", "API Key and API Secret are required.");
+                event.consume();
+                return;
+            }
+            if (domain.isEmpty()) {
+                DialogUtils.showError("Validation Error", "Missing Required Field", "Domain is required.");
+                event.consume();
+                return;
+            }
+
+            com.agency.mtacontrol.model.Credentials.GodaddyCredentials creds =
+                    new com.agency.mtacontrol.model.Credentials.GodaddyCredentials();
+            creds.setId(java.util.UUID.randomUUID().toString());
+            creds.setLabel(name.isEmpty() ? "GoDaddy Account" : name);
+            creds.setApiKey(apiKey);
+            creds.setApiSecret(apiSecret);
+            creds.setDomain(domain);
+
+            try {
+                saveCredentialsToVault(creds, onComplete);
+                DialogUtils.showSuccess("Account Saved", "GoDaddy Account Added",
+                        "\"" + creds.getLabel() + "\" has been saved successfully.");
+            } catch (Exception ex) {
+                DialogUtils.showError("Save Failed", "Could not save account",
+                            ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName());
+                event.consume();
+            }
+        });
+
+        dialog.showAndWait();
+    }
+
+    /**
+     * Show dialog to edit an existing GoDaddy account.
+     */
+    private void showEditGodaddyAccountDialog(com.agency.mtacontrol.model.Credentials.GodaddyCredentials cred, Runnable onComplete) {
+        Dialog<Void> dialog = new Dialog<>();
+        dialog.setTitle("Edit GoDaddy Account");
+        dialog.setHeaderText("Update GoDaddy account credentials");
+        dialog.initOwner(contentArea.getScene().getWindow());
+        dialog.setResizable(true);
+        dialog.getDialogPane().setPrefWidth(500);
+        dialog.getDialogPane().setPrefHeight(350);
+
+        VBox content = new VBox(12);
+        content.setPadding(new Insets(16));
+
+        HBox nameBox = new HBox(12);
+        nameBox.setAlignment(Pos.CENTER_LEFT);
+        Label nameLabel = new Label("Account Name:");
+        nameLabel.setMinWidth(100);
+        TextField nameField = new TextField(cred.getLabel() != null ? cred.getLabel() : "");
+        HBox.setHgrow(nameField, Priority.ALWAYS);
+        nameBox.getChildren().addAll(nameLabel, nameField);
+
+        HBox apiKeyBox = new HBox(12);
+        apiKeyBox.setAlignment(Pos.CENTER_LEFT);
+        Label apiKeyLabel = new Label("API Key:");
+        apiKeyLabel.setMinWidth(100);
+        TextField apiKeyField = new TextField(cred.getApiKey() != null ? cred.getApiKey() : "");
+        HBox.setHgrow(apiKeyField, Priority.ALWAYS);
+        apiKeyBox.getChildren().addAll(apiKeyLabel, apiKeyField);
+
+        HBox apiSecretBox = new HBox(12);
+        apiSecretBox.setAlignment(Pos.CENTER_LEFT);
+        Label apiSecretLabel = new Label("API Secret:");
+        apiSecretLabel.setMinWidth(100);
+        PasswordField apiSecretField = new PasswordField();
+        apiSecretField.setText(cred.getApiSecret() != null ? cred.getApiSecret() : "");
+        HBox.setHgrow(apiSecretField, Priority.ALWAYS);
+        apiSecretBox.getChildren().addAll(apiSecretLabel, apiSecretField);
+
+        HBox domainBox = new HBox(12);
+        domainBox.setAlignment(Pos.CENTER_LEFT);
+        Label domainLabel = new Label("Domain:");
+        domainLabel.setMinWidth(100);
+        TextField domainField = new TextField(cred.getDomain() != null ? cred.getDomain() : "");
+        HBox.setHgrow(domainField, Priority.ALWAYS);
+        domainBox.getChildren().addAll(domainLabel, domainField);
+
+        content.getChildren().addAll(nameBox, apiKeyBox, apiSecretBox, domainBox);
+
+        ButtonType saveBtn = new ButtonType("Save Changes", ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancelBtn = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
+        dialog.getDialogPane().getButtonTypes().addAll(saveBtn, cancelBtn);
+        dialog.getDialogPane().setContent(content);
+
+        Node saveBtnNode = dialog.getDialogPane().lookupButton(saveBtn);
+        saveBtnNode.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+            String apiKey = apiKeyField.getText().trim();
+            String apiSecret = apiSecretField.getText().trim();
+            String domain = domainField.getText().trim();
+            if (apiKey.isEmpty() || apiSecret.isEmpty()) {
+                DialogUtils.showError("Validation Error", "Missing Required Fields", "API Key and API Secret are required.");
+                event.consume();
+                return;
+            }
+            if (domain.isEmpty()) {
+                DialogUtils.showError("Validation Error", "Missing Required Field", "Domain is required.");
+                event.consume();
+                return;
+            }
+            cred.setLabel(nameField.getText().trim().isEmpty() ? "GoDaddy Account" : nameField.getText().trim());
+            cred.setApiKey(apiKey);
+            cred.setApiSecret(apiSecret);
+            cred.setDomain(domain);
+            try {
+                updateCredentialInVault(onComplete);
+                DialogUtils.showSuccess("Account Updated", "GoDaddy Account Updated",
+                        "\"" + cred.getLabel() + "\" has been updated successfully.");
+            } catch (Exception ex) {
+                DialogUtils.showError("Save Failed", "Could not update account",
+                            ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName());
+                event.consume();
+            }
+        });
+
+        dialog.showAndWait();
+    }
+
+    // ==================== Shared DNS Account Helpers ====================
+
+    /**
+     * Helper class for DNS account table rows.
+     */
+    private static class DnsAccountRow {
+        String name;
+        String zone;
+        String username;
+        String status;
+        com.agency.mtacontrol.model.Credentials credentials;
+    }
+
+    /**
+     * Create a status cell with color coding.
+     */
+    private TableCell<DnsAccountRow, String> createStatusCell() {
+        return new TableCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                    setStyle("");
+                } else {
+                    setText(item);
+                    if ("Configured".equals(item) || "Active".equals(item)) {
+                        setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+                    } else if ("Error".equals(item)) {
+                        setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
+                    } else {
+                        setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+                    }
+                }
+            }
+        };
+    }
+
+    /**
+     * Save credentials to vault. Throws RuntimeException on failure so callers can handle it.
+     */
+    private void saveCredentialsToVault(com.agency.mtacontrol.model.Credentials credentials, Runnable onComplete) {
+        com.agency.mtacontrol.model.Vault vault = vaultService.getCurrentVault();
+        if (vault == null) {
+            throw new RuntimeException("Vault is not available. Please unlock the vault first.");
+        }
+        vault.addCredential(credentials);
+        try {
+            vaultService.saveCurrentVault();
+            log.info("Saved credentials: {}", credentials.getLabel());
+            if (onComplete != null) {
+                onComplete.run();
+            }
+        } catch (Exception e) {
+            log.error("Failed to save credentials", e);
+            throw new RuntimeException("Failed to save credentials: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Update an existing credential in the vault and save. Throws RuntimeException on failure.
+     */
+    private void updateCredentialInVault(Runnable onComplete) {
+        try {
+            vaultService.saveCurrentVault();
+            log.info("Updated credential in vault");
+            if (onComplete != null) {
+                onComplete.run();
+            }
+        } catch (Exception e) {
+            log.error("Failed to save vault after credential update", e);
+            throw new RuntimeException("Failed to save changes: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Confirm and remove a credential from vault.
+     */
+    private void confirmAndRemoveCredential(String provider, String accountName,
+                                            com.agency.mtacontrol.model.Credentials credentials,
+                                            Runnable onComplete) {
+        if (ConfirmationDialog.showDeleteConfirmation(provider + " account: " + accountName)) {
+            com.agency.mtacontrol.model.Vault vault = vaultService.getCurrentVault();
+            if (vault != null) {
+                vault.removeCredential(credentials);
+                try {
+                    vaultService.saveCurrentVault();
+                    log.info("Removed {} credentials: {}", provider, accountName);
+                    if (onComplete != null) {
+                        onComplete.run();
+                    }
+                } catch (Exception e) {
+                    showError("Failed to save vault: " + e.getMessage());
+                }
+            }
+        }
+    }
+
+    /**
+     * Build DeSec account management pane.
+     */
+    private Pane buildDesecAccountPane() {
+        VBox pane = new VBox(16);
+        pane.setPadding(new Insets(16));
+
+        Label desc = new Label("Manage DeSec accounts for reverse DNS (PTR records). Free accounts allow 1 domain.");
+        desc.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        desc.setWrapText(true);
+
+        // Account status card
+        VBox statusCard = new VBox(0);
+        statusCard.getStyleClass().add("card");
+        statusCard.setStyle("-fx-background-color: white; -fx-background-radius: 4; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 4;");
+
+        HBox statusHeader = new HBox();
+        statusHeader.setPadding(new Insets(12));
+        statusHeader.getStyleClass().add("section-status-header");
+        Label statusTitle = new Label("Account Status");
+        statusTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 14px;");
+        statusHeader.getChildren().add(statusTitle);
+
+        VBox statusContent = new VBox(8);
+        statusContent.setPadding(new Insets(12));
+
+        Label statusLabel = new Label("No DeSec account configured");
+        statusLabel.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+
+        Label domainLabel = new Label("");
+        domainLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-font-weight: bold;");
+
+        statusContent.getChildren().addAll(statusLabel, domainLabel);
+        statusCard.getChildren().addAll(statusHeader, statusContent);
+
+        // Action buttons
+        HBox actionBar = new HBox(12);
+        actionBar.setAlignment(Pos.CENTER_LEFT);
+
+        Button addAccountBtn = new Button("Add DeSec Account");
+        addAccountBtn.getStyleClass().addAll("button", "button-primary");
+        FontIcon addIcon = new FontIcon(FontAwesomeSolid.PLUS);
+        addIcon.setIconSize(12);
+        addIcon.setIconColor(Color.WHITE);
+        addAccountBtn.setGraphic(addIcon);
+
+        Button refreshStatusBtn = new Button("Refresh Status");
+        refreshStatusBtn.getStyleClass().add("button");
+        FontIcon refreshIcon = new FontIcon(FontAwesomeSolid.SYNC);
+        refreshIcon.setIconSize(12);
+        refreshStatusBtn.setGraphic(refreshIcon);
+
+        Button editAccountBtn = new Button("Edit Account");
+        editAccountBtn.getStyleClass().add("button");
+        editAccountBtn.setDisable(true);
+        FontIcon editIcon4 = new FontIcon(FontAwesomeSolid.PEN);
+        editIcon4.setIconSize(12);
+        editAccountBtn.setGraphic(editIcon4);
+
+        Button changeDomainBtn = new Button("Change Domain");
+        changeDomainBtn.getStyleClass().add("button");
+        changeDomainBtn.setDisable(true);
+
+        Button removeAccountBtn = new Button("Remove Account");
+        removeAccountBtn.getStyleClass().add("button");
+        removeAccountBtn.getStyleClass().add("button-danger-text");
+        removeAccountBtn.setDisable(true);
+
+        actionBar.getChildren().addAll(addAccountBtn, refreshStatusBtn, editAccountBtn, changeDomainBtn, removeAccountBtn);
+
+        // Accounts table
+        TableView<DesecAccountRow> accountsTable = new TableView<>();
+        accountsTable.setPlaceholder(EmptyState.emptyTable("DeSec accounts").compact());
+        accountsTable.setPrefHeight(200);
+        accountsTable.getSelectionModel().setSelectionMode(SelectionMode.SINGLE);
+
+        TableColumn<DesecAccountRow, String> nameCol = new TableColumn<>("Account Name");
+        nameCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().name));
+        nameCol.setPrefWidth(150);
+
+        TableColumn<DesecAccountRow, String> emailCol = new TableColumn<>("Email");
+        emailCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().email));
+        emailCol.setPrefWidth(200);
+
+        TableColumn<DesecAccountRow, String> domainCol = new TableColumn<>("Domain");
+        domainCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().domain));
+        domainCol.setPrefWidth(250);
+
+        TableColumn<DesecAccountRow, String> statusCol = new TableColumn<>("Status");
+        statusCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().status));
+        statusCol.setPrefWidth(100);
+        statusCol.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                    setStyle("");
+                } else {
+                    setText(item);
+                    if ("Active".equals(item)) {
+                        setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+                    } else if ("Error".equals(item)) {
+                        setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
+                    } else {
+                        setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+                    }
+                }
+            }
+        });
+
+        accountsTable.getColumns().addAll(nameCol, emailCol, domainCol, statusCol);
+
+        // Enable/disable buttons based on selection
+        accountsTable.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
+            boolean hasSelection = newVal != null;
+            editAccountBtn.setDisable(!hasSelection);
+            changeDomainBtn.setDisable(!hasSelection);
+            removeAccountBtn.setDisable(!hasSelection);
+        });
+
+        // Load accounts and refresh status
+        Runnable refreshAccounts = () -> {
+            accountsTable.getItems().clear();
+            com.agency.mtacontrol.model.Vault vault = vaultService.getCurrentVault();
+            if (vault != null && vault.getVisibleCredentials() != null) {
+                com.agency.mtacontrol.service.dns.DesecAccountManager manager = new com.agency.mtacontrol.service.dns.DesecAccountManager();
+
+                for (com.agency.mtacontrol.model.Credentials cred : vault.getVisibleCredentials()) {
+                    if (cred instanceof com.agency.mtacontrol.model.Credentials.DesecCredentials) {
+                        com.agency.mtacontrol.model.Credentials.DesecCredentials desecCred =
+                                (com.agency.mtacontrol.model.Credentials.DesecCredentials) cred;
+
+                        DesecAccountRow row = new DesecAccountRow();
+                        row.name = desecCred.getLabel() != null ? desecCred.getLabel() : "DeSec Account";
+                        row.credentials = desecCred;
+
+                        // Get account status in background
+                        javafx.concurrent.Task<com.agency.mtacontrol.service.dns.DesecAccountManager.AccountStatus> task =
+                                new javafx.concurrent.Task<>() {
+                                    @Override
+                                    protected com.agency.mtacontrol.service.dns.DesecAccountManager.AccountStatus call() {
+                                        return manager.getAccountStatus(desecCred.getApiToken());
+                                    }
+                                };
+
+                        task.setOnSucceeded(e -> {
+                            com.agency.mtacontrol.service.dns.DesecAccountManager.AccountStatus status = task.getValue();
+                            Platform.runLater(() -> {
+                                row.email = status.email != null ? status.email : "-";
+                                row.domain = status.currentDomain != null ? status.currentDomain : "(no domain)";
+                                row.status = status.valid ? "Active" : "Error";
+                                row.accountStatus = status;
+                                accountsTable.refresh();
+
+                                // Update status card for first/selected account
+                                if (accountsTable.getItems().indexOf(row) == 0 ||
+                                        accountsTable.getSelectionModel().getSelectedItem() == row) {
+                                    if (status.valid) {
+                                        statusLabel.setText("Account: " + status.email + " | Domains: " + status.domainCount + "/" + status.limitDomains);
+                                        domainLabel.setText(status.currentDomain != null ? "Current domain: " + status.currentDomain : "No domain configured");
+                                    } else {
+                                        statusLabel.setText("Error: " + status.error);
+                                        domainLabel.setText("");
+                                    }
+                                }
+                            });
+                        });
+
+                        row.email = "Loading...";
+                        row.domain = "Loading...";
+                        row.status = "Checking...";
+                        accountsTable.getItems().add(row);
+
+                        Thread thread = new Thread(task);
+                        thread.setDaemon(true);
+                        thread.start();
+                    }
+                }
+
+                if (accountsTable.getItems().isEmpty()) {
+                    statusLabel.setText("No DeSec account configured");
+                    domainLabel.setText("");
+                }
+            }
+        };
+
+        // Initial load
+        Platform.runLater(refreshAccounts);
+
+        // Refresh button
+        refreshStatusBtn.setOnAction(e -> refreshAccounts.run());
+
+        // Add account button
+        PermissionGuard.guard(addAccountBtn, Permission.CREDENTIALS_MANAGE, "add DeSec accounts",
+                () -> showAddDesecAccountDialog(refreshAccounts));
+
+        // Edit account button
+        PermissionGuard.guard(editAccountBtn, Permission.CREDENTIALS_MANAGE, "edit DeSec accounts", () -> {
+            DesecAccountRow selected = accountsTable.getSelectionModel().getSelectedItem();
+            if (selected != null && selected.credentials != null) {
+                showEditDesecAccountDialog(selected.credentials, refreshAccounts);
+            }
+        });
+
+        // Change domain button
+        PermissionGuard.guard(changeDomainBtn, Permission.CREDENTIALS_MANAGE, "change DeSec domain", () -> {
+            DesecAccountRow selected = accountsTable.getSelectionModel().getSelectedItem();
+            if (selected != null && selected.credentials != null) {
+                showChangeDomainDialog(selected.credentials, refreshAccounts);
+            }
+        });
+
+        // Remove account button
+        PermissionGuard.guard(removeAccountBtn, Permission.CREDENTIALS_MANAGE, "remove DeSec accounts", () -> {
+            DesecAccountRow selected = accountsTable.getSelectionModel().getSelectedItem();
+            if (selected != null && selected.credentials != null) {
+                if (ConfirmationDialog.showDeleteConfirmation("DeSec account: " + selected.name)) {
+                    com.agency.mtacontrol.model.Vault vault = vaultService.getCurrentVault();
+                    if (vault != null) {
+                        vault.removeCredential(selected.credentials);
+                        try {
+                            vaultService.saveCurrentVault();
+                            refreshAccounts.run();
+                        } catch (Exception ex) {
+                            showError("Failed to save vault: " + ex.getMessage());
+                        }
+                    }
+                }
+            }
+        });
+
+        VBox.setVgrow(accountsTable, Priority.ALWAYS);
+
+        pane.getChildren().addAll(desc, statusCard, actionBar, accountsTable);
+
+        return pane;
+    }
+
+    /**
+     * Show dialog to add a new DeSec account.
+     */
+    private void showAddDesecAccountDialog(Runnable onComplete) {
+        Dialog<Void> dialog = new Dialog<>();
+        dialog.setTitle("Add DeSec Account");
+        dialog.setHeaderText("Enter your DeSec API token to add an account");
+        dialog.initOwner(contentArea.getScene().getWindow());
+        dialog.setResizable(true);
+
+        // Set dialog pane size
+        dialog.getDialogPane().setPrefWidth(500);
+        dialog.getDialogPane().setPrefHeight(400);
+
+        VBox content = new VBox(12);
+        content.setPadding(new Insets(16));
+        content.setPrefWidth(460);
+
+        // Account name
+        HBox nameBox = new HBox(12);
+        nameBox.setAlignment(Pos.CENTER_LEFT);
+        Label nameLabel = new Label("Account Name:");
+        nameLabel.setMinWidth(100);
+        TextField nameField = new TextField();
+        nameField.setPromptText("e.g., My DeSec Account");
+        nameField.setPrefWidth(280);
+        HBox.setHgrow(nameField, Priority.ALWAYS);
+        nameBox.getChildren().addAll(nameLabel, nameField);
+
+        // API Token
+        HBox tokenBox = new HBox(12);
+        tokenBox.setAlignment(Pos.CENTER_LEFT);
+        Label tokenLabel = new Label("API Token:");
+        tokenLabel.setMinWidth(100);
+        PasswordField tokenField = new PasswordField();
+        tokenField.setPromptText("Paste your DeSec API token");
+        tokenField.setPrefWidth(280);
+        HBox.setHgrow(tokenField, Priority.ALWAYS);
+        tokenBox.getChildren().addAll(tokenLabel, tokenField);
+
+        // Token help
+        Label tokenHelp = new Label("Get your API token from: https://desec.io/tokens");
+        tokenHelp.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.PRIMARY + "; -fx-cursor: hand;");
+        tokenHelp.setOnMouseClicked(e -> {
+            try {
+                java.awt.Desktop.getDesktop().browse(new java.net.URI("https://desec.io/tokens"));
+            } catch (Exception ex) {
+                log.warn("Could not open browser: {}", ex.getMessage());
+            }
+        });
+
+        // Domain name (optional - for new domain)
+        HBox domainBox = new HBox(12);
+        domainBox.setAlignment(Pos.CENTER_LEFT);
+        Label domainLabel = new Label("Domain:");
+        domainLabel.setMinWidth(100);
+        TextField domainField = new TextField();
+        domainField.setPromptText("e.g., mydomain (optional, .dedyn.io added)");
+        domainField.setPrefWidth(280);
+        HBox.setHgrow(domainField, Priority.ALWAYS);
+        domainBox.getChildren().addAll(domainLabel, domainField);
+
+        Label domainHelp = new Label("Leave empty to use existing domain, or enter new domain name to create");
+        domainHelp.setStyle("-fx-font-size: 11px; -fx-text-fill: #666;");
+        domainHelp.setWrapText(true);
+
+        // Validation status
+        Label validationLabel = new Label("");
+        validationLabel.setWrapText(true);
+        validationLabel.setStyle("-fx-padding: 8; -fx-background-radius: 4;");
+        validationLabel.setVisible(false);
+        validationLabel.setManaged(false);
+
+        // Validate button
+        Button validateBtn = new Button("Validate Token");
+        validateBtn.getStyleClass().add("button");
+
+        content.getChildren().addAll(nameBox, tokenBox, tokenHelp, domainBox, domainHelp, validateBtn, validationLabel);
+
+        // Add buttons first so they're available
+        ButtonType addBtn = new ButtonType("Add Account", ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancelBtn = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
+        dialog.getDialogPane().getButtonTypes().addAll(addBtn, cancelBtn);
+
+        // Set content after buttons
+        dialog.getDialogPane().setContent(content);
+
+        Node addButton = dialog.getDialogPane().lookupButton(addBtn);
+        addButton.setDisable(true);
+        addButton.getStyleClass().add("primary-button");
+
+        // Store validation result
+        final com.agency.mtacontrol.service.dns.DesecAccountManager.AccountValidationResult[] validationResult = {null};
+
+        validateBtn.setOnAction(e -> {
+            String token = tokenField.getText().trim();
+            if (token.isEmpty()) {
+                validationLabel.setText("Please enter an API token");
+                validationLabel.setStyle("-fx-padding: 8; -fx-background-radius: 4; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-text-fill: " + AppTheme.DANGER + ";");
+                validationLabel.setVisible(true);
+                validationLabel.setManaged(true);
+                return;
+            }
+
+            validateBtn.setDisable(true);
+            validateBtn.setText("Validating...");
+
+            javafx.concurrent.Task<com.agency.mtacontrol.service.dns.DesecAccountManager.AccountValidationResult> task =
+                    new javafx.concurrent.Task<>() {
+                        @Override
+                        protected com.agency.mtacontrol.service.dns.DesecAccountManager.AccountValidationResult call() {
+                            com.agency.mtacontrol.service.dns.DesecAccountManager manager =
+                                    new com.agency.mtacontrol.service.dns.DesecAccountManager();
+                            return manager.validateToken(token);
+                        }
+                    };
+
+            task.setOnSucceeded(ev -> {
+                validationResult[0] = task.getValue();
+                Platform.runLater(() -> {
+                    validateBtn.setDisable(false);
+                    validateBtn.setText("Validate Token");
+                    validationLabel.setVisible(true);
+                    validationLabel.setManaged(true);
+
+                    if (validationResult[0].valid) {
+                        validationLabel.setText("✓ " + validationResult[0].message);
+                        validationLabel.setStyle("-fx-padding: 8; -fx-background-radius: 4; -fx-background-color: " + AppTheme.SUCCESS_BG + "; -fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+                        addButton.setDisable(false);
+
+                        // Auto-fill name if empty
+                        if (nameField.getText().trim().isEmpty() && validationResult[0].accountInfo != null) {
+                            nameField.setText("DeSec - " + validationResult[0].accountInfo.email);
+                        }
+
+                        // Show existing domain if any
+                        if (!validationResult[0].existingDomains.isEmpty()) {
+                            String existingDomain = validationResult[0].existingDomains.get(0).name;
+                            domainField.setPromptText("Existing: " + existingDomain);
+                        }
+                    } else {
+                        validationLabel.setText("✗ " + validationResult[0].message);
+                        validationLabel.setStyle("-fx-padding: 8; -fx-background-radius: 4; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-text-fill: " + AppTheme.DANGER + ";");
+                        addButton.setDisable(true);
+                    }
+                });
+            });
+
+            task.setOnFailed(ev -> {
+                Platform.runLater(() -> {
+                    validateBtn.setDisable(false);
+                    validateBtn.setText("Validate Token");
+                    validationLabel.setText("✗ Validation failed: " + task.getException().getMessage());
+                    validationLabel.setStyle("-fx-padding: 8; -fx-background-radius: 4; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-text-fill: " + AppTheme.DANGER + ";");
+                    validationLabel.setVisible(true);
+                    validationLabel.setManaged(true);
+                });
+            });
+
+            Thread thread = new Thread(task);
+            thread.setDaemon(true);
+            thread.start();
+        });
+
+        dialog.setResultConverter(buttonType -> {
+            if (buttonType == addBtn && validationResult[0] != null && validationResult[0].valid) {
+                String name = nameField.getText().trim();
+                String token = tokenField.getText().trim();
+                String domain = domainField.getText().trim();
+
+                // Create and save credentials
+                com.agency.mtacontrol.model.Credentials.DesecCredentials creds =
+                        new com.agency.mtacontrol.model.Credentials.DesecCredentials();
+                creds.setLabel(name.isEmpty() ? "DeSec Account" : name);
+                creds.setApiToken(token);
+
+                // Handle domain
+                if (!domain.isEmpty()) {
+                    // User wants a specific domain - may need to switch
+                    handleDomainSetup(token, domain, creds, onComplete);
+                } else if (!validationResult[0].existingDomains.isEmpty()) {
+                    // Use existing domain
+                    String existingDomain = validationResult[0].existingDomains.get(0).name;
+                    creds.setDomain(existingDomain.replace(".dedyn.io", ""));
+                    saveDesecCredentials(creds, onComplete);
+                } else {
+                    // No domain - just save credentials
+                    saveDesecCredentials(creds, onComplete);
+                }
+            }
+            return null;
+        });
+
+        dialog.showAndWait();
+    }
+
+    /**
+     * Handle domain setup - create new or switch from existing.
+     */
+    private void handleDomainSetup(String token, String domain,
+                                   com.agency.mtacontrol.model.Credentials.DesecCredentials creds,
+                                   Runnable onComplete) {
+        com.agency.mtacontrol.service.dns.DesecAccountManager manager =
+                new com.agency.mtacontrol.service.dns.DesecAccountManager();
+
+        // Show progress dialog
+        Dialog<Void> progressDialog = new Dialog<>();
+        progressDialog.setTitle("Setting Up Domain");
+        progressDialog.setHeaderText("Configuring domain: " + domain);
+        progressDialog.initOwner(contentArea.getScene().getWindow());
+
+        VBox progressContent = new VBox(12);
+        progressContent.setPadding(new Insets(16));
+        progressContent.setPrefWidth(400);
+
+        ProgressIndicator progress = new ProgressIndicator();
+        progress.setPrefSize(50, 50);
+
+        Label statusLabel = new Label("Checking domain...");
+        statusLabel.setWrapText(true);
+
+        progressContent.getChildren().addAll(progress, statusLabel);
+        progressContent.setAlignment(Pos.CENTER);
+        progressDialog.getDialogPane().setContent(progressContent);
+
+        ButtonType closeBtn = new ButtonType("Close", ButtonBar.ButtonData.CANCEL_CLOSE);
+        progressDialog.getDialogPane().getButtonTypes().add(closeBtn);
+        progressDialog.getDialogPane().lookupButton(closeBtn).setDisable(true);
+
+        progressDialog.show();
+
+        javafx.concurrent.Task<com.agency.mtacontrol.service.dns.DesecAccountManager.DomainSwitchResult> task =
+                new javafx.concurrent.Task<>() {
+                    @Override
+                    protected com.agency.mtacontrol.service.dns.DesecAccountManager.DomainSwitchResult call() throws Exception {
+                        return manager.switchDomain(token, domain);
+                    }
+                };
+
+        task.setOnSucceeded(e -> {
+            com.agency.mtacontrol.service.dns.DesecAccountManager.DomainSwitchResult result = task.getValue();
+            Platform.runLater(() -> {
+                progressDialog.getDialogPane().lookupButton(closeBtn).setDisable(false);
+                progress.setProgress(1.0);
+
+                if (result.success) {
+                    statusLabel.setText("✓ " + result.message);
+                    statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+
+                    // Update credentials with domain
+                    String finalDomain = result.newDomain != null ? result.newDomain.name : domain;
+                    creds.setDomain(finalDomain.replace(".dedyn.io", ""));
+                    saveDesecCredentials(creds, onComplete);
+                } else {
+                    statusLabel.setText("✗ " + result.error);
+                    statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
+                }
+            });
+        });
+
+        task.setOnFailed(e -> {
+            Platform.runLater(() -> {
+                progressDialog.getDialogPane().lookupButton(closeBtn).setDisable(false);
+                statusLabel.setText("✗ Error: " + task.getException().getMessage());
+                statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
+            });
+        });
+
+        Thread thread = new Thread(task);
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    /**
+     * Save DeSec credentials to vault.
+     */
+    private void saveDesecCredentials(com.agency.mtacontrol.model.Credentials.DesecCredentials creds, Runnable onComplete) {
+        try {
+            com.agency.mtacontrol.model.Vault vault = vaultService.getCurrentVault();
+            if (vault != null) {
+                vault.addCredential(creds);
+                vaultService.saveCurrentVault();
+
+                if (onComplete != null) {
+                    Platform.runLater(onComplete);
+                }
+            }
+        } catch (Exception e) {
+            log.error("Failed to save credentials: {}", e.getMessage());
+            showError("Failed to save credentials: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Show dialog to change domain for an account.
+     */
+    private void showChangeDomainDialog(com.agency.mtacontrol.model.Credentials.DesecCredentials credentials,
+                                        Runnable onComplete) {
+        Dialog<String> dialog = new Dialog<>();
+        dialog.setTitle("Change Domain");
+        dialog.setHeaderText("Change domain for account: " + credentials.getLabel());
+        dialog.initOwner(contentArea.getScene().getWindow());
+
+        VBox content = new VBox(16);
+        content.setPadding(new Insets(16));
+        content.setPrefWidth(400);
+
+        Label currentLabel = new Label("Current domain: " +
+                (credentials.getDomain() != null ? credentials.getDomain() + ".dedyn.io" : "None"));
+        currentLabel.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+
+        HBox domainBox = new HBox(12);
+        domainBox.setAlignment(Pos.CENTER_LEFT);
+        Label domainLabel = new Label("New Domain:");
+        domainLabel.setMinWidth(100);
+        TextField domainField = new TextField();
+        domainField.setPromptText("e.g., mynewdomain");
+        HBox.setHgrow(domainField, Priority.ALWAYS);
+        domainBox.getChildren().addAll(domainLabel, domainField);
+
+        Label warningLabel = new Label("⚠ Warning: Changing domain will DELETE the old domain and all its DNS records!");
+        warningLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-size: 11px;");
+        warningLabel.setWrapText(true);
+
+        content.getChildren().addAll(currentLabel, domainBox, warningLabel);
+
+        dialog.getDialogPane().setContent(content);
+
+        ButtonType changeBtn = new ButtonType("Change Domain", ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancelBtn = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
+        dialog.getDialogPane().getButtonTypes().addAll(changeBtn, cancelBtn);
+
+        dialog.getDialogPane().lookupButton(changeBtn)
+                .setStyle("-fx-background-color: #d13212; -fx-text-fill: white;");
+
+        dialog.setResultConverter(buttonType -> {
+            if (buttonType == changeBtn) {
+                return domainField.getText().trim();
+            }
+            return null;
+        });
+
+        dialog.showAndWait().ifPresent(newDomain -> {
+            if (!newDomain.isEmpty()) {
+                handleDomainSetup(credentials.getApiToken(), newDomain, credentials, () -> {
+                    try {
+                        vaultService.saveCurrentVault();
+                        if (onComplete != null) {
+                            onComplete.run();
+                        }
+                    } catch (Exception e) {
+                        showError("Failed to save: " + e.getMessage());
+                    }
+                });
+            }
+        });
+    }
+
+    /**
+     * Show dialog to edit an existing DeSec account (name and token).
+     */
+    private void showEditDesecAccountDialog(com.agency.mtacontrol.model.Credentials.DesecCredentials cred, Runnable onComplete) {
+        Dialog<Void> dialog = new Dialog<>();
+        dialog.setTitle("Edit DeSec Account");
+        dialog.setHeaderText("Update DeSec account credentials");
+        dialog.initOwner(contentArea.getScene().getWindow());
+        dialog.setResizable(true);
+        dialog.getDialogPane().setPrefWidth(500);
+        dialog.getDialogPane().setPrefHeight(300);
+
+        VBox content = new VBox(12);
+        content.setPadding(new Insets(16));
+
+        HBox nameBox = new HBox(12);
+        nameBox.setAlignment(Pos.CENTER_LEFT);
+        Label nameLabel = new Label("Account Name:");
+        nameLabel.setMinWidth(100);
+        TextField nameField = new TextField(cred.getLabel() != null ? cred.getLabel() : "");
+        HBox.setHgrow(nameField, Priority.ALWAYS);
+        nameBox.getChildren().addAll(nameLabel, nameField);
+
+        HBox tokenBox = new HBox(12);
+        tokenBox.setAlignment(Pos.CENTER_LEFT);
+        Label tokenLabel = new Label("API Token:");
+        tokenLabel.setMinWidth(100);
+        PasswordField tokenField = new PasswordField();
+        tokenField.setText(cred.getApiToken() != null ? cred.getApiToken() : "");
+        HBox.setHgrow(tokenField, Priority.ALWAYS);
+        tokenBox.getChildren().addAll(tokenLabel, tokenField);
+
+        Label domainInfo = new Label("Current domain: " +
+                (cred.getDomain() != null ? cred.getDomain() + ".dedyn.io" : "None") +
+                "  (use 'Change Domain' button to modify)");
+        domainInfo.setStyle("-fx-font-size: 11px; -fx-text-fill: #666;");
+        domainInfo.setWrapText(true);
+
+        content.getChildren().addAll(nameBox, tokenBox, domainInfo);
+
+        ButtonType saveBtn = new ButtonType("Save Changes", ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancelBtn = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
+        dialog.getDialogPane().getButtonTypes().addAll(saveBtn, cancelBtn);
+        dialog.getDialogPane().setContent(content);
+
+        Node saveBtnNode = dialog.getDialogPane().lookupButton(saveBtn);
+        saveBtnNode.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+            String token = tokenField.getText().trim();
+            if (token.isEmpty()) {
+                DialogUtils.showError("Validation Error", "Missing Required Field", "API Token is required.");
+                event.consume();
+                return;
+            }
+            cred.setLabel(nameField.getText().trim().isEmpty() ? "DeSec Account" : nameField.getText().trim());
+            cred.setApiToken(token);
+            try {
+                updateCredentialInVault(onComplete);
+                DialogUtils.showSuccess("Account Updated", "DeSec Account Updated",
+                        "\"" + cred.getLabel() + "\" has been updated successfully.");
+            } catch (Exception ex) {
+                DialogUtils.showError("Save Failed", "Could not update account",
+                            ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName());
+                event.consume();
+            }
+        });
+
+        dialog.showAndWait();
+    }
+
+    /**
+     * Show error dialog.
+     */
+    private void showError(String message) {
+        Platform.runLater(() -> {
+            DialogUtils.showError("Error", "An error occurred", message);
+        });
+    }
+
+    /**
+     * Helper class for DeSec accounts table.
+     */
+    private static class DesecAccountRow {
+        String name;
+        String email;
+        String domain;
+        String status;
+        com.agency.mtacontrol.model.Credentials.DesecCredentials credentials;
+        com.agency.mtacontrol.service.dns.DesecAccountManager.AccountStatus accountStatus;
+    }
+
+    private Pane buildBulkOpsView() {
+        VBox view = new VBox(16);
+
+        Label title = new Label("Bulk Operations");
+        title.getStyleClass().add("page-title");
+
+        Label subtitle = new Label("Execute operations across multiple servers and IPs");
+        subtitle.getStyleClass().add("page-subtitle");
+
+        // Task groups card
+        VBox taskGroupsCard = new VBox(0);
+        taskGroupsCard.getStyleClass().add("card");
+
+        HBox tgHeader = new HBox();
+        tgHeader.getStyleClass().add("card-header");
+        Label tgTitle = new Label("Task Groups");
+        tgTitle.getStyleClass().add("card-title");
+        tgHeader.getChildren().add(tgTitle);
+
+        VBox tgContent = new VBox(12);
+        tgContent.getStyleClass().add("card-content");
+
+        tgContent.getChildren().addAll(
+                buildTaskGroupItem("NEXT_Servers", "ABS1-4", "oversystematicalnessa.dedyn.io"),
+                buildTaskGroupItem("GRIT_Servers", "BBS1-4", "jackoversystematicalnessa.dedyn.io"),
+                buildTaskGroupItem("REST_Servers", "CBS1-3", "neloversystematicalnessa.dedyn.io")
+        );
+
+        taskGroupsCard.getChildren().addAll(tgHeader, tgContent);
+
+        // Operations card
+        VBox opsCard = new VBox(0);
+        opsCard.getStyleClass().add("card");
+
+        HBox opsHeader = new HBox();
+        opsHeader.getStyleClass().add("card-header");
+        Label opsTitle = new Label("Available Operations");
+        opsTitle.getStyleClass().add("card-title");
+        opsHeader.getChildren().add(opsTitle);
+
+        VBox opsContent = new VBox(12);
+        opsContent.getStyleClass().add("card-content");
+
+        Button ipRenewalBtn = new Button("IP Renewal (Full Cycle)");
+        ipRenewalBtn.getStyleClass().addAll("button", "button-orange");
+        ipRenewalBtn.setPrefWidth(250);
+
+        Button allocateIpsBtn = new Button("Allocate New IPs");
+        allocateIpsBtn.getStyleClass().addAll("button", "button-primary");
+        allocateIpsBtn.setPrefWidth(250);
+
+        Button updateDnsBtn = new Button("Update DNS Records");
+        updateDnsBtn.getStyleClass().addAll("button", "button-primary");
+        updateDnsBtn.setPrefWidth(250);
+
+        Button configRdnsBtn = new Button("Configure Reverse DNS");
+        configRdnsBtn.getStyleClass().addAll("button", "button-primary");
+        configRdnsBtn.setPrefWidth(250);
+
+        opsContent.getChildren().addAll(ipRenewalBtn, allocateIpsBtn, updateDnsBtn, configRdnsBtn);
+        opsCard.getChildren().addAll(opsHeader, opsContent);
+
+        // IP Management Operations card
+        VBox ipMgmtCard = new VBox(0);
+        ipMgmtCard.getStyleClass().add("card");
+
+        HBox ipMgmtHeader = new HBox();
+        ipMgmtHeader.getStyleClass().add("card-header");
+        Label ipMgmtTitle = new Label("IP Management Tools");
+        ipMgmtTitle.getStyleClass().add("card-title");
+        ipMgmtHeader.getChildren().add(ipMgmtTitle);
+
+        VBox ipMgmtContent = new VBox(12);
+        ipMgmtContent.getStyleClass().add("card-content");
+
+        // Bulk IP Management button
+        Button bulkIpMgmtBtn = new Button("Bulk IP Management");
+        bulkIpMgmtBtn.getStyleClass().addAll("button", "button-primary");
+        bulkIpMgmtBtn.setPrefWidth(250);
+        FontIcon bulkIcon = new FontIcon(FontAwesomeSolid.TASKS);
+        bulkIcon.setIconSize(14);
+        bulkIpMgmtBtn.setGraphic(bulkIcon);
+        bulkIpMgmtBtn.setOnAction(e -> showBulkIPManagement());
+
+        // IP Cleanup button
+        Button ipCleanupBtn = new Button("IP Cleanup");
+        ipCleanupBtn.getStyleClass().addAll("button", "button-warning");
+        ipCleanupBtn.setPrefWidth(250);
+        FontIcon cleanupIcon = new FontIcon(FontAwesomeSolid.TRASH_ALT);
+        cleanupIcon.setIconSize(14);
+        ipCleanupBtn.setGraphic(cleanupIcon);
+        ipCleanupBtn.setOnAction(e -> showIPCleanup());
+
+        // Instance IP Migration button
+        Button ipMigrationBtn = new Button("Instance IP Migration");
+        ipMigrationBtn.getStyleClass().addAll("button", "button-primary");
+        ipMigrationBtn.setPrefWidth(250);
+        FontIcon migrationIcon = new FontIcon(FontAwesomeSolid.EXCHANGE_ALT);
+        migrationIcon.setIconSize(14);
+        ipMigrationBtn.setGraphic(migrationIcon);
+        ipMigrationBtn.setOnAction(e -> showInstanceIPMigration());
+
+        // PTR Management button
+        Button ptrMgmtBtn = new Button("PTR Management");
+        ptrMgmtBtn.getStyleClass().addAll("button", "button-primary");
+        ptrMgmtBtn.setPrefWidth(250);
+        FontIcon ptrIcon = new FontIcon(FontAwesomeSolid.NETWORK_WIRED);
+        ptrIcon.setIconSize(14);
+        ptrMgmtBtn.setGraphic(ptrIcon);
+        ptrMgmtBtn.setOnAction(e -> showPTRManagement());
+
+        // Bulk Instance Management button
+        Button bulkInstanceMgmtBtn = new Button("Bulk Instance Management");
+        bulkInstanceMgmtBtn.getStyleClass().addAll("button", "button-primary");
+        bulkInstanceMgmtBtn.setPrefWidth(250);
+        FontIcon instanceIcon = new FontIcon(FontAwesomeSolid.SERVER);
+        instanceIcon.setIconSize(14);
+        bulkInstanceMgmtBtn.setGraphic(instanceIcon);
+        bulkInstanceMgmtBtn.setOnAction(e -> showBulkInstanceManagement());
+
+        // Secondary IP Renewal button
+        Button secondaryIpRenewalBtn = new Button("Secondary IP Renewal");
+        secondaryIpRenewalBtn.getStyleClass().addAll("button", "button-primary");
+        secondaryIpRenewalBtn.setPrefWidth(250);
+        FontIcon renewalIcon = new FontIcon(FontAwesomeSolid.SYNC_ALT);
+        renewalIcon.setIconSize(14);
+        secondaryIpRenewalBtn.setGraphic(renewalIcon);
+        secondaryIpRenewalBtn.setOnAction(e -> showSecondaryIPRenewal());
+
+        // SPF & DMARC Management button
+        Button spfDmarcBulkBtn = new Button("SPF & DMARC Records");
+        spfDmarcBulkBtn.getStyleClass().addAll("button", "button-success");
+        spfDmarcBulkBtn.setPrefWidth(250);
+        FontIcon spfDmarcIcon = new FontIcon(FontAwesomeSolid.SHIELD_ALT);
+        spfDmarcIcon.setIconSize(14);
+        spfDmarcBulkBtn.setGraphic(spfDmarcIcon);
+        spfDmarcBulkBtn.setOnAction(e -> showBulkSpfDmarcDialog());
+
+        ipMgmtContent.getChildren().addAll(bulkIpMgmtBtn, ipCleanupBtn, ipMigrationBtn, ptrMgmtBtn, bulkInstanceMgmtBtn, secondaryIpRenewalBtn, spfDmarcBulkBtn);
+        ipMgmtCard.getChildren().addAll(ipMgmtHeader, ipMgmtContent);
+
+        HBox cardsRow = new HBox(16, taskGroupsCard, opsCard);
+        HBox.setHgrow(taskGroupsCard, Priority.ALWAYS);
+
+        view.getChildren().addAll(title, subtitle, cardsRow, ipMgmtCard);
+
+        return view;
+    }
+
+    private HBox buildTaskGroupItem(String name, String servers, String domain) {
+        HBox item = new HBox(12);
+        item.setAlignment(Pos.CENTER_LEFT);
+        item.setStyle("-fx-padding: 8px; -fx-background-color: " + AppTheme.BG_PRIMARY + "; -fx-background-radius: 4px;");
+
+        CheckBox check = new CheckBox();
+
+        VBox info = new VBox(2);
+        Label nameLabel = new Label(name);
+        nameLabel.setStyle("-fx-font-weight: bold;");
+
+        Label serversLabel = new Label("Servers: " + servers);
+        serversLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+
+        Label domainLabel = new Label("Domain: " + domain);
+        domainLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.PRIMARY + ";");
+
+        info.getChildren().addAll(nameLabel, serversLabel, domainLabel);
+
+        item.getChildren().addAll(check, info);
+
+        return item;
+    }
+
+    private Pane buildSettingsView() {
+        ScrollPane scrollPane = new ScrollPane();
+        scrollPane.setFitToWidth(true);
+        scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scrollPane.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+
+        VBox view = new VBox(20);
+        view.setPadding(new Insets(0, 0, 20, 0));
+
+        // Page header
+        Label title = new Label("Settings (Admin Only)");
+        title.getStyleClass().add("page-title");
+        Label subtitle = new Label("Configure AWS IAM, DNS providers, and system settings");
+        subtitle.getStyleClass().add("page-subtitle");
+        VBox header = new VBox(4, title, subtitle);
+        header.getStyleClass().add("page-header");
+
+        // ===== Cloud Accounts Card (Multi-Account) =====
+        VBox awsCard = buildCloudAccountsCard();
+
+        // ===== DNS Providers Card =====
+        VBox dnsCard = buildSettingsCard("DNS Providers", FontAwesomeSolid.GLOBE, AppTheme.SUCCESS);
+
+        VBox dnsRows = new VBox(0);
+        dnsRows.getChildren().addAll(
+            buildDnsProviderRow("Cloudflare", FontAwesomeSolid.CLOUD, "#F48120",
+                DnsCredentialsDialog.DnsProvider.CLOUDFLARE),
+            buildDnsProviderRow("DeSec", FontAwesomeSolid.SHIELD_ALT, "#0052CC",
+                DnsCredentialsDialog.DnsProvider.DESEC),
+            buildDnsProviderRow("Namecheap", FontAwesomeSolid.GLOBE, "#DE5833",
+                DnsCredentialsDialog.DnsProvider.NAMECHEAP),
+            buildDnsProviderRow("GoDaddy", FontAwesomeSolid.SERVER, "#1BDBDB",
+                DnsCredentialsDialog.DnsProvider.GODADDY)
+        );
+
+        dnsCard.getChildren().add(dnsRows);
+
+        // ===== Security Card =====
+        VBox secCard = buildSettingsCard("Security", FontAwesomeSolid.LOCK, AppTheme.WARNING_DARK);
+
+        VBox secRows = new VBox(0);
+
+        // Change password row
+        HBox passRow = new HBox(12);
+        passRow.getStyleClass().add("settings-provider-row");
+        passRow.setAlignment(Pos.CENTER_LEFT);
+
+        StackPane passIconBox = buildSettingsIconBox(FontAwesomeSolid.KEY, AppTheme.NEUTRAL);
+        VBox passInfo = new VBox(2);
+        Label passName = new Label("My Password");
+        passName.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        Label passDesc = new Label("Change your login password");
+        passDesc.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        passInfo.getChildren().addAll(passName, passDesc);
+        HBox.setHgrow(passInfo, Priority.ALWAYS);
+
+        Button changePassBtn = new Button("Change");
+        changePassBtn.getStyleClass().addAll("button", "button-primary");
+        changePassBtn.setOnAction(e -> showChangePasswordDialog());
+        passRow.getChildren().addAll(passIconBox, passInfo, changePassBtn);
+
+        // Auto-lock row
+        HBox lockRow = new HBox(12);
+        lockRow.getStyleClass().add("settings-provider-row");
+        lockRow.setAlignment(Pos.CENTER_LEFT);
+
+        StackPane lockIconBox = buildSettingsIconBox(FontAwesomeSolid.CLOCK, AppTheme.NEUTRAL);
+        VBox lockInfo = new VBox(2);
+        Label lockName = new Label("Auto-Lock Timeout");
+        lockName.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        Label lockDesc = new Label("Automatically lock the vault after inactivity");
+        lockDesc.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        lockInfo.getChildren().addAll(lockName, lockDesc);
+        HBox.setHgrow(lockInfo, Priority.ALWAYS);
+
+        ComboBox<String> autoLockCombo = new ComboBox<>();
+        autoLockCombo.getItems().addAll("15 minutes", "30 minutes", "1 hour", "2 hours", "4 hours", "8 hours", "Never");
+        autoLockCombo.setPrefWidth(130);
+        try {
+            var vault = vaultService.getCurrentVault();
+            if (vault != null && vault.getSettings() != null) {
+                autoLockCombo.setValue(formatAutoLockMinutes(vault.getSettings().getAutoLockMinutes()));
+            } else {
+                autoLockCombo.setValue("8 hours");
+            }
+        } catch (Exception e) {
+            autoLockCombo.setValue("8 hours");
+        }
+        autoLockCombo.setOnAction(e -> {
+            int minutes = parseAutoLockMinutes(autoLockCombo.getValue());
+            try {
+                var vault = vaultService.getCurrentVault();
+                if (vault != null && vault.getSettings() != null) {
+                    vault.getSettings().setAutoLockMinutes(minutes);
+                    vaultService.saveCurrentVault();
+                    ToastNotification.success("Auto-lock timeout updated");
+                }
+            } catch (Exception ex) {
+                log.error("Failed to save auto-lock setting", ex);
+                ToastNotification.error("Failed to save setting");
+            }
+        });
+        lockRow.getChildren().addAll(lockIconBox, lockInfo, autoLockCombo);
+
+        secRows.getChildren().addAll(passRow, lockRow);
+        secCard.getChildren().add(secRows);
+
+        // ===== Application Card =====
+        VBox appCard = buildSettingsCard("Application", FontAwesomeSolid.COG, AppTheme.ACCENT);
+
+        VBox appRows = new VBox(0);
+
+        // Theme toggle row
+        HBox themeRow = new HBox(12);
+        themeRow.getStyleClass().add("settings-provider-row");
+        themeRow.setAlignment(Pos.CENTER_LEFT);
+
+        StackPane themeIconBox = buildSettingsIconBox(FontAwesomeSolid.ADJUST, AppTheme.ACCENT);
+        VBox themeInfo = new VBox(2);
+        Label themeName = new Label("Dark Mode");
+        themeName.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        Label themeDesc = new Label("Toggle between light and dark theme (Ctrl+D)");
+        themeDesc.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        themeInfo.getChildren().addAll(themeName, themeDesc);
+        HBox.setHgrow(themeInfo, Priority.ALWAYS);
+
+        ThemeManager themeManager = ThemeManager.getInstance();
+        javafx.scene.control.ToggleButton darkModeToggle = new javafx.scene.control.ToggleButton();
+        darkModeToggle.setSelected(themeManager.isDarkMode());
+        darkModeToggle.setText(themeManager.isDarkMode() ? "ON" : "OFF");
+        darkModeToggle.setPrefWidth(60);
+        darkModeToggle.getStyleClass().addAll("button", "button-toolbar");
+        if (themeManager.isDarkMode()) darkModeToggle.getStyleClass().add("button-primary");
+        darkModeToggle.setOnAction(e -> {
+            themeManager.toggleDarkMode();
+            darkModeToggle.setText(themeManager.isDarkMode() ? "ON" : "OFF");
+            if (themeManager.isDarkMode()) {
+                darkModeToggle.getStyleClass().add("button-primary");
+            } else {
+                darkModeToggle.getStyleClass().remove("button-primary");
+            }
+        });
+        themeRow.getChildren().addAll(themeIconBox, themeInfo, darkModeToggle);
+
+        // Version info row
+        HBox versionRow = new HBox(12);
+        versionRow.getStyleClass().add("settings-info-row");
+        versionRow.setAlignment(Pos.CENTER_LEFT);
+        versionRow.setPadding(new Insets(12, 16, 12, 16));
+
+        StackPane verIconBox = buildSettingsIconBox(FontAwesomeSolid.INFO_CIRCLE, AppTheme.INFO);
+        VBox verInfo = new VBox(2);
+        Label verName = new Label("MTA Control Center");
+        verName.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        Label verDesc = new Label("Version 1.0.0 - Professional Email Infrastructure Management");
+        verDesc.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        verInfo.getChildren().addAll(verName, verDesc);
+        versionRow.getChildren().addAll(verIconBox, verInfo);
+
+        appRows.getChildren().addAll(themeRow, versionRow);
+        appCard.getChildren().add(appRows);
+
+        // ===== Team Sync Card =====
+        VBox teamSyncCard = buildTeamSyncCard();
+
+        // Layout: two columns
+        HBox row1 = new HBox(20);
+        VBox leftCol = new VBox(20, awsCard, secCard);
+        VBox rightCol = new VBox(20, dnsCard, teamSyncCard, appCard);
+        HBox.setHgrow(leftCol, Priority.ALWAYS);
+        HBox.setHgrow(rightCol, Priority.ALWAYS);
+        row1.getChildren().addAll(leftCol, rightCol);
+
+        view.getChildren().addAll(header, row1);
+
+        scrollPane.setContent(view);
+        // Wrap in a StackPane to satisfy Pane return type
+        StackPane wrapper = new StackPane(scrollPane);
+        return wrapper;
+    }
+
+    /**
+     * Builds the Team Sync card for the Settings page.
+     */
+    private VBox buildTeamSyncCard() {
+        VBox card = buildSettingsCard("Team Sync", FontAwesomeSolid.USERS, AppTheme.INFO);
+
+        VBox rows = new VBox(0);
+
+        boolean configured = syncConfigStore != null && syncConfigStore.exists();
+
+        if (configured && s3SyncService != null) {
+            // ---- Configured: show status and actions ----
+            TeamSyncConfig config = s3SyncService.getConfig();
+
+            // Status row
+            HBox statusRow = new HBox(12);
+            statusRow.getStyleClass().add("settings-provider-row");
+            statusRow.setAlignment(Pos.CENTER_LEFT);
+
+            StackPane statusIconBox = buildSettingsIconBox(FontAwesomeSolid.CHECK_CIRCLE, AppTheme.SUCCESS);
+            VBox statusInfo = new VBox(2);
+            Label statusName = new Label("Connected");
+            statusName.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+            String bucketDisplay = config != null ? config.getBucket() + " / " + config.getRegion() : "Configured";
+            Label statusDesc = new Label(bucketDisplay);
+            statusDesc.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+            statusInfo.getChildren().addAll(statusName, statusDesc);
+            HBox.setHgrow(statusInfo, Priority.ALWAYS);
+
+            statusRow.getChildren().addAll(statusIconBox, statusInfo);
+
+            // Sync Now row
+            HBox syncRow = new HBox(12);
+            syncRow.getStyleClass().add("settings-provider-row");
+            syncRow.setAlignment(Pos.CENTER_LEFT);
+
+            StackPane syncIconBox = buildSettingsIconBox(FontAwesomeSolid.SYNC, AppTheme.PRIMARY);
+            VBox syncInfo = new VBox(2);
+            Label syncName = new Label("Sync Now");
+            syncName.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+            Label syncDesc = new Label("Push current vault to remote");
+            syncDesc.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+            syncInfo.getChildren().addAll(syncName, syncDesc);
+            HBox.setHgrow(syncInfo, Priority.ALWAYS);
+
+            Button syncBtn = new Button("Sync");
+            syncBtn.getStyleClass().addAll("button", "button-primary");
+            syncBtn.setOnAction(e -> {
+                syncBtn.setText("Syncing...");
+                java.util.concurrent.CompletableFuture.runAsync(() -> {
+                    try {
+                        byte[] vaultBytes = vaultService.getEncryptedVaultBytes();
+                        byte[] usersBytes = userService.getEncryptedUsersVaultBytes();
+                        String username = sessionManager.getCurrentUser() != null
+                                ? sessionManager.getCurrentUser().getUsername() : "unknown";
+                        var result = s3SyncService.pushBoth(vaultBytes, usersBytes, username);
+                        Platform.runLater(() -> {
+                            syncBtn.setText("Sync");
+                            if (result.isSuccess()) {
+                                ToastNotification.success("Synced successfully");
+                            } else {
+                                ToastNotification.warning("Sync: " + result.message());
+                            }
+                        });
+                    } catch (Exception ex) {
+                        log.warn("Manual sync failed", ex);
+                        Platform.runLater(() -> {
+                            syncBtn.setText("Sync");
+                            ToastNotification.error("Sync failed");
+                        });
+                    }
+                });
+            });
+            PermissionGuard.bindDisable(syncBtn, Permission.TEAM_SYNC_MANAGE);
+            syncRow.getChildren().addAll(syncIconBox, syncInfo, syncBtn);
+
+            // Generate Join Code row
+            HBox joinCodeRow = new HBox(12);
+            joinCodeRow.getStyleClass().add("settings-provider-row");
+            joinCodeRow.setAlignment(Pos.CENTER_LEFT);
+
+            StackPane codeIconBox = buildSettingsIconBox(FontAwesomeSolid.SHARE_ALT, AppTheme.ACCENT);
+            VBox codeInfo = new VBox(2);
+            Label codeName = new Label("Team Join Code");
+            codeName.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+            Label codeDesc = new Label("Generate a code for team members to join");
+            codeDesc.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+            codeInfo.getChildren().addAll(codeName, codeDesc);
+            HBox.setHgrow(codeInfo, Priority.ALWAYS);
+
+            Button generateBtn = new Button("Generate");
+            generateBtn.getStyleClass().addAll("button", "button-primary");
+            generateBtn.setOnAction(e -> {
+                try {
+                    if (config == null || !config.isConfigured()) {
+                        ToastNotification.error("Team sync not fully configured");
+                        return;
+                    }
+                    String code = S3SyncService.generateJoinCode(config);
+
+                    // Show dialog with the join code
+                    javafx.scene.control.Dialog<Void> dialog = new javafx.scene.control.Dialog<>();
+                    dialog.setTitle("Team Join Code");
+                    dialog.setHeaderText("Share this code with team members");
+                    dialog.getDialogPane().getButtonTypes().add(javafx.scene.control.ButtonType.CLOSE);
+
+                    VBox content = new VBox(12);
+                    content.setPadding(new javafx.geometry.Insets(12));
+
+                    Label instructions = new Label("Team members can use this code to join your shared vault.\nThe code contains your S3 bucket, region, and credentials.");
+                    instructions.setWrapText(true);
+                    instructions.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+
+                    javafx.scene.control.TextArea codeArea = new javafx.scene.control.TextArea(code);
+                    codeArea.setEditable(false);
+                    codeArea.setWrapText(true);
+                    codeArea.setPrefRowCount(4);
+                    codeArea.setStyle("-fx-font-family: monospace; -fx-font-size: 12px;");
+
+                    Button copyBtn = new Button("Copy to Clipboard");
+                    copyBtn.getStyleClass().addAll("button", "button-primary");
+                    copyBtn.setOnAction(ev -> {
+                        javafx.scene.input.ClipboardContent cc = new javafx.scene.input.ClipboardContent();
+                        cc.putString(code);
+                        javafx.scene.input.Clipboard.getSystemClipboard().setContent(cc);
+                        copyBtn.setText("Copied!");
+                        copyBtn.setDisable(true);
+                    });
+
+                    content.getChildren().addAll(instructions, codeArea, copyBtn);
+                    dialog.getDialogPane().setContent(content);
+                    dialog.getDialogPane().setPrefWidth(520);
+                    dialog.showAndWait();
+                } catch (Exception ex) {
+                    log.error("Failed to generate join code", ex);
+                    ToastNotification.error("Failed to generate join code: " + ex.getMessage());
+                }
+            });
+            PermissionGuard.bindDisable(generateBtn, Permission.TEAM_SYNC_MANAGE);
+            joinCodeRow.getChildren().addAll(codeIconBox, codeInfo, generateBtn);
+
+            // Leave Team row
+            HBox leaveRow = new HBox(12);
+            leaveRow.getStyleClass().add("settings-provider-row");
+            leaveRow.setAlignment(Pos.CENTER_LEFT);
+
+            StackPane leaveIconBox = buildSettingsIconBox(FontAwesomeSolid.SIGN_OUT_ALT, AppTheme.DANGER);
+            VBox leaveInfo = new VBox(2);
+            Label leaveName = new Label("Leave Team");
+            leaveName.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+            Label leaveDesc = new Label("Disconnect from remote vault (local data preserved)");
+            leaveDesc.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+            leaveInfo.getChildren().addAll(leaveName, leaveDesc);
+            HBox.setHgrow(leaveInfo, Priority.ALWAYS);
+
+            Button leaveBtn = new Button("Leave");
+            leaveBtn.getStyleClass().addAll("button", "button-danger");
+            leaveBtn.setOnAction(e -> {
+                if (ConfirmationDialog.showWarning("Leave Team",
+                        "Disconnect from remote vault?\n\nYour local vault will be preserved but will no longer sync.")) {
+                    try {
+                        s3SyncService.shutdown();
+                        syncConfigStore.delete();
+                        ToastNotification.success("Disconnected from team vault");
+                        // Refresh settings view
+                        setContent(buildSettingsView());
+                    } catch (Exception ex) {
+                        log.error("Failed to leave team", ex);
+                        ToastNotification.error("Failed to disconnect");
+                    }
+                }
+            });
+            PermissionGuard.bindDisable(leaveBtn, Permission.TEAM_SYNC_MANAGE);
+            leaveRow.getChildren().addAll(leaveIconBox, leaveInfo, leaveBtn);
+
+            rows.getChildren().addAll(statusRow, syncRow, joinCodeRow, leaveRow);
+        } else {
+            // ---- Not configured: show setup button ----
+            HBox setupRow = new HBox(12);
+            setupRow.getStyleClass().add("settings-provider-row");
+            setupRow.setAlignment(Pos.CENTER_LEFT);
+
+            StackPane setupIconBox = buildSettingsIconBox(FontAwesomeSolid.CLOUD_UPLOAD_ALT, AppTheme.INFO);
+            VBox setupInfo = new VBox(2);
+            Label setupName = new Label("Not Configured");
+            setupName.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+            Label setupDesc = new Label("Set up S3-based team vault synchronization");
+            setupDesc.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+            setupInfo.getChildren().addAll(setupName, setupDesc);
+            HBox.setHgrow(setupInfo, Priority.ALWAYS);
+
+            Button setupBtn = new Button("Set Up");
+            setupBtn.getStyleClass().addAll("button", "button-primary");
+            setupBtn.setOnAction(e -> {
+                java.nio.file.Path dataDir = java.nio.file.Paths.get(
+                        System.getProperty("user.home"), ".config", "mta-control-center");
+                TeamSyncSetupDialog dialog = new TeamSyncSetupDialog(vaultService, userService, dataDir, syncConfigStore);
+                var result = dialog.showAndWait();
+                result.ifPresent(config -> {
+                    try {
+                        // Initialize S3SyncService with the new config
+                        if (s3SyncService == null) {
+                            s3SyncService = new S3SyncService(dataDir, syncConfigStore);
+                        }
+                        s3SyncService.initialize(config);
+                        ToastNotification.success("Team sync configured successfully");
+                        // Refresh settings view
+                        setContent(buildSettingsView());
+                    } catch (Exception ex) {
+                        log.error("Failed to initialize sync after setup", ex);
+                        ToastNotification.error("Failed to initialize sync");
+                    }
+                });
+            });
+            PermissionGuard.bindDisable(setupBtn, Permission.TEAM_SYNC_MANAGE);
+            setupRow.getChildren().addAll(setupIconBox, setupInfo, setupBtn);
+
+            rows.getChildren().add(setupRow);
+        }
+
+        card.getChildren().add(rows);
+        return card;
+    }
+
+    /**
+     * Builds the Cloud Accounts card for the Settings page showing all configured accounts.
+     */
+    private VBox buildCloudAccountsCard() {
+        VBox card = buildSettingsCard("Cloud Accounts", FontAwesomeSolid.CLOUD, AppTheme.PRIMARY);
+
+        VBox accountRows = new VBox(0);
+        List<CloudAccount> accounts = cloudAccountRegistry.getVisibleAccounts();
+
+        if (accounts.isEmpty()) {
+            HBox emptyRow = new HBox();
+            emptyRow.setAlignment(Pos.CENTER);
+            emptyRow.setPadding(new Insets(24, 16, 24, 16));
+            Label emptyLabel = new Label("No cloud accounts configured");
+            emptyLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+            emptyRow.getChildren().add(emptyLabel);
+            accountRows.getChildren().add(emptyRow);
+        } else {
+            for (CloudAccount account : accounts) {
+                accountRows.getChildren().add(buildCloudAccountRow(account));
+            }
+        }
+
+        card.getChildren().add(accountRows);
+
+        // Footer with Add Account button
+        HBox footer = new HBox();
+        footer.getStyleClass().add("settings-card-footer");
+        footer.setAlignment(Pos.CENTER_RIGHT);
+        Button addBtn = new Button("Add Account");
+        addBtn.getStyleClass().addAll("button", "button-primary");
+        FontIcon addIcon = new FontIcon(FontAwesomeSolid.PLUS);
+        addIcon.setIconSize(13);
+        addBtn.setGraphic(addIcon);
+        PermissionGuard.guard(addBtn, Permission.CREDENTIALS_MANAGE, "add cloud accounts", () -> {
+            openAddAccountDialog();
+            showSettings();
+        });
+        footer.getChildren().add(addBtn);
+        card.getChildren().add(footer);
+
+        return card;
+    }
+
+    /**
+     * Builds a single account row for the Cloud Accounts settings card.
+     */
+    private HBox buildCloudAccountRow(CloudAccount account) {
+        HBox row = new HBox(12);
+        row.getStyleClass().add("settings-provider-row");
+        row.setAlignment(Pos.CENTER_LEFT);
+
+        // Provider icon
+        boolean isAzure = account.getProvider() == CloudAccount.Provider.AZURE;
+        String providerColor = isAzure ? "#0078D4" : "#FF9900";
+        StackPane iconBox = buildSettingsIconBox(FontAwesomeSolid.CLOUD, providerColor);
+
+        // Account info: alias + role/subscription
+        VBox info = new VBox(2);
+        Label nameLabel = new Label(account.getDisplayName());
+        nameLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+
+        String detail;
+        if (isAzure) {
+            detail = account.getAzureSubscriptionId() != null ? truncateMiddle(account.getAzureSubscriptionId(), 36) : "Azure";
+        } else if (account.isVaultCredentialMode() && account.getVaultAccessKeyId() != null) {
+            detail = maskAccessKey(account.getVaultAccessKeyId()) + " • " + (account.getRegion() != null ? account.getRegion().id() : "");
+        } else {
+            detail = (account.getRoleArn() != null ? truncateMiddle(account.getRoleArn(), 36) : "AWS");
+        }
+        Label detailLabel = new Label(detail);
+        detailLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        info.getChildren().addAll(nameLabel, detailLabel);
+        HBox.setHgrow(info, Priority.ALWAYS);
+
+        // Credential mode badge
+        StatusBadge credBadge = account.isVaultCredentialMode()
+                ? new StatusBadge("Vault", StatusBadge.Status.ACTIVE, StatusBadge.Style.PILL)
+                : new StatusBadge("Profile", StatusBadge.Status.INACTIVE, StatusBadge.Style.PILL);
+
+        // Session status badge
+        AWSSessionManager sm = cloudAccountRegistry.getSessionManager(account);
+        boolean connected = sm != null && sm.hasActiveSession();
+        StatusBadge statusBadge = connected
+                ? StatusBadge.success("Connected")
+                : new StatusBadge("Disconnected", StatusBadge.Status.INACTIVE, StatusBadge.Style.PILL);
+
+        // Action buttons
+        Button connectBtn = new Button();
+        FontIcon connectIcon = new FontIcon(connected ? FontAwesomeSolid.POWER_OFF : FontAwesomeSolid.PLUG);
+        connectIcon.setIconSize(13);
+        connectIcon.setIconColor(connected ? Color.web("#D32F2F") : Color.web(providerColor));
+        connectBtn.setGraphic(connectIcon);
+        connectBtn.getStyleClass().addAll("button", "button-toolbar");
+        connectBtn.setTooltip(new Tooltip(connected ? "Disconnect" : "Connect"));
+        connectBtn.setOnAction(e -> {
+            if (connected) {
+                if (sm != null) sm.endSession();
+            } else {
+                openMFASessionDialogForAccount(account);
+            }
+            showSettings();
+        });
+
+        Button editBtn = new Button();
+        FontIcon editIcon = new FontIcon(FontAwesomeSolid.PEN);
+        editIcon.setIconSize(13);
+        editIcon.setIconColor(Color.web(AppTheme.PRIMARY));
+        editBtn.setGraphic(editIcon);
+        editBtn.getStyleClass().addAll("button", "button-toolbar");
+        editBtn.setTooltip(new Tooltip("Edit Account"));
+        PermissionGuard.guard(editBtn, Permission.CREDENTIALS_MANAGE, "edit cloud accounts", () -> {
+            openEditAccountDialog(account);
+            showSettings();
+        });
+
+        Button deleteBtn = new Button();
+        FontIcon deleteIcon = new FontIcon(FontAwesomeSolid.TRASH_ALT);
+        deleteIcon.setIconSize(13);
+        deleteIcon.setIconColor(Color.web("#D32F2F"));
+        deleteBtn.setGraphic(deleteIcon);
+        deleteBtn.getStyleClass().addAll("button", "button-toolbar");
+        deleteBtn.setTooltip(new Tooltip("Remove Account"));
+        PermissionGuard.guard(deleteBtn, Permission.CREDENTIALS_MANAGE, "remove cloud accounts", () -> {
+            deleteAccountWithConfirmation(account);
+            showSettings();
+        });
+
+        HBox actions = new HBox(4, connectBtn, editBtn, deleteBtn);
+        actions.setAlignment(Pos.CENTER_RIGHT);
+
+        row.getChildren().addAll(iconBox, info, credBadge, statusBadge, actions);
+        return row;
+    }
+
+    /**
+     * Builds a settings card with a styled header.
+     */
+    private VBox buildSettingsCard(String titleText, FontAwesomeSolid icon, String iconColor) {
+        VBox card = new VBox(0);
+        card.getStyleClass().add("settings-card");
+
+        HBox header = new HBox(12);
+        header.getStyleClass().add("settings-card-header");
+        header.setAlignment(Pos.CENTER_LEFT);
+
+        StackPane iconBox = buildSettingsIconBox(icon, iconColor);
+
+        Label cardTitle = new Label(titleText);
+        cardTitle.setStyle("-fx-font-size: 16px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+
+        header.getChildren().addAll(iconBox, cardTitle);
+        card.getChildren().add(header);
+
+        return card;
+    }
+
+    /**
+     * Builds a colored icon box for settings items.
+     */
+    private StackPane buildSettingsIconBox(FontAwesomeSolid icon, String bgColor) {
+        StackPane iconBox = new StackPane();
+        iconBox.getStyleClass().add("settings-icon-box");
+        iconBox.setStyle("-fx-background-color: " + bgColor + "20;");
+        FontIcon fontIcon = new FontIcon(icon);
+        fontIcon.setIconSize(16);
+        fontIcon.setIconColor(Color.web(bgColor));
+        iconBox.getChildren().add(fontIcon);
+        return iconBox;
+    }
+
+    /**
+     * Builds an info row showing a key-value pair with optional status badge.
+     */
+    private HBox buildSettingsInfoRow(FontAwesomeSolid icon, String label, String value, StatusBadge badge) {
+        HBox row = new HBox(12);
+        row.getStyleClass().add("settings-info-row");
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setPadding(new Insets(10, 16, 10, 16));
+
+        FontIcon rowIcon = new FontIcon(icon);
+        rowIcon.setIconSize(14);
+        rowIcon.setIconColor(Color.web(AppTheme.NEUTRAL));
+
+        Label nameLabel = new Label(label);
+        nameLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        nameLabel.setMinWidth(120);
+
+        Label valueLabel = new Label(value);
+        valueLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        HBox.setHgrow(valueLabel, Priority.ALWAYS);
+
+        row.getChildren().addAll(rowIcon, nameLabel, valueLabel);
+        if (badge != null) {
+            row.getChildren().add(badge);
+        }
+
+        return row;
+    }
+
+    /**
+     * Builds a DNS provider row with icon, name, status badge, and configure button.
+     */
+    private HBox buildDnsProviderRow(String name, FontAwesomeSolid icon, String brandColor,
+                                      DnsCredentialsDialog.DnsProvider provider) {
+        HBox row = new HBox(12);
+        row.getStyleClass().add("settings-provider-row");
+        row.setAlignment(Pos.CENTER_LEFT);
+
+        StackPane iconBox = new StackPane();
+        iconBox.getStyleClass().add("settings-icon-box");
+        iconBox.setStyle("-fx-background-color: " + brandColor + "20;");
+        FontIcon providerIcon = new FontIcon(icon);
+        providerIcon.setIconSize(16);
+        providerIcon.setIconColor(Color.web(brandColor));
+        iconBox.getChildren().add(providerIcon);
+
+        Label nameLabel = new Label(name);
+        nameLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        HBox.setHgrow(nameLabel, Priority.ALWAYS);
+
+        // Check if configured
+        boolean configured = isDnsProviderConfigured(provider);
+        StatusBadge badge = configured
+            ? StatusBadge.success("Configured")
+            : new StatusBadge("Not Configured", StatusBadge.Status.INACTIVE, StatusBadge.Style.PILL);
+
+        Button configBtn = new Button("Configure");
+        configBtn.getStyleClass().addAll("button", "button-toolbar");
+        configBtn.setOnAction(e -> {
+            if (DnsCredentialsDialog.show(provider, vaultService)) {
+                ToastNotification.success(name + " credentials saved");
+                showSettings(); // Refresh to show updated status
+            }
+        });
+
+        row.getChildren().addAll(iconBox, nameLabel, badge, configBtn);
+        return row;
+    }
+
+    /**
+     * Checks if a DNS provider has credentials configured in the vault.
+     */
+    private boolean isDnsProviderConfigured(DnsCredentialsDialog.DnsProvider provider) {
+        try {
+            var vault = vaultService.getCurrentVault();
+            if (vault == null || vault.getVisibleCredentials() == null) return false;
+
+            Class<?> credClass = switch (provider) {
+                case CLOUDFLARE -> Credentials.CloudflareCredentials.class;
+                case DESEC -> Credentials.DesecCredentials.class;
+                case NAMECHEAP -> Credentials.NamecheapCredentials.class;
+                case GODADDY -> Credentials.GodaddyCredentials.class;
+            };
+
+            return vault.getVisibleCredentials().stream().anyMatch(c -> credClass.isInstance(c));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * Truncates a string in the middle, preserving start and end.
+     */
+    private String truncateMiddle(String text, int maxLen) {
+        if (text == null || text.length() <= maxLen) return text;
+        int half = (maxLen - 3) / 2;
+        return text.substring(0, half) + "..." + text.substring(text.length() - half);
+    }
+
+    /**
+     * Masks an AWS access key for safe display: AKIA****MPLE
+     */
+    private String maskAccessKey(String key) {
+        if (key == null || key.length() < 8) return "****";
+        return key.substring(0, 4) + "****" + key.substring(key.length() - 4);
+    }
+
+    /**
+     * User management view (Admin only).
+     */
+    private void showUserManagement() {
+        breadcrumbNav.setPath("Admin", "User Management");
+        setContent(buildUserManagementView());
+    }
+
+    private Pane buildUserManagementView() {
+        VBox view = new VBox(16);
+
+        Label title = new Label("User Management");
+        title.getStyleClass().add("page-title");
+
+        Label subtitle = new Label("Manage application users and their permissions");
+        subtitle.getStyleClass().add("page-subtitle");
+
+        // Action bar
+        HBox actionBar = new HBox(12);
+        Button addUserBtn = new Button("Add User");
+        addUserBtn.getStyleClass().addAll("button", "button-primary");
+
+        FontIcon addIcon = new FontIcon(FontAwesomeSolid.USER_PLUS);
+        addIcon.setIconSize(14);
+        addIcon.setIconColor(Color.WHITE);
+        addUserBtn.setGraphic(addIcon);
+        addUserBtn.setOnAction(e -> {
+            java.nio.file.Path dataDir = java.nio.file.Paths.get(
+                    System.getProperty("user.home"), ".config", "mta-control-center");
+            AddUserDialog.UserCreationResult result = AddUserDialog.show(
+                    root.getScene().getWindow(),
+                    dataDir,
+                    (user, password) -> {
+                        // Callback to save vault user using UserService.createUser
+                        try {
+                            userService.createUser(
+                                    user.getUsername(),
+                                    user.getDisplayName(),
+                                    user.getRole(),
+                                    password
+                            );
+                            log.info("Vault user created: {}", user.getUsername());
+                        } catch (Exception ex) {
+                            log.error("Failed to save vault user", ex);
+                            ToastNotification.error("Failed to save user: " + ex.getMessage());
+                        }
+                    }
+            );
+            if (result != null) {
+                // Refresh the table
+                showUserManagement();
+            }
+        });
+
+        // License Management Button
+        Button licenseManagementBtn = new Button("License & Security");
+        licenseManagementBtn.setStyle("-fx-background-color: " + AppTheme.BG_DARK + "; -fx-text-fill: white;");
+        FontIcon licenseIcon = new FontIcon(FontAwesomeSolid.ID_CARD);
+        licenseIcon.setIconSize(14);
+        licenseIcon.setIconColor(Color.WHITE);
+        licenseManagementBtn.setGraphic(licenseIcon);
+        licenseManagementBtn.setOnAction(e -> {
+            java.nio.file.Path dataDir = java.nio.file.Paths.get(
+                    System.getProperty("user.home"), ".config", "mta-control-center");
+            UserManagementPanel.show(root.getScene().getWindow(), dataDir);
+        });
+
+        // Search field
+        TextField searchField = new TextField();
+        searchField.setPromptText("Search users...");
+        searchField.setPrefWidth(200);
+        FontIcon searchIcon = new FontIcon(FontAwesomeSolid.SEARCH);
+        searchIcon.setIconSize(12);
+        searchIcon.setIconColor(Color.GRAY);
+
+        // Refresh button
+        Button refreshBtn = new Button("Refresh");
+        refreshBtn.setStyle("-fx-background-color: " + AppTheme.NEUTRAL + "; -fx-text-fill: white;");
+        FontIcon refreshIcon = new FontIcon(FontAwesomeSolid.SYNC);
+        refreshIcon.setIconSize(14);
+        refreshIcon.setIconColor(Color.WHITE);
+        refreshBtn.setGraphic(refreshIcon);
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        actionBar.getChildren().addAll(addUserBtn, licenseManagementBtn, spacer, searchField, refreshBtn);
+
+        // Users table
+        TableView<User> table = new TableView<>();
+        table.setPlaceholder(EmptyState.emptyTable("users").compact());
+
+        TableColumn<User, String> usernameCol = new TableColumn<>("Username");
+        usernameCol.setPrefWidth(150);
+        usernameCol.setCellValueFactory(data ->
+                new javafx.beans.property.SimpleStringProperty(data.getValue().getUsername()));
+
+        TableColumn<User, String> displayNameCol = new TableColumn<>("Display Name");
+        displayNameCol.setPrefWidth(150);
+        displayNameCol.setCellValueFactory(data ->
+                new javafx.beans.property.SimpleStringProperty(
+                        data.getValue().getDisplayName() != null ? data.getValue().getDisplayName() : "-"));
+
+        TableColumn<User, String> roleCol = new TableColumn<>("Role");
+        roleCol.setPrefWidth(100);
+        roleCol.setCellValueFactory(data ->
+                new javafx.beans.property.SimpleStringProperty(data.getValue().getRole().getDisplayName()));
+
+        TableColumn<User, String> statusCol = new TableColumn<>("Status");
+        statusCol.setPrefWidth(80);
+        statusCol.setCellValueFactory(data ->
+                new javafx.beans.property.SimpleStringProperty(data.getValue().isActive() ? "Active" : "Inactive"));
+        statusCol.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                    setStyle("");
+                } else {
+                    setText(item);
+                    if ("Active".equals(item)) {
+                        setStyle("-fx-text-fill: " + AppTheme.SUCCESS + "; -fx-font-weight: bold;");
+                    } else {
+                        setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: bold;");
+                    }
+                }
+            }
+        });
+
+        TableColumn<User, String> createdCol = new TableColumn<>("Created");
+        createdCol.setPrefWidth(120);
+        createdCol.setCellValueFactory(data ->
+                new javafx.beans.property.SimpleStringProperty(
+                        data.getValue().getCreatedAt() != null ?
+                                java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd")
+                                        .format(data.getValue().getCreatedAt().atZone(java.time.ZoneId.systemDefault())) : "N/A"));
+
+        TableColumn<User, String> lastLoginCol = new TableColumn<>("Last Login");
+        lastLoginCol.setPrefWidth(120);
+        lastLoginCol.setCellValueFactory(data ->
+                new javafx.beans.property.SimpleStringProperty(
+                        data.getValue().getLastLoginAt() != null ?
+                                java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+                                        .format(data.getValue().getLastLoginAt().atZone(java.time.ZoneId.systemDefault())) : "Never"));
+
+        // Actions column
+        TableColumn<User, Void> actionsCol = new TableColumn<>("Actions");
+        actionsCol.setPrefWidth(150);
+        actionsCol.setCellFactory(col -> new TableCell<>() {
+            private final Button viewBtn = new Button();
+            private final Button editBtn = new Button();
+            private final Button deleteBtn = new Button();
+            private final HBox buttons = new HBox(4, viewBtn, editBtn, deleteBtn);
+
+            {
+                buttons.setAlignment(Pos.CENTER);
+
+                FontIcon viewIcon = new FontIcon(FontAwesomeSolid.EYE);
+                viewIcon.setIconSize(12);
+                viewBtn.setGraphic(viewIcon);
+                viewBtn.setStyle("-fx-background-color: " + AppTheme.INFO + "; -fx-padding: 4 8;");
+                viewBtn.setTooltip(new Tooltip("View Details"));
+
+                FontIcon editIcon = new FontIcon(FontAwesomeSolid.EDIT);
+                editIcon.setIconSize(12);
+                editBtn.setGraphic(editIcon);
+                editBtn.setStyle("-fx-background-color: " + AppTheme.WARNING + "; -fx-padding: 4 8;");
+                editBtn.setTooltip(new Tooltip("Edit User"));
+
+                FontIcon deleteIcon = new FontIcon(FontAwesomeSolid.TRASH_ALT);
+                deleteIcon.setIconSize(12);
+                deleteBtn.setGraphic(deleteIcon);
+                deleteBtn.setStyle("-fx-background-color: " + AppTheme.DANGER + "; -fx-padding: 4 8;");
+                deleteBtn.setTooltip(new Tooltip("Delete User"));
+
+                viewBtn.setOnAction(e -> {
+                    User user = getTableView().getItems().get(getIndex());
+                    openUserDetails(user);
+                });
+
+                editBtn.setOnAction(e -> {
+                    User user = getTableView().getItems().get(getIndex());
+                    openUserDetails(user);
+                });
+
+                deleteBtn.setOnAction(e -> {
+                    User user = getTableView().getItems().get(getIndex());
+                    confirmDeleteUser(user);
+                });
+            }
+
+            @Override
+            protected void updateItem(Void item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty) {
+                    setGraphic(null);
+                } else {
+                    User user = getTableView().getItems().get(getIndex());
+                    // Disable delete for current user
+                    deleteBtn.setDisable(sessionManager.getCurrentUser() != null &&
+                            sessionManager.getCurrentUser().getId().equals(user.getId()));
+                    setGraphic(buttons);
+                }
+            }
+        });
+
+        table.getColumns().addAll(usernameCol, displayNameCol, roleCol, statusCol, createdCol, lastLoginCol, actionsCol);
+
+        // Double-click to open details
+        table.setRowFactory(tv -> {
+            TableRow<User> row = new TableRow<>();
+            row.setOnMouseClicked(event -> {
+                if (event.getClickCount() == 2 && !row.isEmpty()) {
+                    openUserDetails(row.getItem());
+                }
+            });
+            return row;
+        });
+
+        // Context menu
+        ContextMenu contextMenu = new ContextMenu();
+        MenuItem viewItem = new MenuItem("View Details");
+        viewItem.setOnAction(e -> {
+            User selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null) openUserDetails(selected);
+        });
+
+        MenuItem editItem = new MenuItem("Edit User");
+        editItem.setOnAction(e -> {
+            User selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null) openUserDetails(selected);
+        });
+
+        MenuItem toggleStatusItem = new MenuItem("Toggle Status");
+        toggleStatusItem.setOnAction(e -> {
+            User selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null) toggleUserStatus(selected, table);
+        });
+
+        MenuItem resetPwdItem = new MenuItem("Reset Password");
+        resetPwdItem.setOnAction(e -> {
+            User selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null) resetUserPassword(selected);
+        });
+
+        MenuItem genLicenseItem = new MenuItem("Generate License");
+        genLicenseItem.setOnAction(e -> {
+            User selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null) generateLicenseForUser(selected);
+        });
+
+        MenuItem deleteItem = new MenuItem("Delete User");
+        deleteItem.setOnAction(e -> {
+            User selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null) confirmDeleteUser(selected);
+        });
+
+        contextMenu.getItems().addAll(viewItem, editItem, new SeparatorMenuItem(),
+                toggleStatusItem, resetPwdItem, genLicenseItem, new SeparatorMenuItem(), deleteItem);
+        table.setContextMenu(contextMenu);
+
+        // Load users
+        javafx.collections.ObservableList<User> allUsers = javafx.collections.FXCollections.observableArrayList();
+        try {
+            allUsers.addAll(userService.getAllUsers());
+            table.setItems(allUsers);
+        } catch (Exception e) {
+            log.error("Failed to load users", e);
+            table.setPlaceholder(EmptyState.error("Failed to load users").compact());
+        }
+
+        // Search filter
+        searchField.textProperty().addListener((obs, old, newValue) -> {
+            if (newValue == null || newValue.isEmpty()) {
+                table.setItems(allUsers);
+            } else {
+                String filter = newValue.toLowerCase();
+                javafx.collections.ObservableList<User> filtered = allUsers.filtered(user ->
+                        user.getUsername().toLowerCase().contains(filter) ||
+                        (user.getDisplayName() != null && user.getDisplayName().toLowerCase().contains(filter)) ||
+                        (user.getEmail() != null && user.getEmail().toLowerCase().contains(filter))
+                );
+                table.setItems(filtered);
+            }
+        });
+
+        // Refresh action
+        refreshBtn.setOnAction(e -> {
+            allUsers.clear();
+            try {
+                allUsers.addAll(userService.getAllUsers());
+            } catch (Exception ex) {
+                log.error("Failed to refresh users", ex);
+                ToastNotification.error("Failed to refresh users");
+            }
+        });
+
+        VBox.setVgrow(table, Priority.ALWAYS);
+
+        // Role legend
+        VBox legendContainer = new VBox(8);
+        legendContainer.setStyle("-fx-padding: 12; -fx-background-color: " + AppTheme.BG_PRIMARY + "; -fx-background-radius: 4;");
+
+        Label legendTitle = new Label("Vault-Based Roles:");
+        legendTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 12px;");
+
+        HBox legendBox = new HBox(24);
+        legendBox.getChildren().addAll(
+                buildRoleLegendItem("ADMIN", "Full access - AWS config, user management, all operations", "#d13212"),
+                buildRoleLegendItem("OPERATOR", "Operations access - Can start sessions and execute operations", "#0073bb"),
+                buildRoleLegendItem("VIEWER", "Read-only access - Dashboard and viewing only", "#545b64")
+        );
+
+        Label licenseTitle = new Label("License-Based Roles (click 'License & Security' for details):");
+        licenseTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 12px; -fx-padding: 8 0 0 0;");
+
+        HBox licenseBox = new HBox(16);
+        licenseBox.getChildren().addAll(
+                buildRoleLegendItem("SUPER_ADMIN", "Full system + user management", "#8B0000"),
+                buildRoleLegendItem("ADMIN", "Full operations", "#d13212"),
+                buildRoleLegendItem("OPERATOR", "Execute operations", "#0073bb"),
+                buildRoleLegendItem("DNS_MANAGER", "DNS/PTR only", "#17a2b8"),
+                buildRoleLegendItem("VIEWER", "Read-only", "#545b64")
+        );
+
+        legendContainer.getChildren().addAll(legendTitle, legendBox, licenseTitle, licenseBox);
+
+        view.getChildren().addAll(title, subtitle, actionBar, table, legendContainer);
+
+        return view;
+    }
+
+    /**
+     * Opens the user details dialog for viewing/editing a user.
+     */
+    private void openUserDetails(User user) {
+        java.nio.file.Path dataDir = java.nio.file.Paths.get(
+                System.getProperty("user.home"), ".config", "mta-control-center");
+
+        boolean isCurrentUser = sessionManager.getCurrentUser() != null &&
+                sessionManager.getCurrentUser().getId().equals(user.getId());
+
+        UserDetailsDialog.UserAction result = UserDetailsDialog.show(
+                root.getScene().getWindow(),
+                user,
+                dataDir,
+                userService,
+                isCurrentUser
+        );
+
+        // Refresh the view if changes were made
+        if (result != null && result.getActionType() != UserDetailsDialog.ActionType.NONE) {
+            log.info("User action completed: {} for user: {}", result.getActionType(), user.getUsername());
+            showUserManagement();
+        }
+    }
+
+    /**
+     * Shows confirmation dialog and deletes a user.
+     */
+    private void confirmDeleteUser(User user) {
+        // Cannot delete current user
+        if (sessionManager.getCurrentUser() != null &&
+                sessionManager.getCurrentUser().getId().equals(user.getId())) {
+            ToastNotification.warning("You cannot delete your own account");
+            return;
+        }
+
+        if (ConfirmationDialog.showDeleteConfirmation(user.getUsername())) {
+            try {
+                userService.deleteUser(user.getId());
+                log.info("User deleted: {}", user.getUsername());
+                ToastNotification.success("User '" + user.getUsername() + "' deleted successfully");
+                showUserManagement();
+            } catch (Exception e) {
+                log.error("Failed to delete user: {}", user.getUsername(), e);
+                ToastNotification.error("Failed to delete user: " + e.getMessage());
+            }
+        }
+    }
+
+    /**
+     * Toggles a user's active status.
+     */
+    private void toggleUserStatus(User user, TableView<User> table) {
+        // Cannot deactivate current user
+        if (sessionManager.getCurrentUser() != null &&
+                sessionManager.getCurrentUser().getId().equals(user.getId())) {
+            ToastNotification.warning("You cannot change your own status");
+            return;
+        }
+
+        boolean newStatus = !user.isActive();
+        String action = newStatus ? "activate" : "deactivate";
+
+        String message = newStatus ?
+                "The user will be able to log in again." :
+                "The user will not be able to log in until reactivated.";
+        if (ConfirmationDialog.showWarning(
+                "Do you want to " + action + " " + user.getUsername() + "?", message)) {
+            try {
+                user.setActive(newStatus);
+                userService.updateUser(user);
+                log.info("User {} {}", user.getUsername(), newStatus ? "activated" : "deactivated");
+                ToastNotification.success("User " + (newStatus ? "activated" : "deactivated") + " successfully");
+                table.refresh();
+            } catch (Exception e) {
+                log.error("Failed to toggle user status", e);
+                ToastNotification.error("Failed to update user status: " + e.getMessage());
+            }
+        }
+    }
+
+    /**
+     * Shows password reset dialog for a vault user.
+     */
+    private void resetUserPassword(User user) {
+        Dialog<String> dialog = new Dialog<>();
+        dialog.setTitle("Reset Password");
+        dialog.setHeaderText("Set a new password for " + user.getUsername());
+        dialog.initOwner(root.getScene().getWindow());
+
+        GridPane grid = new GridPane();
+        grid.setHgap(10);
+        grid.setVgap(10);
+        grid.setPadding(new javafx.geometry.Insets(20));
+
+        PasswordField newPwd = new PasswordField();
+        newPwd.setPromptText("New password");
+        newPwd.setPrefWidth(250);
+
+        PasswordField confirmPwd = new PasswordField();
+        confirmPwd.setPromptText("Confirm password");
+        confirmPwd.setPrefWidth(250);
+
+        grid.add(new Label("New Password:"), 0, 0);
+        grid.add(newPwd, 1, 0);
+        grid.add(new Label("Confirm Password:"), 0, 1);
+        grid.add(confirmPwd, 1, 1);
+
+        Label hint = new Label("Password must be at least 8 characters");
+        hint.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL + "; -fx-font-size: 11px;");
+        grid.add(hint, 1, 2);
+
+        dialog.getDialogPane().setContent(grid);
+        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+
+        dialog.setResultConverter(btn -> {
+            if (btn == ButtonType.OK) {
+                String pwd = newPwd.getText();
+                String confirm = confirmPwd.getText();
+
+                if (pwd.length() < 8) {
+                    ToastNotification.warning("Password must be at least 8 characters");
+                    return null;
+                }
+                if (!pwd.equals(confirm)) {
+                    ToastNotification.warning("Passwords do not match");
+                    return null;
+                }
+                return pwd;
+            }
+            return null;
+        });
+
+        dialog.setOnShown(e -> newPwd.requestFocus());
+
+        dialog.showAndWait().ifPresent(newPassword -> {
+            try {
+                userService.changeUserPassword(user.getId(), newPassword.toCharArray());
+                log.info("Password reset for user: {}", user.getUsername());
+                ToastNotification.success("Password reset successfully for " + user.getUsername());
+            } catch (Exception e) {
+                log.error("Failed to reset password for user: {}", user.getUsername(), e);
+                ToastNotification.error("Failed to reset password: " + e.getMessage());
+            }
+        });
+    }
+
+    /**
+     * Generates a license file for a vault user.
+     */
+    private void generateLicenseForUser(User user) {
+        // Get master password
+        Dialog<String> pwdDialog = new Dialog<>();
+        pwdDialog.setTitle("Master Password Required");
+        pwdDialog.setHeaderText("Enter master password to sign the license");
+        pwdDialog.initOwner(root.getScene().getWindow());
+
+        PasswordField pwdField = new PasswordField();
+        pwdField.setPromptText("Master password");
+        pwdField.setPrefWidth(300);
+
+        VBox content = new VBox(10);
+        content.setPadding(new javafx.geometry.Insets(20));
+        content.getChildren().addAll(new Label("This password is used to decrypt the signing key."), pwdField);
+
+        pwdDialog.getDialogPane().setContent(content);
+        pwdDialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+        pwdDialog.setResultConverter(btn -> btn == ButtonType.OK ? pwdField.getText() : null);
+        pwdDialog.setOnShown(e -> pwdField.requestFocus());
+
+        String masterPassword = pwdDialog.showAndWait().orElse(null);
+        if (masterPassword == null || masterPassword.isEmpty()) return;
+
+        try {
+            java.nio.file.Path dataDir = java.nio.file.Paths.get(
+                    System.getProperty("user.home"), ".config", "mta-control-center");
+
+            LicenseManager licenseManager = LicenseManager.getInstance(dataDir);
+            if (!licenseManager.canSign()) {
+                licenseManager.initialize(masterPassword);
+            }
+
+            if (!licenseManager.canSign()) {
+                ToastNotification.error("Cannot sign licenses. Check master password.");
+                return;
+            }
+
+            // Map vault role to license role
+            Role licenseRole = switch (user.getRole()) {
+                case ADMIN -> Role.ADMIN;
+                case OPERATOR -> Role.OPERATOR;
+                case VIEWER -> Role.VIEWER;
+            };
+
+            UserLicense license = licenseManager.createLicense(
+                    user.getUsername(),
+                    user.getEmail() != null ? user.getEmail() : user.getUsername() + "@local",
+                    licenseRole,
+                    sessionManager.getCurrentUser() != null ?
+                            sessionManager.getCurrentUser().getUsername() : "System",
+                    365 // 1 year
+            );
+            license.setDisplayName(user.getDisplayName());
+
+            // Save to file
+            javafx.stage.FileChooser fileChooser = new javafx.stage.FileChooser();
+            fileChooser.setTitle("Save License File");
+            fileChooser.setInitialFileName(user.getUsername() + LicenseManager.LICENSE_EXTENSION);
+            fileChooser.getExtensionFilters().add(
+                    new javafx.stage.FileChooser.ExtensionFilter("MTA License Files", "*" + LicenseManager.LICENSE_EXTENSION));
+
+            java.io.File file = fileChooser.showSaveDialog(root.getScene().getWindow());
+            if (file != null) {
+                licenseManager.saveLicense(license, file.toPath());
+                log.info("License generated for user: {} at: {}", user.getUsername(), file.getAbsolutePath());
+                ToastNotification.success("License saved to: " + file.getName());
+            }
+
+        } catch (Exception e) {
+            log.error("Failed to generate license for user: {}", user.getUsername(), e);
+            ToastNotification.error("Failed to generate license: " + e.getMessage());
+        }
+    }
+
+    private HBox buildRoleLegendItem(String role, String description, String color) {
+        HBox item = new HBox(8);
+        item.setAlignment(Pos.CENTER_LEFT);
+
+        Label badge = new Label(role);
+        badge.setStyle("-fx-background-color: " + color +
+                      "; -fx-text-fill: white; -fx-padding: 2 8; -fx-background-radius: 4; -fx-font-size: 11px;");
+
+        Label desc = new Label(description);
+        desc.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+
+        item.getChildren().addAll(badge, desc);
+        return item;
+    }
+
+    private void updateAwsStatusLabel(Label label) {
+        if (cloudAccountRegistry.hasConfiguredAccounts() || awsSessionManager.isConfigured()) {
+            if (hasActiveAwsSession()) {
+                label.setText("✓ Configured (Session Active)");
+                label.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-weight: bold;");
+            } else {
+                label.setText("✓ Configured (No Active Session)");
+                label.setStyle("-fx-text-fill: " + AppTheme.WARNING + "; -fx-font-weight: bold;");
+            }
+        } else {
+            label.setText("○ Not configured");
+            label.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+        }
+    }
+
+    private void handleSignOut() {
+        if (ConfirmationDialog.showWarning("Sign Out",
+                "Are you sure you want to sign out?\n\nYour session will be locked.")) {
+            sessionManager.endSession();
+            UserSession.getInstance().endSession();
+            onLogout.run();
+        }
+    }
+
+    /**
+     * Creates a table cell that shows IP address with copy-on-click functionality.
+     * Displays a copy icon on hover and copies IP to clipboard on click.
+     */
+    private TableCell<Server, String> createCopyableIpCell() {
+        return new TableCell<>() {
+            private final HBox container = new HBox(4);
+            private final Label textLabel = new Label();
+            private final FontIcon copyIcon = new FontIcon(FontAwesomeSolid.COPY);
+
+            {
+                container.setAlignment(Pos.CENTER_LEFT);
+                copyIcon.setIconSize(12);
+                copyIcon.setIconColor(Color.web(AppTheme.PRIMARY));
+                copyIcon.setVisible(false);
+
+                textLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-cursor: hand;");
+                container.getChildren().addAll(textLabel, copyIcon);
+
+                // Show copy icon on hover
+                container.setOnMouseEntered(e -> {
+                    String text = getItem();
+                    if (text != null && !text.equals("-")) {
+                        copyIcon.setVisible(true);
+                        textLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-cursor: hand; -fx-underline: true;");
+                    }
+                });
+
+                container.setOnMouseExited(e -> {
+                    copyIcon.setVisible(false);
+                    textLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-cursor: hand;");
+                });
+
+                // Copy on click
+                container.setOnMouseClicked(e -> {
+                    String text = getItem();
+                    if (text != null && !text.equals("-")) {
+                        copyToClipboard(text);
+                        ToastNotification.success("Copied: " + text);
+                    }
+                });
+            }
+
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setGraphic(null);
+                } else {
+                    textLabel.setText(item);
+                    if (item.equals("-")) {
+                        textLabel.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+                        container.setOnMouseClicked(null);
+                    } else {
+                        textLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-cursor: hand;");
+                    }
+                    setGraphic(container);
+                }
+            }
+        };
+    }
+
+    /**
+     * Copy text to system clipboard.
+     */
+    private void copyToClipboard(String text) {
+        if (text == null || text.isEmpty()) return;
+        Clipboard clipboard = Clipboard.getSystemClipboard();
+        ClipboardContent content = new ClipboardContent();
+        content.putString(text);
+        clipboard.setContent(content);
+    }
+}

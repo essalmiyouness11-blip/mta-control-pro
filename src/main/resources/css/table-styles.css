@@ -1,0 +1,568 @@
+/*
+ * MTA Control Center - Professional Table Styles
+ * Clean, modern design with excellent readability
+ */
+
+/* ==================== Base Table ==================== */
+.table-view {
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 8;
+    -fx-border-color: #D0D7DE;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-table-cell-border-color: transparent;
+    -fx-padding: 0;
+}
+
+.table-view:focused {
+    -fx-border-color: #0969DA;
+    -fx-effect: dropshadow(gaussian, rgba(9, 105, 218, 0.1), 4, 0, 0, 0);
+}
+
+/* ==================== Column Headers ==================== */
+.table-view .column-header-background {
+    -fx-background-color: #F6F8FA;
+    -fx-background-radius: 8 8 0 0;
+}
+
+.table-view .column-header-background .filler {
+    -fx-background-color: #F6F8FA;
+}
+
+.table-view .column-header {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent #E8ECF0 #D0D7DE transparent;
+    -fx-border-width: 0 1 1 0;
+    -fx-padding: 12 16;
+    -fx-pref-height: 44;
+}
+
+.table-view .column-header:hover {
+    -fx-background-color: #EEF1F4;
+}
+
+.table-view .column-header:last-visible {
+    -fx-border-color: transparent transparent #D0D7DE transparent;
+}
+
+.table-view .column-header .label {
+    -fx-font-size: 12px;
+    -fx-font-weight: 600;
+    -fx-text-fill: #57606A;
+    -fx-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+}
+
+.table-view .column-header .arrow {
+    -fx-background-color: #8B949E;
+    -fx-padding: 3 4;
+    -fx-shape: "M 0 0 h 7 l -3.5 4 z";
+}
+
+.table-view .column-header:hover .arrow {
+    -fx-background-color: #57606A;
+}
+
+/* Column resize line */
+.table-view .column-resize-line {
+    -fx-background-color: #0969DA;
+    -fx-pref-width: 2;
+}
+
+/* ==================== Table Rows ==================== */
+.table-view .table-row-cell {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: transparent transparent #EEF1F4 transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-cell-size: 48;
+}
+
+.table-view .table-row-cell:odd {
+    -fx-background-color: #FFFFFF;
+}
+
+.table-view .table-row-cell:even {
+    -fx-background-color: #FAFBFC;
+}
+
+.table-view .table-row-cell:hover {
+    -fx-background-color: #F3F8FF;
+}
+
+.table-view .table-row-cell:selected {
+    -fx-background-color: #DDF4FF;
+    -fx-border-color: transparent transparent #B6E3FF #0969DA;
+    -fx-border-width: 0 0 1 3;
+}
+
+.table-view .table-row-cell:selected:hover {
+    -fx-background-color: #B6E3FF;
+}
+
+.table-view .table-row-cell:selected:focused {
+    -fx-background-color: #B6E3FF;
+}
+
+.table-view .table-row-cell:empty {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: transparent;
+}
+
+.table-view .table-row-cell:empty:hover {
+    -fx-background-color: #FFFFFF;
+}
+
+/* ==================== Table Cells ==================== */
+.table-view .table-cell {
+    -fx-padding: 0 16;
+    -fx-font-size: 13px;
+    -fx-text-fill: #1F2328;
+    -fx-alignment: center-left;
+    -fx-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+}
+
+.table-view .table-row-cell:selected .table-cell {
+    -fx-text-fill: #0550AE;
+}
+
+/* ==================== Filler & Corner ==================== */
+.table-view .filler {
+    -fx-background-color: #FFFFFF;
+}
+
+.table-view .corner {
+    -fx-background-color: #F6F8FA;
+}
+
+/* ==================== Placeholder ==================== */
+.table-view .placeholder {
+    -fx-background-color: #FFFFFF;
+}
+
+.table-view .placeholder .label {
+    -fx-text-fill: #8B949E;
+    -fx-font-size: 14px;
+    -fx-font-style: normal;
+}
+
+/* ==================== Scrollbars ==================== */
+.table-view .scroll-bar {
+    -fx-background-color: transparent;
+}
+
+.table-view .scroll-bar:vertical {
+    -fx-padding: 4 2 4 0;
+    -fx-pref-width: 10;
+}
+
+.table-view .scroll-bar:horizontal {
+    -fx-padding: 0 4 2 4;
+    -fx-pref-height: 10;
+}
+
+.table-view .scroll-bar .track {
+    -fx-background-color: transparent;
+}
+
+.table-view .scroll-bar .thumb {
+    -fx-background-color: #C8D1DA;
+    -fx-background-radius: 5;
+}
+
+.table-view .scroll-bar .thumb:hover {
+    -fx-background-color: #A8B6C4;
+}
+
+.table-view .scroll-bar .thumb:pressed {
+    -fx-background-color: #8B9AAB;
+}
+
+.table-view .scroll-bar .increment-button,
+.table-view .scroll-bar .decrement-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+.table-view .scroll-bar .increment-arrow,
+.table-view .scroll-bar .decrement-arrow {
+    -fx-background-color: transparent;
+    -fx-shape: "";
+    -fx-padding: 0;
+}
+
+/* ==================== Checkbox Styling ==================== */
+.table-view .check-box {
+    -fx-padding: 0;
+}
+
+.table-view .check-box .box {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: #C8D1DA;
+    -fx-border-width: 1.5;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+    -fx-pref-width: 18;
+    -fx-pref-height: 18;
+    -fx-min-width: 18;
+    -fx-min-height: 18;
+}
+
+.table-view .check-box:hover .box {
+    -fx-border-color: #0969DA;
+    -fx-background-color: #F6F8FA;
+}
+
+.table-view .check-box:selected .box {
+    -fx-background-color: #0969DA;
+    -fx-border-color: #0969DA;
+}
+
+.table-view .check-box:selected .mark {
+    -fx-background-color: #FFFFFF;
+}
+
+.table-view .check-box:selected:hover .box {
+    -fx-background-color: #0757B8;
+    -fx-border-color: #0757B8;
+}
+
+.table-view .check-box:indeterminate .box {
+    -fx-background-color: #0969DA;
+    -fx-border-color: #0969DA;
+}
+
+.table-view .check-box:indeterminate .mark {
+    -fx-background-color: #FFFFFF;
+    -fx-shape: "M2,8 L14,8";
+}
+
+/* ==================== Professional Table Variant ==================== */
+.professional-table {
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 10;
+    -fx-border-color: #D0D7DE;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+    -fx-effect: dropshadow(gaussian, rgba(31, 35, 40, 0.03), 6, 0, 0, 1);
+}
+
+.professional-table:focused {
+    -fx-border-color: #0969DA;
+    -fx-effect: dropshadow(gaussian, rgba(9, 105, 218, 0.15), 4, 0, 0, 0),
+                dropshadow(gaussian, rgba(31, 35, 40, 0.03), 6, 0, 0, 1);
+}
+
+.professional-table .column-header-background {
+    -fx-background-color: #F6F8FA;
+    -fx-background-radius: 10 10 0 0;
+}
+
+.professional-table .column-header {
+    -fx-padding: 14 18;
+    -fx-pref-height: 48;
+}
+
+.professional-table .table-row-cell {
+    -fx-cell-size: 52;
+}
+
+.professional-table .table-cell {
+    -fx-padding: 0 18;
+    -fx-font-size: 13px;
+}
+
+/* ==================== Compact Table Variant ==================== */
+.compact-table .column-header {
+    -fx-padding: 8 12;
+    -fx-pref-height: 36;
+}
+
+.compact-table .column-header .label {
+    -fx-font-size: 11px;
+}
+
+.compact-table .table-row-cell {
+    -fx-cell-size: 36;
+}
+
+.compact-table .table-cell {
+    -fx-padding: 0 12;
+    -fx-font-size: 12px;
+}
+
+/* ==================== Striped Table Variant ==================== */
+.striped-table .table-row-cell:odd {
+    -fx-background-color: #F6F8FA;
+}
+
+.striped-table .table-row-cell:even {
+    -fx-background-color: #FFFFFF;
+}
+
+.striped-table .table-row-cell:odd:hover {
+    -fx-background-color: #EBF5FF;
+}
+
+.striped-table .table-row-cell:even:hover {
+    -fx-background-color: #F3F8FF;
+}
+
+/* ==================== Row Status Colors ==================== */
+/* Running/Healthy - Subtle green tint */
+.row-running, .row-healthy {
+    -fx-background-color: #F6FEF9 !important;
+}
+
+.row-running:hover, .row-healthy:hover {
+    -fx-background-color: #DCFCE7 !important;
+}
+
+.row-running:selected, .row-healthy:selected {
+    -fx-background-color: #BBF7D0 !important;
+}
+
+/* Stopped/Error - Subtle red tint */
+.row-stopped, .row-error {
+    -fx-background-color: #FEF2F2 !important;
+}
+
+.row-stopped:hover, .row-error:hover {
+    -fx-background-color: #FEE2E2 !important;
+}
+
+.row-stopped:selected, .row-error:selected {
+    -fx-background-color: #FECACA !important;
+}
+
+/* Pending/Warning - Subtle yellow tint */
+.row-pending, .row-warning {
+    -fx-background-color: #FFFBEB !important;
+}
+
+.row-pending:hover, .row-warning:hover {
+    -fx-background-color: #FEF3C7 !important;
+}
+
+.row-pending:selected, .row-warning:selected {
+    -fx-background-color: #FDE68A !important;
+}
+
+/* Info - Subtle blue tint */
+.row-info {
+    -fx-background-color: #EFF6FF !important;
+}
+
+.row-info:hover {
+    -fx-background-color: #DBEAFE !important;
+}
+
+.row-info:selected {
+    -fx-background-color: #BFDBFE !important;
+}
+
+/* ==================== Status Badges ==================== */
+.status-badge {
+    -fx-padding: 4 12;
+    -fx-background-radius: 16;
+    -fx-font-size: 11px;
+    -fx-font-weight: 600;
+    -fx-alignment: center;
+    -fx-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+}
+
+.status-running, .status-active, .status-healthy {
+    -fx-background-color: #DAFBE1;
+    -fx-text-fill: #1A7F37;
+}
+
+.status-stopped, .status-error, .status-failed {
+    -fx-background-color: #FFEBE9;
+    -fx-text-fill: #CF222E;
+}
+
+.status-pending, .status-warning {
+    -fx-background-color: #FFF8C5;
+    -fx-text-fill: #9A6700;
+}
+
+.status-info, .status-in-progress {
+    -fx-background-color: #DDF4FF;
+    -fx-text-fill: #0550AE;
+}
+
+.status-neutral, .status-unknown {
+    -fx-background-color: #F6F8FA;
+    -fx-text-fill: #656D76;
+}
+
+/* ==================== Monospace Text ==================== */
+.monospace-cell {
+    -fx-font-family: "SF Mono", "Consolas", "Monaco", "Liberation Mono", monospace;
+    -fx-font-size: 12px;
+}
+
+/* ==================== Link Cells ==================== */
+.link-cell {
+    -fx-text-fill: #0969DA;
+    -fx-cursor: hand;
+}
+
+.link-cell:hover {
+    -fx-text-fill: #0550AE;
+    -fx-underline: true;
+}
+
+/* ==================== IP Address Cells ==================== */
+.ip-cell {
+    -fx-font-family: "SF Mono", "Consolas", "Monaco", monospace;
+    -fx-font-size: 13px;
+    -fx-font-weight: 500;
+}
+
+/* ==================== Chip/Tag Style ==================== */
+.chip-cell {
+    -fx-background-color: #F6F8FA;
+    -fx-background-radius: 4;
+    -fx-padding: 4 10;
+    -fx-font-size: 11px;
+    -fx-font-family: "SF Mono", "Consolas", monospace;
+    -fx-text-fill: #656D76;
+}
+
+/* ==================== Dark Mode ==================== */
+.dark-mode .table-view {
+    -fx-background-color: #161B22;
+    -fx-border-color: #30363D;
+}
+
+.dark-mode .table-view .column-header-background {
+    -fx-background-color: #21262D;
+}
+
+.dark-mode .table-view .column-header {
+    -fx-border-color: transparent #30363D #30363D transparent;
+}
+
+.dark-mode .table-view .column-header .label {
+    -fx-text-fill: #8B949E;
+}
+
+.dark-mode .table-view .table-row-cell {
+    -fx-background-color: #0D1117;
+    -fx-border-color: transparent transparent #21262D transparent;
+}
+
+.dark-mode .table-view .table-row-cell:odd {
+    -fx-background-color: #0D1117;
+}
+
+.dark-mode .table-view .table-row-cell:even {
+    -fx-background-color: #161B22;
+}
+
+.dark-mode .table-view .table-row-cell:hover {
+    -fx-background-color: #1C2128;
+}
+
+.dark-mode .table-view .table-row-cell:selected {
+    -fx-background-color: #1F3150;
+    -fx-border-color: transparent transparent #21262D #388BFD;
+}
+
+.dark-mode .table-view .table-cell {
+    -fx-text-fill: #C9D1D9;
+}
+
+.dark-mode .table-view .table-row-cell:selected .table-cell {
+    -fx-text-fill: #E6EDF3;
+}
+
+.dark-mode .table-view .filler,
+.dark-mode .table-view .corner {
+    -fx-background-color: #0D1117;
+}
+
+.dark-mode .table-view .scroll-bar .thumb {
+    -fx-background-color: #484F58;
+}
+
+.dark-mode .table-view .scroll-bar .thumb:hover {
+    -fx-background-color: #6E7681;
+}
+
+.dark-mode .table-view .placeholder .label {
+    -fx-text-fill: #6E7681;
+}
+
+/* Dark mode status badges */
+.dark-mode .status-running, .dark-mode .status-active, .dark-mode .status-healthy {
+    -fx-background-color: #1B4332;
+    -fx-text-fill: #7EE787;
+}
+
+.dark-mode .status-stopped, .dark-mode .status-error, .dark-mode .status-failed {
+    -fx-background-color: #490202;
+    -fx-text-fill: #F85149;
+}
+
+.dark-mode .status-pending, .dark-mode .status-warning {
+    -fx-background-color: #3D2C00;
+    -fx-text-fill: #E3B341;
+}
+
+.dark-mode .status-info {
+    -fx-background-color: #0C2D6B;
+    -fx-text-fill: #79C0FF;
+}
+
+.dark-mode .status-neutral {
+    -fx-background-color: #30363D;
+    -fx-text-fill: #8B949E;
+}
+
+/* Dark mode row status */
+.dark-mode .row-running, .dark-mode .row-healthy {
+    -fx-background-color: rgba(35, 134, 54, 0.1) !important;
+}
+
+.dark-mode .row-stopped, .dark-mode .row-error {
+    -fx-background-color: rgba(218, 54, 51, 0.1) !important;
+}
+
+.dark-mode .row-pending, .dark-mode .row-warning {
+    -fx-background-color: rgba(158, 106, 3, 0.1) !important;
+}
+
+.dark-mode .row-info {
+    -fx-background-color: rgba(9, 105, 218, 0.1) !important;
+}
+
+/* ==================== Table Header Bar ==================== */
+.table-header-bar {
+    -fx-background-color: #F6F8FA;
+    -fx-border-color: #D0D7DE;
+    -fx-border-width: 1 1 0 1;
+    -fx-border-radius: 8 8 0 0;
+    -fx-background-radius: 8 8 0 0;
+    -fx-padding: 12 16;
+    -fx-spacing: 12;
+}
+
+.table-header-bar .label {
+    -fx-text-fill: #57606A;
+    -fx-font-size: 13px;
+}
+
+/* ==================== Table Footer/Pagination ==================== */
+.table-footer {
+    -fx-background-color: #F6F8FA;
+    -fx-border-color: #D0D7DE;
+    -fx-border-width: 0 1 1 1;
+    -fx-border-radius: 0 0 8 8;
+    -fx-background-radius: 0 0 8 8;
+    -fx-padding: 10 16;
+}
+
+.table-footer .label {
+    -fx-text-fill: #57606A;
+    -fx-font-size: 12px;
+}

@@ -1,0 +1,561 @@
+package com.agency.mtacontrol.ui.components;
+
+import com.agency.mtacontrol.ui.theme.AppTheme;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
+import javafx.scene.paint.Color;
+import javafx.stage.Modality;
+import javafx.stage.StageStyle;
+import org.kordamp.ikonli.Ikon;
+import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
+import org.kordamp.ikonli.javafx.FontIcon;
+
+/**
+ * Standardized base dialog with consistent Atlassian-style theming.
+ * All application dialogs should extend this class for consistency.
+ */
+public abstract class BaseDialog<R> extends Dialog<R> {
+
+    public enum DialogType {
+        DEFAULT, SUCCESS, WARNING, DANGER, INFO
+    }
+
+    protected final VBox contentContainer;
+    protected final VBox headerContainer;
+    protected final HBox footerContainer;
+    protected final DialogPane dialogPane;
+
+    // Standard colors (from centralized AppTheme)
+    protected static final String COLOR_PRIMARY = AppTheme.PRIMARY;
+    protected static final String COLOR_SUCCESS = AppTheme.SUCCESS;
+    protected static final String COLOR_WARNING = AppTheme.WARNING;
+    protected static final String COLOR_DANGER = AppTheme.DANGER;
+    protected static final String COLOR_INFO = AppTheme.INFO;
+    protected static final String COLOR_NEUTRAL = AppTheme.NEUTRAL;
+    protected static final String COLOR_TEXT = AppTheme.TEXT_PRIMARY;
+    protected static final String COLOR_TEXT_SUBTLE = AppTheme.TEXT_SECONDARY;
+    protected static final String COLOR_BORDER = AppTheme.BORDER;
+    protected static final String COLOR_BACKGROUND = AppTheme.SURFACE;
+    protected static final String COLOR_BACKGROUND_SUBTLE = AppTheme.BG_SECONDARY;
+
+    public BaseDialog() {
+        this("Dialog", null, DialogType.DEFAULT);
+    }
+
+    public BaseDialog(String title, Ikon icon, DialogType type) {
+        super();
+        initModality(Modality.APPLICATION_MODAL);
+        initStyle(StageStyle.DECORATED);
+        setTitle(title);
+        setResizable(true);
+
+        dialogPane = getDialogPane();
+        dialogPane.setStyle("-fx-background-color: " + COLOR_BACKGROUND + ";");
+
+        // Header container
+        headerContainer = new VBox(8);
+        headerContainer.setPadding(new Insets(20, 24, 16, 24));
+        headerContainer.setStyle("-fx-background-color: " + COLOR_BACKGROUND_SUBTLE + "; " +
+                "-fx-border-color: " + COLOR_BORDER + "; -fx-border-width: 0 0 1 0;");
+
+        // Build header with icon and title
+        HBox titleRow = new HBox(12);
+        titleRow.setAlignment(Pos.CENTER_LEFT);
+
+        if (icon != null) {
+            FontIcon titleIcon = new FontIcon(icon);
+            titleIcon.setIconSize(24);
+            titleIcon.setIconColor(Color.web(getTypeColor(type)));
+            titleRow.getChildren().add(titleIcon);
+        }
+
+        Label titleLabel = new Label(title);
+        titleLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_TEXT + ";");
+        titleRow.getChildren().add(titleLabel);
+
+        headerContainer.getChildren().add(titleRow);
+
+        // Content container
+        contentContainer = new VBox(16);
+        contentContainer.setPadding(new Insets(20, 24, 20, 24));
+        contentContainer.setFillWidth(true);
+
+        // Footer container
+        footerContainer = new HBox(12);
+        footerContainer.setAlignment(Pos.CENTER_RIGHT);
+        footerContainer.setPadding(new Insets(16, 24, 20, 24));
+        footerContainer.setStyle("-fx-background-color: " + COLOR_BACKGROUND_SUBTLE + "; " +
+                "-fx-border-color: " + COLOR_BORDER + "; -fx-border-width: 1 0 0 0;");
+
+        // Main layout
+        VBox mainLayout = new VBox();
+        mainLayout.getChildren().addAll(headerContainer, contentContainer, footerContainer);
+        VBox.setVgrow(contentContainer, Priority.ALWAYS);
+
+        dialogPane.setContent(mainLayout);
+
+        // Remove default header (we use custom)
+        dialogPane.setHeaderText(null);
+        dialogPane.setGraphic(null);
+
+        // Add a hidden CLOSE ButtonType so Dialog.close() and the X button work.
+        // Without this, JavaFX Dialog won't allow closing via close() or window X.
+        dialogPane.getButtonTypes().add(ButtonType.CLOSE);
+        Node closeButtonNode = dialogPane.lookupButton(ButtonType.CLOSE);
+        if (closeButtonNode != null) {
+            closeButtonNode.setManaged(false);
+            closeButtonNode.setVisible(false);
+        }
+
+        // Apply standard dialog styling
+        applyStandardStyling();
+    }
+
+    private void applyStandardStyling() {
+        // Style the dialog buttons
+        dialogPane.getButtonTypes().forEach(buttonType -> {
+            Button button = (Button) dialogPane.lookupButton(buttonType);
+            if (button != null) {
+                styleButton(button, buttonType);
+            }
+        });
+    }
+
+    /**
+     * Style buttons based on their type.
+     */
+    protected void styleButton(Button button, ButtonType buttonType) {
+        button.setMinWidth(100);
+        button.setPrefHeight(36);
+        button.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-cursor: hand;");
+
+        if (buttonType == ButtonType.OK || buttonType == ButtonType.APPLY) {
+            stylePrimaryButton(button);
+        } else if (buttonType == ButtonType.CANCEL || buttonType == ButtonType.CLOSE) {
+            styleSecondaryButton(button);
+        } else {
+            styleSecondaryButton(button);
+        }
+    }
+
+    /**
+     * Style a button as primary (filled).
+     */
+    protected void stylePrimaryButton(Button button) {
+        button.setStyle("-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: white; " +
+                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
+                "-fx-padding: 8 16; -fx-cursor: hand;");
+
+        button.setOnMouseEntered(e -> button.setStyle(
+                "-fx-background-color: " + AppTheme.PRIMARY_HOVER + "; -fx-text-fill: white; " +
+                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
+                "-fx-padding: 8 16; -fx-cursor: hand;"));
+
+        button.setOnMouseExited(e -> button.setStyle(
+                "-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: white; " +
+                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
+                "-fx-padding: 8 16; -fx-cursor: hand;"));
+    }
+
+    /**
+     * Style a button as secondary (outlined).
+     */
+    protected void styleSecondaryButton(Button button) {
+        button.setStyle("-fx-background-color: white; -fx-text-fill: " + COLOR_TEXT + "; " +
+                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
+                "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 4; " +
+                "-fx-padding: 8 16; -fx-cursor: hand;");
+
+        button.setOnMouseEntered(e -> button.setStyle(
+                "-fx-background-color: " + COLOR_BACKGROUND_SUBTLE + "; -fx-text-fill: " + COLOR_TEXT + "; " +
+                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
+                "-fx-border-color: " + COLOR_NEUTRAL + "; -fx-border-radius: 4; " +
+                "-fx-padding: 8 16; -fx-cursor: hand;"));
+
+        button.setOnMouseExited(e -> button.setStyle(
+                "-fx-background-color: white; -fx-text-fill: " + COLOR_TEXT + "; " +
+                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
+                "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 4; " +
+                "-fx-padding: 8 16; -fx-cursor: hand;"));
+    }
+
+    /**
+     * Style a button as danger (red).
+     */
+    protected void styleDangerButton(Button button) {
+        button.setStyle("-fx-background-color: " + COLOR_DANGER + "; -fx-text-fill: white; " +
+                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
+                "-fx-padding: 8 16; -fx-cursor: hand;");
+
+        button.setOnMouseEntered(e -> button.setStyle(
+                "-fx-background-color: " + AppTheme.DANGER_DARK + "; -fx-text-fill: white; " +
+                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
+                "-fx-padding: 8 16; -fx-cursor: hand;"));
+
+        button.setOnMouseExited(e -> button.setStyle(
+                "-fx-background-color: " + COLOR_DANGER + "; -fx-text-fill: white; " +
+                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
+                "-fx-padding: 8 16; -fx-cursor: hand;"));
+    }
+
+    /**
+     * Style a button as success (green).
+     */
+    protected void styleSuccessButton(Button button) {
+        button.setStyle("-fx-background-color: " + COLOR_SUCCESS + "; -fx-text-fill: white; " +
+                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
+                "-fx-padding: 8 16; -fx-cursor: hand;");
+
+        button.setOnMouseEntered(e -> button.setStyle(
+                "-fx-background-color: " + AppTheme.SUCCESS_DARK + "; -fx-text-fill: white; " +
+                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
+                "-fx-padding: 8 16; -fx-cursor: hand;"));
+
+        button.setOnMouseExited(e -> button.setStyle(
+                "-fx-background-color: " + COLOR_SUCCESS + "; -fx-text-fill: white; " +
+                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
+                "-fx-padding: 8 16; -fx-cursor: hand;"));
+    }
+
+    private String getTypeColor(DialogType type) {
+        return switch (type) {
+            case SUCCESS -> COLOR_SUCCESS;
+            case WARNING -> COLOR_WARNING;
+            case DANGER -> COLOR_DANGER;
+            case INFO -> COLOR_INFO;
+            default -> COLOR_PRIMARY;
+        };
+    }
+
+    // ===== Helper methods for building dialog content =====
+
+    /**
+     * Add a subtitle/description to the header.
+     */
+    protected void setHeaderDescription(String description) {
+        Label descLabel = new Label(description);
+        descLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + COLOR_TEXT_SUBTLE + ";");
+        descLabel.setWrapText(true);
+        headerContainer.getChildren().add(descLabel);
+    }
+
+    /**
+     * Create a styled section header.
+     */
+    protected Label createSectionHeader(String text) {
+        Label label = new Label(text);
+        label.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_TEXT + ";");
+        return label;
+    }
+
+    /**
+     * Create a styled field label.
+     */
+    protected Label createFieldLabel(String text) {
+        Label label = new Label(text);
+        label.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: " + COLOR_TEXT + ";");
+        return label;
+    }
+
+    /**
+     * Create a styled text field.
+     */
+    protected TextField createStyledTextField(String promptText) {
+        TextField field = new TextField();
+        field.setPromptText(promptText);
+        field.setStyle("-fx-font-size: 13px; -fx-padding: 8 12; " +
+                "-fx-background-color: white; -fx-border-color: " + COLOR_BORDER + "; " +
+                "-fx-border-radius: 4; -fx-background-radius: 4;");
+        field.setPrefHeight(36);
+        return field;
+    }
+
+    /**
+     * Create a styled combo box.
+     */
+    protected <T> ComboBox<T> createStyledComboBox() {
+        ComboBox<T> combo = new ComboBox<>();
+        combo.setStyle("-fx-font-size: 13px; -fx-background-color: white; " +
+                "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 4; -fx-background-radius: 4;");
+        combo.setPrefHeight(36);
+        combo.setMaxWidth(Double.MAX_VALUE);
+        return combo;
+    }
+
+    /**
+     * Create a styled text area.
+     */
+    protected TextArea createStyledTextArea(String promptText, int rows) {
+        TextArea area = new TextArea();
+        area.setPromptText(promptText);
+        area.setStyle("-fx-font-size: 13px; -fx-font-family: monospace; " +
+                "-fx-background-color: white; -fx-border-color: " + COLOR_BORDER + "; " +
+                "-fx-border-radius: 4; -fx-background-radius: 4;");
+        area.setPrefRowCount(rows);
+        area.setWrapText(true);
+        return area;
+    }
+
+    /**
+     * Create a styled check box.
+     */
+    protected CheckBox createStyledCheckBox(String text) {
+        CheckBox checkBox = new CheckBox(text);
+        checkBox.setStyle("-fx-font-size: 13px; -fx-text-fill: " + COLOR_TEXT + ";");
+        return checkBox;
+    }
+
+    /**
+     * Create a form row with label and control.
+     */
+    protected HBox createFormRow(String labelText, Node control) {
+        HBox row = new HBox(12);
+        row.setAlignment(Pos.CENTER_LEFT);
+
+        Label label = createFieldLabel(labelText);
+        label.setMinWidth(120);
+        label.setPrefWidth(140);
+
+        HBox.setHgrow(control, Priority.ALWAYS);
+
+        row.getChildren().addAll(label, control);
+        return row;
+    }
+
+    /**
+     * Create a form row with label, control, and action button.
+     */
+    protected HBox createFormRowWithAction(String labelText, Node control, Button actionBtn) {
+        HBox row = new HBox(8);
+        row.setAlignment(Pos.CENTER_LEFT);
+
+        Label label = createFieldLabel(labelText);
+        label.setMinWidth(120);
+        label.setPrefWidth(140);
+
+        HBox.setHgrow(control, Priority.ALWAYS);
+
+        row.getChildren().addAll(label, control, actionBtn);
+        return row;
+    }
+
+    /**
+     * Create an info box with icon.
+     */
+    protected HBox createInfoBox(String message, DialogType type) {
+        HBox box = new HBox(12);
+        box.setAlignment(Pos.CENTER_LEFT);
+        box.setPadding(new Insets(12));
+        box.setStyle("-fx-background-color: " + getInfoBackground(type) + "; -fx-background-radius: 6;");
+
+        FontIcon icon = new FontIcon(getInfoIcon(type));
+        icon.setIconSize(16);
+        icon.setIconColor(Color.web(getTypeColor(type)));
+
+        Label label = new Label(message);
+        label.setStyle("-fx-font-size: 12px; -fx-text-fill: " + COLOR_TEXT + ";");
+        label.setWrapText(true);
+        HBox.setHgrow(label, Priority.ALWAYS);
+
+        box.getChildren().addAll(icon, label);
+        return box;
+    }
+
+    private String getInfoBackground(DialogType type) {
+        return switch (type) {
+            case SUCCESS -> AppTheme.SUCCESS_BG;
+            case WARNING -> AppTheme.WARNING_BG;
+            case DANGER -> AppTheme.DANGER_BG;
+            case INFO -> AppTheme.INFO_BG;
+            default -> COLOR_BACKGROUND_SUBTLE;
+        };
+    }
+
+    private Ikon getInfoIcon(DialogType type) {
+        return switch (type) {
+            case SUCCESS -> FontAwesomeSolid.CHECK_CIRCLE;
+            case WARNING -> FontAwesomeSolid.EXCLAMATION_TRIANGLE;
+            case DANGER -> FontAwesomeSolid.TIMES_CIRCLE;
+            case INFO -> FontAwesomeSolid.INFO_CIRCLE;
+            default -> FontAwesomeSolid.INFO_CIRCLE;
+        };
+    }
+
+    /**
+     * Create a horizontal separator.
+     */
+    protected Region createSeparator() {
+        Region separator = new Region();
+        separator.setMinHeight(1);
+        separator.setMaxHeight(1);
+        separator.setStyle("-fx-background-color: " + COLOR_BORDER + ";");
+        return separator;
+    }
+
+    /**
+     * Create a card container for grouping related content.
+     */
+    protected VBox createCard(String title, Node... content) {
+        VBox card = new VBox(12);
+        card.setPadding(new Insets(16));
+        card.setStyle("-fx-background-color: white; -fx-background-radius: 8; " +
+                "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 8;");
+
+        if (title != null && !title.isEmpty()) {
+            Label titleLabel = createSectionHeader(title);
+            card.getChildren().add(titleLabel);
+        }
+
+        card.getChildren().addAll(content);
+        return card;
+    }
+
+    /**
+     * Create a compact icon button.
+     */
+    protected Button createIconButton(Ikon icon, String tooltip) {
+        Button btn = new Button();
+        FontIcon fontIcon = new FontIcon(icon);
+        fontIcon.setIconSize(14);
+        fontIcon.setIconColor(Color.web(COLOR_NEUTRAL));
+        btn.setGraphic(fontIcon);
+        btn.setStyle("-fx-background-color: transparent; -fx-padding: 6; -fx-cursor: hand;");
+        btn.setTooltip(new Tooltip(tooltip));
+
+        btn.setOnMouseEntered(e -> {
+            fontIcon.setIconColor(Color.web(COLOR_PRIMARY));
+            btn.setStyle("-fx-background-color: " + COLOR_BACKGROUND_SUBTLE + "; " +
+                    "-fx-padding: 6; -fx-cursor: hand; -fx-background-radius: 4;");
+        });
+
+        btn.setOnMouseExited(e -> {
+            fontIcon.setIconColor(Color.web(COLOR_NEUTRAL));
+            btn.setStyle("-fx-background-color: transparent; -fx-padding: 6; -fx-cursor: hand;");
+        });
+
+        return btn;
+    }
+
+    /**
+     * Add content to the dialog content area.
+     */
+    protected void addContent(Node... nodes) {
+        contentContainer.getChildren().addAll(nodes);
+    }
+
+    /**
+     * Wrap the content area in a ScrollPane for dialogs with overflow-prone content.
+     * The header and footer remain fixed; only the contentContainer scrolls.
+     */
+    protected ScrollPane wrapContentInScrollPane() {
+        VBox mainLayout = (VBox) dialogPane.getContent();
+        mainLayout.getChildren().remove(contentContainer);
+
+        ScrollPane scrollPane = new ScrollPane(contentContainer);
+        scrollPane.setFitToWidth(true);
+        scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scrollPane.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+
+        // Insert after header (index 1), before footer
+        mainLayout.getChildren().add(1, scrollPane);
+        VBox.setVgrow(scrollPane, Priority.ALWAYS);
+        return scrollPane;
+    }
+
+    /**
+     * Set min/pref/max size constraints on the dialog pane for responsive sizing.
+     */
+    protected void setDialogSizeConstraints(double minW, double prefW, double maxW,
+                                             double minH, double prefH, double maxH) {
+        dialogPane.setMinWidth(minW);
+        dialogPane.setPrefWidth(prefW);
+        dialogPane.setMaxWidth(maxW);
+        dialogPane.setMinHeight(minH);
+        dialogPane.setPrefHeight(prefH);
+        dialogPane.setMaxHeight(maxH);
+    }
+
+    /**
+     * Add custom buttons to the footer.
+     */
+    protected void addFooterButton(Button button) {
+        footerContainer.getChildren().add(button);
+    }
+
+    /**
+     * Clear the footer and add custom buttons.
+     */
+    protected void setFooterButtons(Button... buttons) {
+        footerContainer.getChildren().clear();
+        footerContainer.getChildren().addAll(buttons);
+    }
+
+    // ===== Form Validation Helpers =====
+
+    /**
+     * Create a validated text field that shows inline error messages.
+     * Returns a VBox containing the field and a hidden error label.
+     */
+    protected VBox createValidatedField(String promptText, java.util.function.Function<String, String> validator) {
+        VBox container = new VBox(4);
+        TextField field = createStyledTextField(promptText);
+        Label errorLabel = new Label();
+        errorLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_DANGER + ";");
+        errorLabel.setVisible(false);
+        errorLabel.setManaged(false);
+
+        field.focusedProperty().addListener((obs, wasFocused, isFocused) -> {
+            if (!isFocused && validator != null) {
+                String error = validator.apply(field.getText());
+                if (error != null && !error.isEmpty()) {
+                    showFieldError(field, errorLabel, error);
+                } else {
+                    clearFieldError(field, errorLabel);
+                }
+            }
+        });
+
+        container.getChildren().addAll(field, errorLabel);
+        return container;
+    }
+
+    /**
+     * Show an error state on a field.
+     */
+    protected void showFieldError(TextField field, Label errorLabel, String message) {
+        field.setStyle("-fx-font-size: 13px; -fx-padding: 8 12; " +
+                "-fx-background-color: white; -fx-border-color: " + COLOR_DANGER + "; " +
+                "-fx-border-radius: 4; -fx-background-radius: 4; -fx-border-width: 2;");
+        errorLabel.setText(message);
+        errorLabel.setVisible(true);
+        errorLabel.setManaged(true);
+    }
+
+    /**
+     * Clear error state on a field.
+     */
+    protected void clearFieldError(TextField field, Label errorLabel) {
+        field.setStyle("-fx-font-size: 13px; -fx-padding: 8 12; " +
+                "-fx-background-color: white; -fx-border-color: " + COLOR_BORDER + "; " +
+                "-fx-border-radius: 4; -fx-background-radius: 4;");
+        errorLabel.setVisible(false);
+        errorLabel.setManaged(false);
+    }
+
+    /**
+     * Get the TextField from a validated field container.
+     */
+    protected TextField getFieldFromValidated(VBox validatedField) {
+        return (TextField) validatedField.getChildren().get(0);
+    }
+
+    /**
+     * Get the error Label from a validated field container.
+     */
+    protected Label getErrorFromValidated(VBox validatedField) {
+        return (Label) validatedField.getChildren().get(1);
+    }
+}

@@ -1,0 +1,375 @@
+package com.agency.mtacontrol.ui.theme;
+
+import javafx.scene.paint.Color;
+
+/**
+ * Centralized design tokens for MTA Control Center.
+ * Single source of truth for all colors, spacing, sizing, and animation timing.
+ * Based on Atlassian Design System with professional IT theme.
+ */
+public final class AppTheme {
+
+    private AppTheme() {} // Prevent instantiation
+
+    // ==================== Primary Colors ====================
+    public static final String PRIMARY = "#0052CC";
+    public static final String PRIMARY_HOVER = "#0747A6";
+    public static final String PRIMARY_PRESSED = "#003D99";
+    public static final String PRIMARY_LIGHT = "#0065FF";
+    public static final String PRIMARY_SUBTLE = "#DEEBFF";
+
+    // ==================== Accent Colors ====================
+    public static final String ACCENT = "#6554C0";
+    public static final String ACCENT_HOVER = "#8777D9";
+    public static final String ACCENT_LIGHT = "#EAE6FF";
+
+    public static final String TEAL = "#00B8D9";
+    public static final String TEAL_LIGHT = "#E6FCFF";
+
+    // ==================== Status Colors ====================
+    public static final String SUCCESS = "#36B37E";
+    public static final String SUCCESS_HOVER = "#57D9A3";
+    public static final String SUCCESS_DARK = "#006644";
+    public static final String SUCCESS_BG = "#E3FCEF";
+
+    public static final String WARNING = "#FFAB00";
+    public static final String WARNING_HOVER = "#FFC400";
+    public static final String WARNING_DARK = "#FF8B00";
+    public static final String WARNING_BG = "#FFFAE6";
+
+    public static final String DANGER = "#DE350B";
+    public static final String DANGER_HOVER = "#FF5630";
+    public static final String DANGER_DARK = "#BF2600";
+    public static final String DANGER_BG = "#FFEBE6";
+
+    public static final String INFO = "#0065FF";
+    public static final String INFO_LIGHT = "#4C9AFF";
+    public static final String INFO_BG = "#DEEBFF";
+
+    // ==================== Neutral Colors ====================
+    public static final String NEUTRAL = "#6B778C";
+    public static final String NEUTRAL_LIGHT = "#97A0AF";
+    public static final String NEUTRAL_DARK = "#42526E";
+    public static final String NEUTRAL_BG = "#F4F5F7";
+
+    // ==================== Text Colors ====================
+    public static final String TEXT_PRIMARY = "#172B4D";
+    public static final String TEXT_SECONDARY = "#6B778C";
+    public static final String TEXT_TERTIARY = "#97A0AF";
+    public static final String TEXT_MUTED = "#B3BAC5";
+    public static final String TEXT_INVERSE = "#FFFFFF";
+    public static final String TEXT_LINK = "#0052CC";
+    public static final String TEXT_PLACEHOLDER = "#7A869A";
+    public static final String DARK_TEXT_PLACEHOLDER = "#8B949E";
+
+    // ==================== Background Colors ====================
+    public static final String BG_PRIMARY = "#FAFBFC";
+    public static final String BG_SECONDARY = "#F4F5F7";
+    public static final String BG_TERTIARY = "#EBECF0";
+    public static final String BG_DARK = "#172B4D";
+
+    // ==================== Surface Colors ====================
+    public static final String SURFACE = "#FFFFFF";
+    public static final String SURFACE_ELEVATED = "#FFFFFF";
+    public static final String SURFACE_HOVER = "#F4F5F7";
+    public static final String SURFACE_ACTIVE = "#EBECF0";
+
+    // ==================== Border Colors ====================
+    public static final String BORDER = "#DFE1E6";
+    public static final String BORDER_LIGHT = "#EBECF0";
+    public static final String BORDER_MEDIUM = "#C1C7D0";
+    public static final String BORDER_FOCUS = "#4C9AFF";
+
+    // ==================== Dark Mode Colors ====================
+    public static final String DARK_BG = "#0D1117";
+    public static final String DARK_SURFACE = "#161B22";
+    public static final String DARK_SURFACE_ELEVATED = "#21262D";
+    public static final String DARK_BORDER = "#30363D";
+    public static final String DARK_TEXT = "#C9D1D9";
+    public static final String DARK_TEXT_SECONDARY = "#8B949E";
+    public static final String DARK_PRIMARY = "#58A6FF";
+    public static final String DARK_SUCCESS = "#3FB950";
+    public static final String DARK_WARNING = "#D29922";
+    public static final String DARK_DANGER = "#F85149";
+
+    // ==================== Spacing ====================
+    public static final double SPACING_NONE = 0;
+    public static final double SPACING_XXS = 2;
+    public static final double SPACING_XS = 4;
+    public static final double SPACING_SM = 8;
+    public static final double SPACING_MD = 12;
+    public static final double SPACING_LG = 16;
+    public static final double SPACING_XL = 20;
+    public static final double SPACING_XXL = 24;
+    public static final double SPACING_XXXL = 32;
+
+    // ==================== Border Radius ====================
+    public static final double RADIUS_NONE = 0;
+    public static final double RADIUS_SM = 3;
+    public static final double RADIUS_MD = 4;
+    public static final double RADIUS_LG = 6;
+    public static final double RADIUS_XL = 8;
+    public static final double RADIUS_XXL = 12;
+    public static final double RADIUS_FULL = 9999;
+
+    // ==================== Animation Timing ====================
+    public static final int ANIM_INSTANT = 50;
+    public static final int ANIM_FAST = 100;
+    public static final int ANIM_NORMAL = 200;
+    public static final int ANIM_SLOW = 300;
+    public static final int ANIM_SLOWER = 400;
+
+    // ==================== Component Heights ====================
+    public static final double HEIGHT_BUTTON = 36;
+    public static final double HEIGHT_BUTTON_SM = 28;
+    public static final double HEIGHT_BUTTON_LG = 44;
+    public static final double HEIGHT_INPUT = 36;
+    public static final double HEIGHT_INPUT_SM = 28;
+    public static final double HEIGHT_TABLE_ROW = 52;
+    public static final double HEIGHT_TABLE_ROW_COMPACT = 40;
+    public static final double HEIGHT_HEADER = 56;
+    public static final double HEIGHT_NAV_ITEM = 40;
+
+    // ==================== Component Widths ====================
+    public static final double WIDTH_SIDEBAR = 240;
+    public static final double WIDTH_DIALOG_SM = 400;
+    public static final double WIDTH_DIALOG_MD = 560;
+    public static final double WIDTH_DIALOG_LG = 720;
+    public static final double WIDTH_DIALOG_XL = 900;
+
+    // ==================== Font Sizes ====================
+    public static final double FONT_XXS = 10;
+    public static final double FONT_XS = 11;
+    public static final double FONT_SM = 12;
+    public static final double FONT_MD = 13;
+    public static final double FONT_BASE = 14;
+    public static final double FONT_LG = 16;
+    public static final double FONT_XL = 18;
+    public static final double FONT_XXL = 20;
+    public static final double FONT_XXXL = 24;
+    public static final double FONT_DISPLAY = 32;
+
+    // ==================== Font Weights ====================
+    public static final String FONT_WEIGHT_NORMAL = "400";
+    public static final String FONT_WEIGHT_MEDIUM = "500";
+    public static final String FONT_WEIGHT_SEMIBOLD = "600";
+    public static final String FONT_WEIGHT_BOLD = "700";
+
+    // ==================== Shadows ====================
+    public static final String SHADOW_XS = "dropshadow(gaussian, rgba(9,30,66,0.08), 1, 0, 0, 1)";
+    public static final String SHADOW_SM = "dropshadow(gaussian, rgba(9,30,66,0.13), 3, 0, 0, 1)";
+    public static final String SHADOW_MD = "dropshadow(gaussian, rgba(9,30,66,0.16), 6, 0, 0, 2)";
+    public static final String SHADOW_LG = "dropshadow(gaussian, rgba(9,30,66,0.20), 12, 0, 0, 4)";
+    public static final String SHADOW_XL = "dropshadow(gaussian, rgba(9,30,66,0.25), 20, 0, 0, 8)";
+
+    public static final String SHADOW_PRIMARY = "dropshadow(gaussian, rgba(0,82,204,0.25), 6, 0, 0, 2)";
+    public static final String SHADOW_SUCCESS = "dropshadow(gaussian, rgba(54,179,126,0.25), 6, 0, 0, 2)";
+    public static final String SHADOW_DANGER = "dropshadow(gaussian, rgba(222,53,11,0.25), 6, 0, 0, 2)";
+
+    // Dark mode shadows
+    public static final String SHADOW_DARK_SM = "dropshadow(gaussian, rgba(0,0,0,0.4), 3, 0, 0, 1)";
+    public static final String SHADOW_DARK_MD = "dropshadow(gaussian, rgba(0,0,0,0.5), 6, 0, 0, 2)";
+    public static final String SHADOW_DARK_LG = "dropshadow(gaussian, rgba(0,0,0,0.6), 12, 0, 0, 4)";
+
+    // ==================== Z-Index Layers ====================
+    public static final int Z_BASE = 0;
+    public static final int Z_DROPDOWN = 100;
+    public static final int Z_STICKY = 200;
+    public static final int Z_MODAL = 300;
+    public static final int Z_POPOVER = 400;
+    public static final int Z_TOAST = 500;
+    public static final int Z_TOOLTIP = 600;
+
+    // ==================== Icon Sizes ====================
+    public static final int ICON_XS = 10;
+    public static final int ICON_SM = 12;
+    public static final int ICON_MD = 14;
+    public static final int ICON_BASE = 16;
+    public static final int ICON_LG = 20;
+    public static final int ICON_XL = 24;
+    public static final int ICON_XXL = 32;
+
+    // ==================== Helper Methods ====================
+
+    /**
+     * Convert hex color string to JavaFX Color.
+     */
+    public static Color color(String hex) {
+        return Color.web(hex);
+    }
+
+    /**
+     * Create a JavaFX Color with custom opacity.
+     */
+    public static Color colorWithAlpha(String hex, double opacity) {
+        Color base = Color.web(hex);
+        return new Color(base.getRed(), base.getGreen(), base.getBlue(), opacity);
+    }
+
+    /**
+     * Generate button style string with customizable colors.
+     */
+    public static String buttonStyle(String bgColor, String textColor) {
+        return String.format(
+            "-fx-background-color: %s; -fx-text-fill: %s; " +
+            "-fx-font-size: %.0fpx; -fx-font-weight: %s; " +
+            "-fx-background-radius: %.0fpx; -fx-padding: 8 16; -fx-cursor: hand;",
+            bgColor, textColor, FONT_MD, FONT_WEIGHT_SEMIBOLD, RADIUS_SM
+        );
+    }
+
+    /**
+     * Generate button style with border.
+     */
+    public static String buttonOutlineStyle(String borderColor, String textColor) {
+        return String.format(
+            "-fx-background-color: %s; -fx-text-fill: %s; " +
+            "-fx-font-size: %.0fpx; -fx-font-weight: %s; " +
+            "-fx-background-radius: %.0fpx; -fx-border-color: %s; " +
+            "-fx-border-radius: %.0fpx; -fx-padding: 8 16; -fx-cursor: hand;",
+            SURFACE, textColor, FONT_MD, FONT_WEIGHT_SEMIBOLD, RADIUS_SM, borderColor, RADIUS_SM
+        );
+    }
+
+    /**
+     * Generate card style string.
+     */
+    public static String cardStyle() {
+        return String.format(
+            "-fx-background-color: %s; -fx-background-radius: %.0fpx; " +
+            "-fx-border-color: %s; -fx-border-radius: %.0fpx; -fx-effect: %s;",
+            SURFACE, RADIUS_XL, BORDER, RADIUS_XL, SHADOW_SM
+        );
+    }
+
+    /**
+     * Generate card hover style string.
+     */
+    public static String cardHoverStyle() {
+        return String.format(
+            "-fx-background-color: %s; -fx-background-radius: %.0fpx; " +
+            "-fx-border-color: %s; -fx-border-radius: %.0fpx; -fx-effect: %s;",
+            SURFACE, RADIUS_XL, BORDER, RADIUS_XL, SHADOW_MD
+        );
+    }
+
+    /**
+     * Generate input field style string.
+     */
+    public static String inputStyle() {
+        return String.format(
+            "-fx-background-color: %s; -fx-border-color: %s; " +
+            "-fx-border-radius: %.0fpx; -fx-background-radius: %.0fpx; " +
+            "-fx-padding: 8 12; -fx-font-size: %.0fpx;",
+            BG_PRIMARY, BORDER, RADIUS_SM, RADIUS_SM, FONT_MD
+        );
+    }
+
+    /**
+     * Generate focused input field style string.
+     */
+    public static String inputFocusedStyle() {
+        return String.format(
+            "-fx-background-color: %s; -fx-border-color: %s; " +
+            "-fx-border-radius: %.0fpx; -fx-background-radius: %.0fpx; " +
+            "-fx-border-width: 2; -fx-padding: 7 11; -fx-font-size: %.0fpx;",
+            SURFACE, BORDER_FOCUS, RADIUS_SM, RADIUS_SM, FONT_MD
+        );
+    }
+
+    /**
+     * Generate section header style.
+     */
+    public static String sectionHeaderStyle() {
+        return String.format(
+            "-fx-background-color: %s; -fx-border-color: %s; -fx-border-width: 0 0 1 0; -fx-padding: 16 20;",
+            BG_SECONDARY, BORDER
+        );
+    }
+
+    /**
+     * Generate label style for different types.
+     */
+    public static String labelStyle(LabelType type) {
+        return switch (type) {
+            case TITLE -> String.format("-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
+                FONT_XL, FONT_WEIGHT_SEMIBOLD, TEXT_PRIMARY);
+            case SUBTITLE -> String.format("-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
+                FONT_LG, FONT_WEIGHT_MEDIUM, TEXT_PRIMARY);
+            case BODY -> String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
+                FONT_BASE, TEXT_PRIMARY);
+            case CAPTION -> String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
+                FONT_SM, TEXT_SECONDARY);
+            case MUTED -> String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
+                FONT_SM, TEXT_MUTED);
+            case LABEL -> String.format("-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
+                FONT_SM, FONT_WEIGHT_SEMIBOLD, TEXT_PRIMARY);
+        };
+    }
+
+    /**
+     * Generate status badge style.
+     */
+    public static String statusBadgeStyle(StatusType status) {
+        return switch (status) {
+            case SUCCESS -> String.format(
+                "-fx-background-color: %s; -fx-text-fill: %s; -fx-background-radius: 16; -fx-padding: 4 12; -fx-font-size: %.0fpx; -fx-font-weight: %s;",
+                SUCCESS_BG, SUCCESS_DARK, FONT_XS, FONT_WEIGHT_SEMIBOLD);
+            case WARNING -> String.format(
+                "-fx-background-color: %s; -fx-text-fill: %s; -fx-background-radius: 16; -fx-padding: 4 12; -fx-font-size: %.0fpx; -fx-font-weight: %s;",
+                WARNING_BG, WARNING_DARK, FONT_XS, FONT_WEIGHT_SEMIBOLD);
+            case DANGER -> String.format(
+                "-fx-background-color: %s; -fx-text-fill: %s; -fx-background-radius: 16; -fx-padding: 4 12; -fx-font-size: %.0fpx; -fx-font-weight: %s;",
+                DANGER_BG, DANGER_DARK, FONT_XS, FONT_WEIGHT_SEMIBOLD);
+            case INFO -> String.format(
+                "-fx-background-color: %s; -fx-text-fill: %s; -fx-background-radius: 16; -fx-padding: 4 12; -fx-font-size: %.0fpx; -fx-font-weight: %s;",
+                INFO_BG, PRIMARY_HOVER, FONT_XS, FONT_WEIGHT_SEMIBOLD);
+            case NEUTRAL -> String.format(
+                "-fx-background-color: %s; -fx-text-fill: %s; -fx-background-radius: 16; -fx-padding: 4 12; -fx-font-size: %.0fpx; -fx-font-weight: %s;",
+                NEUTRAL_BG, NEUTRAL_DARK, FONT_XS, FONT_WEIGHT_SEMIBOLD);
+        };
+    }
+
+    // ==================== Enums ====================
+
+    public enum LabelType {
+        TITLE, SUBTITLE, BODY, CAPTION, MUTED, LABEL
+    }
+
+    public enum StatusType {
+        SUCCESS, WARNING, DANGER, INFO, NEUTRAL
+    }
+
+    public enum ButtonType {
+        PRIMARY, SECONDARY, SUCCESS, DANGER, WARNING, GHOST, LINK, ACCENT
+    }
+
+    // ==================== CSS Class Helpers ====================
+
+    /**
+     * Apply CSS button styling to a Button via style classes.
+     * This replaces inline setStyle() calls with CSS-driven styling,
+     * enabling hover/focus/pressed/disabled states and dark mode support.
+     */
+    public static void styleButton(javafx.scene.control.Button btn, ButtonType type) {
+        btn.getStyleClass().add("button");
+        switch (type) {
+            case PRIMARY -> btn.getStyleClass().add("button-primary");
+            case SECONDARY -> btn.getStyleClass().add("button-secondary");
+            case SUCCESS -> btn.getStyleClass().add("button-success");
+            case DANGER -> btn.getStyleClass().add("button-danger");
+            case WARNING -> btn.getStyleClass().add("button-warning");
+            case GHOST -> btn.getStyleClass().add("button-ghost");
+            case LINK -> btn.getStyleClass().add("button-link");
+            case ACCENT -> btn.getStyleClass().add("button-accent");
+        }
+    }
+
+    /**
+     * Apply compact toolbar button sizing via CSS class.
+     */
+    public static void styleToolbarButton(javafx.scene.control.Button btn, ButtonType type) {
+        styleButton(btn, type);
+        btn.getStyleClass().add("button-toolbar");
+    }
+}

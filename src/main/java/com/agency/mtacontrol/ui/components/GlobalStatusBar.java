@@ -1,0 +1,292 @@
+package com.agency.mtacontrol.ui.components;
+
+import com.agency.mtacontrol.service.OperationManager;
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.application.Platform;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.control.Label;
+import javafx.scene.control.Separator;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.paint.Color;
+import javafx.util.Duration;
+import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
+import org.kordamp.ikonli.javafx.FontIcon;
+
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+
+/**
+ * Global status bar displayed at the bottom of the main window.
+ * Shows: active operations count, last completed operation, connection status, current time.
+ */
+public class GlobalStatusBar extends HBox {
+
+    private static GlobalStatusBar instance;
+
+    // Status sections
+    private final Label operationsLabel;
+    private final FontIcon operationsIcon;
+    private final Label lastActionLabel;
+    private final Label connectionLabel;
+    private final FontIcon connectionIcon;
+    private final Label timeLabel;
+    private final Label memoryLabel;
+
+    // Update timeline
+    private final Timeline updateTimeline;
+
+    // Last completed operation tracking
+    private String lastCompletedOperation = "";
+    private LocalDateTime lastCompletedTime;
+
+    // Colors
+    private static final String COLOR_SUCCESS = "#28a745";
+    private static final String COLOR_WARNING = "#ff9800";
+    private static final String COLOR_ERROR = "#dc3545";
+    private static final String COLOR_INFO = "#007bff";
+    private static final String COLOR_MUTED = "#6c757d";
+
+    public GlobalStatusBar() {
+        super(12);
+        instance = this;
+
+        setAlignment(Pos.CENTER_LEFT);
+        setPadding(new Insets(6, 12, 6, 12));
+        setStyle("-fx-background-color: #252526; -fx-border-color: #3c3c3c; -fx-border-width: 1 0 0 0;");
+        setMinHeight(28);
+        setMaxHeight(28);
+
+        // Operations indicator
+        operationsIcon = new FontIcon(FontAwesomeSolid.TASKS);
+        operationsIcon.setIconSize(12);
+        operationsIcon.setIconColor(Color.web(COLOR_MUTED));
+
+        operationsLabel = new Label("No operations");
+        operationsLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: #808080;");
+        operationsLabel.setTooltip(new Tooltip("Click to open Operations Center"));
+        operationsLabel.setOnMouseClicked(e -> OperationCenterPanel.expandPanel());
+        operationsLabel.setCursor(javafx.scene.Cursor.HAND);
+
+        HBox operationsBox = new HBox(4, operationsIcon, operationsLabel);
+        operationsBox.setAlignment(Pos.CENTER_LEFT);
+        operationsBox.setOnMouseClicked(e -> OperationCenterPanel.expandPanel());
+        operationsBox.setCursor(javafx.scene.Cursor.HAND);
+
+        // Separator
+        Separator sep1 = createSeparator();
+
+        // Last action
+        FontIcon lastActionIcon = new FontIcon(FontAwesomeSolid.HISTORY);
+        lastActionIcon.setIconSize(12);
+        lastActionIcon.setIconColor(Color.web(COLOR_MUTED));
+
+        lastActionLabel = new Label("Ready");
+        lastActionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: #808080;");
+
+        HBox lastActionBox = new HBox(4, lastActionIcon, lastActionLabel);
+        lastActionBox.setAlignment(Pos.CENTER_LEFT);
+
+        // Spacer
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        // Memory usage
+        FontIcon memoryIcon = new FontIcon(FontAwesomeSolid.MEMORY);
+        memoryIcon.setIconSize(12);
+        memoryIcon.setIconColor(Color.web(COLOR_MUTED));
+
+        memoryLabel = new Label("0 MB");
+        memoryLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: #808080;");
+        memoryLabel.setTooltip(new Tooltip("Memory usage"));
+
+        HBox memoryBox = new HBox(4, memoryIcon, memoryLabel);
+        memoryBox.setAlignment(Pos.CENTER_LEFT);
+
+        // Separator
+        Separator sep2 = createSeparator();
+
+        // Connection status
+        connectionIcon = new FontIcon(FontAwesomeSolid.CLOUD);
+        connectionIcon.setIconSize(12);
+        connectionIcon.setIconColor(Color.web(COLOR_SUCCESS));
+
+        connectionLabel = new Label("Connected");
+        connectionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_SUCCESS + ";");
+
+        HBox connectionBox = new HBox(4, connectionIcon, connectionLabel);
+        connectionBox.setAlignment(Pos.CENTER_LEFT);
+
+        // Separator
+        Separator sep3 = createSeparator();
+
+        // Time
+        FontIcon timeIcon = new FontIcon(FontAwesomeSolid.CLOCK);
+        timeIcon.setIconSize(12);
+        timeIcon.setIconColor(Color.web(COLOR_MUTED));
+
+        timeLabel = new Label("00:00:00");
+        timeLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: #808080;");
+
+        HBox timeBox = new HBox(4, timeIcon, timeLabel);
+        timeBox.setAlignment(Pos.CENTER_LEFT);
+
+        getChildren().addAll(
+                operationsBox, sep1, lastActionBox, spacer,
+                memoryBox, sep2, connectionBox, sep3, timeBox
+        );
+
+        // Setup update timeline
+        updateTimeline = new Timeline(new KeyFrame(Duration.seconds(1), e -> updateStatus()));
+        updateTimeline.setCycleCount(Animation.INDEFINITE);
+        updateTimeline.play();
+
+        // Listen to operation events
+        setupOperationListeners();
+    }
+
+    private Separator createSeparator() {
+        Separator sep = new Separator();
+        sep.setOrientation(javafx.geometry.Orientation.VERTICAL);
+        sep.setStyle("-fx-background-color: #3c3c3c;");
+        return sep;
+    }
+
+    private void setupOperationListeners() {
+        OperationManager manager = OperationManager.getInstance();
+
+        manager.setOnOperationComplete(op -> {
+            lastCompletedOperation = op.getName();
+            lastCompletedTime = LocalDateTime.now();
+            Platform.runLater(this::updateStatus);
+        });
+
+        manager.setOnOperationFailed(op -> {
+            lastCompletedOperation = op.getName() + " (failed)";
+            lastCompletedTime = LocalDateTime.now();
+            Platform.runLater(this::updateStatus);
+        });
+
+        manager.setOnOperationCancelled(op -> {
+            lastCompletedOperation = op.getName() + " (cancelled)";
+            lastCompletedTime = LocalDateTime.now();
+            Platform.runLater(this::updateStatus);
+        });
+    }
+
+    private void updateStatus() {
+        // Update time
+        timeLabel.setText(LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")));
+
+        // Update memory
+        Runtime runtime = Runtime.getRuntime();
+        long usedMemory = (runtime.totalMemory() - runtime.freeMemory()) / (1024 * 1024);
+        memoryLabel.setText(usedMemory + " MB");
+
+        // Update operations count
+        OperationManager manager = OperationManager.getInstance();
+        long running = manager.getRunningCount();
+        long paused = manager.getPausedCount();
+        long failed = manager.getFailedCount();
+
+        if (running > 0) {
+            operationsIcon.setIconCode(FontAwesomeSolid.SPINNER);
+            operationsIcon.setIconColor(Color.web(COLOR_INFO));
+            String text = running + " running";
+            if (paused > 0) text += ", " + paused + " paused";
+            operationsLabel.setText(text);
+            operationsLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_INFO + ";");
+        } else if (paused > 0) {
+            operationsIcon.setIconCode(FontAwesomeSolid.PAUSE_CIRCLE);
+            operationsIcon.setIconColor(Color.web(COLOR_WARNING));
+            operationsLabel.setText(paused + " paused");
+            operationsLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_WARNING + ";");
+        } else if (failed > 0) {
+            operationsIcon.setIconCode(FontAwesomeSolid.EXCLAMATION_CIRCLE);
+            operationsIcon.setIconColor(Color.web(COLOR_ERROR));
+            operationsLabel.setText(failed + " failed");
+            operationsLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_ERROR + ";");
+        } else {
+            operationsIcon.setIconCode(FontAwesomeSolid.CHECK_CIRCLE);
+            operationsIcon.setIconColor(Color.web(COLOR_SUCCESS));
+            operationsLabel.setText("All complete");
+            operationsLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_SUCCESS + ";");
+        }
+
+        // Update last action
+        if (lastCompletedOperation != null && !lastCompletedOperation.isEmpty()) {
+            String timeAgo = getTimeAgo(lastCompletedTime);
+            lastActionLabel.setText(truncate(lastCompletedOperation, 40) + " (" + timeAgo + ")");
+
+            if (lastCompletedOperation.contains("failed")) {
+                lastActionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_ERROR + ";");
+            } else if (lastCompletedOperation.contains("cancelled")) {
+                lastActionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_WARNING + ";");
+            } else {
+                lastActionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_SUCCESS + ";");
+            }
+        }
+    }
+
+    private String getTimeAgo(LocalDateTime time) {
+        if (time == null) return "";
+        long seconds = java.time.Duration.between(time, LocalDateTime.now()).getSeconds();
+        if (seconds < 60) return seconds + "s ago";
+        if (seconds < 3600) return (seconds / 60) + "m ago";
+        return (seconds / 3600) + "h ago";
+    }
+
+    private String truncate(String text, int maxLength) {
+        if (text == null) return "";
+        if (text.length() <= maxLength) return text;
+        return text.substring(0, maxLength - 3) + "...";
+    }
+
+    /**
+     * Set connection status.
+     */
+    public void setConnectionStatus(boolean connected, String label) {
+        Platform.runLater(() -> {
+            if (connected) {
+                connectionIcon.setIconColor(Color.web(COLOR_SUCCESS));
+                connectionLabel.setText(label != null ? label : "Connected");
+                connectionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_SUCCESS + ";");
+            } else {
+                connectionIcon.setIconColor(Color.web(COLOR_ERROR));
+                connectionLabel.setText(label != null ? label : "Disconnected");
+                connectionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_ERROR + ";");
+            }
+        });
+    }
+
+    /**
+     * Show a temporary message in the status bar.
+     */
+    public void showMessage(String message) {
+        Platform.runLater(() -> {
+            lastActionLabel.setText(message);
+            lastActionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: #808080;");
+        });
+    }
+
+    /**
+     * Get the singleton instance.
+     */
+    public static GlobalStatusBar getInstance() {
+        return instance;
+    }
+
+    /**
+     * Stop the update timeline when the component is destroyed.
+     */
+    public void dispose() {
+        if (updateTimeline != null) {
+            updateTimeline.stop();
+        }
+    }
+}

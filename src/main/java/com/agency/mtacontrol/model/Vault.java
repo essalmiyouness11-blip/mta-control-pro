@@ -1,0 +1,552 @@
+package com.agency.mtacontrol.model;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The encrypted vault structure.
+ * Contains all sensitive configuration and credentials.
+ */
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class Vault {
+
+    // Metadata
+    private String version = "1.0";
+    private Instant createdAt;
+    private Instant lastModifiedAt;
+
+    // Credentials (all types)
+    private List<Credentials> credentials = new ArrayList<>();
+
+    // Manual servers (cloud servers come from live discovery)
+    private List<Server> manualServers = new ArrayList<>();
+
+    // Task groups configuration
+    private List<TaskGroup> taskGroups = new ArrayList<>();
+
+    // Server label to instance ID mapping (for cloud discovery)
+    private Map<String, String> serverLabels = new HashMap<>();
+
+    // Global settings
+    private Settings settings = new Settings();
+
+    // AWS IAM Configuration
+    private AWSConfig awsConfig = new AWSConfig();
+
+    // Cloud accounts (AWS, Azure, GCP)
+    private List<CloudAccountData> cloudAccounts = new ArrayList<>();
+
+    public Vault() {
+        this.createdAt = Instant.now();
+        this.lastModifiedAt = Instant.now();
+    }
+
+    // Getters and setters
+
+    public String getVersion() {
+        return version;
+    }
+
+    public void setVersion(String version) {
+        this.version = version;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(Instant createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    public Instant getLastModifiedAt() {
+        return lastModifiedAt;
+    }
+
+    public void setLastModifiedAt(Instant lastModifiedAt) {
+        this.lastModifiedAt = lastModifiedAt;
+    }
+
+    public List<Credentials> getCredentials() {
+        return Collections.unmodifiableList(credentials);
+    }
+
+    public void setCredentials(List<Credentials> credentials) {
+        this.credentials = credentials;
+    }
+
+    public List<Server> getManualServers() {
+        return Collections.unmodifiableList(manualServers);
+    }
+
+    public void setManualServers(List<Server> manualServers) {
+        this.manualServers = manualServers;
+    }
+
+    public List<TaskGroup> getTaskGroups() {
+        return Collections.unmodifiableList(taskGroups);
+    }
+
+    public void setTaskGroups(List<TaskGroup> taskGroups) {
+        this.taskGroups = taskGroups;
+    }
+
+    public Map<String, String> getServerLabels() {
+        return Collections.unmodifiableMap(serverLabels);
+    }
+
+    public void setServerLabels(Map<String, String> serverLabels) {
+        this.serverLabels = serverLabels;
+    }
+
+    public Settings getSettings() {
+        return settings;
+    }
+
+    public void setSettings(Settings settings) {
+        this.settings = settings;
+    }
+
+    public AWSConfig getAwsConfig() {
+        if (awsConfig == null) {
+            awsConfig = new AWSConfig();
+        }
+        return awsConfig;
+    }
+
+    public void setAwsConfig(AWSConfig awsConfig) {
+        this.awsConfig = awsConfig;
+        markModified();
+    }
+
+    public List<CloudAccountData> getCloudAccounts() {
+        if (cloudAccounts == null) {
+            cloudAccounts = new ArrayList<>();
+        }
+        return cloudAccounts;
+    }
+
+    public void setCloudAccounts(List<CloudAccountData> cloudAccounts) {
+        this.cloudAccounts = cloudAccounts;
+        markModified();
+    }
+
+    // Helper methods
+
+    public void addCredential(Credentials cred) {
+        if (credentials == null) {
+            credentials = new ArrayList<>();
+        }
+        if (cred.getCloudAccountId() == null) {
+            cred.setCloudAccountId(AccountScope.getActiveCloudAccountId());
+        }
+        credentials.add(cred);
+        markModified();
+    }
+
+    public boolean removeCredential(Credentials cred) {
+        if (credentials != null && credentials.remove(cred)) {
+            markModified();
+            return true;
+        }
+        return false;
+    }
+
+    public boolean removeCredentialsIf(java.util.function.Predicate<Credentials> filter) {
+        if (credentials != null && credentials.removeIf(filter)) {
+            markModified();
+            return true;
+        }
+        return false;
+    }
+
+    public void addManualServer(Server server) {
+        if (manualServers == null) {
+            manualServers = new ArrayList<>();
+        }
+        if (server.getCloudAccountId() == null) {
+            server.setCloudAccountId(AccountScope.getActiveCloudAccountId());
+        }
+        manualServers.add(server);
+        markModified();
+    }
+
+    public void addTaskGroup(TaskGroup group) {
+        if (taskGroups == null) {
+            taskGroups = new ArrayList<>();
+        }
+        if (group.getCloudAccountId() == null) {
+            group.setCloudAccountId(AccountScope.getActiveCloudAccountId());
+        }
+        taskGroups.add(group);
+        markModified();
+    }
+
+    public void setServerLabel(String label, String instanceId) {
+        if (serverLabels == null) {
+            serverLabels = new HashMap<>();
+        }
+        serverLabels.put(label, instanceId);
+        markModified();
+    }
+
+    public void markModified() {
+        this.lastModifiedAt = Instant.now();
+    }
+
+    /**
+     * Finds AWS credentials.
+     */
+    public Credentials.AwsCredentials findAwsCredentials() {
+        return credentials.stream()
+                .filter(c -> c instanceof Credentials.AwsCredentials)
+                .map(c -> (Credentials.AwsCredentials) c)
+                .findFirst()
+                .orElse(null);
+    }
+
+    /**
+     * Finds Cloudflare credentials.
+     */
+    public Credentials.CloudflareCredentials findCloudflareCredentials() {
+        return credentials.stream()
+                .filter(c -> c instanceof Credentials.CloudflareCredentials)
+                .map(c -> (Credentials.CloudflareCredentials) c)
+                .findFirst()
+                .orElse(null);
+    }
+
+    /**
+     * Finds DeSec credentials by domain.
+     */
+    public Credentials.DesecCredentials findDesecCredentials(String domain) {
+        return credentials.stream()
+                .filter(c -> c instanceof Credentials.DesecCredentials)
+                .map(c -> (Credentials.DesecCredentials) c)
+                .filter(c -> domain == null || domain.equals(c.getDomain()))
+                .findFirst()
+                .orElse(null);
+    }
+
+    /**
+     * Finds SSH credentials for a server.
+     */
+    public Credentials.SshCredentials findSshCredentials(String serverId) {
+        return credentials.stream()
+                .filter(c -> c instanceof Credentials.SshCredentials)
+                .map(c -> (Credentials.SshCredentials) c)
+                .filter(c -> serverId.equals(c.getServerId()))
+                .findFirst()
+                .orElse(null);
+    }
+
+    // ==================== Account-Scoped Accessors ====================
+
+    /**
+     * Get credentials visible to the current user's account scope.
+     * Entities with null cloudAccountId (shared/global) are always included.
+     */
+    public List<Credentials> getVisibleCredentials() {
+        return AccountScope.filterCredentials(credentials);
+    }
+
+    /**
+     * Get manual servers visible to the current user's account scope.
+     */
+    public List<Server> getVisibleManualServers() {
+        return AccountScope.filterServers(manualServers);
+    }
+
+    /**
+     * Get task groups visible to the current user's account scope.
+     */
+    public List<TaskGroup> getVisibleTaskGroups() {
+        return AccountScope.filterTaskGroups(taskGroups);
+    }
+
+    /**
+     * Find AWS credentials scoped to visible accounts.
+     */
+    public Credentials.AwsCredentials findVisibleAwsCredentials() {
+        return getVisibleCredentials().stream()
+                .filter(c -> c instanceof Credentials.AwsCredentials)
+                .map(c -> (Credentials.AwsCredentials) c)
+                .findFirst()
+                .orElse(null);
+    }
+
+    /**
+     * Find Cloudflare credentials scoped to visible accounts.
+     */
+    public Credentials.CloudflareCredentials findVisibleCloudflareCredentials() {
+        return getVisibleCredentials().stream()
+                .filter(c -> c instanceof Credentials.CloudflareCredentials)
+                .map(c -> (Credentials.CloudflareCredentials) c)
+                .findFirst()
+                .orElse(null);
+    }
+
+    /**
+     * Find DeSec credentials by domain, scoped to visible accounts.
+     */
+    public Credentials.DesecCredentials findVisibleDesecCredentials(String domain) {
+        return getVisibleCredentials().stream()
+                .filter(c -> c instanceof Credentials.DesecCredentials)
+                .map(c -> (Credentials.DesecCredentials) c)
+                .filter(c -> domain == null || domain.equals(c.getDomain()))
+                .findFirst()
+                .orElse(null);
+    }
+
+    /**
+     * Find SSH credentials for a server, scoped to visible accounts.
+     */
+    public Credentials.SshCredentials findVisibleSshCredentials(String serverId) {
+        return getVisibleCredentials().stream()
+                .filter(c -> c instanceof Credentials.SshCredentials)
+                .map(c -> (Credentials.SshCredentials) c)
+                .filter(c -> serverId.equals(c.getServerId()))
+                .findFirst()
+                .orElse(null);
+    }
+
+    /**
+     * Global settings.
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Settings {
+        private int autoLockMinutes = 30; // 30 minutes
+        private String defaultRegion = "eu-west-1";
+        private boolean enableRblCheck = true;
+        private String rblServer = "zen.spamhaus.org";
+        private int maxRetries = 10;
+        private int apiRateLimitMs = 100;
+
+        // IP Renewal Timing Settings (defaults - optimized for speed + safety)
+        private int renewalMaxConcurrentOps = 5;
+        private int renewalBatchDelaySeconds = 2;
+        private int renewalReleaseWaitSeconds = 30;
+        private int renewalDnsPropagationSeconds = 5;
+        private int renewalRetryAttempts = 3;
+        private int renewalRetryDelaySeconds = 5;
+        private int globalMaxConcurrentAwsCalls = 15;  // Shared rate limiter across all instances
+
+        // SPF Configuration Settings (defaults)
+        private boolean spfEnabled = false;
+        private boolean spfAutoCreate = true;
+        private String spfDnsProvider = "";
+        private String spfDnsAccount = "";
+        private String spfDnsDomain = "";
+        private String spfDmarcPolicy = "none";
+        private String spfDmarcEmail = "";
+        private int spfDefaultTtl = 300;
+
+        // Saved SPF Group configurations (JSON string for persistence)
+        private String savedSpfGroups = "";
+
+        // Saved RDNS Group configurations (JSON string for persistence)
+        private String savedRdnsGroups = "";
+
+        // Saved PTR Group configurations for Set PTR dialog (JSON string)
+        private String savedPtrGroups = "";
+
+        public int getAutoLockMinutes() {
+            return autoLockMinutes;
+        }
+
+        public void setAutoLockMinutes(int autoLockMinutes) {
+            this.autoLockMinutes = autoLockMinutes;
+        }
+
+        public String getDefaultRegion() {
+            return defaultRegion;
+        }
+
+        public void setDefaultRegion(String defaultRegion) {
+            this.defaultRegion = defaultRegion;
+        }
+
+        public boolean isEnableRblCheck() {
+            return enableRblCheck;
+        }
+
+        public void setEnableRblCheck(boolean enableRblCheck) {
+            this.enableRblCheck = enableRblCheck;
+        }
+
+        public String getRblServer() {
+            return rblServer;
+        }
+
+        public void setRblServer(String rblServer) {
+            this.rblServer = rblServer;
+        }
+
+        public int getMaxRetries() {
+            return maxRetries;
+        }
+
+        public void setMaxRetries(int maxRetries) {
+            this.maxRetries = maxRetries;
+        }
+
+        public int getApiRateLimitMs() {
+            return apiRateLimitMs;
+        }
+
+        public void setApiRateLimitMs(int apiRateLimitMs) {
+            this.apiRateLimitMs = apiRateLimitMs;
+        }
+
+        // IP Renewal Timing getters/setters
+        public int getRenewalMaxConcurrentOps() {
+            return renewalMaxConcurrentOps;
+        }
+
+        public void setRenewalMaxConcurrentOps(int renewalMaxConcurrentOps) {
+            this.renewalMaxConcurrentOps = renewalMaxConcurrentOps;
+        }
+
+        public int getRenewalBatchDelaySeconds() {
+            return renewalBatchDelaySeconds;
+        }
+
+        public void setRenewalBatchDelaySeconds(int renewalBatchDelaySeconds) {
+            this.renewalBatchDelaySeconds = renewalBatchDelaySeconds;
+        }
+
+        public int getRenewalReleaseWaitSeconds() {
+            return renewalReleaseWaitSeconds;
+        }
+
+        public void setRenewalReleaseWaitSeconds(int renewalReleaseWaitSeconds) {
+            this.renewalReleaseWaitSeconds = renewalReleaseWaitSeconds;
+        }
+
+        public int getRenewalDnsPropagationSeconds() {
+            return renewalDnsPropagationSeconds;
+        }
+
+        public void setRenewalDnsPropagationSeconds(int renewalDnsPropagationSeconds) {
+            this.renewalDnsPropagationSeconds = renewalDnsPropagationSeconds;
+        }
+
+        public int getRenewalRetryAttempts() {
+            return renewalRetryAttempts;
+        }
+
+        public void setRenewalRetryAttempts(int renewalRetryAttempts) {
+            this.renewalRetryAttempts = renewalRetryAttempts;
+        }
+
+        public int getRenewalRetryDelaySeconds() {
+            return renewalRetryDelaySeconds;
+        }
+
+        public void setRenewalRetryDelaySeconds(int renewalRetryDelaySeconds) {
+            this.renewalRetryDelaySeconds = renewalRetryDelaySeconds;
+        }
+
+        public int getGlobalMaxConcurrentAwsCalls() {
+            return globalMaxConcurrentAwsCalls;
+        }
+
+        public void setGlobalMaxConcurrentAwsCalls(int v) {
+            this.globalMaxConcurrentAwsCalls = Math.max(1, Math.min(v, 30));
+        }
+
+        // SPF Configuration getters/setters
+        public boolean isSpfEnabled() {
+            return spfEnabled;
+        }
+
+        public void setSpfEnabled(boolean spfEnabled) {
+            this.spfEnabled = spfEnabled;
+        }
+
+        public boolean isSpfAutoCreate() {
+            return spfAutoCreate;
+        }
+
+        public void setSpfAutoCreate(boolean spfAutoCreate) {
+            this.spfAutoCreate = spfAutoCreate;
+        }
+
+        public String getSpfDnsProvider() {
+            return spfDnsProvider;
+        }
+
+        public void setSpfDnsProvider(String spfDnsProvider) {
+            this.spfDnsProvider = spfDnsProvider;
+        }
+
+        public String getSpfDnsAccount() {
+            return spfDnsAccount;
+        }
+
+        public void setSpfDnsAccount(String spfDnsAccount) {
+            this.spfDnsAccount = spfDnsAccount;
+        }
+
+        public String getSpfDnsDomain() {
+            return spfDnsDomain;
+        }
+
+        public void setSpfDnsDomain(String spfDnsDomain) {
+            this.spfDnsDomain = spfDnsDomain;
+        }
+
+        public String getSpfDmarcPolicy() {
+            return spfDmarcPolicy;
+        }
+
+        public void setSpfDmarcPolicy(String spfDmarcPolicy) {
+            this.spfDmarcPolicy = spfDmarcPolicy;
+        }
+
+        public String getSpfDmarcEmail() {
+            return spfDmarcEmail;
+        }
+
+        public void setSpfDmarcEmail(String spfDmarcEmail) {
+            this.spfDmarcEmail = spfDmarcEmail;
+        }
+
+        public int getSpfDefaultTtl() {
+            return spfDefaultTtl;
+        }
+
+        public void setSpfDefaultTtl(int spfDefaultTtl) {
+            this.spfDefaultTtl = spfDefaultTtl;
+        }
+
+        public String getSavedSpfGroups() {
+            return savedSpfGroups;
+        }
+
+        public void setSavedSpfGroups(String savedSpfGroups) {
+            this.savedSpfGroups = savedSpfGroups;
+        }
+
+        public String getSavedRdnsGroups() {
+            return savedRdnsGroups;
+        }
+
+        public void setSavedRdnsGroups(String savedRdnsGroups) {
+            this.savedRdnsGroups = savedRdnsGroups;
+        }
+
+        public String getSavedPtrGroups() {
+            return savedPtrGroups;
+        }
+
+        public void setSavedPtrGroups(String savedPtrGroups) {
+            this.savedPtrGroups = savedPtrGroups;
+        }
+    }
+}

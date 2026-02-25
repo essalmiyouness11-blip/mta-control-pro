@@ -1,0 +1,441 @@
+package com.agency.mtacontrol.service.cloud;
+
+import com.agency.mtacontrol.model.IpAllocation;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import software.amazon.awssdk.services.ec2.Ec2Client;
+import software.amazon.awssdk.services.ec2.model.*;
+
+import java.util.*;
+import java.util.concurrent.*;
+
+/**
+ * AWS Network Service - Manages Elastic IPs and network interfaces.
+ * Implements UC-102 (Secondary IP Allocation) and UC-103 (RDNS Configuration).
+ */
+public class AWSNetworkService {
+
+    private static final Logger log = LoggerFactory.getLogger(AWSNetworkService.class);
+
+    private final AWSClientFactory clientFactory;
+
+    // Ban list for anti-stickiness (recently released IPs)
+    private final Set<String> bannedIps = ConcurrentHashMap.newKeySet();
+
+    public AWSNetworkService(AWSClientFactory clientFactory) {
+        this.clientFactory = clientFactory;
+    }
+
+    // ===== Elastic IP Operations =====
+
+    /**
+     * Allocates a new Elastic IP.
+     */
+    public IpAllocation allocateElasticIp() {
+        try { Ec2Client ec2 = clientFactory.createEc2Client();
+            AllocateAddressResponse response = ec2.allocateAddress(
+                    AllocateAddressRequest.builder()
+                            .domain(DomainType.VPC)
+                            .build()
+            );
+
+            IpAllocation alloc = new IpAllocation();
+            alloc.setAllocationId(response.allocationId());
+            alloc.setPublicIp(response.publicIp());
+
+            log.info("Allocated Elastic IP: {} ({})", response.publicIp(), response.allocationId());
+            return alloc;
+
+        } catch (Exception e) {
+            log.error("Failed to allocate Elastic IP", e);
+            throw new RuntimeException("IP allocation failed", e);
+        }
+    }
+
+    /**
+     * Allocates a new Elastic IP with anti-stickiness check.
+     * Retries if the IP is in the ban list.
+     */
+    public IpAllocation allocateElasticIpWithAntiStickiness(int maxRetries) {
+        for (int i = 0; i < maxRetries; i++) {
+            IpAllocation alloc = allocateElasticIp();
+
+            if (!bannedIps.contains(alloc.getPublicIp())) {
+                return alloc;
+            }
+
+            log.warn("Got banned IP {}, releasing and retrying ({}/{})",
+                    alloc.getPublicIp(), i + 1, maxRetries);
+            releaseElasticIp(alloc.getAllocationId());
+        }
+
+        throw new RuntimeException("Failed to allocate non-banned IP after " + maxRetries + " retries");
+    }
+
+    /**
+     * Releases an Elastic IP.
+     */
+    public void releaseElasticIp(String allocationId) {
+        try { Ec2Client ec2 = clientFactory.createEc2Client();
+            ec2.releaseAddress(
+                    ReleaseAddressRequest.builder()
+                            .allocationId(allocationId)
+                            .build()
+            );
+            log.info("Released Elastic IP: {}", allocationId);
+
+        } catch (Exception e) {
+            log.error("Failed to release Elastic IP: {}", allocationId, e);
+            throw new RuntimeException("IP release failed", e);
+        }
+    }
+
+    /**
+     * Associates an Elastic IP with a private IP on a network interface.
+     */
+    public String associateElasticIp(String allocationId, String networkInterfaceId, String privateIp) {
+        try { Ec2Client ec2 = clientFactory.createEc2Client();
+            AssociateAddressResponse response = ec2.associateAddress(
+                    AssociateAddressRequest.builder()
+                            .allocationId(allocationId)
+                            .networkInterfaceId(networkInterfaceId)
+                            .privateIpAddress(privateIp)
+                            .allowReassociation(true)
+                            .build()
+            );
+
+            log.info("Associated {} with {} on {}", allocationId, privateIp, networkInterfaceId);
+            return response.associationId();
+
+        } catch (Exception e) {
+            log.error("Failed to associate IP {} with {}", allocationId, privateIp, e);
+            throw new RuntimeException("IP association failed", e);
+        }
+    }
+
+    /**
+     * Disassociates an Elastic IP.
+     */
+    public void disassociateElasticIp(String associationId) {
+        try { Ec2Client ec2 = clientFactory.createEc2Client();
+            ec2.disassociateAddress(
+                    DisassociateAddressRequest.builder()
+                            .associationId(associationId)
+                            .build()
+            );
+            log.info("Disassociated IP: {}", associationId);
+
+        } catch (Exception e) {
+            log.error("Failed to disassociate IP: {}", associationId, e);
+            throw new RuntimeException("IP disassociation failed", e);
+        }
+    }
+
+    // ===== Reverse DNS (PTR) Operations =====
+
+    /**
+     * Sets the reverse DNS (PTR) record for an Elastic IP.
+     * Implements UC-103.
+     */
+    public void setReverseDns(String allocationId, String domainName) {
+        try { Ec2Client ec2 = clientFactory.createEc2Client();
+            ec2.modifyAddressAttribute(
+                    ModifyAddressAttributeRequest.builder()
+                            .allocationId(allocationId)
+                            .domainName(domainName)
+                            .build()
+            );
+            log.info("Set rDNS for {}: {}", allocationId, domainName);
+
+        } catch (Exception e) {
+            log.error("Failed to set rDNS for {}: {}", allocationId, domainName, e);
+            String errorDetail = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+            throw new RuntimeException("rDNS failed for " + domainName + ": " + errorDetail, e);
+        }
+    }
+
+    /**
+     * Sets reverse DNS with exponential backoff retry.
+     * @param allocationId  AWS allocation ID
+     * @param domainName    FQDN for PTR record
+     * @param maxRetries    Max retry attempts (0 = single attempt, no retry)
+     */
+    public void setReverseDnsWithRetry(String allocationId, String domainName, int maxRetries) {
+        int attempt = 0;
+        long delayMs = 2000;
+        while (true) {
+            try {
+                setReverseDns(allocationId, domainName);
+                return;
+            } catch (Exception e) {
+                attempt++;
+                if (attempt > maxRetries) {
+                    throw e;
+                }
+                log.warn("setReverseDns attempt {}/{} failed for {}: {} — retrying in {}ms",
+                        attempt, maxRetries, allocationId, e.getMessage(), delayMs);
+                try {
+                    Thread.sleep(delayMs);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    throw new RuntimeException("Interrupted during retry", ie);
+                }
+                delayMs = Math.min(delayMs * 2, 30000);
+            }
+        }
+    }
+
+    /**
+     * Resets (removes) the reverse DNS record for an Elastic IP.
+     */
+    public void resetReverseDns(String allocationId) {
+        try { Ec2Client ec2 = clientFactory.createEc2Client();
+            ec2.resetAddressAttribute(
+                    ResetAddressAttributeRequest.builder()
+                            .allocationId(allocationId)
+                            .attribute(AddressAttributeName.DOMAIN_NAME)
+                            .build()
+            );
+            log.info("Reset rDNS for {}", allocationId);
+
+        } catch (Exception e) {
+            log.error("Failed to reset rDNS for {}", allocationId, e);
+            throw new RuntimeException("rDNS reset failed", e);
+        }
+    }
+
+    /**
+     * Gets the current reverse DNS status for an Elastic IP.
+     */
+    public Optional<String> getReverseDns(String allocationId) {
+        try { Ec2Client ec2 = clientFactory.createEc2Client();
+            DescribeAddressesAttributeResponse response = ec2.describeAddressesAttribute(
+                    DescribeAddressesAttributeRequest.builder()
+                            .allocationIds(allocationId)
+                            .attribute(AddressAttributeName.DOMAIN_NAME)
+                            .build()
+            );
+
+            return response.addresses().stream()
+                    .findFirst()
+                    .map(AddressAttribute::ptrRecord);
+
+        } catch (Exception e) {
+            log.error("Failed to get rDNS for {}", allocationId, e);
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Batch-checks the reverse DNS (PTR) status for multiple Elastic IPs.
+     * Returns a map of allocationId -> Optional PTR record value (empty if no PTR).
+     */
+    public Map<String, Optional<String>> batchGetReverseDns(List<String> allocationIds) {
+        Map<String, Optional<String>> result = new HashMap<>();
+        try { Ec2Client ec2 = clientFactory.createEc2Client();
+            for (int i = 0; i < allocationIds.size(); i += 20) {
+                List<String> batch = allocationIds.subList(i, Math.min(i + 20, allocationIds.size()));
+                try {
+                    DescribeAddressesAttributeResponse response = ec2.describeAddressesAttribute(
+                            DescribeAddressesAttributeRequest.builder()
+                                    .allocationIds(batch)
+                                    .attribute(AddressAttributeName.DOMAIN_NAME)
+                                    .build()
+                    );
+                    for (AddressAttribute attr : response.addresses()) {
+                        result.put(attr.allocationId(),
+                                Optional.ofNullable(attr.ptrRecord()).filter(s -> !s.isEmpty()));
+                    }
+                } catch (Exception e) {
+                    log.debug("Batch PTR check failed for batch: {}", e.getMessage());
+                    for (String allocId : batch) {
+                        result.putIfAbsent(allocId, Optional.empty());
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.error("Failed to batch check PTR status", e);
+            for (String allocId : allocationIds) {
+                result.putIfAbsent(allocId, Optional.empty());
+            }
+        }
+        return result;
+    }
+
+    // ===== Network Interface Operations =====
+
+    /**
+     * Assigns secondary private IPs to a network interface.
+     */
+    public List<String> assignSecondaryPrivateIps(String networkInterfaceId, int count) {
+        try { Ec2Client ec2 = clientFactory.createEc2Client();
+            AssignPrivateIpAddressesResponse response = ec2.assignPrivateIpAddresses(
+                    AssignPrivateIpAddressesRequest.builder()
+                            .networkInterfaceId(networkInterfaceId)
+                            .secondaryPrivateIpAddressCount(count)
+                            .build()
+            );
+
+            List<String> assignedIps = response.assignedPrivateIpAddresses().stream()
+                    .map(AssignedPrivateIpAddress::privateIpAddress)
+                    .toList();
+
+            log.info("Assigned {} secondary IPs to {}: {}", count, networkInterfaceId, assignedIps);
+            return assignedIps;
+
+        } catch (Exception e) {
+            log.error("Failed to assign secondary IPs to {}", networkInterfaceId, e);
+            throw new RuntimeException("Secondary IP assignment failed", e);
+        }
+    }
+
+    /**
+     * Unassigns secondary private IPs from a network interface.
+     */
+    public void unassignSecondaryPrivateIps(String networkInterfaceId, List<String> privateIps) {
+        try { Ec2Client ec2 = clientFactory.createEc2Client();
+            ec2.unassignPrivateIpAddresses(
+                    UnassignPrivateIpAddressesRequest.builder()
+                            .networkInterfaceId(networkInterfaceId)
+                            .privateIpAddresses(privateIps)
+                            .build()
+            );
+            log.info("Unassigned {} IPs from {}", privateIps.size(), networkInterfaceId);
+
+        } catch (Exception e) {
+            log.error("Failed to unassign IPs from {}", networkInterfaceId, e);
+            throw new RuntimeException("Secondary IP unassignment failed", e);
+        }
+    }
+
+    // ===== Ban List Management =====
+
+    /**
+     * Adds IPs to the ban list (anti-stickiness).
+     */
+    public void addToBanList(Collection<String> ips) {
+        bannedIps.addAll(ips);
+        log.debug("Added {} IPs to ban list, total: {}", ips.size(), bannedIps.size());
+    }
+
+    /**
+     * Clears the ban list.
+     */
+    public void clearBanList() {
+        bannedIps.clear();
+        log.debug("Cleared ban list");
+    }
+
+    /**
+     * Checks if an IP is banned.
+     */
+    public boolean isBanned(String ip) {
+        return bannedIps.contains(ip);
+    }
+
+    // ===== Bulk Operations =====
+
+    /**
+     * Releases all Elastic IPs associated with an instance (except primary).
+     * Returns list of released IPs for ban list.
+     */
+    public List<String> releaseSecondaryIps(String instanceId, String primaryPrivateIp) {
+        List<String> releasedIps = new ArrayList<>();
+
+        try { Ec2Client ec2 = clientFactory.createEc2Client();
+            // Get all addresses associated with the instance
+            DescribeAddressesResponse response = ec2.describeAddresses(
+                    DescribeAddressesRequest.builder()
+                            .filters(Filter.builder()
+                                    .name("instance-id")
+                                    .values(instanceId)
+                                    .build())
+                            .build()
+            );
+
+            for (Address address : response.addresses()) {
+                // Skip primary IP
+                if (primaryPrivateIp != null && primaryPrivateIp.equals(address.privateIpAddress())) {
+                    log.debug("Skipping primary IP: {}", address.publicIp());
+                    continue;
+                }
+
+                try {
+                    // Disassociate
+                    if (address.associationId() != null) {
+                        disassociateElasticIp(address.associationId());
+                    }
+
+                    // Release
+                    releaseElasticIp(address.allocationId());
+
+                    releasedIps.add(address.publicIp());
+
+                } catch (Exception e) {
+                    log.warn("Failed to release IP {}: {}", address.publicIp(), e.getMessage());
+                }
+            }
+
+            // Add to ban list
+            addToBanList(releasedIps);
+
+            log.info("Released {} secondary IPs from instance {}", releasedIps.size(), instanceId);
+            return releasedIps;
+
+        } catch (Exception e) {
+            log.error("Failed to release secondary IPs for instance {}", instanceId, e);
+            throw new RuntimeException("Bulk IP release failed", e);
+        }
+    }
+
+    /**
+     * Allocates and associates multiple Elastic IPs to an instance.
+     * Uses Virtual Threads for parallel execution.
+     *
+     * @param networkInterfaceId Network interface to attach IPs to
+     * @param privateIps         List of private IPs to associate with new Elastic IPs
+     * @param maxRetries         Max retries for anti-stickiness
+     * @return List of allocated IPs
+     */
+    public List<IpAllocation> allocateAndAssociateIps(String networkInterfaceId,
+                                                       List<String> privateIps,
+                                                       int maxRetries) {
+        List<IpAllocation> allocations = Collections.synchronizedList(new ArrayList<>());
+        List<CompletableFuture<Void>> futures = new ArrayList<>();
+
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            for (String privateIp : privateIps) {
+                CompletableFuture<Void> future = CompletableFuture.runAsync(() -> {
+                    try {
+                        // Allocate with anti-stickiness
+                        IpAllocation alloc = allocateElasticIpWithAntiStickiness(maxRetries);
+
+                        // Associate
+                        String assocId = associateElasticIp(
+                                alloc.getAllocationId(),
+                                networkInterfaceId,
+                                privateIp
+                        );
+
+                        alloc.setAssociationId(assocId);
+                        alloc.setPrivateIp(privateIp);
+                        alloc.setNetworkInterfaceId(networkInterfaceId);
+
+                        allocations.add(alloc);
+
+                    } catch (Exception e) {
+                        log.error("Failed to allocate/associate IP for {}: {}", privateIp, e.getMessage());
+                    }
+                }, executor);
+
+                futures.add(future);
+            }
+
+            // Wait for all to complete
+            CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
+        }
+
+        log.info("Allocated and associated {} IPs to {}", allocations.size(), networkInterfaceId);
+        return allocations;
+    }
+}

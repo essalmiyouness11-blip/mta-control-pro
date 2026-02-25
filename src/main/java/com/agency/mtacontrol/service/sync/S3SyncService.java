@@ -1,0 +1,766 @@
+package com.agency.mtacontrol.service.sync;
+
+import com.agency.mtacontrol.model.SyncMetadata;
+import com.agency.mtacontrol.model.TeamSyncConfig;
+import com.agency.mtacontrol.security.CryptoEngine;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import javafx.beans.property.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.*;
+
+import javafx.application.Platform;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.security.MessageDigest;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+
+/**
+ * Core S3 synchronization engine for team vault sharing.
+ * Handles upload/download of encrypted vault files to/from S3,
+ * with ETag-based optimistic locking for conflict detection.
+ */
+public class S3SyncService {
+
+    private static final Logger log = LoggerFactory.getLogger(S3SyncService.class);
+
+    private static final String VAULT_FILENAME = "vault.enc";
+    private static final String USERS_VAULT_FILENAME = "users.enc";
+    private static final String METADATA_FILENAME = "sync-metadata.json";
+    private static final String APP_VERSION = "1.1.0";
+
+    // Observable state for UI binding
+    private final ObjectProperty<SyncState> syncState = new SimpleObjectProperty<>(SyncState.DISCONNECTED);
+    private final StringProperty lastSyncMessage = new SimpleStringProperty("");
+    private final BooleanProperty syncEnabled = new SimpleBooleanProperty(false);
+
+    private static final int DEFAULT_POLL_INTERVAL_SECONDS = 45;
+
+    private final Path appDataDir;
+    private final TeamSyncConfigStore configStore;
+    private final ObjectMapper jsonMapper;
+    private S3Client s3Client;
+    private TeamSyncConfig config;
+    private boolean initialized;
+
+    // Polling
+    private ScheduledExecutorService pollExecutor;
+    private ScheduledFuture<?> pollFuture;
+    private Consumer<SyncMetadata> onRemoteChangeDetected;
+
+    public S3SyncService(Path appDataDir, TeamSyncConfigStore configStore) {
+        this.appDataDir = appDataDir;
+        this.configStore = configStore;
+        this.jsonMapper = new ObjectMapper();
+        this.jsonMapper.registerModule(new JavaTimeModule());
+        this.jsonMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+        this.jsonMapper.enable(SerializationFeature.INDENT_OUTPUT);
+    }
+
+    // ===== Lifecycle =====
+
+    public void initialize(TeamSyncConfig config) {
+        this.config = config;
+        this.s3Client = S3Client.builder()
+                .region(Region.of(config.getRegion()))
+                .credentialsProvider(StaticCredentialsProvider.create(
+                        AwsBasicCredentials.create(config.getAccessKeyId(), config.getSecretAccessKey())
+                ))
+                .build();
+        this.initialized = true;
+        this.syncEnabled.set(config.isEnabled());
+        this.syncState.set(SyncState.SYNCED);
+        log.info("S3SyncService initialized for bucket: {}, prefix: {}", config.getBucket(), config.getPrefix());
+    }
+
+    public void shutdown() {
+        stopPolling();
+        if (s3Client != null) {
+            try {
+                s3Client.close();
+            } catch (Exception e) {
+                log.warn("Error closing S3 client", e);
+            }
+            s3Client = null;
+        }
+        initialized = false;
+        syncEnabled.set(false);
+        syncState.set(SyncState.DISCONNECTED);
+        log.info("S3SyncService shut down");
+    }
+
+    // ===== Background Polling =====
+
+    /**
+     * Sets a callback invoked (on the JavaFX thread) when a remote change is detected.
+     * The callback receives the remote SyncMetadata describing who made the change.
+     */
+    public void setOnRemoteChangeDetected(Consumer<SyncMetadata> callback) {
+        this.onRemoteChangeDetected = callback;
+    }
+
+    /**
+     * Starts background polling with the default interval (45 seconds).
+     */
+    public void startPolling() {
+        startPolling(DEFAULT_POLL_INTERVAL_SECONDS);
+    }
+
+    /**
+     * Starts background polling at the given interval.
+     * Each tick: HEAD request to check vault ETag. If remote is newer,
+     * pulls both vaults and notifies via the onRemoteChangeDetected callback.
+     */
+    public void startPolling(int intervalSeconds) {
+        stopPolling();
+
+        if (!initialized || !syncEnabled.get()) {
+            log.debug("Cannot start polling: sync not initialized or disabled");
+            return;
+        }
+
+        pollExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "sync-poll");
+            t.setDaemon(true);
+            return t;
+        });
+
+        pollFuture = pollExecutor.scheduleWithFixedDelay(
+                this::pollRemote,
+                intervalSeconds,  // initial delay — skip immediate check (login already pulled)
+                intervalSeconds,
+                TimeUnit.SECONDS
+        );
+
+        log.info("Background sync polling started (every {}s)", intervalSeconds);
+    }
+
+    /**
+     * Stops background polling.
+     */
+    public void stopPolling() {
+        if (pollFuture != null) {
+            pollFuture.cancel(false);
+            pollFuture = null;
+        }
+        if (pollExecutor != null) {
+            pollExecutor.shutdownNow();
+            pollExecutor = null;
+        }
+    }
+
+    /**
+     * Single poll cycle: check ETags via HEAD, pull if newer, notify callback.
+     */
+    private void pollRemote() {
+        if (!initialized || !syncEnabled.get()) return;
+
+        try {
+            // Check vault ETag
+            boolean vaultChanged = false;
+            boolean usersChanged = false;
+
+            try {
+                HeadObjectResponse vaultHead = s3Client.headObject(b -> b
+                        .bucket(config.getBucket())
+                        .key(config.getPrefix() + "/" + VAULT_FILENAME));
+                vaultChanged = !vaultHead.eTag().equals(config.getLastSyncedVaultETag());
+            } catch (Exception e) {
+                log.debug("Poll: vault HEAD failed: {}", e.getMessage());
+            }
+
+            try {
+                HeadObjectResponse usersHead = s3Client.headObject(b -> b
+                        .bucket(config.getBucket())
+                        .key(config.getPrefix() + "/" + USERS_VAULT_FILENAME));
+                usersChanged = !usersHead.eTag().equals(config.getLastSyncedUsersETag());
+            } catch (Exception e) {
+                log.debug("Poll: users HEAD failed: {}", e.getMessage());
+            }
+
+            if (!vaultChanged && !usersChanged) {
+                return; // Nothing changed
+            }
+
+            log.info("Poll: remote changes detected (vault={}, users={})", vaultChanged, usersChanged);
+
+            // Pull changed files
+            if (vaultChanged) {
+                SyncResult vaultPull = pullVault();
+                if (vaultPull.outcome() == SyncResult.SyncOutcome.SUCCESS) {
+                    log.info("Poll: vault pulled successfully");
+                }
+            }
+            if (usersChanged) {
+                SyncResult usersPull = pullUsersVault();
+                if (usersPull.outcome() == SyncResult.SyncOutcome.SUCCESS) {
+                    log.info("Poll: users vault pulled successfully");
+                }
+            }
+
+            // Fetch metadata to identify who made the change
+            SyncMetadata metadata = fetchMetadata();
+
+            // Notify on JavaFX thread
+            if (onRemoteChangeDetected != null) {
+                Platform.runLater(() -> onRemoteChangeDetected.accept(metadata));
+            }
+
+        } catch (Exception e) {
+            log.debug("Poll cycle failed: {}", e.getMessage());
+        }
+    }
+
+    public boolean isInitialized() {
+        return initialized;
+    }
+
+    // ===== Connection Testing =====
+
+    public boolean testConnection() {
+        if (!initialized) return false;
+        try {
+            s3Client.headBucket(b -> b.bucket(config.getBucket()));
+            log.info("S3 connection test successful");
+            return true;
+        } catch (S3Exception e) {
+            log.warn("S3 connection test failed: {}", e.getMessage());
+            return false;
+        } catch (Exception e) {
+            log.warn("S3 connection test failed: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    // ===== Pull Operations =====
+
+    public SyncResult pullVault() {
+        return pullFile(VAULT_FILENAME, appDataDir.resolve(VAULT_FILENAME), true);
+    }
+
+    public SyncResult pullUsersVault() {
+        return pullFile(USERS_VAULT_FILENAME, appDataDir.resolve(USERS_VAULT_FILENAME), false);
+    }
+
+    private SyncResult pullFile(String filename, Path localPath, boolean isVault) {
+        if (!initialized) return new SyncResult(SyncResult.SyncOutcome.ERROR, "Sync not initialized", null);
+
+        String key = config.getPrefix() + "/" + filename;
+        String storedETag = isVault ? config.getLastSyncedVaultETag() : config.getLastSyncedUsersETag();
+
+        try {
+            syncState.set(SyncState.SYNCING);
+
+            // Check if remote has changed
+            HeadObjectResponse head = s3Client.headObject(b -> b.bucket(config.getBucket()).key(key));
+            String remoteETag = head.eTag();
+
+            if (remoteETag.equals(storedETag)) {
+                syncState.set(SyncState.SYNCED);
+                lastSyncMessage.set(filename + " is up to date");
+                return new SyncResult(SyncResult.SyncOutcome.UP_TO_DATE, filename + " is up to date", null);
+            }
+
+            // Download
+            byte[] data = s3Client.getObjectAsBytes(b -> b.bucket(config.getBucket()).key(key)).asByteArray();
+
+            // Atomic write to local file
+            Path tempPath = appDataDir.resolve(filename + ".sync-tmp");
+            try {
+                Files.write(tempPath, data,
+                        StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.SYNC);
+                Files.move(tempPath, localPath, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } finally {
+                Files.deleteIfExists(tempPath);
+            }
+
+            // Update stored ETag
+            if (isVault) {
+                config.setLastSyncedVaultETag(remoteETag);
+            } else {
+                config.setLastSyncedUsersETag(remoteETag);
+            }
+            config.setLastSyncAt(Instant.now());
+            configStore.save(config);
+
+            syncState.set(SyncState.SYNCED);
+            lastSyncMessage.set(filename + " updated from remote");
+            log.info("Pulled {} from S3 (new ETag: {})", filename, remoteETag);
+            return new SyncResult(SyncResult.SyncOutcome.SUCCESS, filename + " updated from remote", data);
+
+        } catch (NoSuchKeyException e) {
+            syncState.set(SyncState.ERROR);
+            lastSyncMessage.set(filename + " not found in remote");
+            return new SyncResult(SyncResult.SyncOutcome.NOT_FOUND, "Remote " + filename + " not found", null);
+        } catch (S3Exception e) {
+            syncState.set(SyncState.ERROR);
+            if (e.statusCode() == 403) {
+                lastSyncMessage.set("Access denied");
+                return new SyncResult(SyncResult.SyncOutcome.ACCESS_DENIED, "Access denied: " + e.getMessage(), null);
+            }
+            lastSyncMessage.set("S3 error: " + e.getMessage());
+            return new SyncResult(SyncResult.SyncOutcome.ERROR, "S3 error: " + e.getMessage(), null);
+        } catch (Exception e) {
+            syncState.set(SyncState.ERROR);
+            lastSyncMessage.set("Network error");
+            log.warn("Failed to pull {} from S3", filename, e);
+            return new SyncResult(SyncResult.SyncOutcome.NETWORK_ERROR, "Cannot reach S3: " + e.getMessage(), null);
+        }
+    }
+
+    // ===== Push Operations =====
+
+    public SyncResult pushVault(byte[] encryptedVault, String username) {
+        return pushFile(VAULT_FILENAME, encryptedVault, username, true);
+    }
+
+    public SyncResult pushUsersVault(byte[] encryptedUsers, String username) {
+        return pushFile(USERS_VAULT_FILENAME, encryptedUsers, username, false);
+    }
+
+    private SyncResult pushFile(String filename, byte[] data, String username, boolean isVault) {
+        if (!initialized) return new SyncResult(SyncResult.SyncOutcome.ERROR, "Sync not initialized", null);
+
+        String key = config.getPrefix() + "/" + filename;
+        String storedETag = isVault ? config.getLastSyncedVaultETag() : config.getLastSyncedUsersETag();
+
+        try {
+            syncState.set(SyncState.SYNCING);
+
+            // Optimistic locking: check ETag before upload
+            if (storedETag != null) {
+                try {
+                    HeadObjectResponse head = s3Client.headObject(b -> b.bucket(config.getBucket()).key(key));
+                    if (!head.eTag().equals(storedETag)) {
+                        syncState.set(SyncState.CONFLICT);
+                        lastSyncMessage.set("Remote " + filename + " was modified by another user");
+                        log.warn("ETag mismatch for {}: local={}, remote={}", filename, storedETag, head.eTag());
+                        return new SyncResult(SyncResult.SyncOutcome.CONFLICT,
+                                "Remote " + filename + " was modified by another user", null);
+                    }
+                } catch (NoSuchKeyException e) {
+                    // File doesn't exist remotely yet — safe to upload
+                }
+            }
+
+            // Upload
+            PutObjectResponse response = s3Client.putObject(
+                    PutObjectRequest.builder()
+                            .bucket(config.getBucket())
+                            .key(key)
+                            .contentType("application/octet-stream")
+                            .serverSideEncryption(ServerSideEncryption.AES256)
+                            .build(),
+                    RequestBody.fromBytes(data)
+            );
+
+            // Update stored ETag
+            String newETag = response.eTag();
+            if (isVault) {
+                config.setLastSyncedVaultETag(newETag);
+            } else {
+                config.setLastSyncedUsersETag(newETag);
+            }
+            config.setLastSyncAt(Instant.now());
+            config.setLastSyncedBy(username);
+            configStore.save(config);
+
+            syncState.set(SyncState.SYNCED);
+            lastSyncMessage.set(filename + " pushed to remote");
+            log.info("Pushed {} to S3 (ETag: {})", filename, newETag);
+            return new SyncResult(SyncResult.SyncOutcome.SUCCESS, filename + " pushed to remote", null);
+
+        } catch (S3Exception e) {
+            syncState.set(SyncState.ERROR);
+            if (e.statusCode() == 403) {
+                lastSyncMessage.set("Access denied");
+                return new SyncResult(SyncResult.SyncOutcome.ACCESS_DENIED, "Access denied: " + e.getMessage(), null);
+            }
+            lastSyncMessage.set("S3 error: " + e.getMessage());
+            return new SyncResult(SyncResult.SyncOutcome.ERROR, "S3 error: " + e.getMessage(), null);
+        } catch (Exception e) {
+            syncState.set(SyncState.ERROR);
+            lastSyncMessage.set("Network error");
+            log.warn("Failed to push {} to S3", filename, e);
+            return new SyncResult(SyncResult.SyncOutcome.NETWORK_ERROR, "Cannot reach S3: " + e.getMessage(), null);
+        }
+    }
+
+    /**
+     * Push both vault and users vault, plus update metadata.
+     */
+    public SyncResult pushBoth(byte[] vault, byte[] users, String username) {
+        SyncResult vaultResult = pushVault(vault, username);
+        if (vaultResult.outcome() != SyncResult.SyncOutcome.SUCCESS) {
+            return vaultResult;
+        }
+
+        SyncResult usersResult = pushUsersVault(users, username);
+        if (usersResult.outcome() != SyncResult.SyncOutcome.SUCCESS) {
+            return usersResult;
+        }
+
+        // Update metadata
+        try {
+            updateMetadata(username, computeSha256(vault), computeSha256(users));
+        } catch (Exception e) {
+            log.warn("Failed to update sync metadata", e);
+        }
+
+        return new SyncResult(SyncResult.SyncOutcome.SUCCESS, "All files pushed to remote", null);
+    }
+
+    /**
+     * Force push — overwrites remote regardless of ETag.
+     */
+    public SyncResult forcePush(byte[] vault, byte[] users, String username) {
+        if (!initialized) return new SyncResult(SyncResult.SyncOutcome.ERROR, "Sync not initialized", null);
+
+        try {
+            syncState.set(SyncState.SYNCING);
+
+            // Push vault
+            PutObjectResponse vaultResponse = s3Client.putObject(
+                    PutObjectRequest.builder()
+                            .bucket(config.getBucket())
+                            .key(config.getPrefix() + "/" + VAULT_FILENAME)
+                            .contentType("application/octet-stream")
+                            .serverSideEncryption(ServerSideEncryption.AES256)
+                            .build(),
+                    RequestBody.fromBytes(vault)
+            );
+            config.setLastSyncedVaultETag(vaultResponse.eTag());
+
+            // Push users
+            PutObjectResponse usersResponse = s3Client.putObject(
+                    PutObjectRequest.builder()
+                            .bucket(config.getBucket())
+                            .key(config.getPrefix() + "/" + USERS_VAULT_FILENAME)
+                            .contentType("application/octet-stream")
+                            .serverSideEncryption(ServerSideEncryption.AES256)
+                            .build(),
+                    RequestBody.fromBytes(users)
+            );
+            config.setLastSyncedUsersETag(usersResponse.eTag());
+
+            config.setLastSyncAt(Instant.now());
+            config.setLastSyncedBy(username);
+            configStore.save(config);
+
+            // Update metadata
+            try {
+                updateMetadata(username, computeSha256(vault), computeSha256(users));
+            } catch (Exception e) {
+                log.warn("Failed to update sync metadata after force push", e);
+            }
+
+            syncState.set(SyncState.SYNCED);
+            lastSyncMessage.set("Force pushed to remote");
+            log.info("Force pushed vault and users to S3");
+            return new SyncResult(SyncResult.SyncOutcome.SUCCESS, "Force pushed to remote", null);
+
+        } catch (Exception e) {
+            syncState.set(SyncState.ERROR);
+            lastSyncMessage.set("Force push failed: " + e.getMessage());
+            log.error("Force push failed", e);
+            return new SyncResult(SyncResult.SyncOutcome.ERROR, "Force push failed: " + e.getMessage(), null);
+        }
+    }
+
+    // ===== Remote Initialization =====
+
+    /**
+     * First-time push to initialize the remote S3 prefix with vault files.
+     */
+    public SyncResult initializeRemote(byte[] vault, byte[] users, String username) {
+        if (!initialized) return new SyncResult(SyncResult.SyncOutcome.ERROR, "Sync not initialized", null);
+
+        try {
+            syncState.set(SyncState.SYNCING);
+
+            // Push vault
+            PutObjectResponse vaultResponse = s3Client.putObject(
+                    PutObjectRequest.builder()
+                            .bucket(config.getBucket())
+                            .key(config.getPrefix() + "/" + VAULT_FILENAME)
+                            .contentType("application/octet-stream")
+                            .serverSideEncryption(ServerSideEncryption.AES256)
+                            .build(),
+                    RequestBody.fromBytes(vault)
+            );
+            config.setLastSyncedVaultETag(vaultResponse.eTag());
+
+            // Push users
+            PutObjectResponse usersResponse = s3Client.putObject(
+                    PutObjectRequest.builder()
+                            .bucket(config.getBucket())
+                            .key(config.getPrefix() + "/" + USERS_VAULT_FILENAME)
+                            .contentType("application/octet-stream")
+                            .serverSideEncryption(ServerSideEncryption.AES256)
+                            .build(),
+                    RequestBody.fromBytes(users)
+            );
+            config.setLastSyncedUsersETag(usersResponse.eTag());
+
+            // Create metadata
+            updateMetadata(username, computeSha256(vault), computeSha256(users));
+
+            config.setLastSyncAt(Instant.now());
+            config.setLastSyncedBy(username);
+            config.setEnabled(true);
+            configStore.save(config);
+
+            syncState.set(SyncState.SYNCED);
+            syncEnabled.set(true);
+            lastSyncMessage.set("Remote initialized");
+            log.info("Remote S3 prefix initialized successfully");
+            return new SyncResult(SyncResult.SyncOutcome.SUCCESS, "Remote initialized", null);
+
+        } catch (Exception e) {
+            syncState.set(SyncState.ERROR);
+            lastSyncMessage.set("Initialization failed: " + e.getMessage());
+            log.error("Failed to initialize remote", e);
+            return new SyncResult(SyncResult.SyncOutcome.ERROR, "Initialization failed: " + e.getMessage(), null);
+        }
+    }
+
+    // ===== Remote Check =====
+
+    public boolean isRemoteNewer() {
+        if (!initialized) return false;
+
+        try {
+            HeadObjectResponse head = s3Client.headObject(b -> b
+                    .bucket(config.getBucket())
+                    .key(config.getPrefix() + "/" + VAULT_FILENAME));
+            return !head.eTag().equals(config.getLastSyncedVaultETag());
+        } catch (Exception e) {
+            log.debug("Could not check remote status: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    // ===== Metadata =====
+
+    public SyncMetadata fetchMetadata() {
+        if (!initialized) return null;
+
+        try {
+            byte[] data = s3Client.getObjectAsBytes(b -> b
+                    .bucket(config.getBucket())
+                    .key(config.getPrefix() + "/" + METADATA_FILENAME)).asByteArray();
+            return jsonMapper.readValue(data, SyncMetadata.class);
+        } catch (NoSuchKeyException e) {
+            return null;
+        } catch (Exception e) {
+            log.warn("Failed to fetch sync metadata", e);
+            return null;
+        }
+    }
+
+    private void updateMetadata(String username, String vaultChecksum, String usersChecksum) throws IOException {
+        SyncMetadata existing = fetchMetadata();
+        long version = existing != null ? existing.getVersionCounter() + 1 : 1;
+
+        SyncMetadata metadata = new SyncMetadata();
+        metadata.setVersionCounter(version);
+        metadata.setLastModifiedBy(username);
+        metadata.setLastModifiedAt(Instant.now());
+        metadata.setVaultChecksum(vaultChecksum);
+        metadata.setUsersChecksum(usersChecksum);
+        metadata.setAppVersion(APP_VERSION);
+
+        byte[] metadataBytes = jsonMapper.writeValueAsBytes(metadata);
+        s3Client.putObject(
+                PutObjectRequest.builder()
+                        .bucket(config.getBucket())
+                        .key(config.getPrefix() + "/" + METADATA_FILENAME)
+                        .contentType("application/json")
+                        .serverSideEncryption(ServerSideEncryption.AES256)
+                        .build(),
+                RequestBody.fromBytes(metadataBytes)
+        );
+    }
+
+    // ===== Team Join Code =====
+
+    /**
+     * Generate a Base64-encoded team join code from config.
+     */
+    public static String generateJoinCode(TeamSyncConfig config) {
+        try {
+            ObjectMapper mapper = new ObjectMapper();
+            ObjectNode node = mapper.createObjectNode();
+            node.put("bucket", config.getBucket());
+            node.put("region", config.getRegion());
+            node.put("prefix", config.getPrefix());
+            node.put("accessKeyId", config.getAccessKeyId());
+            node.put("secretAccessKey", config.getSecretAccessKey());
+            node.put("version", 1);
+            return Base64.getEncoder().encodeToString(node.toString().getBytes(StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to generate join code", e);
+        }
+    }
+
+    /**
+     * Generate a passphrase-encrypted team join code.
+     */
+    public static String generateJoinCode(TeamSyncConfig config, String passphrase) {
+        try {
+            String plainJson = new ObjectMapper().writeValueAsString(
+                    new ObjectMapper().createObjectNode()
+                            .put("bucket", config.getBucket())
+                            .put("region", config.getRegion())
+                            .put("prefix", config.getPrefix())
+                            .put("accessKeyId", config.getAccessKeyId())
+                            .put("secretAccessKey", config.getSecretAccessKey())
+                            .put("version", 1)
+            );
+            CryptoEngine crypto = new CryptoEngine();
+            byte[] encrypted = crypto.encrypt(plainJson.getBytes(StandardCharsets.UTF_8), passphrase.toCharArray());
+            return "ENC:" + Base64.getEncoder().encodeToString(encrypted);
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to generate encrypted join code", e);
+        }
+    }
+
+    /**
+     * Parse a Base64-encoded team join code.
+     */
+    public static TeamSyncConfig parseJoinCode(String code) {
+        if (code == null || code.isBlank()) {
+            throw new IllegalArgumentException("Join code cannot be empty");
+        }
+        code = code.trim();
+        if (code.startsWith("ENC:")) {
+            throw new IllegalArgumentException("This join code is encrypted. Please provide the passphrase.");
+        }
+        try {
+            byte[] decoded = Base64.getDecoder().decode(code);
+            ObjectMapper mapper = new ObjectMapper();
+            var node = mapper.readTree(decoded);
+
+            TeamSyncConfig config = new TeamSyncConfig();
+            config.setBucket(node.get("bucket").asText());
+            config.setRegion(node.get("region").asText());
+            config.setPrefix(node.get("prefix").asText());
+            config.setAccessKeyId(node.get("accessKeyId").asText());
+            config.setSecretAccessKey(node.get("secretAccessKey").asText());
+            config.setVersion(node.has("version") ? node.get("version").asInt() : 1);
+            config.setEnabled(true);
+            config.setTeamId(config.getPrefix().replace("teams/", ""));
+            return config;
+        } catch (IllegalArgumentException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Invalid join code format", e);
+        }
+    }
+
+    /**
+     * Parse a passphrase-encrypted team join code.
+     */
+    public static TeamSyncConfig parseJoinCode(String code, String passphrase) {
+        if (code == null || code.isBlank()) {
+            throw new IllegalArgumentException("Join code cannot be empty");
+        }
+        code = code.trim();
+        if (!code.startsWith("ENC:")) {
+            return parseJoinCode(code);
+        }
+        try {
+            byte[] encrypted = Base64.getDecoder().decode(code.substring(4));
+            CryptoEngine crypto = new CryptoEngine();
+            byte[] decrypted = crypto.decrypt(encrypted, passphrase.toCharArray());
+            String json = new String(decrypted, StandardCharsets.UTF_8);
+
+            ObjectMapper mapper = new ObjectMapper();
+            var node = mapper.readTree(json);
+
+            TeamSyncConfig config = new TeamSyncConfig();
+            config.setBucket(node.get("bucket").asText());
+            config.setRegion(node.get("region").asText());
+            config.setPrefix(node.get("prefix").asText());
+            config.setAccessKeyId(node.get("accessKeyId").asText());
+            config.setSecretAccessKey(node.get("secretAccessKey").asText());
+            config.setVersion(node.has("version") ? node.get("version").asInt() : 1);
+            config.setEnabled(true);
+            config.setTeamId(config.getPrefix().replace("teams/", ""));
+            return config;
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Failed to decrypt join code — wrong passphrase?", e);
+        }
+    }
+
+    // ===== Observable Properties =====
+
+    public ObjectProperty<SyncState> syncStateProperty() {
+        return syncState;
+    }
+
+    public SyncState getSyncState() {
+        return syncState.get();
+    }
+
+    public StringProperty lastSyncMessageProperty() {
+        return lastSyncMessage;
+    }
+
+    public BooleanProperty syncEnabledProperty() {
+        return syncEnabled;
+    }
+
+    public boolean isSyncEnabled() {
+        return syncEnabled.get();
+    }
+
+    public TeamSyncConfig getConfig() {
+        return config;
+    }
+
+    // ===== Utility =====
+
+    private static String computeSha256(byte[] data) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] digest = md.digest(data);
+            StringBuilder sb = new StringBuilder();
+            for (byte b : digest) {
+                sb.append(String.format("%02x", b & 0xff));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return "unknown";
+        }
+    }
+
+    // ===== Sync State Enum =====
+
+    public enum SyncState {
+        DISCONNECTED,
+        SYNCING,
+        SYNCED,
+        CONFLICT,
+        ERROR
+    }
+}

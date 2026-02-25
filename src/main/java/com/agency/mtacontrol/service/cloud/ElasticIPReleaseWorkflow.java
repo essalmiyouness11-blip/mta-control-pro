@@ -1,0 +1,561 @@
+package com.agency.mtacontrol.service.cloud;
+
+import com.agency.mtacontrol.model.IpAllocation;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import software.amazon.awssdk.services.ec2.Ec2Client;
+import software.amazon.awssdk.services.ec2.model.*;
+
+import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
+
+/**
+ * Smart workflow for releasing Elastic IPs with proper checks:
+ * 1. Check association status - disassociate if needed
+ * 2. Check PTR records - clear using AWS ResetAddressAttribute API
+ * 3. Batch operations with rate limiting
+ * 4. Detailed progress reporting
+ */
+public class ElasticIPReleaseWorkflow {
+
+    private static final Logger log = LoggerFactory.getLogger(ElasticIPReleaseWorkflow.class);
+
+    // AWS rate limiting - be conservative but efficient
+    private static final int BATCH_SIZE = 20;  // AWS allows up to 200 allocation IDs per request
+    private static final long BATCH_DELAY_MS = 200;
+    private static final long OPERATION_DELAY_MS = 50;
+
+    // PTR reset - AWS needs time to process and clear "Pending" status
+    // AWS validates PTR against whitelist/blacklist which can take time to propagate
+    public static final int DEFAULT_PTR_CHECK_DELAY_SECONDS = 90; // Default delay between PTR checks
+    private static final int MAX_PTR_CHECK_ATTEMPTS = 5;  // Max retries for Pending status
+
+    private final AWSClientFactory clientFactory;
+    private final AtomicBoolean stopRequested = new AtomicBoolean(false);
+
+    public ElasticIPReleaseWorkflow(AWSClientFactory clientFactory) {
+        this.clientFactory = clientFactory;
+    }
+
+    /**
+     * Request the workflow to stop processing.
+     * The workflow will stop at the next safe checkpoint.
+     */
+    public void requestStop() {
+        stopRequested.set(true);
+        log.info("Stop requested for release workflow");
+    }
+
+    /**
+     * Check if stop has been requested.
+     */
+    public boolean isStopRequested() {
+        return stopRequested.get();
+    }
+
+    /**
+     * Analyzes the selected IPs and returns a pre-release report.
+     * This should be called first to show the user what will happen.
+     * Optimized: Skips PTR checking since we'll reset all PTRs anyway during release.
+     */
+    public PreReleaseAnalysis analyzeForRelease(List<IpAllocation> ipsToRelease) {
+        PreReleaseAnalysis analysis = new PreReleaseAnalysis();
+
+        try { Ec2Client ec2 = clientFactory.createEc2Client();
+            List<String> allocationIds = ipsToRelease.stream()
+                    .map(IpAllocation::getAllocationId)
+                    .collect(Collectors.toList());
+
+            if (allocationIds.isEmpty()) {
+                return analysis;
+            }
+
+            // Batch fetch all address info (association status only, skip PTR check for speed)
+            Map<String, IpReleaseInfo> ipInfoMap = new HashMap<>();
+
+            for (int i = 0; i < allocationIds.size(); i += BATCH_SIZE) {
+                List<String> batch = allocationIds.subList(i, Math.min(i + BATCH_SIZE, allocationIds.size()));
+
+                try {
+                    DescribeAddressesRequest request = DescribeAddressesRequest.builder()
+                            .allocationIds(batch)
+                            .build();
+
+                    DescribeAddressesResponse response = ec2.describeAddresses(request);
+
+                    for (Address addr : response.addresses()) {
+                        IpReleaseInfo info = new IpReleaseInfo();
+                        info.publicIp = addr.publicIp();
+                        info.allocationId = addr.allocationId();
+                        info.associationId = addr.associationId();
+                        info.instanceId = addr.instanceId();
+                        info.networkInterfaceId = addr.networkInterfaceId();
+                        info.isAssociated = addr.associationId() != null;
+
+                        // Skip PTR check - we'll reset all PTRs during release anyway
+                        info.hasPtrRecord = false; // Will be reset regardless
+                        info.ptrValue = null;
+
+                        ipInfoMap.put(addr.allocationId(), info);
+
+                        if (info.isAssociated) {
+                            analysis.associatedCount++;
+                        }
+
+                        analysis.ips.add(info);
+                    }
+
+                } catch (Exception e) {
+                    log.error("Error fetching addresses batch", e);
+                }
+            }
+
+        } catch (Exception e) {
+            log.error("Error analyzing IPs for release", e);
+            analysis.error = e.getMessage();
+        }
+
+        analysis.totalCount = analysis.ips.size();
+        // withPtrCount = 0 since we skip PTR checking
+        return analysis;
+    }
+
+    /**
+     * Batch check PTR records for multiple allocation IDs at once.
+     * Returns a map of allocationId -> ptrRecord (null if no PTR).
+     */
+    private Map<String, String> batchCheckPtrRecords(Ec2Client ec2, List<String> allocationIds) {
+        Map<String, String> ptrRecords = new HashMap<>();
+
+        for (int i = 0; i < allocationIds.size(); i += BATCH_SIZE) {
+            List<String> batch = allocationIds.subList(i, Math.min(i + BATCH_SIZE, allocationIds.size()));
+
+            try {
+                DescribeAddressesAttributeRequest request = DescribeAddressesAttributeRequest.builder()
+                        .allocationIds(batch)
+                        .attribute(AddressAttributeName.DOMAIN_NAME)
+                        .build();
+
+                DescribeAddressesAttributeResponse response = ec2.describeAddressesAttribute(request);
+
+                for (AddressAttribute attr : response.addresses()) {
+                    ptrRecords.put(attr.allocationId(), attr.ptrRecord());
+                }
+
+            } catch (Exception e) {
+                log.debug("Could not batch check PTR records: {}", e.getMessage());
+                // Initialize with null for this batch
+                for (String allocId : batch) {
+                    ptrRecords.putIfAbsent(allocId, null);
+                }
+            }
+        }
+
+        return ptrRecords;
+    }
+
+    /**
+     * Check if an address has a PTR record using DescribeAddressesAttribute.
+     */
+    private boolean checkPtrRecord(Ec2Client ec2, String allocationId) {
+        try {
+            DescribeAddressesAttributeRequest request = DescribeAddressesAttributeRequest.builder()
+                    .allocationIds(allocationId)
+                    .attribute(AddressAttributeName.DOMAIN_NAME)
+                    .build();
+
+            DescribeAddressesAttributeResponse response = ec2.describeAddressesAttribute(request);
+
+            if (!response.addresses().isEmpty()) {
+                AddressAttribute attr = response.addresses().get(0);
+                String ptrRecord = attr.ptrRecord();
+                return ptrRecord != null && !ptrRecord.isEmpty();
+            }
+        } catch (Exception e) {
+            log.debug("Could not check PTR for {}: {}", allocationId, e.getMessage());
+        }
+        return false;
+    }
+
+    /**
+     * Get the PTR value for an address.
+     */
+    private String getPtrValue(Ec2Client ec2, String allocationId) {
+        try {
+            DescribeAddressesAttributeRequest request = DescribeAddressesAttributeRequest.builder()
+                    .allocationIds(allocationId)
+                    .attribute(AddressAttributeName.DOMAIN_NAME)
+                    .build();
+
+            DescribeAddressesAttributeResponse response = ec2.describeAddressesAttribute(request);
+
+            if (!response.addresses().isEmpty()) {
+                return response.addresses().get(0).ptrRecord();
+            }
+        } catch (Exception e) {
+            log.debug("Could not get PTR value for {}: {}", allocationId, e.getMessage());
+        }
+        return null;
+    }
+
+    /**
+     * Reset/clear the PTR record for an Elastic IP using AWS API.
+     * Note: This only works for PTR records set via AWS ModifyAddressAttribute.
+     * PTR records managed externally (Route53, DeSec, etc.) must be cleared there first.
+     */
+    private ClearPtrResult clearPtrRecord(Ec2Client ec2, String allocationId, String publicIp) {
+        try {
+            log.info("Attempting to clear PTR record for {} ({}) via AWS API", publicIp, allocationId);
+
+            // First try ResetAddressAttribute
+            ResetAddressAttributeRequest request = ResetAddressAttributeRequest.builder()
+                    .allocationId(allocationId)
+                    .attribute(AddressAttributeName.DOMAIN_NAME)
+                    .build();
+
+            ResetAddressAttributeResponse response = ec2.resetAddressAttribute(request);
+
+            if (response.address() != null) {
+                log.info("PTR record reset initiated for {}", publicIp);
+                return ClearPtrResult.initiated();
+            }
+
+            return ClearPtrResult.failed("Reset returned no address");
+
+        } catch (Ec2Exception e) {
+            String errorMsg = e.awsErrorDetails().errorMessage();
+            log.warn("AWS ResetAddressAttribute failed for {}: {}", publicIp, errorMsg);
+
+            // Check if this is an external PTR that can't be reset via AWS
+            if (errorMsg.contains("does not have") || errorMsg.contains("not associated")) {
+                // No PTR set via AWS - might be external
+                return ClearPtrResult.externalPtr("PTR may be managed externally (DNS provider)");
+            }
+
+            return ClearPtrResult.failed(errorMsg);
+        } catch (Exception e) {
+            log.error("Failed to clear PTR for {}: {}", publicIp, e.getMessage());
+            return ClearPtrResult.failed(e.getMessage());
+        }
+    }
+
+    private static class ClearPtrResult {
+        final boolean initiated;
+        final boolean isExternal;
+        final String error;
+
+        private ClearPtrResult(boolean initiated, boolean isExternal, String error) {
+            this.initiated = initiated;
+            this.isExternal = isExternal;
+            this.error = error;
+        }
+
+        static ClearPtrResult initiated() {
+            return new ClearPtrResult(true, false, null);
+        }
+
+        static ClearPtrResult externalPtr(String msg) {
+            return new ClearPtrResult(false, true, msg);
+        }
+
+        static ClearPtrResult failed(String error) {
+            return new ClearPtrResult(false, false, error);
+        }
+    }
+
+    /**
+     * Executes the release workflow with progress callbacks using default PTR check delay.
+     */
+    public ReleaseResult executeRelease(List<IpReleaseInfo> ips, ProgressCallback progressCallback) {
+        return executeRelease(ips, progressCallback, DEFAULT_PTR_CHECK_DELAY_SECONDS);
+    }
+
+    /**
+     * Executes the release workflow with progress callbacks and configurable PTR check delay.
+     * Optimized: Releases IPs incrementally as their PTR clears, not waiting for all.
+     *
+     * @param ips List of IPs to release
+     * @param progressCallback Progress callback
+     * @param ptrCheckDelaySeconds Delay between PTR status checks (0 to skip waiting)
+     */
+    public ReleaseResult executeRelease(List<IpReleaseInfo> ips, ProgressCallback progressCallback, int ptrCheckDelaySeconds) {
+        ReleaseResult result = new ReleaseResult();
+        int total = ips.size();
+
+        try { Ec2Client ec2 = clientFactory.createEc2Client();
+
+            // ===== PHASE 1: Reset PTR for ALL IPs (batch) - no checking needed =====
+            progressCallback.onProgress("Phase 1/4: Resetting PTR for all " + total + " IP(s)...", 0, 4);
+
+            int ptrResetCount = 0;
+            for (IpReleaseInfo ip : ips) {
+                try {
+                    // Always try to reset PTR - it's safe even if no PTR exists
+                    ClearPtrResult ptrResult = clearPtrRecord(ec2, ip.allocationId, ip.publicIp);
+                    if (ptrResult.initiated) {
+                        ip.ptrCleared = true;
+                        result.ptrClearedCount++;
+                        ptrResetCount++;
+                    } else if (ptrResult.isExternal) {
+                        // External PTR (DNS provider) - log but continue
+                        log.info("External PTR detected for {}: {}", ip.publicIp, ptrResult.error);
+                    }
+                    // No error - continue with release even if reset didn't apply
+                } catch (Exception e) {
+                    log.debug("PTR reset skipped for {}: {}", ip.publicIp, e.getMessage());
+                    // Not a critical error - continue
+                }
+            }
+            progressCallback.onProgress("Phase 1/4: PTR reset initiated for " + ptrResetCount + " IP(s)", 0, 4);
+            log.info("PTR reset initiated for {} IPs", ptrResetCount);
+
+            // ===== PHASE 2: Disassociate ALL associated IPs first =====
+            List<IpReleaseInfo> associatedIps = ips.stream()
+                    .filter(ip -> ip.isAssociated && ip.error == null)
+                    .collect(Collectors.toList());
+
+            if (!associatedIps.isEmpty()) {
+                progressCallback.onProgress("Phase 2/4: Disassociating " + associatedIps.size() + " IP(s)...", 1, 4);
+
+                int disassociatedCount = 0;
+                for (IpReleaseInfo ip : associatedIps) {
+                    try {
+                        DisassociateAddressRequest request = DisassociateAddressRequest.builder()
+                                .associationId(ip.associationId)
+                                .build();
+
+                        ec2.disassociateAddress(request);
+                        ip.isAssociated = false;
+                        ip.disassociateSuccess = true;
+                        result.disassociatedCount++;
+                        disassociatedCount++;
+                        log.info("Disassociated {} from {}", ip.publicIp, ip.instanceId);
+
+                    } catch (Ec2Exception e) {
+                        ip.error = "Disassociate failed: " + e.awsErrorDetails().errorMessage();
+                        result.errors.add(ip.publicIp + ": " + ip.error);
+                        result.failedCount++;
+                        log.error("Failed to disassociate {}: {}", ip.publicIp, e.getMessage());
+                    }
+                }
+
+                progressCallback.onProgress("Phase 2/4: Disassociated " + disassociatedCount + " IP(s)", 1, 4);
+                Thread.sleep(1000); // Brief wait for AWS to process
+            }
+
+            // ===== PHASE 3 & 4: Wait for PTR to clear + Release incrementally =====
+            // As each IP's PTR clears, release it immediately instead of waiting for all
+
+            List<IpReleaseInfo> pendingRelease = ips.stream()
+                    .filter(ip -> !ip.isAssociated && ip.error == null && !ip.released)
+                    .collect(Collectors.toList());
+
+            if (pendingRelease.isEmpty()) {
+                progressCallback.onProgress("Phase 3/4: No IPs to release", 2, 4);
+            } else {
+                int attempt = 0;
+                long delayMs = ptrCheckDelaySeconds * 1000L;
+
+                while (!pendingRelease.isEmpty() && attempt < MAX_PTR_CHECK_ATTEMPTS) {
+                    attempt++;
+
+                    // Batch check PTR status for all pending IPs
+                    List<String> pendingAllocationIds = pendingRelease.stream()
+                            .map(ip -> ip.allocationId)
+                            .collect(Collectors.toList());
+
+                    Map<String, String> ptrStatus = batchCheckPtrRecords(ec2, pendingAllocationIds);
+
+                    // Find IPs ready to release (PTR cleared)
+                    List<IpReleaseInfo> readyNow = new ArrayList<>();
+                    List<IpReleaseInfo> stillPending = new ArrayList<>();
+
+                    for (IpReleaseInfo ip : pendingRelease) {
+                        String ptr = ptrStatus.get(ip.allocationId);
+                        if (ptr == null || ptr.isEmpty()) {
+                            ip.hasPtrRecord = false;
+                            readyNow.add(ip);
+                        } else {
+                            ip.hasPtrRecord = true;
+                            stillPending.add(ip);
+                        }
+                    }
+
+                    // Release IPs that are ready NOW
+                    if (!readyNow.isEmpty()) {
+                        progressCallback.onProgress(
+                                "Phase 3/4: Releasing " + readyNow.size() + " IP(s) with cleared PTR...", 2, 4);
+
+                        for (IpReleaseInfo ip : readyNow) {
+                            try {
+                                ReleaseAddressRequest request = ReleaseAddressRequest.builder()
+                                        .allocationId(ip.allocationId)
+                                        .build();
+
+                                ec2.releaseAddress(request);
+                                ip.released = true;
+                                result.releasedCount++;
+                                log.info("Released {} ({})", ip.publicIp, ip.allocationId);
+
+                            } catch (Ec2Exception e) {
+                                String errorMsg = e.awsErrorDetails().errorMessage();
+                                ip.error = "Release failed: " + errorMsg;
+                                result.errors.add(ip.publicIp + ": " + ip.error);
+                                result.failedCount++;
+                                log.error("Failed to release {}: {}", ip.publicIp, errorMsg);
+                            }
+                        }
+
+                        progressCallback.onProgress(
+                                "Phase 3/4: Released " + result.releasedCount + "/" + total +
+                                " (" + stillPending.size() + " pending PTR)", 2, 4);
+                    }
+
+                    pendingRelease = stillPending;
+
+                    // If still have pending IPs and more attempts, wait and retry
+                    if (!pendingRelease.isEmpty() && attempt < MAX_PTR_CHECK_ATTEMPTS) {
+                        if (ptrCheckDelaySeconds > 0) {
+                            progressCallback.onProgress(
+                                    "Phase 4/4: Waiting " + ptrCheckDelaySeconds + "s for " +
+                                    pendingRelease.size() + " IP(s) with Pending PTR (retry " +
+                                    attempt + "/" + MAX_PTR_CHECK_ATTEMPTS + ")...", 3, 4);
+                            log.info("Waiting {}s for {} IPs with pending PTR (attempt {})",
+                                    ptrCheckDelaySeconds, pendingRelease.size(), attempt);
+                            Thread.sleep(delayMs);
+                        } else {
+                            // No delay - just one check
+                            break;
+                        }
+                    }
+                }
+
+                // Mark remaining IPs as failed if PTR still pending after all retries
+                if (!pendingRelease.isEmpty()) {
+                    int totalWaitTime = ptrCheckDelaySeconds * MAX_PTR_CHECK_ATTEMPTS;
+                    for (IpReleaseInfo ip : pendingRelease) {
+                        ip.error = "PTR still Pending after " + totalWaitTime + "s. Try again later or increase delay.";
+                        result.errors.add(ip.publicIp + ": " + ip.error);
+                        result.failedCount++;
+                        log.warn("PTR still pending for {} after {} attempts", ip.publicIp, MAX_PTR_CHECK_ATTEMPTS);
+                    }
+                    progressCallback.onProgress(
+                            "Phase 4/4: " + pendingRelease.size() + " IP(s) could not be released (PTR pending)", 3, 4);
+                }
+            }
+
+            // Count any IPs that weren't processed
+            for (IpReleaseInfo ip : ips) {
+                if (!ip.released && ip.error == null) {
+                    if (ip.hasPtrRecord) {
+                        ip.error = "PTR still active/pending";
+                    } else if (ip.isAssociated) {
+                        ip.error = "Still associated";
+                    } else {
+                        ip.error = "Could not release";
+                    }
+                    result.errors.add(ip.publicIp + ": " + ip.error);
+                    result.failedCount++;
+                }
+            }
+
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            result.errors.add("Operation interrupted");
+        } catch (Exception e) {
+            log.error("Error during release workflow", e);
+            result.errors.add("Workflow error: " + e.getMessage());
+        }
+
+        result.totalProcessed = ips.size();
+        progressCallback.onProgress("Complete", 4, 4);
+
+        return result;
+    }
+
+    // ===== Data Classes =====
+
+    public static class PreReleaseAnalysis {
+        public List<IpReleaseInfo> ips = new ArrayList<>();
+        public int totalCount = 0;
+        public int associatedCount = 0;
+        public int withPtrCount = 0;
+        public String error = null;
+
+        public boolean hasIssues() {
+            return associatedCount > 0 || withPtrCount > 0;
+        }
+
+        public int getReadyCount() {
+            return (int) ips.stream()
+                    .filter(ip -> !ip.isAssociated && !ip.hasPtrRecord)
+                    .count();
+        }
+
+        public String getSummary() {
+            StringBuilder sb = new StringBuilder();
+            sb.append("Total: ").append(totalCount).append(" IP(s)\n\n");
+            sb.append("Release workflow:\n");
+            sb.append("1. Reset PTR for all IPs\n");
+            if (associatedCount > 0) {
+                sb.append("2. Disassociate ").append(associatedCount).append(" IP(s)\n");
+            }
+            sb.append("3. Check PTR status & release IPs as they clear\n");
+            sb.append("4. Retry for pending IPs (configurable delay)");
+            return sb.toString();
+        }
+    }
+
+    public static class IpReleaseInfo {
+        public String publicIp;
+        public String allocationId;
+        public String associationId;
+        public String instanceId;
+        public String networkInterfaceId;
+        public String ptrValue;
+        public boolean isAssociated;
+        public boolean hasPtrRecord;
+        public boolean disassociateSuccess;
+        public boolean ptrCleared;
+        public boolean released;
+        public String error;
+    }
+
+    public static class ReleaseResult {
+        public int totalProcessed = 0;
+        public int disassociatedCount = 0;
+        public int ptrClearedCount = 0;
+        public int releasedCount = 0;
+        public int failedCount = 0;
+        public List<String> errors = new ArrayList<>();
+
+        public boolean isSuccess() {
+            return failedCount == 0 && errors.isEmpty() && releasedCount > 0;
+        }
+
+        public boolean isPartialSuccess() {
+            return releasedCount > 0 && (failedCount > 0 || !errors.isEmpty());
+        }
+
+        public String getSummary() {
+            StringBuilder sb = new StringBuilder();
+            if (disassociatedCount > 0) {
+                sb.append("Disassociated: ").append(disassociatedCount).append("\n");
+            }
+            if (ptrClearedCount > 0) {
+                sb.append("PTR cleared: ").append(ptrClearedCount).append("\n");
+            }
+            sb.append("Released: ").append(releasedCount).append("/").append(totalProcessed);
+            if (failedCount > 0) {
+                sb.append("\nFailed: ").append(failedCount);
+            }
+            return sb.toString();
+        }
+    }
+
+    @FunctionalInterface
+    public interface ProgressCallback {
+        void onProgress(String message, int current, int total);
+    }
+}

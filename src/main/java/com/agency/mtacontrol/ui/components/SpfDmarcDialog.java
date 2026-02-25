@@ -1,0 +1,1200 @@
+package com.agency.mtacontrol.ui.components;
+
+import com.agency.mtacontrol.model.Credentials;
+import com.agency.mtacontrol.model.Vault;
+import com.agency.mtacontrol.security.VaultService;
+import com.agency.mtacontrol.service.dns.CloudflareDnsService;
+import com.agency.mtacontrol.service.dns.DnsProvider;
+import com.agency.mtacontrol.service.dns.SpfDmarcService;
+import com.agency.mtacontrol.service.OperationManager;
+import com.agency.mtacontrol.service.OperationManager.OperationType;
+import com.agency.mtacontrol.service.OperationManager.OperationResult;
+import com.agency.mtacontrol.service.OperationManager.OperationStatus;
+import com.agency.mtacontrol.util.RandomNameGenerator;
+import javafx.application.Platform;
+import javafx.collections.FXCollections;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
+import javafx.scene.paint.Color;
+import javafx.stage.Modality;
+import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
+import org.kordamp.ikonli.javafx.FontIcon;
+import com.agency.mtacontrol.ui.components.execution.ExecutionPanel;
+import com.agency.mtacontrol.ui.theme.AppTheme;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+
+/**
+ * Professional SPF & DMARC Configuration Dialog with modern UI design.
+ *
+ * Features:
+ * - Modern card-based UI design
+ * - DNS provider selection with live connection status
+ * - Real-time record preview with syntax highlighting
+ * - OperationManager integration for background operations
+ * - Progress tracking with detailed logs
+ */
+public class SpfDmarcDialog extends Dialog<Void> {
+
+    private static final Logger log = LoggerFactory.getLogger(SpfDmarcDialog.class);
+
+    // AWS-style colors
+    private static final String COLOR_PRIMARY = AppTheme.PRIMARY;
+    private static final String COLOR_SUCCESS = AppTheme.SUCCESS_DARK;
+    private static final String COLOR_WARNING = AppTheme.WARNING;
+    private static final String COLOR_DANGER = AppTheme.DANGER;
+    private static final String COLOR_MUTED = AppTheme.NEUTRAL_DARK;
+    private static final String COLOR_CARD_BG = AppTheme.BG_PRIMARY;
+    private static final String COLOR_CARD_BORDER = AppTheme.BORDER;
+
+    private final VaultService vaultService;
+    private final List<String> publicIps;
+    private final SpfDmarcService spfDmarcService;
+
+    // DNS Provider selection
+    private ComboBox<String> providerCombo;
+    private ComboBox<String> accountCombo;
+    private ComboBox<String> domainCombo;
+    private Label connectionStatusIcon;
+    private Label connectionStatusText;
+    private CheckBox wipeExistingRecordsCheckbox;
+    private CheckBox addARecordsCheckbox;
+
+    // SPF Configuration
+    private CheckBox enableSpfCheckbox;
+    private TextField spfHostnameField;
+    private CheckBox useRootCheckbox;
+    private CheckBox includeACheckbox;
+    private CheckBox includeMxCheckbox;
+    private ComboBox<String> spfPolicyCombo;
+    private Label spfPreviewLabel;
+
+    // DMARC Configuration
+    private CheckBox enableDmarcCheckbox;
+    private ComboBox<String> dmarcPolicyCombo;
+    private TextField ruaEmailField;
+    private TextField rufEmailField;
+    private Spinner<Integer> dmarcPctSpinner;
+    private ComboBox<String> subdomainPolicyCombo;
+    private Label dmarcPreviewLabel;
+
+    // Action buttons and progress
+    private Button applyButton;
+    private Button backgroundButton;
+    private ExecutionPanel executionPanel;
+    private VBox progressSection;
+
+    // Operation tracking
+    private OperationManager.Operation currentOperation;
+    private boolean isRunning = false;
+
+    public SpfDmarcDialog(VaultService vaultService, List<String> publicIps) {
+        this.vaultService = vaultService;
+        this.publicIps = publicIps != null ? publicIps : new ArrayList<>();
+        this.spfDmarcService = new SpfDmarcService();
+
+        setTitle("SPF & DMARC Configuration");
+        initModality(Modality.NONE);  // Non-modal for parallel operations
+        setResizable(true);
+
+        // Build modern UI
+        DialogPane dialogPane = getDialogPane();
+        dialogPane.setContent(buildContent());
+        dialogPane.getButtonTypes().add(ButtonType.CLOSE);
+        dialogPane.setPrefWidth(850);
+        dialogPane.setPrefHeight(780);
+
+        // Style dialog
+        dialogPane.setStyle("-fx-background-color: #ffffff;");
+
+        // Initial state
+        updatePreview();
+    }
+
+    private VBox buildContent() {
+        VBox content = new VBox(0);
+        content.setStyle("-fx-background-color: #ffffff;");
+
+        // Header with gradient
+        content.getChildren().add(buildHeader());
+
+        // Scrollable content area
+        ScrollPane scrollPane = new ScrollPane();
+        scrollPane.setFitToWidth(true);
+        scrollPane.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+        VBox.setVgrow(scrollPane, Priority.ALWAYS);
+
+        VBox scrollContent = new VBox(16);
+        scrollContent.setPadding(new Insets(20));
+        scrollContent.setStyle("-fx-background-color: #ffffff;");
+
+        // DNS Provider Card
+        scrollContent.getChildren().add(buildProviderCard());
+
+        // SPF Configuration Card
+        scrollContent.getChildren().add(buildSpfCard());
+
+        // DMARC Configuration Card
+        scrollContent.getChildren().add(buildDmarcCard());
+
+        // IP List Card
+        scrollContent.getChildren().add(buildIpListCard());
+
+        // Action Bar
+        scrollContent.getChildren().add(buildActionBar());
+
+        // Progress Section
+        progressSection = buildProgressSection();
+        progressSection.setVisible(false);
+        progressSection.setManaged(false);
+        scrollContent.getChildren().add(progressSection);
+
+        scrollPane.setContent(scrollContent);
+        content.getChildren().add(scrollPane);
+
+        return content;
+    }
+
+    private HBox buildHeader() {
+        HBox header = new HBox(12);
+        header.setAlignment(Pos.CENTER_LEFT);
+        header.setPadding(new Insets(20, 24, 20, 24));
+        header.setStyle("-fx-background-color: linear-gradient(to right, " + AppTheme.BG_DARK + ", #37475a);");
+
+        FontIcon icon = new FontIcon(FontAwesomeSolid.SHIELD_ALT);
+        icon.setIconSize(28);
+        icon.setIconColor(Color.WHITE);
+
+        VBox titleBox = new VBox(2);
+        Label title = new Label("SPF & DMARC Configuration");
+        title.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: white;");
+
+        Label subtitle = new Label("Configure email authentication records for " + publicIps.size() + " IP address(es)");
+        subtitle.setStyle("-fx-font-size: 12px; -fx-text-fill: #aab7b8;");
+
+        titleBox.getChildren().addAll(title, subtitle);
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        // IP count badge
+        Label ipBadge = new Label(publicIps.size() + " IPs");
+        ipBadge.setStyle("-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: white; " +
+                "-fx-padding: 4 12; -fx-background-radius: 12; -fx-font-size: 12px; -fx-font-weight: bold;");
+
+        header.getChildren().addAll(icon, titleBox, spacer, ipBadge);
+        return header;
+    }
+
+    private VBox buildProviderCard() {
+        VBox card = createCard("DNS Provider", FontAwesomeSolid.CLOUD);
+
+        GridPane grid = new GridPane();
+        grid.setHgap(16);
+        grid.setVgap(12);
+
+        // Row 0: Provider selection
+        Label providerLabel = new Label("Provider");
+        providerLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + COLOR_MUTED + ";");
+        grid.add(providerLabel, 0, 0);
+
+        providerCombo = new ComboBox<>(FXCollections.observableArrayList("Cloudflare", "GoDaddy", "Namecheap", "DeSec"));
+        providerCombo.setPromptText("Select DNS provider");
+        providerCombo.setPrefWidth(180);
+        providerCombo.setOnAction(e -> onProviderChanged());
+        styleComboBox(providerCombo);
+        grid.add(providerCombo, 1, 0);
+
+        // Row 0: Account selection
+        Label accountLabel = new Label("Account");
+        accountLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + COLOR_MUTED + ";");
+        grid.add(accountLabel, 2, 0);
+
+        accountCombo = new ComboBox<>();
+        accountCombo.setPromptText("Select account");
+        accountCombo.setPrefWidth(200);
+        accountCombo.setOnAction(e -> onAccountChanged());
+        styleComboBox(accountCombo);
+        grid.add(accountCombo, 3, 0);
+
+        // Row 1: Domain selection
+        Label domainLabel = new Label("Domain");
+        domainLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + COLOR_MUTED + ";");
+        grid.add(domainLabel, 0, 1);
+
+        domainCombo = new ComboBox<>();
+        domainCombo.setPromptText("Select domain");
+        domainCombo.setPrefWidth(180);
+        domainCombo.setOnAction(e -> updatePreview());
+        styleComboBox(domainCombo);
+        grid.add(domainCombo, 1, 1);
+
+        // Connection status
+        HBox statusBox = new HBox(6);
+        statusBox.setAlignment(Pos.CENTER_LEFT);
+        connectionStatusIcon = new Label();
+        connectionStatusText = new Label("Select a provider to begin");
+        connectionStatusText.setStyle("-fx-text-fill: " + COLOR_MUTED + "; -fx-font-size: 12px;");
+        statusBox.getChildren().addAll(connectionStatusIcon, connectionStatusText);
+        grid.add(statusBox, 2, 1, 2, 1);
+
+        // DNS provider options (shown for providers that support these features)
+        VBox providerOptions = new VBox(8);
+        providerOptions.setPadding(new Insets(12, 0, 0, 0));
+
+        addARecordsCheckbox = new CheckBox("Add A records for all IPs with SPF hostname");
+        addARecordsCheckbox.setSelected(true);
+        styleCheckBox(addARecordsCheckbox, COLOR_SUCCESS);
+
+        wipeExistingRecordsCheckbox = new CheckBox("Wipe existing A and TXT records before adding new ones");
+        wipeExistingRecordsCheckbox.setSelected(false);
+        wipeExistingRecordsCheckbox.setTooltip(new Tooltip("⚡ Uses parallel deletion for faster execution"));
+        styleCheckBox(wipeExistingRecordsCheckbox, COLOR_DANGER);
+
+        providerOptions.getChildren().addAll(addARecordsCheckbox, wipeExistingRecordsCheckbox);
+        providerOptions.setVisible(false);
+        providerOptions.setManaged(false);
+
+        VBox cardContent = (VBox) card.getChildren().get(1);
+        cardContent.getChildren().addAll(grid, providerOptions);
+
+        return card;
+    }
+
+    private VBox buildSpfCard() {
+        VBox card = createCard("SPF Record", FontAwesomeSolid.ENVELOPE);
+
+        // Enable checkbox
+        enableSpfCheckbox = new CheckBox("Enable SPF Record");
+        enableSpfCheckbox.setSelected(true);
+        enableSpfCheckbox.setStyle("-fx-font-weight: bold;");
+        enableSpfCheckbox.setOnAction(e -> updatePreview());
+
+        GridPane grid = new GridPane();
+        grid.setHgap(16);
+        grid.setVgap(12);
+        grid.setPadding(new Insets(12, 0, 0, 0));
+
+        // Hostname configuration
+        Label hostnameLabel = new Label("Record Name");
+        hostnameLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + COLOR_MUTED + ";");
+        grid.add(hostnameLabel, 0, 0);
+
+        HBox hostnameBox = new HBox(8);
+        hostnameBox.setAlignment(Pos.CENTER_LEFT);
+        spfHostnameField = new TextField();
+        spfHostnameField.setPromptText("mail, smtp, or leave empty");
+        spfHostnameField.setPrefWidth(180);
+        styleTextField(spfHostnameField);
+        spfHostnameField.textProperty().addListener((obs, oldVal, newVal) -> {
+            if (newVal != null && !newVal.isEmpty()) {
+                useRootCheckbox.setSelected(false);
+            }
+            updatePreview();
+        });
+
+        useRootCheckbox = new CheckBox("Use @ (root)");
+        useRootCheckbox.setSelected(true);
+        useRootCheckbox.setOnAction(e -> {
+            if (useRootCheckbox.isSelected()) spfHostnameField.setText("");
+            updatePreview();
+        });
+
+        // Random generate button
+        Button randomHostnameBtn = new Button("Random");
+        FontIcon randomIcon = new FontIcon(FontAwesomeSolid.DICE);
+        randomIcon.setIconSize(12);
+        randomIcon.setIconColor(Color.WHITE);
+        randomHostnameBtn.setGraphic(randomIcon);
+        randomHostnameBtn.setStyle("-fx-background-color: " + COLOR_SUCCESS + "; -fx-text-fill: white; " +
+                "-fx-font-size: 11px; -fx-font-weight: 600; -fx-padding: 5 10; " +
+                "-fx-background-radius: 4; -fx-cursor: hand;");
+        randomHostnameBtn.setTooltip(new Tooltip("Generate random hostname"));
+        randomHostnameBtn.setOnAction(e -> {
+            String randomName = RandomNameGenerator.getInstance().generate();
+            spfHostnameField.setText(randomName);
+            useRootCheckbox.setSelected(false);
+        });
+
+        // Regenerate button
+        Button regenerateBtn = new Button();
+        FontIcon refreshIcon = new FontIcon(FontAwesomeSolid.SYNC_ALT);
+        refreshIcon.setIconSize(11);
+        refreshIcon.setIconColor(Color.web(COLOR_PRIMARY));
+        regenerateBtn.setGraphic(refreshIcon);
+        regenerateBtn.setStyle("-fx-background-color: transparent; -fx-border-color: " + COLOR_PRIMARY + "; " +
+                "-fx-border-radius: 4; -fx-background-radius: 4; -fx-padding: 4 6; -fx-cursor: hand;");
+        regenerateBtn.setTooltip(new Tooltip("Generate new random name"));
+        regenerateBtn.setOnAction(e -> {
+            String randomName = RandomNameGenerator.getInstance().generate();
+            spfHostnameField.setText(randomName);
+            useRootCheckbox.setSelected(false);
+        });
+
+        hostnameBox.getChildren().addAll(spfHostnameField, randomHostnameBtn, regenerateBtn, useRootCheckbox);
+        grid.add(hostnameBox, 1, 0, 3, 1);
+
+        // Options row
+        Label optionsLabel = new Label("Include");
+        optionsLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + COLOR_MUTED + ";");
+        grid.add(optionsLabel, 0, 1);
+
+        HBox optionsBox = new HBox(20);
+        optionsBox.setAlignment(Pos.CENTER_LEFT);
+
+        includeACheckbox = new CheckBox("a (domain A record)");
+        includeACheckbox.setOnAction(e -> updatePreview());
+
+        includeMxCheckbox = new CheckBox("mx (MX servers)");
+        includeMxCheckbox.setOnAction(e -> updatePreview());
+
+        optionsBox.getChildren().addAll(includeACheckbox, includeMxCheckbox);
+        grid.add(optionsBox, 1, 1, 2, 1);
+
+        // Policy
+        Label policyLabel = new Label("Policy");
+        policyLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + COLOR_MUTED + ";");
+        grid.add(policyLabel, 0, 2);
+
+        spfPolicyCombo = new ComboBox<>(FXCollections.observableArrayList(
+                "-all (Fail - Strict)",
+                "~all (SoftFail - Recommended)",
+                "?all (Neutral)"
+        ));
+        spfPolicyCombo.setValue("~all (SoftFail - Recommended)");
+        spfPolicyCombo.setPrefWidth(220);
+        spfPolicyCombo.setOnAction(e -> updatePreview());
+        styleComboBox(spfPolicyCombo);
+        grid.add(spfPolicyCombo, 1, 2);
+
+        // Preview
+        VBox previewBox = new VBox(6);
+        previewBox.setPadding(new Insets(12, 0, 0, 0));
+
+        Label previewTitle = new Label("Record Preview");
+        previewTitle.setStyle("-fx-font-weight: bold; -fx-text-fill: " + COLOR_MUTED + "; -fx-font-size: 11px;");
+
+        spfPreviewLabel = new Label();
+        spfPreviewLabel.setWrapText(true);
+        spfPreviewLabel.setStyle("-fx-background-color: #1e1e1e; -fx-text-fill: #9cdcfe; -fx-padding: 10; " +
+                "-fx-background-radius: 4; -fx-font-family: 'Consolas', 'Monaco', monospace; -fx-font-size: 12px;");
+        spfPreviewLabel.setMaxWidth(Double.MAX_VALUE);
+
+        previewBox.getChildren().addAll(previewTitle, spfPreviewLabel);
+
+        VBox cardContent = (VBox) card.getChildren().get(1);
+        cardContent.getChildren().addAll(enableSpfCheckbox, grid, previewBox);
+
+        return card;
+    }
+
+    private VBox buildDmarcCard() {
+        VBox card = createCard("DMARC Record", FontAwesomeSolid.CHECK_DOUBLE);
+
+        // Enable checkbox
+        enableDmarcCheckbox = new CheckBox("Enable DMARC Record");
+        enableDmarcCheckbox.setSelected(true);
+        enableDmarcCheckbox.setStyle("-fx-font-weight: bold;");
+        enableDmarcCheckbox.setOnAction(e -> updatePreview());
+
+        GridPane grid = new GridPane();
+        grid.setHgap(16);
+        grid.setVgap(12);
+        grid.setPadding(new Insets(12, 0, 0, 0));
+
+        // Policy row
+        Label policyLabel = new Label("Policy");
+        policyLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + COLOR_MUTED + ";");
+        grid.add(policyLabel, 0, 0);
+
+        dmarcPolicyCombo = new ComboBox<>(FXCollections.observableArrayList(
+                "reject (Strict)",
+                "quarantine (Medium)",
+                "none (Monitor)"
+        ));
+        dmarcPolicyCombo.setValue("reject (Strict)");
+        dmarcPolicyCombo.setPrefWidth(180);
+        dmarcPolicyCombo.setOnAction(e -> updatePreview());
+        styleComboBox(dmarcPolicyCombo);
+        grid.add(dmarcPolicyCombo, 1, 0);
+
+        Label pctLabel = new Label("Apply %");
+        pctLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + COLOR_MUTED + ";");
+        grid.add(pctLabel, 2, 0);
+
+        dmarcPctSpinner = new Spinner<>(0, 100, 100, 10);
+        dmarcPctSpinner.setPrefWidth(80);
+        dmarcPctSpinner.valueProperty().addListener((obs, oldVal, newVal) -> updatePreview());
+        grid.add(dmarcPctSpinner, 3, 0);
+
+        // Subdomain policy
+        Label subLabel = new Label("Subdomain");
+        subLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + COLOR_MUTED + ";");
+        grid.add(subLabel, 0, 1);
+
+        subdomainPolicyCombo = new ComboBox<>(FXCollections.observableArrayList(
+                "(inherit)", "reject", "quarantine", "none"
+        ));
+        subdomainPolicyCombo.setValue("(inherit)");
+        subdomainPolicyCombo.setPrefWidth(180);
+        subdomainPolicyCombo.setOnAction(e -> updatePreview());
+        styleComboBox(subdomainPolicyCombo);
+        grid.add(subdomainPolicyCombo, 1, 1);
+
+        // Reports row
+        Label ruaLabel = new Label("Aggregate Reports");
+        ruaLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + COLOR_MUTED + ";");
+        grid.add(ruaLabel, 0, 2);
+
+        ruaEmailField = new TextField();
+        ruaEmailField.setPromptText("dmarc-reports@domain.com");
+        ruaEmailField.setPrefWidth(250);
+        ruaEmailField.textProperty().addListener((obs, oldVal, newVal) -> updatePreview());
+        styleTextField(ruaEmailField);
+        grid.add(ruaEmailField, 1, 2, 2, 1);
+
+        Label rufLabel = new Label("Forensic Reports");
+        rufLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + COLOR_MUTED + ";");
+        grid.add(rufLabel, 0, 3);
+
+        rufEmailField = new TextField();
+        rufEmailField.setPromptText("(optional)");
+        rufEmailField.setPrefWidth(250);
+        rufEmailField.textProperty().addListener((obs, oldVal, newVal) -> updatePreview());
+        styleTextField(rufEmailField);
+        grid.add(rufEmailField, 1, 3, 2, 1);
+
+        // Preview
+        VBox previewBox = new VBox(6);
+        previewBox.setPadding(new Insets(12, 0, 0, 0));
+
+        Label previewTitle = new Label("Record Preview (_dmarc TXT record)");
+        previewTitle.setStyle("-fx-font-weight: bold; -fx-text-fill: " + COLOR_MUTED + "; -fx-font-size: 11px;");
+
+        dmarcPreviewLabel = new Label();
+        dmarcPreviewLabel.setWrapText(true);
+        dmarcPreviewLabel.setStyle("-fx-background-color: #1e1e1e; -fx-text-fill: #ce9178; -fx-padding: 10; " +
+                "-fx-background-radius: 4; -fx-font-family: 'Consolas', 'Monaco', monospace; -fx-font-size: 12px;");
+        dmarcPreviewLabel.setMaxWidth(Double.MAX_VALUE);
+
+        previewBox.getChildren().addAll(previewTitle, dmarcPreviewLabel);
+
+        VBox cardContent = (VBox) card.getChildren().get(1);
+        cardContent.getChildren().addAll(enableDmarcCheckbox, grid, previewBox);
+
+        return card;
+    }
+
+    private VBox buildIpListCard() {
+        VBox card = createCard("IP Addresses (" + publicIps.size() + ")", FontAwesomeSolid.NETWORK_WIRED);
+
+        // IP grid display
+        FlowPane ipFlow = new FlowPane(8, 8);
+        ipFlow.setPadding(new Insets(8, 0, 0, 0));
+
+        for (String ip : publicIps) {
+            Label ipBadge = new Label(ip);
+            ipBadge.setStyle("-fx-background-color: #e9ecef; -fx-text-fill: #495057; " +
+                    "-fx-padding: 4 8; -fx-background-radius: 4; -fx-font-family: monospace; -fx-font-size: 11px;");
+            ipFlow.getChildren().add(ipBadge);
+        }
+
+        if (publicIps.isEmpty()) {
+            Label noIps = new Label("No IP addresses selected");
+            noIps.setStyle("-fx-text-fill: " + COLOR_WARNING + ";");
+            ipFlow.getChildren().add(noIps);
+        }
+
+        VBox cardContent = (VBox) card.getChildren().get(1);
+        cardContent.getChildren().add(ipFlow);
+
+        return card;
+    }
+
+    private HBox buildActionBar() {
+        HBox actionBar = new HBox(12);
+        actionBar.setAlignment(Pos.CENTER_RIGHT);
+        actionBar.setPadding(new Insets(16, 0, 0, 0));
+
+        // Background button (only enabled during execution)
+        backgroundButton = new Button("Move to Background");
+        FontIcon bgIcon = new FontIcon(FontAwesomeSolid.WINDOW_MINIMIZE);
+        bgIcon.setIconSize(14);
+        bgIcon.setIconColor(Color.WHITE);
+        backgroundButton.setGraphic(bgIcon);
+        backgroundButton.setStyle("-fx-background-color: " + COLOR_MUTED + "; -fx-text-fill: white; " +
+                "-fx-padding: 10 20; -fx-background-radius: 4; -fx-font-weight: bold;");
+        backgroundButton.setDisable(true);
+        backgroundButton.setOnAction(e -> handleRunInBackground());
+        backgroundButton.setTooltip(new Tooltip("Minimize dialog and continue operation in background"));
+
+        // Apply button
+        applyButton = new Button("Apply Records");
+        FontIcon applyIcon = new FontIcon(FontAwesomeSolid.CHECK);
+        applyIcon.setIconSize(14);
+        applyIcon.setIconColor(Color.WHITE);
+        applyButton.setGraphic(applyIcon);
+        applyButton.setStyle("-fx-background-color: " + COLOR_SUCCESS + "; -fx-text-fill: white; " +
+                "-fx-padding: 10 24; -fx-background-radius: 4; -fx-font-weight: bold; -fx-font-size: 13px;");
+        applyButton.setOnAction(e -> applyRecordsAsync());
+
+        actionBar.getChildren().addAll(backgroundButton, applyButton);
+        return actionBar;
+    }
+
+    private VBox buildProgressSection() {
+        VBox section = new VBox(12);
+        section.setPadding(new Insets(16, 0, 0, 0));
+
+        executionPanel = new ExecutionPanel("Wipe", "A Records", "SPF TXT", "DMARC TXT");
+        VBox.setVgrow(executionPanel, Priority.ALWAYS);
+
+        section.getChildren().add(executionPanel);
+        return section;
+    }
+
+    // Helper methods for creating styled components
+
+    private VBox createCard(String title, FontAwesomeSolid iconCode) {
+        VBox card = new VBox(0);
+        card.setStyle("-fx-background-color: white; -fx-border-color: " + COLOR_CARD_BORDER + "; " +
+                "-fx-border-radius: 6; -fx-background-radius: 6;");
+
+        // Card header
+        HBox header = new HBox(8);
+        header.setAlignment(Pos.CENTER_LEFT);
+        header.setPadding(new Insets(12, 16, 12, 16));
+        header.setStyle("-fx-background-color: " + COLOR_CARD_BG + "; -fx-background-radius: 6 6 0 0; " +
+                "-fx-border-color: " + COLOR_CARD_BORDER + "; -fx-border-width: 0 0 1 0;");
+
+        FontIcon icon = new FontIcon(iconCode);
+        icon.setIconSize(16);
+        icon.setIconColor(Color.web(COLOR_PRIMARY));
+
+        Label titleLabel = new Label(title);
+        titleLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.BG_DARK + ";");
+
+        header.getChildren().addAll(icon, titleLabel);
+
+        // Card content
+        VBox content = new VBox(8);
+        content.setPadding(new Insets(16));
+
+        card.getChildren().addAll(header, content);
+        return card;
+    }
+
+    private void styleComboBox(ComboBox<?> combo) {
+        combo.setStyle("-fx-background-color: white; -fx-border-color: " + COLOR_CARD_BORDER + "; " +
+                "-fx-border-radius: 4; -fx-background-radius: 4;");
+    }
+
+    private void styleTextField(TextField field) {
+        field.setStyle("-fx-background-color: white; -fx-border-color: " + COLOR_CARD_BORDER + "; " +
+                "-fx-border-radius: 4; -fx-background-radius: 4;");
+    }
+
+    private void styleCheckBox(CheckBox cb, String color) {
+        cb.setStyle("-fx-text-fill: " + color + ";");
+    }
+
+    // Event handlers
+
+    private void onProviderChanged() {
+        String provider = providerCombo.getValue();
+        if (provider == null) return;
+
+        accountCombo.getItems().clear();
+        domainCombo.getItems().clear();
+        updateConnectionStatus("pending", "Select an account");
+
+        // Show/hide provider options (Cloudflare and DeSec support wipe)
+        boolean supportsWipe = provider != null && !provider.isEmpty();
+        boolean supportsARecords = provider != null && !provider.isEmpty();
+
+        VBox providerCard = (VBox) providerCombo.getParent().getParent().getParent();
+        VBox cardContent = (VBox) providerCard.getChildren().get(1);
+        if (cardContent.getChildren().size() > 1) {
+            VBox providerOptions = (VBox) cardContent.getChildren().get(1);
+            providerOptions.setVisible(supportsWipe);
+            providerOptions.setManaged(supportsWipe);
+        }
+
+        // Configure checkboxes based on provider
+        addARecordsCheckbox.setVisible(supportsARecords);
+        addARecordsCheckbox.setManaged(supportsARecords);
+
+        if (!supportsWipe) {
+            wipeExistingRecordsCheckbox.setSelected(false);
+        }
+        if (!supportsARecords) {
+            addARecordsCheckbox.setSelected(false);
+        } else {
+            addARecordsCheckbox.setSelected(true);
+        }
+
+        if (vaultService == null) return;
+
+        Vault vault = vaultService.getCurrentVault();
+        if (vault == null || vault.getVisibleCredentials() == null) return;
+
+        for (Credentials cred : vault.getVisibleCredentials()) {
+            boolean matches = switch (provider) {
+                case "Cloudflare" -> cred instanceof Credentials.CloudflareCredentials;
+                case "GoDaddy" -> cred instanceof Credentials.GodaddyCredentials;
+                case "Namecheap" -> cred instanceof Credentials.NamecheapCredentials;
+                case "DeSec" -> cred instanceof Credentials.DesecCredentials;
+                default -> false;
+            };
+
+            if (matches && cred.getLabel() != null) {
+                accountCombo.getItems().add(cred.getLabel());
+            }
+        }
+
+        if (accountCombo.getItems().isEmpty()) {
+            updateConnectionStatus("error", "No " + provider + " accounts configured");
+        }
+    }
+
+    private void onAccountChanged() {
+        String provider = providerCombo.getValue();
+        String accountLabel = accountCombo.getValue();
+
+        if (provider == null || accountLabel == null) return;
+
+        domainCombo.getItems().clear();
+        updateConnectionStatus("loading", "Loading domains...");
+
+        CompletableFuture.runAsync(() -> {
+            try {
+                List<String> domains = loadDomainsForAccount(provider, accountLabel);
+                Platform.runLater(() -> {
+                    domainCombo.getItems().addAll(domains);
+                    if (!domains.isEmpty()) {
+                        domainCombo.setValue(domains.get(0));
+                        updateConnectionStatus("success", "Connected - " + domains.size() + " domain(s)");
+                    } else {
+                        updateConnectionStatus("warning", "No domains found");
+                    }
+                });
+            } catch (Exception e) {
+                Platform.runLater(() -> updateConnectionStatus("error", "Error: " + e.getMessage()));
+            }
+        });
+    }
+
+    private void updateConnectionStatus(String type, String message) {
+        FontIcon icon = new FontIcon();
+        icon.setIconSize(12);
+
+        switch (type) {
+            case "success" -> {
+                icon.setIconCode(FontAwesomeSolid.CHECK_CIRCLE);
+                icon.setIconColor(Color.web(COLOR_SUCCESS));
+                connectionStatusText.setStyle("-fx-text-fill: " + COLOR_SUCCESS + "; -fx-font-size: 12px;");
+            }
+            case "error" -> {
+                icon.setIconCode(FontAwesomeSolid.TIMES_CIRCLE);
+                icon.setIconColor(Color.web(COLOR_DANGER));
+                connectionStatusText.setStyle("-fx-text-fill: " + COLOR_DANGER + "; -fx-font-size: 12px;");
+            }
+            case "warning" -> {
+                icon.setIconCode(FontAwesomeSolid.EXCLAMATION_TRIANGLE);
+                icon.setIconColor(Color.web(COLOR_WARNING));
+                connectionStatusText.setStyle("-fx-text-fill: " + COLOR_WARNING + "; -fx-font-size: 12px;");
+            }
+            case "loading" -> {
+                icon.setIconCode(FontAwesomeSolid.SPINNER);
+                icon.setIconColor(Color.web(COLOR_PRIMARY));
+                connectionStatusText.setStyle("-fx-text-fill: " + COLOR_PRIMARY + "; -fx-font-size: 12px;");
+            }
+            default -> {
+                icon.setIconCode(FontAwesomeSolid.INFO_CIRCLE);
+                icon.setIconColor(Color.web(COLOR_MUTED));
+                connectionStatusText.setStyle("-fx-text-fill: " + COLOR_MUTED + "; -fx-font-size: 12px;");
+            }
+        }
+
+        connectionStatusIcon.setGraphic(icon);
+        connectionStatusText.setText(message);
+    }
+
+    private List<String> loadDomainsForAccount(String provider, String accountLabel) throws Exception {
+        List<String> domains = new ArrayList<>();
+
+        Vault vault = vaultService.getCurrentVault();
+        if (vault == null || vault.getVisibleCredentials() == null) return domains;
+
+        for (Credentials cred : vault.getVisibleCredentials()) {
+            if (!accountLabel.equals(cred.getLabel())) continue;
+
+            switch (provider) {
+                case "Cloudflare" -> {
+                    if (cred instanceof Credentials.CloudflareCredentials cfCred) {
+                        CloudflareDnsService cf = new CloudflareDnsService(cfCred.getApiToken(), null, null);
+                        domains.addAll(cf.listDomains());
+                    }
+                }
+                case "GoDaddy" -> {
+                    if (cred instanceof Credentials.GodaddyCredentials gdCred) {
+                        var gd = new com.agency.mtacontrol.service.dns.GodaddyDnsService(
+                                gdCred.getApiKey(), gdCred.getApiSecret(), null);
+                        domains.addAll(gd.listDomains());
+                    }
+                }
+                case "Namecheap" -> {
+                    if (cred instanceof Credentials.NamecheapCredentials ncCred) {
+                        var nc = new com.agency.mtacontrol.service.dns.NamecheapDnsService(
+                                ncCred.getApiUser(), ncCred.getApiKey(),
+                                ncCred.getUsername(), ncCred.getClientIp(), null);
+                        domains.addAll(nc.listDomains());
+                    }
+                }
+                case "DeSec" -> {
+                    if (cred instanceof Credentials.DesecCredentials dsCred) {
+                        var ds = new com.agency.mtacontrol.service.dns.DesecDnsService(dsCred.getApiToken(), null);
+                        domains.addAll(ds.listDomains());
+                    }
+                }
+            }
+            break;
+        }
+
+        return domains;
+    }
+
+    private void updatePreview() {
+        // SPF preview
+        if (enableSpfCheckbox.isSelected()) {
+            String policy = getSpfPolicyValue();
+            String spf = spfDmarcService.generateSpfRecord(publicIps, includeACheckbox.isSelected(),
+                    includeMxCheckbox.isSelected(), policy);
+            String hostname = getSpfHostname();
+            String domain = domainCombo.getValue() != null ? domainCombo.getValue() : "example.com";
+            String displayName = hostname.equals("@") ? domain : hostname + "." + domain;
+            spfPreviewLabel.setText(displayName + " TXT \"" + spf + "\"");
+        } else {
+            spfPreviewLabel.setText("(SPF record disabled)");
+            spfPreviewLabel.setStyle(spfPreviewLabel.getStyle().replace("#9cdcfe", "#6c757d"));
+        }
+
+        // DMARC preview
+        if (enableDmarcCheckbox.isSelected()) {
+            String policy = getDmarcPolicyValue();
+            String subPolicy = getSubdomainPolicyValue();
+            String dmarc = spfDmarcService.generateDmarcRecord(policy,
+                    ruaEmailField.getText().trim().isEmpty() ? null : ruaEmailField.getText().trim(),
+                    rufEmailField.getText().trim().isEmpty() ? null : rufEmailField.getText().trim(),
+                    dmarcPctSpinner.getValue() < 100 ? dmarcPctSpinner.getValue() : null,
+                    subPolicy);
+            String domain = domainCombo.getValue() != null ? domainCombo.getValue() : "example.com";
+            dmarcPreviewLabel.setText("_dmarc." + domain + " TXT \"" + dmarc + "\"");
+        } else {
+            dmarcPreviewLabel.setText("(DMARC record disabled)");
+            dmarcPreviewLabel.setStyle(dmarcPreviewLabel.getStyle().replace("#ce9178", "#6c757d"));
+        }
+    }
+
+    private String getSpfPolicyValue() {
+        String selected = spfPolicyCombo.getValue();
+        if (selected == null) return "-all";
+        if (selected.contains("-all")) return "-all";
+        if (selected.contains("~all")) return "~all";
+        if (selected.contains("?all")) return "?all";
+        return "-all";
+    }
+
+    private String getDmarcPolicyValue() {
+        String selected = dmarcPolicyCombo.getValue();
+        if (selected == null) return "reject";
+        if (selected.contains("reject")) return "reject";
+        if (selected.contains("quarantine")) return "quarantine";
+        if (selected.contains("none")) return "none";
+        return "reject";
+    }
+
+    private String getSubdomainPolicyValue() {
+        String selected = subdomainPolicyCombo.getValue();
+        if (selected == null || selected.contains("inherit")) return null;
+        return selected;
+    }
+
+    private String getSpfHostname() {
+        if (useRootCheckbox.isSelected() || spfHostnameField.getText().trim().isEmpty()) {
+            return "@";
+        }
+        return spfHostnameField.getText().trim();
+    }
+
+    private void setControlsRunning(boolean running) {
+        isRunning = running;
+        applyButton.setDisable(running);
+        backgroundButton.setDisable(!running);
+        providerCombo.setDisable(running);
+        accountCombo.setDisable(running);
+        domainCombo.setDisable(running);
+    }
+
+    private void handleRunInBackground() {
+        if (!isRunning || currentOperation == null) return;
+
+        ToastNotification.info("SPF/DMARC configuration running in background");
+        appendLog("↓ RUNNING IN BACKGROUND - Dialog will close, operation continues...");
+        hide();
+    }
+
+    private void applyRecordsAsync() {
+        String provider = providerCombo.getValue();
+        String accountLabel = accountCombo.getValue();
+        String domain = domainCombo.getValue();
+
+        if (provider == null || accountLabel == null || domain == null) {
+            ToastNotification.warning("Please select a provider, account, and domain");
+            return;
+        }
+
+        // Confirm if wipe is enabled (destructive)
+        if (wipeExistingRecordsCheckbox.isSelected()) {
+            boolean confirmed = DialogUtils.showDangerConfirmation(
+                    "Wipe DNS Records",
+                    "Delete ALL existing A and TXT records?",
+                    "This will permanently delete all existing A records and TXT records for " + domain +
+                            " before creating new ones. This action cannot be undone.",
+                    "Wipe & Apply");
+            if (!confirmed) return;
+        }
+
+        // Show progress section
+        progressSection.setVisible(true);
+        progressSection.setManaged(true);
+        setControlsRunning(true);
+
+        executionPanel.reset();
+        executionPanel.show();
+        executionPanel.startTimer();
+        executionPanel.setTotal(publicIps.size());
+
+        executionPanel.logPhase("SPF & DMARC Configuration");
+        executionPanel.logInfo("Provider: " + provider);
+        executionPanel.logInfo("Account: " + accountLabel);
+        executionPanel.logInfo("Domain: " + domain);
+        executionPanel.logInfo("IPs: " + publicIps.size());
+
+        // Register with OperationManager
+        String operationName = "SPF/DMARC: " + domain;
+        currentOperation = OperationManager.getInstance().submit(operationName, OperationType.SPF_DMARC, () -> {
+            return OperationResult.success("Submitted");
+        });
+
+        final OperationManager.Operation trackedOperation = currentOperation;
+
+        CompletableFuture.runAsync(() -> {
+            try {
+                SpfDmarcResult result = applyRecordsInternal(provider, accountLabel, domain);
+
+                Platform.runLater(() -> {
+                    setControlsRunning(false);
+                    executionPanel.stopTimer();
+
+                    if (result != null && result.isSuccess()) {
+                        executionPanel.completeAllPhases();
+                        executionPanel.logSuccess("Configuration complete!");
+                        executionPanel.logSuccess("SPF: " + (result.spfSuccess ? "SUCCESS" : "SKIPPED"));
+                        executionPanel.logSuccess("DMARC: " + (result.dmarcSuccess ? "SUCCESS" : "SKIPPED"));
+                        executionPanel.setSuccess(publicIps.size());
+
+                        if (trackedOperation != null) {
+                            trackedOperation.setProgress(100);
+                            trackedOperation.setEndTime(java.time.LocalDateTime.now());
+                            trackedOperation.setStatus(OperationStatus.COMPLETED);
+                            trackedOperation.setMessage("SPF: " + (result.spfSuccess ? "OK" : "-") +
+                                    ", DMARC: " + (result.dmarcSuccess ? "OK" : "-"));
+                        }
+
+                        ToastNotification.success("SPF/DMARC configured for " + domain);
+                    } else {
+                        executionPanel.logError("Configuration failed - check log for details");
+
+                        if (trackedOperation != null) {
+                            trackedOperation.setProgress(100);
+                            trackedOperation.setEndTime(java.time.LocalDateTime.now());
+                            trackedOperation.setStatus(OperationStatus.FAILED);
+                            trackedOperation.setMessage("Configuration failed");
+                        }
+
+                        ToastNotification.error("SPF/DMARC configuration failed");
+                    }
+                });
+
+            } catch (Exception e) {
+                log.error("SPF/DMARC configuration failed", e);
+                Platform.runLater(() -> {
+                    setControlsRunning(false);
+                    executionPanel.stopTimer();
+                    executionPanel.logError("FATAL ERROR: " + e.getMessage());
+
+                    if (trackedOperation != null) {
+                        trackedOperation.setProgress(100);
+                        trackedOperation.setEndTime(java.time.LocalDateTime.now());
+                        trackedOperation.setStatus(OperationStatus.FAILED);
+                        trackedOperation.setMessage(e.getMessage());
+                    }
+                });
+            }
+        });
+    }
+
+    private SpfDmarcResult applyRecordsInternal(String provider, String accountLabel, String domain) {
+        SpfDmarcResult result = new SpfDmarcResult();
+
+        try {
+            Credentials credentials = getCredentials(provider, accountLabel);
+            if (credentials == null) {
+                appendLog("ERROR: Could not find credentials");
+                return null;
+            }
+
+            // Build config
+            SpfDmarcService.SpfDmarcConfig config = new SpfDmarcService.SpfDmarcConfig();
+            config.spfHostname = getSpfHostname();
+            config.includeA = includeACheckbox.isSelected();
+            config.includeMx = includeMxCheckbox.isSelected();
+            config.spfPolicy = getSpfPolicyValue();
+            config.dmarcPolicy = getDmarcPolicyValue();
+            config.ruaEmail = ruaEmailField.getText().trim().isEmpty() ? null : ruaEmailField.getText().trim();
+            config.rufEmail = rufEmailField.getText().trim().isEmpty() ? null : rufEmailField.getText().trim();
+            config.dmarcPct = dmarcPctSpinner.getValue();
+            config.subdomainPolicy = getSubdomainPolicyValue();
+            config.wipeExistingRecords = wipeExistingRecordsCheckbox.isSelected();
+
+            boolean shouldAddARecords = addARecordsCheckbox.isSelected();
+
+            // Wipe existing records if requested
+            if (config.wipeExistingRecords) {
+                executionPanel.startPhase("Wipe");
+                appendLog("Wiping existing records...");
+                try {
+                    // Try provider-specific wipe first (more thorough), fall back to DnsProvider interface
+                    SpfDmarcService.WipeResult wipeResult = null;
+                    if ("Cloudflare".equals(provider) && credentials instanceof Credentials.CloudflareCredentials cfCred) {
+                        wipeResult = spfDmarcService.wipeExistingRecordsCloudflare(cfCred);
+                    } else if ("DeSec".equals(provider) && credentials instanceof Credentials.DesecCredentials dsCred) {
+                        wipeResult = spfDmarcService.wipeExistingRecordsDesec(dsCred, domain);
+                    } else {
+                        // Use DnsProvider.deleteAllRecordsOnDomain() for other providers
+                        DnsProvider dnsProvider = createDnsProvider(provider, credentials, domain);
+                        if (dnsProvider != null) {
+                            dnsProvider.deleteAllRecordsOnDomain();
+                            appendLog("  ✓ Domain records wiped via " + provider);
+                        } else {
+                            appendLog("  ⚠ Wipe not supported for " + provider);
+                        }
+                    }
+                    if (wipeResult != null) {
+                        appendLog("  ✓ Deleted " + wipeResult.aRecordsDeleted + "/" + wipeResult.aRecordsFound + " A records");
+                        appendLog("  ✓ Deleted " + wipeResult.txtRecordsDeleted + "/" + wipeResult.txtRecordsFound + " TXT records");
+                    }
+                } catch (Exception e) {
+                    appendLog("  ⚠ Warning: " + e.getMessage());
+                }
+                appendLog("");
+            }
+
+            // Add A records if requested (using DnsProvider interface — works for all providers)
+            if (shouldAddARecords) {
+                executionPanel.startPhase("A Records");
+                appendLog("Adding A records for " + publicIps.size() + " IPs via " + provider + "...");
+                try {
+                    DnsProvider dnsProvider = createDnsProvider(provider, credentials, domain);
+                    if (dnsProvider == null) {
+                        appendLog("  ✗ Failed to create DNS provider for " + provider);
+                    } else {
+                        String hostname = config.spfHostname != null && !config.spfHostname.isEmpty()
+                                && !"@".equals(config.spfHostname) ? config.spfHostname : "";
+                        // Build bulk map: hostname -> list of all IPs
+                        java.util.Map<String, java.util.List<String>> bulkRecords = new java.util.LinkedHashMap<>();
+                        bulkRecords.put(hostname, new ArrayList<>(publicIps));
+                        dnsProvider.setARecordsBulk(bulkRecords, 3600);
+                        appendLog("  ✓ Added " + publicIps.size() + " A records at " +
+                                (hostname.isEmpty() ? domain : hostname + "." + domain));
+                    }
+                } catch (Exception e) {
+                    appendLog("  ✗ A records failed: " + e.getMessage());
+                    log.error("A record creation failed via {}", provider, e);
+                }
+                appendLog("");
+            }
+
+            // Apply SPF
+            executionPanel.startPhase("SPF TXT");
+            if (enableSpfCheckbox.isSelected()) {
+                result.spfRecord = spfDmarcService.generateSpfRecord(publicIps, config.includeA, config.includeMx, config.spfPolicy);
+                appendLog("Setting SPF record...");
+                appendLog("  " + result.spfRecord);
+                try {
+                    result.spfSuccess = applySpfRecord(provider, credentials, domain, config);
+                    appendLog(result.spfSuccess ? "  ✓ SPF record set successfully" : "  ✗ SPF record failed");
+                } catch (Exception e) {
+                    appendLog("  ✗ Error: " + e.getMessage());
+                    result.spfError = e.getMessage();
+                }
+                appendLog("");
+            }
+
+            // Apply DMARC
+            executionPanel.startPhase("DMARC TXT");
+            if (enableDmarcCheckbox.isSelected()) {
+                result.dmarcRecord = spfDmarcService.generateDmarcRecord(config.dmarcPolicy, config.ruaEmail,
+                        config.rufEmail, config.dmarcPct, config.subdomainPolicy);
+                appendLog("Setting DMARC record...");
+                appendLog("  " + result.dmarcRecord);
+                try {
+                    result.dmarcSuccess = applyDmarcRecord(provider, credentials, domain, config);
+                    appendLog(result.dmarcSuccess ? "  ✓ DMARC record set successfully" : "  ✗ DMARC record failed");
+                } catch (Exception e) {
+                    appendLog("  ✗ Error: " + e.getMessage());
+                    result.dmarcError = e.getMessage();
+                }
+            }
+
+            result.domain = domain;
+            result.provider = provider;
+            result.ipsProcessed = publicIps.size();
+
+            return result;
+
+        } catch (Exception e) {
+            appendLog("ERROR: " + e.getMessage());
+            log.error("SPF/DMARC apply failed", e);
+            return null;
+        }
+    }
+
+    private boolean applySpfRecord(String provider, Credentials credentials, String domain,
+                                   SpfDmarcService.SpfDmarcConfig config) throws Exception {
+        return switch (provider) {
+            case "Cloudflare" -> spfDmarcService.setSpfRecordCloudflare(
+                    (Credentials.CloudflareCredentials) credentials, domain, publicIps,
+                    config.includeA, config.includeMx, config.spfPolicy, config.spfHostname);
+            case "GoDaddy" -> spfDmarcService.setSpfRecordGodaddy(
+                    (Credentials.GodaddyCredentials) credentials, domain, publicIps,
+                    config.includeA, config.includeMx, config.spfPolicy, config.spfHostname);
+            case "Namecheap" -> spfDmarcService.setSpfRecordNamecheap(
+                    (Credentials.NamecheapCredentials) credentials, domain, publicIps,
+                    config.includeA, config.includeMx, config.spfPolicy, config.spfHostname);
+            case "DeSec" -> spfDmarcService.setSpfRecordDesec(
+                    (Credentials.DesecCredentials) credentials, domain, publicIps,
+                    config.includeA, config.includeMx, config.spfPolicy, config.spfHostname);
+            default -> throw new Exception("Unsupported provider: " + provider);
+        };
+    }
+
+    private boolean applyDmarcRecord(String provider, Credentials credentials, String domain,
+                                     SpfDmarcService.SpfDmarcConfig config) throws Exception {
+        return switch (provider) {
+            case "Cloudflare" -> spfDmarcService.setDmarcRecordCloudflare(
+                    (Credentials.CloudflareCredentials) credentials, config.dmarcPolicy, config.ruaEmail);
+            case "GoDaddy" -> spfDmarcService.setDmarcRecordGodaddy(
+                    (Credentials.GodaddyCredentials) credentials, domain, config.dmarcPolicy, config.ruaEmail);
+            case "Namecheap" -> spfDmarcService.setDmarcRecordNamecheap(
+                    (Credentials.NamecheapCredentials) credentials, domain, config.dmarcPolicy, config.ruaEmail);
+            case "DeSec" -> spfDmarcService.setDmarcRecordDesec(
+                    (Credentials.DesecCredentials) credentials, domain, config.dmarcPolicy, config.ruaEmail,
+                    config.rufEmail, config.dmarcPct, config.subdomainPolicy);
+            default -> throw new Exception("Unsupported provider: " + provider);
+        };
+    }
+
+    private Credentials getCredentials(String provider, String accountLabel) {
+        if (vaultService == null) return null;
+
+        Vault vault = vaultService.getCurrentVault();
+        if (vault == null || vault.getVisibleCredentials() == null) return null;
+
+        for (Credentials cred : vault.getVisibleCredentials()) {
+            if (accountLabel.equals(cred.getLabel())) {
+                boolean matches = switch (provider) {
+                    case "Cloudflare" -> cred instanceof Credentials.CloudflareCredentials;
+                    case "GoDaddy" -> cred instanceof Credentials.GodaddyCredentials;
+                    case "Namecheap" -> cred instanceof Credentials.NamecheapCredentials;
+                    case "DeSec" -> cred instanceof Credentials.DesecCredentials;
+                    default -> false;
+                };
+                if (matches) return cred;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Create a DnsProvider instance for the selected provider, credentials, and domain.
+     */
+    private DnsProvider createDnsProvider(String provider, Credentials credentials, String domain) {
+        return switch (provider) {
+            case "Cloudflare" -> {
+                var cfCred = (Credentials.CloudflareCredentials) credentials;
+                yield new CloudflareDnsService(cfCred.getApiToken(), cfCred.getZoneId(), cfCred.getZoneName());
+            }
+            case "DeSec" -> {
+                var dsCred = (Credentials.DesecCredentials) credentials;
+                yield new com.agency.mtacontrol.service.dns.DesecDnsService(dsCred.getApiToken(), domain);
+            }
+            case "GoDaddy" -> {
+                var gdCred = (Credentials.GodaddyCredentials) credentials;
+                yield new com.agency.mtacontrol.service.dns.GodaddyDnsService(gdCred.getApiKey(), gdCred.getApiSecret(), domain);
+            }
+            case "Namecheap" -> {
+                var ncCred = (Credentials.NamecheapCredentials) credentials;
+                yield new com.agency.mtacontrol.service.dns.NamecheapDnsService(
+                        ncCred.getApiUser(), ncCred.getApiKey(), ncCred.getUsername(), ncCred.getClientIp(), domain);
+            }
+            default -> null;
+        };
+    }
+
+    private void appendLog(String message) {
+        if (message == null || message.trim().isEmpty()) return;
+        String msg = message.trim();
+        // Route to appropriate log level based on content
+        if (msg.contains("✗") || msg.startsWith("ERROR") || msg.startsWith("FATAL")) {
+            executionPanel.logError(msg);
+        } else if (msg.contains("✓") || msg.contains("SUCCESS")) {
+            executionPanel.logSuccess(msg);
+        } else if (msg.contains("⚠") || msg.startsWith("Warning")) {
+            executionPanel.logWarning(msg);
+        } else {
+            executionPanel.logInfo(msg);
+        }
+
+        // Update operation message
+        if (currentOperation != null && !msg.startsWith("═") && !msg.isEmpty()) {
+            currentOperation.setMessage(msg);
+        }
+    }
+
+    /**
+     * Result of SPF/DMARC operation.
+     */
+    public static class SpfDmarcResult {
+        public String provider;
+        public String domain;
+        public int ipsProcessed;
+        public boolean spfSuccess;
+        public boolean dmarcSuccess;
+        public String spfRecord;
+        public String dmarcRecord;
+        public String spfError;
+        public String dmarcError;
+
+        public boolean isSuccess() {
+            return spfSuccess || dmarcSuccess;
+        }
+    }
+}

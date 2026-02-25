@@ -1,0 +1,32 @@
+# Build output
+target/
+dist/
+dependency-reduced-pom.xml
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# JVM crash logs
+hs_err_pid*.log
+
+# Application data
+data/
+*.enc
+*.key
+
+# Claude Code
+.claude/
+
+# Temporary files
+META-INF/

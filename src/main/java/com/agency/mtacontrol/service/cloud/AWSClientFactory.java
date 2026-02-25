@@ -1,0 +1,139 @@
+package com.agency.mtacontrol.service.cloud;
+
+import com.agency.mtacontrol.model.Credentials;
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.ec2.Ec2Client;
+import software.amazon.awssdk.services.sts.StsClient;
+import software.amazon.awssdk.services.sts.model.GetCallerIdentityResponse;
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Factory for creating AWS SDK clients.
+ * Supports both static credentials and session-based credentials from AWSSessionManager.
+ * Caches EC2 clients per region to avoid creating new clients per call.
+ */
+public class AWSClientFactory {
+
+    private final AwsCredentialsProvider credentialsProvider;
+    private final Region region;
+
+    // Client cache: region -> Ec2Client (avoids creating new client per call)
+    private final Map<String, Ec2Client> ec2ClientCache = new ConcurrentHashMap<>();
+
+    /**
+     * Creates factory using static AWS credentials (legacy).
+     */
+    public AWSClientFactory(Credentials.AwsCredentials credentials) {
+        this.credentialsProvider = StaticCredentialsProvider.create(
+                AwsBasicCredentials.create(
+                        credentials.getAccessKeyId(),
+                        credentials.getSecretAccessKey()
+                )
+        );
+        this.region = Region.of(credentials.getRegion() != null ?
+                credentials.getRegion() : "eu-west-1");
+    }
+
+    /**
+     * Creates factory using session-based credentials from AWSSessionManager.
+     * This is the preferred method for MFA-authenticated sessions.
+     * Also checks CloudAccountRegistry for active sessions.
+     */
+    public AWSClientFactory(AWSSessionManager sessionManager) {
+        // First check CloudAccountRegistry for active sessions
+        CloudAccountRegistry registry = CloudAccountRegistry.getInstance();
+        AWSSessionManager activeSessionManager = registry != null ? registry.getActiveSessionManager() : null;
+
+        if (activeSessionManager != null && activeSessionManager.hasActiveSession()) {
+            // Use credentials from the active account in registry
+            this.credentialsProvider = activeSessionManager.getSessionCredentialsProvider();
+            this.region = activeSessionManager.getRegion();
+        } else if (sessionManager.hasActiveSession()) {
+            // Fall back to legacy session manager
+            this.credentialsProvider = sessionManager.getSessionCredentialsProvider();
+            this.region = sessionManager.getRegion();
+        } else {
+            throw new IllegalStateException("No active AWS session. Start a session with MFA first.");
+        }
+    }
+
+    /**
+     * Creates factory with explicit credentials provider and region.
+     */
+    public AWSClientFactory(AwsCredentialsProvider credentialsProvider, Region region) {
+        this.credentialsProvider = credentialsProvider;
+        this.region = region;
+    }
+
+    /**
+     * Creates or retrieves a cached EC2 client for the default region.
+     * Callers should NOT close the returned client — it is managed by this factory.
+     * Call {@link #close()} to release all cached clients.
+     */
+    public Ec2Client createEc2Client() {
+        return ec2ClientCache.computeIfAbsent(region.id(), r ->
+                Ec2Client.builder()
+                        .region(region)
+                        .credentialsProvider(credentialsProvider)
+                        .build()
+        );
+    }
+
+    /**
+     * Creates or retrieves a cached EC2 client for a specific region.
+     * Callers should NOT close the returned client — it is managed by this factory.
+     */
+    public Ec2Client createEc2Client(String regionName) {
+        return ec2ClientCache.computeIfAbsent(regionName, r ->
+                Ec2Client.builder()
+                        .region(Region.of(r))
+                        .credentialsProvider(credentialsProvider)
+                        .build()
+        );
+    }
+
+    /**
+     * Closes all cached clients. Call when the factory is no longer needed.
+     */
+    public void close() {
+        ec2ClientCache.values().forEach(client -> {
+            try {
+                client.close();
+            } catch (Exception e) {
+                // ignore close errors
+            }
+        });
+        ec2ClientCache.clear();
+    }
+
+    /**
+     * Creates an STS client for identity verification.
+     */
+    public StsClient createStsClient() {
+        return StsClient.builder()
+                .region(region)
+                .credentialsProvider(credentialsProvider)
+                .build();
+    }
+
+    /**
+     * Validates the credentials by calling GetCallerIdentity.
+     */
+    public GetCallerIdentityResponse validateCredentials() {
+        try (StsClient stsClient = createStsClient()) {
+            return stsClient.getCallerIdentity();
+        }
+    }
+
+    /**
+     * Returns the configured region.
+     */
+    public Region getRegion() {
+        return region;
+    }
+}
