@@ -17,8 +17,8 @@ permissions:
 env:
   JAVA_VERSION: '21'
   APP_NAME: 'MTA Control Center'
-  APP_VERSION: '1.1.0'
-  SHADED_JAR: 'mta-control-center-1.1.0-shaded.jar'
+  APP_VERSION: '1.2.0'
+  SHADED_JAR: 'mta-control-center-1.2.0-shaded.jar'
 
 jobs:
   # ─────────────────────────────────────────────
