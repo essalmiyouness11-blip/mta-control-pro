@@ -177,6 +177,7 @@ public class UserSession {
             // Check license expiry
             if (license.isExpired()) {
                 log.warn("License has expired for user: {}", username.get());
+                stopSessionMonitor();
                 fireSessionExpiryEvent(new SessionExpiryEvent(
                         SessionExpiryEvent.Type.EXPIRED,
                         Duration.ZERO,
@@ -204,6 +205,8 @@ public class UserSession {
             Duration inactivityDuration = Duration.between(lastActivity, Instant.now());
             if (inactivityDuration.compareTo(inactivityTimeout) > 0) {
                 log.warn("Session timed out due to inactivity for user: {}", username.get());
+                // Stop the monitor BEFORE firing event to prevent repeated dialogs
+                stopSessionMonitor();
                 fireSessionExpiryEvent(new SessionExpiryEvent(
                         SessionExpiryEvent.Type.INACTIVITY,
                         Duration.ZERO,

@@ -6,6 +6,7 @@ import com.agency.mtacontrol.model.Server;
 import com.agency.mtacontrol.model.Vault;
 import com.agency.mtacontrol.security.VaultService;
 import com.agency.mtacontrol.service.ssh.SshConnectionService;
+import com.agency.mtacontrol.service.ssh.SshCredentialResolver;
 import com.agency.mtacontrol.service.ssh.SshConnectionService.CommandResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -255,20 +256,25 @@ public class SSHNodeExecutors {
                 return NodeExecutionResult.failure("SSH credentials not found for server: " + server);
             }
 
-            // Restart PMTA
-            CommandResult result = sshService.executeSudoCommand(creds, "systemctl restart pmta");
+            // Restart PMTA (try systemctl first, then service)
+            CommandResult result = sshService.executeSudoCommand(creds,
+                    "systemctl restart pmta 2>/dev/null || service pmta restart");
 
             if (!result.isSuccess()) {
-                return NodeExecutionResult.failure("PMTA restart failed: " + result.stderr);
+                return NodeExecutionResult.failure("PMTA restart failed: " +
+                        (result.stderr != null && !result.stderr.isEmpty() ? result.stderr : result.error));
             }
 
             // Optionally wait for PMTA to be ready
             if (waitForReady) {
                 try {
                     Thread.sleep(3000); // Wait 3 seconds
-                    CommandResult statusResult = sshService.executeSudoCommand(creds, "pmta status");
-                    if (!statusResult.isSuccess()) {
-                        return NodeExecutionResult.failure("PMTA did not start properly: " + statusResult.stderr);
+                    CommandResult statusResult = sshService.executeSudoCommand(creds,
+                            "systemctl is-active pmta 2>/dev/null || pidof pmtad >/dev/null 2>&1 && echo active");
+                    String output2 = statusResult.stdout != null ? statusResult.stdout.trim() : "";
+                    if (!output2.contains("active")) {
+                        return NodeExecutionResult.failure("PMTA did not start properly: " +
+                                (statusResult.stderr != null ? statusResult.stderr : statusResult.stdout));
                     }
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
@@ -303,17 +309,31 @@ public class SSHNodeExecutors {
                 return NodeExecutionResult.failure("SSH credentials not found for server: " + server);
             }
 
-            CommandResult result = sshService.executeSudoCommand(creds, "pmta reload");
+            // Try systemctl reload (SIGHUP) first, then SIGHUP directly, then restart
+            CommandResult result = sshService.executeSudoCommand(creds, "systemctl reload pmta 2>&1");
+
+            if (result.exitCode != 0) {
+                // Fallback: send SIGHUP directly to pmtad
+                result = sshService.executeSudoCommand(creds,
+                        "kill -HUP $(pidof pmtad 2>/dev/null || cat /var/run/pmta.pid 2>/dev/null) 2>&1");
+            }
+
+            if (result.exitCode != 0) {
+                // Last resort: full restart
+                result = sshService.executeSudoCommand(creds,
+                        "systemctl restart pmta 2>&1 || service pmta restart 2>&1");
+            }
 
             Map<String, Object> output = new HashMap<>();
             output.put("server", server);
             output.put("action", "reload");
             output.put("stdout", result.stdout);
 
-            if (result.isSuccess()) {
+            if (result.exitCode == 0) {
                 return NodeExecutionResult.success("PMTA reloaded on " + server, output);
             } else {
-                return NodeExecutionResult.failure("PMTA reload failed: " + result.stderr);
+                String error = result.stderr != null && !result.stderr.isEmpty() ? result.stderr : result.stdout;
+                return NodeExecutionResult.failure("PMTA reload failed: " + error);
             }
         }
     }
@@ -525,20 +545,21 @@ public class SSHNodeExecutors {
                 return null;
             }
 
-            // First try to find by server ID
+            // Try to find a Server object by ID or label, then use the centralized resolver
+            for (Server server : vault.getManualServers()) {
+                if (serverIdOrName.equals(server.getId()) || serverIdOrName.equals(server.getLabel())) {
+                    Credentials.SshCredentials resolved = SshCredentialResolver.resolveCredentials(vault, server);
+                    if (resolved != null) return resolved;
+                }
+            }
+
+            // Fallback: direct vault lookup by ID/name for string-based references
             Credentials.SshCredentials creds = vault.findSshCredentials(serverIdOrName);
             if (creds != null) {
                 return creds;
             }
 
-            // Try to find by server label
-            for (Server server : vault.getManualServers()) {
-                if (serverIdOrName.equals(server.getLabel()) || serverIdOrName.equals(server.getId())) {
-                    return vault.findSshCredentials(server.getId());
-                }
-            }
-
-            // Try server labels
+            // Try server labels map
             String instanceId = vault.getServerLabels().get(serverIdOrName);
             if (instanceId != null) {
                 return vault.findSshCredentials(instanceId);

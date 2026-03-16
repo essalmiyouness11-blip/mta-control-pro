@@ -129,7 +129,10 @@ public class VaultService {
             // Wipe decrypted data
             SecureMemory.wipe(decrypted);
 
-            log.info("Vault opened successfully");
+            log.info("Vault opened successfully. globalSshCreds={}, providerDefaults={}",
+                    vault.getGlobalSshCredentials() != null ?
+                            vault.getGlobalSshCredentials().getUsername() + "/" + vault.getGlobalSshCredentials().getAuthType() : "null",
+                    vault.getProviderSshDefaults() != null ? vault.getProviderSshDefaults().size() : 0);
             return vault;
 
         } catch (Exception e) {

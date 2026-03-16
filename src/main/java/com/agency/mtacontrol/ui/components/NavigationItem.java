@@ -24,7 +24,6 @@ public class NavigationItem extends HBox {
 
     // Jira/Atlassian color palette (from AppTheme)
     private static final String COLOR_ICON_DEFAULT = AppTheme.NEUTRAL;
-    private static final String COLOR_ICON_HOVER = AppTheme.NEUTRAL_DARK;
     private static final String COLOR_ICON_SELECTED = AppTheme.PRIMARY;
 
     public NavigationItem(String text, Ikon iconType) {
@@ -43,19 +42,7 @@ public class NavigationItem extends HBox {
 
         getChildren().addAll(icon, label);
 
-        // Hover effects
-        setOnMouseEntered(e -> {
-            if (!selected) {
-                icon.setIconColor(Color.web(COLOR_ICON_HOVER));
-            }
-        });
-
-        setOnMouseExited(e -> {
-            if (!selected) {
-                icon.setIconColor(Color.web(COLOR_ICON_DEFAULT));
-            }
-        });
-
+        // Click handler — hover effects handled by CSS (.side-nav .nav-item:hover)
         setOnMouseClicked(e -> {
             if (onAction != null) {
                 onAction.handle(new ActionEvent(this, null));
@@ -70,12 +57,9 @@ public class NavigationItem extends HBox {
                 getStyleClass().add("selected");
             }
             icon.setIconColor(Color.web(COLOR_ICON_SELECTED));
-            setStyle("-fx-border-width: 0 0 0 3; -fx-border-color: " + AppTheme.PRIMARY +
-                    "; -fx-background-color: " + AppTheme.PRIMARY_SUBTLE + "; -fx-background-radius: 0 6 6 0;");
         } else {
             getStyleClass().remove("selected");
             icon.setIconColor(Color.web(COLOR_ICON_DEFAULT));
-            setStyle("");
         }
     }
 

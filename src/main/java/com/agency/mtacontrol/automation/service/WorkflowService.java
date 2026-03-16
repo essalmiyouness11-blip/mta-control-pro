@@ -129,6 +129,10 @@ public class WorkflowService {
             // Register Desec DNS executors
             DesecNodeExecutors desecExecutors = new DesecNodeExecutors(vaultService);
             desecExecutors.registerExecutors(executor);
+
+            // Register PMTA config management executors
+            PmtaConfigNodeExecutors pmtaConfigExecutors = new PmtaConfigNodeExecutors(vaultService);
+            pmtaConfigExecutors.registerExecutors(executor);
         }
 
         // Register advanced logic executors (no dependencies)

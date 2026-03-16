@@ -1,6 +1,8 @@
 package com.agency.mtacontrol.ui.components;
 
 import javafx.animation.FadeTransition;
+import javafx.animation.Interpolator;
+import javafx.animation.ScaleTransition;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
@@ -109,9 +111,27 @@ public class MetricCard extends VBox {
 
         getChildren().addAll(topRow, titleLabel, valueLabel, subtitleLabel);
 
-        // Hover effect — elevated shadow
-        setOnMouseEntered(e -> setStyle(buildStyle(AppTheme.SHADOW_LG)));
-        setOnMouseExited(e -> applyBaseStyle());
+        // Hover effect — elevated shadow + subtle scale
+        ScaleTransition scaleUp = new ScaleTransition(Duration.millis(AppTheme.ANIM_FAST), this);
+        scaleUp.setToX(1.02);
+        scaleUp.setToY(1.02);
+        scaleUp.setInterpolator(Interpolator.EASE_OUT);
+
+        ScaleTransition scaleDown = new ScaleTransition(Duration.millis(AppTheme.ANIM_FAST), this);
+        scaleDown.setToX(1.0);
+        scaleDown.setToY(1.0);
+        scaleDown.setInterpolator(Interpolator.EASE_OUT);
+
+        setOnMouseEntered(e -> {
+            setStyle(buildStyle(AppTheme.SHADOW_LG));
+            scaleDown.stop();
+            scaleUp.playFromStart();
+        });
+        setOnMouseExited(e -> {
+            applyBaseStyle();
+            scaleUp.stop();
+            scaleDown.playFromStart();
+        });
     }
 
     /**

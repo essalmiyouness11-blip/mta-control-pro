@@ -231,6 +231,9 @@
     -fx-background-color: #DEEBFF;
     -fx-text-fill: #0052CC;
     -fx-font-weight: 600;
+    -fx-border-width: 0 0 0 3;
+    -fx-border-color: #0052CC;
+    -fx-background-radius: 0 6 6 0;
 }
 
 .side-nav .nav-item .icon {
@@ -489,6 +492,43 @@
 
 .button-accent:pressed {
     -fx-background-color: #0097A7;
+}
+
+/* ===== Button Focus Indicators ===== */
+.button-primary:focused {
+    -fx-effect: dropshadow(gaussian, rgba(0,82,204,0.5), 4, 0, 0, 0);
+    -fx-border-color: #4C9AFF;
+    -fx-border-width: 2px;
+}
+
+.button-success:focused {
+    -fx-effect: dropshadow(gaussian, rgba(54,179,126,0.5), 4, 0, 0, 0);
+    -fx-border-color: #57D9A3;
+    -fx-border-width: 2px;
+}
+
+.button-danger:focused {
+    -fx-effect: dropshadow(gaussian, rgba(222,53,11,0.5), 4, 0, 0, 0);
+    -fx-border-color: #FF5630;
+    -fx-border-width: 2px;
+}
+
+.button-warning:focused, .button-orange:focused {
+    -fx-effect: dropshadow(gaussian, rgba(255,171,0,0.5), 4, 0, 0, 0);
+    -fx-border-color: #FFC400;
+    -fx-border-width: 2px;
+}
+
+.button-secondary:focused {
+    -fx-effect: dropshadow(gaussian, rgba(101,84,192,0.5), 4, 0, 0, 0);
+    -fx-border-color: #8777D9;
+    -fx-border-width: 2px;
+}
+
+.button-accent:focused {
+    -fx-effect: dropshadow(gaussian, rgba(0,184,217,0.5), 4, 0, 0, 0);
+    -fx-border-color: #00C7E6;
+    -fx-border-width: 2px;
 }
 
 /* ===== Settings Page Components ===== */
@@ -1853,6 +1893,34 @@
     -fx-padding: 8 16;
 }
 
+.breadcrumb-link {
+    -fx-font-size: 12px;
+    -fx-text-fill: #6B778C;
+    -fx-padding: 2 4;
+}
+
+.breadcrumb-link:hover {
+    -fx-text-fill: #0052CC;
+    -fx-underline: true;
+}
+
+.breadcrumb-current {
+    -fx-font-size: 12px;
+    -fx-font-weight: 600;
+    -fx-text-fill: #172B4D;
+}
+
+/* ===== Collapsible Section Header ===== */
+.collapsible-header {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent transparent #DFE1E6 transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.collapsible-header:hover {
+    -fx-background-color: #F4F5F7;
+}
+
 /* ===== Keyboard Shortcut Legend ===== */
 .shortcut-key {
     -fx-background-color: #F4F5F7;
@@ -1862,6 +1930,28 @@
     -fx-padding: 2 8;
     -fx-font-size: 11px;
     -fx-font-weight: 600;
+}
+
+/* ===== Global Status Bar ===== */
+.global-status-bar {
+    -fx-background-color: #252526;
+    -fx-border-color: #3c3c3c;
+    -fx-border-width: 1 0 0 0;
+}
+
+.global-status-bar .separator .line {
+    -fx-border-color: #3c3c3c;
+}
+
+/* ===== Input Validation ===== */
+.field-error {
+    -fx-border-color: #DE350B;
+    -fx-border-width: 2;
+}
+
+.field-error:focused {
+    -fx-border-color: #DE350B;
+    -fx-effect: dropshadow(gaussian, rgba(222,53,11,0.3), 4, 0, 0, 0);
 }
 
 /* ===== Skeleton Loading Animation ===== */

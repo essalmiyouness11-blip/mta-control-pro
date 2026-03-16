@@ -141,83 +141,30 @@ public abstract class BaseDialog<R> extends Dialog<R> {
         }
     }
 
-    /**
-     * Style a button as primary (filled).
-     */
+    /** Style a button as primary (filled). CSS handles hover/pressed/focus. */
     protected void stylePrimaryButton(Button button) {
-        button.setStyle("-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: white; " +
-                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
-                "-fx-padding: 8 16; -fx-cursor: hand;");
-
-        button.setOnMouseEntered(e -> button.setStyle(
-                "-fx-background-color: " + AppTheme.PRIMARY_HOVER + "; -fx-text-fill: white; " +
-                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
-                "-fx-padding: 8 16; -fx-cursor: hand;"));
-
-        button.setOnMouseExited(e -> button.setStyle(
-                "-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: white; " +
-                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
-                "-fx-padding: 8 16; -fx-cursor: hand;"));
+        button.setStyle("");
+        button.getStyleClass().addAll("button", "button-primary");
     }
 
-    /**
-     * Style a button as secondary (outlined).
-     */
+    /** Style a button as secondary (outlined). CSS handles hover/pressed/focus. */
     protected void styleSecondaryButton(Button button) {
-        button.setStyle("-fx-background-color: white; -fx-text-fill: " + COLOR_TEXT + "; " +
-                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
-                "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 4; " +
-                "-fx-padding: 8 16; -fx-cursor: hand;");
-
-        button.setOnMouseEntered(e -> button.setStyle(
-                "-fx-background-color: " + COLOR_BACKGROUND_SUBTLE + "; -fx-text-fill: " + COLOR_TEXT + "; " +
-                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
-                "-fx-border-color: " + COLOR_NEUTRAL + "; -fx-border-radius: 4; " +
-                "-fx-padding: 8 16; -fx-cursor: hand;"));
-
-        button.setOnMouseExited(e -> button.setStyle(
-                "-fx-background-color: white; -fx-text-fill: " + COLOR_TEXT + "; " +
-                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
-                "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 4; " +
-                "-fx-padding: 8 16; -fx-cursor: hand;"));
+        button.setStyle("");
+        if (!button.getStyleClass().contains("button")) {
+            button.getStyleClass().add("button");
+        }
     }
 
-    /**
-     * Style a button as danger (red).
-     */
+    /** Style a button as danger (red). CSS handles hover/pressed/focus. */
     protected void styleDangerButton(Button button) {
-        button.setStyle("-fx-background-color: " + COLOR_DANGER + "; -fx-text-fill: white; " +
-                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
-                "-fx-padding: 8 16; -fx-cursor: hand;");
-
-        button.setOnMouseEntered(e -> button.setStyle(
-                "-fx-background-color: " + AppTheme.DANGER_DARK + "; -fx-text-fill: white; " +
-                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
-                "-fx-padding: 8 16; -fx-cursor: hand;"));
-
-        button.setOnMouseExited(e -> button.setStyle(
-                "-fx-background-color: " + COLOR_DANGER + "; -fx-text-fill: white; " +
-                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
-                "-fx-padding: 8 16; -fx-cursor: hand;"));
+        button.setStyle("");
+        button.getStyleClass().addAll("button", "button-danger");
     }
 
-    /**
-     * Style a button as success (green).
-     */
+    /** Style a button as success (green). CSS handles hover/pressed/focus. */
     protected void styleSuccessButton(Button button) {
-        button.setStyle("-fx-background-color: " + COLOR_SUCCESS + "; -fx-text-fill: white; " +
-                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
-                "-fx-padding: 8 16; -fx-cursor: hand;");
-
-        button.setOnMouseEntered(e -> button.setStyle(
-                "-fx-background-color: " + AppTheme.SUCCESS_DARK + "; -fx-text-fill: white; " +
-                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
-                "-fx-padding: 8 16; -fx-cursor: hand;"));
-
-        button.setOnMouseExited(e -> button.setStyle(
-                "-fx-background-color: " + COLOR_SUCCESS + "; -fx-text-fill: white; " +
-                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
-                "-fx-padding: 8 16; -fx-cursor: hand;"));
+        button.setStyle("");
+        button.getStyleClass().addAll("button", "button-success");
     }
 
     private String getTypeColor(DialogType type) {
@@ -422,20 +369,8 @@ public abstract class BaseDialog<R> extends Dialog<R> {
         fontIcon.setIconSize(14);
         fontIcon.setIconColor(Color.web(COLOR_NEUTRAL));
         btn.setGraphic(fontIcon);
-        btn.setStyle("-fx-background-color: transparent; -fx-padding: 6; -fx-cursor: hand;");
         btn.setTooltip(new Tooltip(tooltip));
-
-        btn.setOnMouseEntered(e -> {
-            fontIcon.setIconColor(Color.web(COLOR_PRIMARY));
-            btn.setStyle("-fx-background-color: " + COLOR_BACKGROUND_SUBTLE + "; " +
-                    "-fx-padding: 6; -fx-cursor: hand; -fx-background-radius: 4;");
-        });
-
-        btn.setOnMouseExited(e -> {
-            fontIcon.setIconColor(Color.web(COLOR_NEUTRAL));
-            btn.setStyle("-fx-background-color: transparent; -fx-padding: 6; -fx-cursor: hand;");
-        });
-
+        btn.getStyleClass().addAll("button", "button-icon");
         return btn;
     }
 
@@ -476,6 +411,18 @@ public abstract class BaseDialog<R> extends Dialog<R> {
         dialogPane.setMinHeight(minH);
         dialogPane.setPrefHeight(prefH);
         dialogPane.setMaxHeight(maxH);
+    }
+
+    /**
+     * Set responsive size as percentage of screen, clamped to min/max bounds.
+     * Preferred size = percentage of primary screen; min/max ensure usability at extremes.
+     */
+    protected void setResponsiveSize(double widthPct, double heightPct,
+                                      double minW, double maxW, double minH, double maxH) {
+        javafx.geometry.Rectangle2D screen = javafx.stage.Screen.getPrimary().getVisualBounds();
+        double prefW = Math.max(minW, Math.min(maxW, screen.getWidth() * widthPct));
+        double prefH = Math.max(minH, Math.min(maxH, screen.getHeight() * heightPct));
+        setDialogSizeConstraints(minW, prefW, maxW, minH, prefH, maxH);
     }
 
     /**
@@ -523,12 +470,12 @@ public abstract class BaseDialog<R> extends Dialog<R> {
     }
 
     /**
-     * Show an error state on a field.
+     * Show an error state on a field using CSS class.
      */
     protected void showFieldError(TextField field, Label errorLabel, String message) {
-        field.setStyle("-fx-font-size: 13px; -fx-padding: 8 12; " +
-                "-fx-background-color: white; -fx-border-color: " + COLOR_DANGER + "; " +
-                "-fx-border-radius: 4; -fx-background-radius: 4; -fx-border-width: 2;");
+        if (!field.getStyleClass().contains("field-error")) {
+            field.getStyleClass().add("field-error");
+        }
         errorLabel.setText(message);
         errorLabel.setVisible(true);
         errorLabel.setManaged(true);
@@ -538,9 +485,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
      * Clear error state on a field.
      */
     protected void clearFieldError(TextField field, Label errorLabel) {
-        field.setStyle("-fx-font-size: 13px; -fx-padding: 8 12; " +
-                "-fx-background-color: white; -fx-border-color: " + COLOR_BORDER + "; " +
-                "-fx-border-radius: 4; -fx-background-radius: 4;");
+        field.getStyleClass().remove("field-error");
         errorLabel.setVisible(false);
         errorLabel.setManaged(false);
     }

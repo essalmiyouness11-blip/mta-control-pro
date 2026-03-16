@@ -615,6 +615,166 @@ public class CloudflareDnsService implements DnsProvider {
         return allRecords;
     }
 
+    // ==================== Generic CRUD Methods ====================
+
+    /**
+     * Get all DNS records in the zone with pagination.
+     */
+    public List<DnsRecord> getAllRecords() throws DnsException {
+        List<DnsRecord> allRecords = new ArrayList<>();
+        int page = 1;
+        int perPage = 100;
+        int maxPages = 100;
+
+        while (page <= maxPages) {
+            Request request = new Request.Builder()
+                    .url(BASE_URL + "/zones/" + zoneId + "/dns_records?per_page=" + perPage + "&page=" + page)
+                    .header("Authorization", "Bearer " + apiToken)
+                    .get()
+                    .build();
+
+            try (Response response = httpClient.newCall(request).execute()) {
+                String responseBody = response.body() != null ? response.body().string() : "";
+
+                if (response.isSuccessful()) {
+                    DnsRecordsResponse dnsResponse = objectMapper.readValue(responseBody, DnsRecordsResponse.class);
+                    if (dnsResponse.result != null && !dnsResponse.result.isEmpty()) {
+                        allRecords.addAll(dnsResponse.result);
+                        if (dnsResponse.result.size() < perPage) break;
+                        page++;
+                    } else {
+                        break;
+                    }
+                } else if (response.code() == 404) {
+                    break;
+                } else {
+                    throw new DnsException("Cloudflare list all records error " + response.code() + ": " + responseBody);
+                }
+            } catch (IOException e) {
+                throw new DnsException("Cloudflare list all records failed: " + e.getMessage(), e);
+            }
+        }
+
+        return allRecords;
+    }
+
+    @Override
+    public List<GenericDnsRecord> listAllRecords() throws DnsException {
+        List<DnsRecord> records = getAllRecords();
+        List<GenericDnsRecord> result = new ArrayList<>();
+        for (DnsRecord record : records) {
+            result.add(new GenericDnsRecord(record.id, record.type, record.name, record.content, record.ttl));
+        }
+        return result;
+    }
+
+    @Override
+    public boolean createRecord(String type, String name, String value, int ttl) throws DnsException {
+        log.info("Cloudflare: Creating {} record {} -> {}", type, name, value);
+
+        try {
+            String jsonBody = objectMapper.writeValueAsString(new RecordRequest(type, name, value, ttl, false));
+
+            Request request = new Request.Builder()
+                    .url(BASE_URL + "/zones/" + zoneId + "/dns_records")
+                    .header("Authorization", "Bearer " + apiToken)
+                    .header("Content-Type", "application/json")
+                    .post(RequestBody.create(jsonBody, JSON))
+                    .build();
+
+            try (Response response = httpClient.newCall(request).execute()) {
+                String responseBody = response.body() != null ? response.body().string() : "";
+
+                if (response.isSuccessful()) {
+                    ApiResponse apiResponse = objectMapper.readValue(responseBody, ApiResponse.class);
+                    if (apiResponse.success) {
+                        log.info("Cloudflare: {} record {} created successfully", type, name);
+                        return true;
+                    } else {
+                        throw new DnsException("Cloudflare API error: " + apiResponse.errors);
+                    }
+                } else {
+                    throw new DnsException("Cloudflare API error " + response.code() + ": " + responseBody);
+                }
+            }
+        } catch (IOException e) {
+            throw new DnsException("Cloudflare create record request failed: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public boolean updateRecord(String recordId, String type, String name, String value, int ttl) throws DnsException {
+        log.info("Cloudflare: Updating {} record {} (id={}) -> {}", type, name, recordId, value);
+
+        try {
+            String jsonBody = objectMapper.writeValueAsString(new RecordRequest(type, name, value, ttl, false));
+
+            Request request = new Request.Builder()
+                    .url(BASE_URL + "/zones/" + zoneId + "/dns_records/" + recordId)
+                    .header("Authorization", "Bearer " + apiToken)
+                    .header("Content-Type", "application/json")
+                    .put(RequestBody.create(jsonBody, JSON))
+                    .build();
+
+            try (Response response = httpClient.newCall(request).execute()) {
+                String responseBody = response.body() != null ? response.body().string() : "";
+
+                if (response.isSuccessful()) {
+                    ApiResponse apiResponse = objectMapper.readValue(responseBody, ApiResponse.class);
+                    if (apiResponse.success) {
+                        log.info("Cloudflare: {} record {} updated successfully", type, name);
+                        return true;
+                    } else {
+                        throw new DnsException("Cloudflare API error: " + apiResponse.errors);
+                    }
+                } else {
+                    throw new DnsException("Cloudflare API error " + response.code() + ": " + responseBody);
+                }
+            }
+        } catch (IOException e) {
+            throw new DnsException("Cloudflare update record request failed: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public boolean deleteRecordByTypeAndName(String type, String name) throws DnsException {
+        log.info("Cloudflare: Deleting {} record {}", type, name);
+
+        // Find the record by type and name
+        List<DnsRecord> allRecords = getAllRecords();
+        DnsRecord target = null;
+        for (DnsRecord record : allRecords) {
+            if (record.type.equals(type) && record.name.equals(name)) {
+                target = record;
+                break;
+            }
+        }
+
+        if (target == null) {
+            log.info("Cloudflare: {} record {} not found, nothing to delete", type, name);
+            return true;
+        }
+
+        Request request = new Request.Builder()
+                .url(BASE_URL + "/zones/" + zoneId + "/dns_records/" + target.id)
+                .header("Authorization", "Bearer " + apiToken)
+                .delete()
+                .build();
+
+        try (Response response = httpClient.newCall(request).execute()) {
+            String responseBody = response.body() != null ? response.body().string() : "";
+
+            if (response.isSuccessful()) {
+                log.info("Cloudflare: {} record {} deleted successfully", type, name);
+                return true;
+            } else {
+                throw new DnsException("Cloudflare delete error " + response.code() + ": " + responseBody);
+            }
+        } catch (IOException e) {
+            throw new DnsException("Cloudflare delete record request failed: " + e.getMessage(), e);
+        }
+    }
+
     // ==================== Data Classes ====================
 
     @JsonIgnoreProperties(ignoreUnknown = true)

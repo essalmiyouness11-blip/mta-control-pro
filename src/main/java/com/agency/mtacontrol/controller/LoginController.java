@@ -479,19 +479,25 @@ public class LoginController {
         CompletableFuture.runAsync(() -> {
             char[] masterPassword = null;
             try {
-                // Pull latest from S3 before opening local vaults
+                // Pull latest from S3 before opening local vaults (with 5s timeout)
                 if (s3SyncService != null && s3SyncService.isInitialized()) {
                     try {
-                        SyncResult vaultPull = s3SyncService.pullVault();
-                        SyncResult usersPull = s3SyncService.pullUsersVault();
-                        if (vaultPull.outcome() == SyncResult.SyncOutcome.SUCCESS) {
-                            log.info("Vault updated from remote before login");
-                        }
-                        if (usersPull.outcome() == SyncResult.SyncOutcome.SUCCESS) {
-                            log.info("Users vault updated from remote before login");
-                        }
+                        CompletableFuture.runAsync(() -> {
+                            try {
+                                SyncResult vaultPull = s3SyncService.pullVault();
+                                SyncResult usersPull = s3SyncService.pullUsersVault();
+                                if (vaultPull.outcome() == SyncResult.SyncOutcome.SUCCESS) {
+                                    log.info("Vault updated from remote before login");
+                                }
+                                if (usersPull.outcome() == SyncResult.SyncOutcome.SUCCESS) {
+                                    log.info("Users vault updated from remote before login");
+                                }
+                            } catch (Exception e) {
+                                log.warn("Sync pull failed: {}", e.getMessage());
+                            }
+                        }).get(5, java.util.concurrent.TimeUnit.SECONDS);
                     } catch (Exception syncEx) {
-                        log.warn("Could not sync from remote, using local vault", syncEx);
+                        log.warn("Could not sync from remote (timeout or error), using local vault");
                     }
                 }
 

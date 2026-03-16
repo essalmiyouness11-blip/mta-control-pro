@@ -28,6 +28,9 @@ import java.util.Base64;
  * Service for managing SSH connections to servers.
  * Supports both password and private key authentication.
  *
+ * Uses {@link SshConnectionPool} to reuse authenticated connections,
+ * dramatically reducing latency for bulk operations and PMTA workflows.
+ *
  * Security features:
  * - Input validation for all parameters
  * - Secure host key verification with TOFU (Trust On First Use)
@@ -41,6 +44,10 @@ public class SshConnectionService {
     private static final int DEFAULT_TIMEOUT_SECONDS = 30;
     private static final int COMMAND_TIMEOUT_SECONDS = 60;
 
+    // Connection pool for session reuse
+    private final SshConnectionPool connectionPool;
+    private final boolean poolingEnabled;
+
     // Security: Input validation patterns
     private static final Pattern VALID_PERMISSION_PATTERN = Pattern.compile("^[0-7]{3,4}$");
     private static final Pattern VALID_OWNER_PATTERN = Pattern.compile("^[a-zA-Z0-9_][a-zA-Z0-9_-]*(?::[a-zA-Z0-9_][a-zA-Z0-9_-]*)?$");
@@ -51,6 +58,24 @@ public class SshConnectionService {
 
     // Security: Host key storage for TOFU (Trust On First Use)
     private static final Map<String, String> trustedHostKeys = new ConcurrentHashMap<>();
+
+    /**
+     * Default constructor — uses connection pooling.
+     */
+    public SshConnectionService() {
+        this.connectionPool = SshConnectionPool.getInstance();
+        this.poolingEnabled = true;
+    }
+
+    /**
+     * Constructor with explicit pool control.
+     *
+     * @param usePooling true to reuse SSH sessions, false for one-shot connections
+     */
+    public SshConnectionService(boolean usePooling) {
+        this.connectionPool = usePooling ? SshConnectionPool.getInstance() : null;
+        this.poolingEnabled = usePooling;
+    }
 
     /**
      * Result of an SSH command execution.
@@ -232,15 +257,34 @@ public class SshConnectionService {
         info.username = credentials.getUsername();
         info.connected = false;
 
-        try (SSHClient ssh = createClient(credentials)) {
-            info.connected = true;
-            info.connectedAt = System.currentTimeMillis();
-            log.info("SSH connection test successful: {}@{}:{}",
-                    credentials.getUsername(), credentials.getHost(), credentials.getPort());
-        } catch (Exception e) {
-            info.error = e.getMessage();
-            log.error("SSH connection test failed: {}@{}:{} - {}",
-                    credentials.getUsername(), credentials.getHost(), credentials.getPort(), e.getMessage());
+        if (poolingEnabled && connectionPool != null) {
+            // Test via pool — if borrow succeeds, connection is good
+            SshConnectionPool.PooledConnection pooledConn = null;
+            try {
+                pooledConn = connectionPool.borrowConnection(credentials);
+                info.connected = true;
+                info.connectedAt = System.currentTimeMillis();
+                connectionPool.returnConnection(pooledConn);
+                pooledConn = null;
+                log.info("SSH connection test successful (pooled): {}@{}:{}",
+                        credentials.getUsername(), credentials.getHost(), credentials.getPort());
+            } catch (Exception e) {
+                info.error = e.getMessage();
+                if (pooledConn != null) connectionPool.invalidateConnection(pooledConn);
+                log.error("SSH connection test failed: {}@{}:{} - {}",
+                        credentials.getUsername(), credentials.getHost(), credentials.getPort(), e.getMessage());
+            }
+        } else {
+            try (SSHClient ssh = createClient(credentials)) {
+                info.connected = true;
+                info.connectedAt = System.currentTimeMillis();
+                log.info("SSH connection test successful: {}@{}:{}",
+                        credentials.getUsername(), credentials.getHost(), credentials.getPort());
+            } catch (Exception e) {
+                info.error = e.getMessage();
+                log.error("SSH connection test failed: {}@{}:{} - {}",
+                        credentials.getUsername(), credentials.getHost(), credentials.getPort(), e.getMessage());
+            }
         }
 
         return info;
@@ -259,6 +303,8 @@ public class SshConnectionService {
 
     /**
      * Execute a command on the remote server with custom timeout.
+     * Uses connection pooling when enabled — reuses existing authenticated sessions
+     * instead of connecting/authenticating/disconnecting for each command.
      *
      * @param credentials SSH credentials
      * @param command Command to execute
@@ -266,21 +312,79 @@ public class SshConnectionService {
      * @return CommandResult with output and exit code
      */
     public CommandResult executeCommand(Credentials.SshCredentials credentials, String command, int timeoutSeconds) {
+        if (poolingEnabled && connectionPool != null) {
+            return executeCommandPooled(credentials, command, timeoutSeconds);
+        }
+        return executeCommandDirect(credentials, command, timeoutSeconds);
+    }
+
+    /**
+     * Execute command using a pooled (reused) SSH connection.
+     */
+    private CommandResult executeCommandPooled(Credentials.SshCredentials credentials, String command, int timeoutSeconds) {
+        CommandResult result = new CommandResult();
+        long startTime = System.currentTimeMillis();
+        SshConnectionPool.PooledConnection pooledConn = null;
+
+        log.debug("Executing SSH command (pooled) on {}@{}", credentials.getUsername(), credentials.getHost());
+
+        try {
+            pooledConn = connectionPool.borrowConnection(credentials);
+            SSHClient ssh = pooledConn.getClient();
+
+            try (Session session = ssh.startSession()) {
+                Session.Command cmd = session.exec(command);
+
+                result.stdout = IOUtils.readFully(cmd.getInputStream()).toString(StandardCharsets.UTF_8.name());
+                result.stderr = IOUtils.readFully(cmd.getErrorStream()).toString(StandardCharsets.UTF_8.name());
+
+                cmd.join(timeoutSeconds, TimeUnit.SECONDS);
+                result.exitCode = cmd.getExitStatus() != null ? cmd.getExitStatus() : -1;
+                result.success = true;
+
+                log.debug("SSH command completed with exit code {} (pooled)", result.exitCode);
+            }
+
+            // Return connection to pool for reuse
+            connectionPool.returnConnection(pooledConn);
+            pooledConn = null; // prevent double-return in finally
+
+        } catch (Exception e) {
+            result.error = e.getMessage();
+            log.error("SSH command execution failed on {}: {}", credentials.getHost(), e.getMessage());
+
+            // Invalidate broken connection
+            if (pooledConn != null) {
+                connectionPool.invalidateConnection(pooledConn);
+                pooledConn = null;
+            }
+        } finally {
+            // Safety net — return if not already returned/invalidated
+            if (pooledConn != null) {
+                connectionPool.returnConnection(pooledConn);
+            }
+        }
+
+        result.executionTimeMs = System.currentTimeMillis() - startTime;
+        return result;
+    }
+
+    /**
+     * Execute command using a one-shot SSH connection (no pooling).
+     */
+    private CommandResult executeCommandDirect(Credentials.SshCredentials credentials, String command, int timeoutSeconds) {
         CommandResult result = new CommandResult();
         long startTime = System.currentTimeMillis();
 
-        // Security: Log command without sensitive data
-        log.debug("Executing SSH command on {}@{}", credentials.getUsername(), credentials.getHost());
+        log.debug("Executing SSH command (direct) on {}@{}", credentials.getUsername(), credentials.getHost());
 
         try (SSHClient ssh = createClient(credentials)) {
             try (Session session = ssh.startSession()) {
                 Session.Command cmd = session.exec(command);
 
-                // Read output
                 result.stdout = IOUtils.readFully(cmd.getInputStream()).toString(StandardCharsets.UTF_8.name());
                 result.stderr = IOUtils.readFully(cmd.getErrorStream()).toString(StandardCharsets.UTF_8.name());
 
-                // Wait for command to complete
                 cmd.join(timeoutSeconds, TimeUnit.SECONDS);
                 result.exitCode = cmd.getExitStatus() != null ? cmd.getExitStatus() : -1;
                 result.success = true;
@@ -311,16 +415,20 @@ public class SshConnectionService {
             return result;
         }
 
+        // Ensure /usr/sbin and /usr/local/sbin are in PATH for sbin binaries like pmta
+        String pathPrefix = "export PATH=$PATH:/usr/sbin:/usr/local/sbin:/sbin; ";
+        String fullCommand = pathPrefix + command;
+
         // For password auth, we can use sudo with stdin password
         if ("password".equals(credentials.getAuthType()) && credentials.getPassword() != null) {
             // Security: Escape both password and command to prevent injection
             String sudoCommand = String.format("echo '%s' | sudo -S sh -c '%s'",
-                    escapeShell(credentials.getPassword()), escapeShell(command));
+                    escapeShell(credentials.getPassword()), escapeShell(fullCommand));
             return executeCommand(credentials, sudoCommand);
         } else {
             // For key auth, assume passwordless sudo or sudo with NOPASSWD
             // Security: Wrap command in sh -c with escaping to prevent injection
-            return executeCommand(credentials, "sudo sh -c '" + escapeShell(command) + "'");
+            return executeCommand(credentials, "sudo sh -c '" + escapeShell(fullCommand) + "'");
         }
     }
 
@@ -567,10 +675,36 @@ public class SshConnectionService {
     }
 
     /**
+     * Get connection pool statistics (null if pooling disabled).
+     */
+    public SshConnectionPool.PoolStats getPoolStats() {
+        return poolingEnabled && connectionPool != null ? connectionPool.getStats() : null;
+    }
+
+    /**
+     * Evict all pooled connections to a specific host (e.g., after credential change).
+     */
+    public void evictPooledConnections(String host, int port) {
+        if (poolingEnabled && connectionPool != null) {
+            connectionPool.evictHost(host, port);
+        }
+    }
+
+    /**
+     * Shutdown the connection pool. Called during application shutdown.
+     */
+    public void shutdownPool() {
+        if (poolingEnabled && connectionPool != null) {
+            connectionPool.shutdown();
+        }
+    }
+
+    /**
      * Clear trusted host keys (for testing or when keys need to be refreshed).
      */
     public static void clearTrustedHostKeys() {
         trustedHostKeys.clear();
+        SshConnectionPool.trustedHostKeys.clear();
         log.info("Cleared all trusted host keys");
     }
 
@@ -578,10 +712,10 @@ public class SshConnectionService {
      * Remove a specific trusted host key.
      */
     public static void removeTrustedHostKey(String host, int port) {
-        String removed = trustedHostKeys.remove(host + ":" + port);
-        if (removed != null) {
-            log.info("Removed trusted host key for {}:{}", host, port);
-        }
+        String key = host + ":" + port;
+        trustedHostKeys.remove(key);
+        SshConnectionPool.trustedHostKeys.remove(key);
+        log.info("Removed trusted host key for {}", key);
     }
 
     /**

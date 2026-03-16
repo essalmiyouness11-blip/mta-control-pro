@@ -116,77 +116,33 @@ public final class DialogStyler {
         return footer;
     }
 
-    // --- Button styles ---
+    // --- Button styles (CSS class-based, hover/pressed/focus handled by stylesheet) ---
 
     public static void stylePrimaryButton(Button btn) {
-        btn.setStyle(
-            "-fx-background-color: " + AppTheme.PRIMARY + ";" +
-            "-fx-text-fill: white;" +
-            "-fx-font-size: 13px;" +
-            "-fx-font-weight: bold;" +
-            "-fx-padding: 8 20;" +
-            "-fx-background-radius: 4;" +
-            "-fx-cursor: hand;"
-        );
-        btn.setOnMouseEntered(e -> btn.setStyle(btn.getStyle().replace(AppTheme.PRIMARY, AppTheme.PRIMARY_HOVER)));
-        btn.setOnMouseExited(e -> btn.setStyle(btn.getStyle().replace(AppTheme.PRIMARY_HOVER, AppTheme.PRIMARY)));
+        btn.setStyle("");
+        btn.getStyleClass().addAll("button", "button-primary");
     }
 
     public static void styleSecondaryButton(Button btn) {
-        btn.setStyle(
-            "-fx-background-color: " + AppTheme.SURFACE + ";" +
-            "-fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";" +
-            "-fx-font-size: 13px;" +
-            "-fx-padding: 8 20;" +
-            "-fx-background-radius: 4;" +
-            "-fx-border-color: " + AppTheme.BORDER + ";" +
-            "-fx-border-radius: 4;" +
-            "-fx-cursor: hand;"
-        );
-        btn.setOnMouseEntered(e -> btn.setStyle(btn.getStyle().replace(
-            "-fx-background-color: " + AppTheme.SURFACE, "-fx-background-color: " + AppTheme.BG_SECONDARY)));
-        btn.setOnMouseExited(e -> btn.setStyle(btn.getStyle().replace(
-            "-fx-background-color: " + AppTheme.BG_SECONDARY, "-fx-background-color: " + AppTheme.SURFACE)));
+        btn.setStyle("");
+        if (!btn.getStyleClass().contains("button")) {
+            btn.getStyleClass().add("button");
+        }
     }
 
     public static void styleDangerButton(Button btn) {
-        btn.setStyle(
-            "-fx-background-color: " + AppTheme.DANGER + ";" +
-            "-fx-text-fill: white;" +
-            "-fx-font-size: 13px;" +
-            "-fx-font-weight: bold;" +
-            "-fx-padding: 8 20;" +
-            "-fx-background-radius: 4;" +
-            "-fx-cursor: hand;"
-        );
-        btn.setOnMouseEntered(e -> btn.setStyle(btn.getStyle().replace(AppTheme.DANGER, AppTheme.DANGER_HOVER)));
-        btn.setOnMouseExited(e -> btn.setStyle(btn.getStyle().replace(AppTheme.DANGER_HOVER, AppTheme.DANGER)));
+        btn.setStyle("");
+        btn.getStyleClass().addAll("button", "button-danger");
     }
 
     public static void styleSuccessButton(Button btn) {
-        btn.setStyle(
-            "-fx-background-color: " + AppTheme.SUCCESS + ";" +
-            "-fx-text-fill: white;" +
-            "-fx-font-size: 13px;" +
-            "-fx-font-weight: bold;" +
-            "-fx-padding: 8 20;" +
-            "-fx-background-radius: 4;" +
-            "-fx-cursor: hand;"
-        );
-        btn.setOnMouseEntered(e -> btn.setStyle(btn.getStyle().replace(AppTheme.SUCCESS, AppTheme.SUCCESS_HOVER)));
-        btn.setOnMouseExited(e -> btn.setStyle(btn.getStyle().replace(AppTheme.SUCCESS_HOVER, AppTheme.SUCCESS)));
+        btn.setStyle("");
+        btn.getStyleClass().addAll("button", "button-success");
     }
 
     public static void styleWarningButton(Button btn) {
-        btn.setStyle(
-            "-fx-background-color: " + AppTheme.WARNING + ";" +
-            "-fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";" +
-            "-fx-font-size: 13px;" +
-            "-fx-font-weight: bold;" +
-            "-fx-padding: 8 20;" +
-            "-fx-background-radius: 4;" +
-            "-fx-cursor: hand;"
-        );
+        btn.setStyle("");
+        btn.getStyleClass().addAll("button", "button-warning");
     }
 
     // --- Info boxes ---

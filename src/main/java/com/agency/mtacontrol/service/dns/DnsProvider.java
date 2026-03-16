@@ -1,5 +1,6 @@
 package com.agency.mtacontrol.service.dns;
 
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -137,6 +138,42 @@ public interface DnsProvider {
      * List available domains for this account.
      */
     List<String> listDomains() throws DnsException;
+
+    // ==================== Generic Record CRUD (for DNS Records Manager) ====================
+
+    /**
+     * Generic DNS record structure for cross-provider listing.
+     */
+    record GenericDnsRecord(String id, String type, String name, String value, int ttl) {}
+
+    /**
+     * List all DNS records for the configured domain.
+     * Returns empty list if not supported by the provider.
+     */
+    default List<GenericDnsRecord> listAllRecords() throws DnsException {
+        return Collections.emptyList();
+    }
+
+    /**
+     * Create a DNS record of any type.
+     */
+    default boolean createRecord(String type, String name, String value, int ttl) throws DnsException {
+        throw new DnsException("createRecord not supported by " + getProviderName());
+    }
+
+    /**
+     * Update an existing DNS record by its provider-specific ID.
+     */
+    default boolean updateRecord(String recordId, String type, String name, String value, int ttl) throws DnsException {
+        throw new DnsException("updateRecord not supported by " + getProviderName());
+    }
+
+    /**
+     * Delete a DNS record by type and name.
+     */
+    default boolean deleteRecordByTypeAndName(String type, String name) throws DnsException {
+        throw new DnsException("deleteRecordByTypeAndName not supported by " + getProviderName());
+    }
 
     /**
      * DNS provider exception.

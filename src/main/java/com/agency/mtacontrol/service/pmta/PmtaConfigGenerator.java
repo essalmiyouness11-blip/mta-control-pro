@@ -1,0 +1,496 @@
+package com.agency.mtacontrol.service.pmta;
+
+import com.agency.mtacontrol.service.pmta.PmtaConfigModel.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+
+/**
+ * Generates valid PowerMTA configuration files from a {@link PmtaConfigModel}.
+ *
+ * Produces version-appropriate /etc/pmta/config syntax including:
+ * - Global settings (postmaster, ports, logging, accounting)
+ * - VMTA blocks with IP bindings and SMTP settings
+ * - Pool blocks with VMTA assignments and routing patterns
+ * - Domain blocks with ISP-specific throttling
+ * - DKIM domain-key directives (or dk-sign for PMTA 3.x)
+ * - Accounting/logging configuration
+ *
+ * Version-aware output:
+ * - PMTA 3.x: dk-sign (DomainKeys), no pools, no TLS granular control
+ * - PMTA 4.0-4.4: dkim-sign, basic pools, no pool-limit
+ * - PMTA 4.5+: domain-key directive, bounce-category-override
+ * - PMTA 5.x: domain-key-ehlo, pool-limit, granular TLS, backoff-to-normal-after
+ *
+ * Usage:
+ *   PmtaConfigModel model = new PmtaConfigModel();
+ *   model.setPmtaVersion(PmtaVersion.V5);
+ *   model.setPostmaster("admin@example.com");
+ *   model.getVmtas().add(vmta);
+ *   String config = PmtaConfigGenerator.generate(model);
+ */
+public class PmtaConfigGenerator {
+
+    private static final Logger log = LoggerFactory.getLogger(PmtaConfigGenerator.class);
+
+    private PmtaConfigGenerator() {} // Utility class
+
+    /**
+     * Generate a complete PowerMTA configuration file from the model.
+     * Uses the version set on the model (defaults to UNKNOWN = most compatible).
+     *
+     * @param model The configuration model
+     * @return Valid PMTA config file content
+     */
+    public static String generate(PmtaConfigModel model) {
+        PmtaVersion version = model.getPmtaVersion();
+        StringBuilder sb = new StringBuilder();
+
+        writeHeader(sb, version);
+        writeGlobalSettings(sb, model, version);
+        writeAccounting(sb, model.getAccounting());
+        writeBounceProcessing(sb, model.getBounceProcessing(), version);
+        writeDkimDomainKeys(sb, model.getDkimDomainKeys(), version);
+        writeVmtas(sb, model.getVmtas(), version);
+        writePools(sb, model.getPools(), version);
+        writeDomains(sb, model.getDomains(), version);
+        writeExtraDirectives(sb, model.getExtraDirectives());
+
+        log.info("Generated PMTA config ({}): {} VMTAs, {} pools, {} domains, {} DKIM keys",
+                version, model.getVmtas().size(), model.getPools().size(),
+                model.getDomains().size(), model.getDkimDomainKeys().size());
+
+        return sb.toString();
+    }
+
+    /**
+     * Generate only the VMTA section (for partial config updates).
+     */
+    public static String generateVmtaSection(List<VmtaConfig> vmtas) {
+        return generateVmtaSection(vmtas, PmtaVersion.UNKNOWN);
+    }
+
+    public static String generateVmtaSection(List<VmtaConfig> vmtas, PmtaVersion version) {
+        StringBuilder sb = new StringBuilder();
+        writeVmtas(sb, vmtas, version);
+        return sb.toString();
+    }
+
+    /**
+     * Generate only the pool section.
+     */
+    public static String generatePoolSection(List<PoolConfig> pools) {
+        return generatePoolSection(pools, PmtaVersion.UNKNOWN);
+    }
+
+    public static String generatePoolSection(List<PoolConfig> pools, PmtaVersion version) {
+        StringBuilder sb = new StringBuilder();
+        writePools(sb, pools, version);
+        return sb.toString();
+    }
+
+    /**
+     * Generate only the domain section (ISP throttling rules).
+     */
+    public static String generateDomainSection(List<DomainConfig> domains) {
+        return generateDomainSection(domains, PmtaVersion.UNKNOWN);
+    }
+
+    public static String generateDomainSection(List<DomainConfig> domains, PmtaVersion version) {
+        StringBuilder sb = new StringBuilder();
+        writeDomains(sb, domains, version);
+        return sb.toString();
+    }
+
+    /**
+     * Generate domain configs from ISP presets.
+     */
+    public static String generateIspPresets(IspPreset... presets) {
+        List<DomainConfig> domains = new ArrayList<>();
+        for (IspPreset preset : presets) {
+            domains.add(preset.toDomainConfig());
+        }
+        return generateDomainSection(domains);
+    }
+
+    /**
+     * Generate a quick single-VMTA config for one IP.
+     */
+    public static VmtaConfig createVmta(String name, String privateIp, String publicIp, String heloName) {
+        VmtaConfig vmta = new VmtaConfig();
+        vmta.setName(name);
+        vmta.setSmtpSourceHost(privateIp);
+        vmta.setPublicIp(publicIp);
+        vmta.setHeloName(heloName);
+        return vmta;
+    }
+
+    // ==================== Internal Generators ====================
+
+    private static void writeHeader(StringBuilder sb, PmtaVersion version) {
+        sb.append("#\n");
+        sb.append("# PowerMTA Configuration\n");
+        sb.append("# Generated by MTA Control Center on ")
+                .append(LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")))
+                .append("\n");
+        sb.append("# Target version: ").append(version).append("\n");
+        sb.append("#\n");
+        sb.append("# WARNING: This file is managed by MTA Control Center.\n");
+        sb.append("# Manual edits may be overwritten on next deployment.\n");
+        sb.append("#\n\n");
+    }
+
+    private static void writeGlobalSettings(StringBuilder sb, PmtaConfigModel model, PmtaVersion version) {
+        sb.append("# ==================== Global Settings ====================\n\n");
+
+        sb.append("postmaster ").append(model.getPostmaster()).append("\n");
+        sb.append("run-as-user ").append(model.getRunAs()).append("\n\n");
+
+        // SMTP listener
+        sb.append("smtp-listener ").append(model.getSmtpListenerAddress())
+                .append(":").append(model.getSmtpListenerPort()).append("\n");
+
+        // HTTP management
+        sb.append("http-mgmt-port ").append(model.getHttpMgmtPort()).append("\n");
+        if (model.isHttpMgmtAllow()) {
+            sb.append("http-access ").append(model.getHttpMgmtAddress()).append(" monitor\n");
+        }
+
+        // Connection limits
+        if (model.getMaxSmtpOut() > 0) {
+            sb.append("max-smtp-out ").append(model.getMaxSmtpOut()).append("\n");
+        }
+        if (model.getMaxSmtpIn() > 0) {
+            sb.append("max-smtp-in ").append(model.getMaxSmtpIn()).append("\n");
+        }
+
+        // TLS — version-aware
+        if (model.isTlsEnabled()) {
+            sb.append("\n# TLS\n");
+            if (version.supportsTlsGranular) {
+                // PMTA 5.x: granular per-TLS-version control
+                sb.append("smtp-server-tls-allow-tlsv1 no\n");
+                sb.append("smtp-server-tls-allow-tlsv1.1 no\n");
+                sb.append("smtp-server-tls-allow-tlsv1.2 yes\n");
+            }
+            if (model.getTlsCertificate() != null) {
+                sb.append("smtp-server-tls-certificate ").append(model.getTlsCertificate()).append("\n");
+            }
+            if (model.getTlsPrivateKey() != null) {
+                sb.append("smtp-server-tls-key ").append(model.getTlsPrivateKey()).append("\n");
+            }
+        }
+
+        // Logging
+        sb.append("\n# Logging\n");
+        sb.append("log-file ").append(model.getLogFile()).append("\n");
+
+        sb.append("\n");
+    }
+
+    private static void writeAccounting(StringBuilder sb, AccountingConfig acct) {
+        if (acct == null || !acct.isEnabled()) return;
+
+        sb.append("# ==================== Accounting ====================\n\n");
+        sb.append("<acct-file ").append(acct.getFile()).append(">\n");
+
+        if (acct.isLogDelivery()) {
+            sb.append("    records d\n");
+        }
+        if (acct.isLogBounce()) {
+            sb.append("    records b\n");
+        }
+        if (acct.isLogTransientFailure()) {
+            sb.append("    records t\n");
+        }
+
+        sb.append("    record-type ").append(acct.getRecordType()).append("\n");
+
+        if (!acct.getFields().isEmpty()) {
+            sb.append("    record-fields ");
+            sb.append(String.join(",", acct.getFields()));
+            sb.append("\n");
+        }
+
+        if (acct.getRotateInterval() != null) {
+            sb.append("    rotate ").append(acct.getRotateInterval()).append("\n");
+        }
+
+        sb.append("</acct-file>\n\n");
+    }
+
+    private static void writeBounceProcessing(StringBuilder sb, BounceConfig bounce, PmtaVersion version) {
+        if (bounce == null) return;
+
+        sb.append("# ==================== Bounce Processing ====================\n\n");
+
+        if (bounce.getBounceAfter() != null) {
+            sb.append("bounce-after ").append(bounce.getBounceAfter()).append("\n");
+        }
+        // generate-bounce-on-no-dsn: PMTA 5.x only
+        if (bounce.isGenerateDsn() && version.supportsConfigCheck) {
+            sb.append("generate-bounce-on-no-dsn yes\n");
+        }
+        if (bounce.getDsnFrom() != null) {
+            sb.append("dsn-from ").append(bounce.getDsnFrom()).append("\n");
+        }
+
+        // Bounce category overrides: PMTA 4.5+ only
+        if (version.supportsBounceOverride) {
+            for (Map.Entry<String, String> entry : bounce.getCategoryOverrides().entrySet()) {
+                sb.append("bounce-category-override ").append(entry.getKey())
+                        .append(" ").append(entry.getValue()).append("\n");
+            }
+        }
+
+        sb.append("\n");
+    }
+
+    private static void writeDkimDomainKeys(StringBuilder sb, List<DkimDomainKey> keys, PmtaVersion version) {
+        if (keys == null || keys.isEmpty()) return;
+
+        sb.append("# ==================== DKIM Domain Keys ====================\n\n");
+
+        if (version.supportsDomainKey) {
+            // PMTA 4.5+: domain-key directive
+            for (DkimDomainKey key : keys) {
+                sb.append("domain-key ").append(key.getSelector())
+                        .append(", ").append(key.getDomain())
+                        .append(", ").append(key.getKeyFilePath())
+                        .append("\n");
+            }
+        } else if (version.isLegacy()) {
+            // PMTA 3.x: dk-sign (DomainKeys, legacy)
+            for (DkimDomainKey key : keys) {
+                sb.append("dk-sign ").append(key.getDomain())
+                        .append(" ").append(key.getKeyFilePath())
+                        .append("\n");
+            }
+        } else {
+            // PMTA 4.0-4.4: domain-key not yet available, use dkim-sign in domain block
+            sb.append("# Note: PMTA 4.0-4.4 requires DKIM configuration inside domain blocks\n");
+        }
+
+        // Add wildcard domain block for DKIM signing (4.0+)
+        if (version.supportsDkim && !keys.isEmpty()) {
+            DkimDomainKey firstKey = keys.get(0);
+            sb.append("\n<domain *>\n");
+            sb.append("    dkim-sign yes\n");
+            sb.append("    dkim-selector ").append(firstKey.getSelector()).append("\n");
+            sb.append("</domain>\n\n");
+        }
+    }
+
+    private static void writeVmtas(StringBuilder sb, List<VmtaConfig> vmtas, PmtaVersion version) {
+        if (vmtas == null || vmtas.isEmpty()) return;
+
+        sb.append("# ==================== Virtual MTAs ====================\n\n");
+
+        for (VmtaConfig vmta : vmtas) {
+            sb.append("<virtual-mta ").append(vmta.getName()).append(">\n");
+
+            sb.append("    smtp-source-host ").append(vmta.getSmtpSourceHost());
+            if (vmta.getPublicIp() != null) {
+                sb.append("  # Public: ").append(vmta.getPublicIp());
+            }
+            sb.append("\n");
+
+            // HELO name: domain-key-ehlo is PMTA 5.x only, use smtp-source-host for older
+            if (vmta.getHeloName() != null) {
+                if (version == PmtaVersion.V5 || version == PmtaVersion.UNKNOWN) {
+                    sb.append("    domain-key-ehlo ").append(vmta.getHeloName()).append("\n");
+                } else {
+                    // For PMTA 3.x/4.x, set EHLO via smtp-source-host hostname
+                    sb.append("    ehlo-domain ").append(vmta.getHeloName()).append("\n");
+                }
+            }
+
+            if (vmta.getMaxSmtpOut() > 0) {
+                sb.append("    max-smtp-out ").append(vmta.getMaxSmtpOut()).append("\n");
+            }
+            if (vmta.getMaxMsgRate() > 0) {
+                sb.append("    max-msg-rate ").append(vmta.getMaxMsgRate()).append("/min\n");
+            }
+            if (vmta.getMaxConnections() > 0) {
+                sb.append("    max-connect ").append(vmta.getMaxConnections()).append("\n");
+            }
+            if (vmta.getMaxMsgPerConnection() > 0) {
+                sb.append("    max-msg-per-connection ").append(vmta.getMaxMsgPerConnection()).append("\n");
+            }
+
+            // Retry settings
+            if (vmta.getRetryAfter() != null) {
+                sb.append("    retry-after ").append(vmta.getRetryAfter()).append("\n");
+            }
+            if (vmta.getMaxRetryTime() != null) {
+                sb.append("    max-retry-time ").append(vmta.getMaxRetryTime()).append("\n");
+            }
+            // backoff-to-normal-after: PMTA 5.x only
+            if (vmta.getBackoffToNormal() != null &&
+                    (version == PmtaVersion.V5 || version == PmtaVersion.UNKNOWN)) {
+                sb.append("    backoff-to-normal-after ").append(vmta.getBackoffToNormal()).append("\n");
+            }
+
+            // TLS
+            if (vmta.isSmtpTlsEnabled()) {
+                sb.append("    use-starttls yes\n");
+            }
+
+            // DKIM — version-aware
+            if (vmta.getDkimKeyPath() != null) {
+                if (version.supportsDomainKey) {
+                    // PMTA 4.5+: domain-key inside VMTA
+                    sb.append("    domain-key ").append(vmta.getDkimSelector())
+                            .append(", ").append(vmta.getDkimDomain())
+                            .append(", ").append(vmta.getDkimKeyPath()).append("\n");
+                } else if (version.isLegacy()) {
+                    // PMTA 3.x: dk-sign
+                    sb.append("    dk-sign ").append(vmta.getDkimDomain())
+                            .append(" ").append(vmta.getDkimKeyPath()).append("\n");
+                }
+                // PMTA 4.0-4.4: dkim-sign in domain block, not VMTA-level domain-key
+            }
+            if (vmta.getDkimSign() != null && version.supportsDkim) {
+                sb.append("    dkim-sign ").append(vmta.getDkimSign()).append("\n");
+            }
+
+            // Extra directives
+            for (String extra : vmta.getExtraDirectives()) {
+                sb.append("    ").append(extra).append("\n");
+            }
+
+            // Domain overrides inside VMTA
+            for (DomainConfig domain : vmta.getDomainOverrides()) {
+                writeDomainBlock(sb, domain, "    ", version);
+            }
+
+            sb.append("</virtual-mta>\n\n");
+        }
+    }
+
+    private static void writePools(StringBuilder sb, List<PoolConfig> pools, PmtaVersion version) {
+        if (pools == null || pools.isEmpty()) return;
+
+        // PMTA 3.x does not support pools
+        if (!version.supportsPools) {
+            sb.append("# ==================== Virtual MTA Pools ====================\n");
+            sb.append("# NOTE: Pools are not supported in ").append(version).append(" — skipped\n\n");
+            return;
+        }
+
+        sb.append("# ==================== Virtual MTA Pools ====================\n\n");
+
+        for (PoolConfig pool : pools) {
+            sb.append("<virtual-mta-pool ").append(pool.getName()).append(">\n");
+
+            for (String vmta : pool.getVmtaNames()) {
+                sb.append("    virtual-mta ").append(vmta).append("\n");
+            }
+
+            if (pool.getMaxMsgRate() > 0) {
+                sb.append("    max-msg-rate ").append(pool.getMaxMsgRate()).append("/min\n");
+            }
+            // pool-limit: PMTA 5.x only
+            if (pool.getPoolLimit() > 0 && version.supportsPoolLimit) {
+                sb.append("    pool-limit ").append(pool.getPoolLimit()).append("\n");
+            }
+
+            // Extra directives
+            for (String extra : pool.getExtraDirectives()) {
+                sb.append("    ").append(extra).append("\n");
+            }
+
+            // Domain overrides inside pool
+            for (DomainConfig domain : pool.getDomainOverrides()) {
+                writeDomainBlock(sb, domain, "    ", version);
+            }
+
+            sb.append("</virtual-mta-pool>\n\n");
+
+            // Routing patterns
+            for (PatternConfig pattern : pool.getPatterns()) {
+                sb.append("<pattern-list>\n");
+                sb.append("    mail-from ").append(pattern.getPattern()).append("\n");
+                sb.append("    virtual-mta-pool ").append(pool.getName()).append("\n");
+                sb.append("</pattern-list>\n\n");
+            }
+        }
+    }
+
+    private static void writeDomains(StringBuilder sb, List<DomainConfig> domains, PmtaVersion version) {
+        if (domains == null || domains.isEmpty()) return;
+
+        sb.append("# ==================== Domain-Level Settings ====================\n\n");
+
+        for (DomainConfig domain : domains) {
+            writeDomainBlock(sb, domain, "", version);
+        }
+    }
+
+    private static void writeDomainBlock(StringBuilder sb, DomainConfig domain, String indent, PmtaVersion version) {
+        sb.append(indent).append("<domain ").append(domain.getName()).append(">\n");
+
+        if (domain.getMaxSmtpOut() > 0) {
+            sb.append(indent).append("    max-smtp-out ").append(domain.getMaxSmtpOut()).append("\n");
+        }
+        if (domain.getMaxMsgRate() > 0) {
+            sb.append(indent).append("    max-msg-rate ").append(domain.getMaxMsgRate()).append("/min\n");
+        }
+        if (domain.getMaxConnections() > 0) {
+            sb.append(indent).append("    max-connect ").append(domain.getMaxConnections()).append("\n");
+        }
+        if (domain.getMaxMsgPerConnection() > 0) {
+            sb.append(indent).append("    max-msg-per-connection ").append(domain.getMaxMsgPerConnection()).append("\n");
+        }
+
+        // Retry
+        if (domain.getRetryAfter() != null) {
+            sb.append(indent).append("    retry-after ").append(domain.getRetryAfter()).append("\n");
+        }
+        if (domain.getMaxRetryTime() != null) {
+            sb.append(indent).append("    max-retry-time ").append(domain.getMaxRetryTime()).append("\n");
+        }
+        // backoff-to-normal-after: PMTA 5.x only
+        if (domain.getBackoffToNormal() != null &&
+                (version == PmtaVersion.V5 || version == PmtaVersion.UNKNOWN)) {
+            sb.append(indent).append("    backoff-to-normal-after ").append(domain.getBackoffToNormal()).append("\n");
+        }
+
+        // Bounce
+        if (domain.getBounceAfter() != null) {
+            sb.append(indent).append("    bounce-after ").append(domain.getBounceAfter()).append("\n");
+        }
+        // bounce-category-override: PMTA 4.5+ only
+        if (domain.getBounceCategoryOverride() != null && version.supportsBounceOverride) {
+            sb.append(indent).append("    bounce-category-override ").append(domain.getBounceCategoryOverride()).append("\n");
+        }
+
+        // DKIM
+        if (domain.getDkimSign() != null && version.supportsDkim) {
+            sb.append(indent).append("    dkim-sign ").append(domain.getDkimSign()).append("\n");
+        }
+        if (domain.getDkimSelector() != null && version.supportsDkim) {
+            sb.append(indent).append("    dkim-selector ").append(domain.getDkimSelector()).append("\n");
+        }
+
+        // Extra directives
+        for (String extra : domain.getExtraDirectives()) {
+            sb.append(indent).append("    ").append(extra).append("\n");
+        }
+
+        sb.append(indent).append("</domain>\n\n");
+    }
+
+    private static void writeExtraDirectives(StringBuilder sb, List<String> extras) {
+        if (extras == null || extras.isEmpty()) return;
+
+        sb.append("# ==================== Additional Directives ====================\n\n");
+        for (String directive : extras) {
+            sb.append(directive).append("\n");
+        }
+        sb.append("\n");
+    }
+}

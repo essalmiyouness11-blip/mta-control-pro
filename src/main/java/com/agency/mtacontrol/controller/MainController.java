@@ -41,7 +41,15 @@ import com.agency.mtacontrol.ui.components.RequestSpotInstanceDialog;
 import com.agency.mtacontrol.ui.components.IPRenewalWizard;
 import com.agency.mtacontrol.ui.components.SpfDmarcDialog;
 import com.agency.mtacontrol.ui.components.SpfRecordsViewerDialog;
+import com.agency.mtacontrol.ui.components.DkimCheckerDialog;
 import com.agency.mtacontrol.ui.components.DkimConfigDialog;
+import com.agency.mtacontrol.ui.components.DmarcManagerDialog;
+import com.agency.mtacontrol.ui.components.DnsRecordsManagerPane;
+import com.agency.mtacontrol.ui.components.PmtaConfigManagerPane;
+import com.agency.mtacontrol.ui.components.PmtaDkimPane;
+import com.agency.mtacontrol.ui.components.PmtaQueueViewerPane;
+import com.agency.mtacontrol.ui.components.PmtaServiceStatusPane;
+import com.agency.mtacontrol.ui.components.SshCredentialManagerDialog;
 import com.agency.mtacontrol.ui.components.SetPtrDialog;
 import com.agency.mtacontrol.ui.components.IPOperationDialog;
 import com.agency.mtacontrol.ui.components.ElasticIPReleaseExecutionDialog;
@@ -101,9 +109,13 @@ import com.agency.mtacontrol.service.sync.TeamSyncConfigStore;
 import com.agency.mtacontrol.ui.components.SyncStatusIndicator;
 import com.agency.mtacontrol.ui.components.TeamSyncSetupDialog;
 import javafx.animation.FadeTransition;
+import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
+import javafx.animation.KeyValue;
+import javafx.animation.ParallelTransition;
 import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
+import javafx.animation.TranslateTransition;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
@@ -129,6 +141,7 @@ import javafx.scene.input.ClipboardContent;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Main application controller with AWS-style layout:
@@ -159,9 +172,14 @@ public class MainController {
 
     // Navigation items - MTA Operations
     private NavigationItem dashboardNav;
-    private NavigationItem pmtaStatusNav;
     private NavigationItem emailHealthNav;
     private NavigationItem queueMonitorNav;
+
+    // Navigation items - PMTA Management
+    private NavigationItem pmtaStatusNav;
+    private NavigationItem pmtaConfigNav;
+    private NavigationItem pmtaDkimNav;
+    private NavigationItem pmtaQueueNav;
 
     // Navigation items - AWS Cloud
     private NavigationItem awsInstancesNav;
@@ -177,8 +195,12 @@ public class MainController {
 
     // Navigation items - Operations (DNS moved here)
     private NavigationItem dnsNav;
+    private NavigationItem dnsRecordsNav;
 
     // Navigation items - Operations
+    private NavigationItem dmarcNav;
+    private NavigationItem serverHealthNav;
+    private NavigationItem sshCredentialsNav;
     private NavigationItem bulkOpsNav;
     private NavigationItem automationNav;
     private NavigationItem auditLogNav;
@@ -226,6 +248,7 @@ public class MainController {
 
     // Navigation sections (collapsible)
     private CollapsibleNavSection mtaOpsSection;
+    private CollapsibleNavSection pmtaSection;
     private CollapsibleNavSection awsSection;
     private CollapsibleNavSection azureSection;
     private CollapsibleNavSection manualServersSection;
@@ -1731,9 +1754,6 @@ public class MainController {
         dashboardNav = new NavigationItem("Dashboard", FontAwesomeSolid.TACHOMETER_ALT);
         dashboardNav.setOnAction(e -> { showDashboard(); highlightSection(mtaOpsSection); });
 
-        pmtaStatusNav = new NavigationItem("PMTA Status", FontAwesomeSolid.ENVELOPE);
-        pmtaStatusNav.setOnAction(e -> { showPmtaStatus(); highlightSection(mtaOpsSection); });
-
         emailHealthNav = new NavigationItem("Email Health", FontAwesomeSolid.HEARTBEAT);
         emailHealthNav.setOnAction(e -> { showEmailHealth(); highlightSection(mtaOpsSection); });
 
@@ -1741,9 +1761,28 @@ public class MainController {
         queueMonitorNav.setOnAction(e -> { showQueueMonitor(); highlightSection(mtaOpsSection); });
 
         mtaOpsSection.addNavItem(dashboardNav);
-        mtaOpsSection.addNavItem(pmtaStatusNav);
         mtaOpsSection.addNavItem(emailHealthNav);
         mtaOpsSection.addNavItem(queueMonitorNav);
+
+        // ===== PMTA Management Section =====
+        pmtaSection = new CollapsibleNavSection("PMTA Management", FontAwesomeSolid.ENVELOPE);
+
+        pmtaStatusNav = new NavigationItem("Service Status", FontAwesomeSolid.HEARTBEAT);
+        pmtaStatusNav.setOnAction(e -> { showPmtaStatus(); highlightSection(pmtaSection); });
+
+        pmtaConfigNav = new NavigationItem("Config Manager", FontAwesomeSolid.SLIDERS_H);
+        pmtaConfigNav.setOnAction(e -> { showPmtaConfigManager(); highlightSection(pmtaSection); });
+
+        pmtaDkimNav = new NavigationItem("DKIM & Signing", FontAwesomeSolid.KEY);
+        pmtaDkimNav.setOnAction(e -> { showPmtaDkim(); highlightSection(pmtaSection); });
+
+        pmtaQueueNav = new NavigationItem("Queue Viewer", FontAwesomeSolid.STREAM);
+        pmtaQueueNav.setOnAction(e -> { showPmtaQueueViewer(); highlightSection(pmtaSection); });
+
+        pmtaSection.addNavItem(pmtaStatusNav);
+        pmtaSection.addNavItem(pmtaConfigNav);
+        pmtaSection.addNavItem(pmtaDkimNav);
+        pmtaSection.addNavItem(pmtaQueueNav);
 
         // ===== AWS Cloud Section =====
         awsSection = new CollapsibleNavSection("AWS Cloud", FontAwesomeSolid.CLOUD);
@@ -1793,6 +1832,18 @@ public class MainController {
         dnsNav = new NavigationItem("DNS & PTR", FontAwesomeSolid.GLOBE);
         dnsNav.setOnAction(e -> { showDnsManagement(); highlightSection(opsSection); });
 
+        dnsRecordsNav = new NavigationItem("DNS Records", FontAwesomeSolid.DATABASE);
+        dnsRecordsNav.setOnAction(e -> { showDnsRecordsManagement(); highlightSection(opsSection); });
+
+        dmarcNav = new NavigationItem("DMARC Manager", FontAwesomeSolid.SHIELD_ALT);
+        dmarcNav.setOnAction(e -> { showDmarcManager(); highlightSection(opsSection); });
+
+        serverHealthNav = new NavigationItem("Server Health", FontAwesomeSolid.HEARTBEAT);
+        serverHealthNav.setOnAction(e -> { showServerHealthDashboard(); highlightSection(opsSection); });
+
+        sshCredentialsNav = new NavigationItem("SSH Credentials", FontAwesomeSolid.KEY);
+        sshCredentialsNav.setOnAction(e -> { showSshCredentialManager(); highlightSection(opsSection); });
+
         bulkOpsNav = new NavigationItem("Bulk Operations", FontAwesomeSolid.TASKS);
         bulkOpsNav.setOnAction(e -> { showBulkOperations(); highlightSection(opsSection); });
 
@@ -1803,11 +1854,15 @@ public class MainController {
         auditLogNav.setOnAction(e -> { showAuditLog(); highlightSection(opsSection); });
 
         opsSection.addNavItem(dnsNav);
+        opsSection.addNavItem(dnsRecordsNav);
+        opsSection.addNavItem(dmarcNav);
+        opsSection.addNavItem(serverHealthNav);
+        opsSection.addNavItem(sshCredentialsNav);
         opsSection.addNavItem(bulkOpsNav);
         opsSection.addNavItem(automationNav);
         opsSection.addNavItem(auditLogNav);
 
-        sideNav.getChildren().addAll(mtaOpsSection, awsSection, azureSection, manualServersSection, opsSection);
+        sideNav.getChildren().addAll(mtaOpsSection, pmtaSection, awsSection, azureSection, manualServersSection, opsSection);
 
         // ===== Admin Section - ADMIN ONLY =====
         if (isAdmin) {
@@ -1826,7 +1881,6 @@ public class MainController {
         } else {
             // Create dummy nav items for non-admins to avoid null pointer
             settingsNav = new NavigationItem("Settings", FontAwesomeSolid.COG);
-            pmtaStatusNav = new NavigationItem("PMTA Status", FontAwesomeSolid.ENVELOPE);
             emailHealthNav = new NavigationItem("Email Health", FontAwesomeSolid.HEARTBEAT);
             queueMonitorNav = new NavigationItem("Queue Monitor", FontAwesomeSolid.STREAM);
             auditLogNav = new NavigationItem("Audit Log", FontAwesomeSolid.HISTORY);
@@ -1840,6 +1894,7 @@ public class MainController {
      */
     private void highlightSection(CollapsibleNavSection activeSection) {
         if (mtaOpsSection != null) mtaOpsSection.setActive(activeSection == mtaOpsSection);
+        if (pmtaSection != null) pmtaSection.setActive(activeSection == pmtaSection);
         if (awsSection != null) awsSection.setActive(activeSection == awsSection);
         if (azureSection != null) azureSection.setActive(activeSection == azureSection);
         if (manualServersSection != null) manualServersSection.setActive(activeSection == manualServersSection);
@@ -1855,9 +1910,14 @@ public class MainController {
     private void selectNavItem(NavigationItem item) {
         // MTA Operations nav items
         if (dashboardNav != null) dashboardNav.setSelected(false);
-        if (pmtaStatusNav != null) pmtaStatusNav.setSelected(false);
         if (emailHealthNav != null) emailHealthNav.setSelected(false);
         if (queueMonitorNav != null) queueMonitorNav.setSelected(false);
+
+        // PMTA Management nav items
+        if (pmtaStatusNav != null) pmtaStatusNav.setSelected(false);
+        if (pmtaConfigNav != null) pmtaConfigNav.setSelected(false);
+        if (pmtaDkimNav != null) pmtaDkimNav.setSelected(false);
+        if (pmtaQueueNav != null) pmtaQueueNav.setSelected(false);
 
         // AWS nav items
         if (awsInstancesNav != null) awsInstancesNav.setSelected(false);
@@ -1872,6 +1932,10 @@ public class MainController {
 
         // Operations nav items
         if (dnsNav != null) dnsNav.setSelected(false);
+        if (dnsRecordsNav != null) dnsRecordsNav.setSelected(false);
+        if (dmarcNav != null) dmarcNav.setSelected(false);
+        if (serverHealthNav != null) serverHealthNav.setSelected(false);
+        if (sshCredentialsNav != null) sshCredentialsNav.setSelected(false);
         if (bulkOpsNav != null) bulkOpsNav.setSelected(false);
         if (automationNav != null) automationNav.setSelected(false);
         if (auditLogNav != null) auditLogNav.setSelected(false);
@@ -1883,55 +1947,72 @@ public class MainController {
     }
 
     /**
-     * Toggle sidebar between expanded and collapsed states.
+     * Toggle sidebar between expanded and collapsed states with smooth animation.
      */
     private void toggleSidebar(FontIcon toggleIcon) {
         sidebarCollapsed = !sidebarCollapsed;
 
+        double targetWidth = sidebarCollapsed ? 52 : 240;
+
         // Update all sections and nav items
-        CollapsibleNavSection[] sections = {mtaOpsSection, awsSection, azureSection, manualServersSection, opsSection, adminSection};
+        CollapsibleNavSection[] sections = {mtaOpsSection, pmtaSection, awsSection, azureSection, manualServersSection, opsSection, adminSection};
         for (CollapsibleNavSection section : sections) {
             if (section != null) section.setCollapsedMode(sidebarCollapsed);
         }
 
-        NavigationItem[] navItems = {dashboardNav, pmtaStatusNav, emailHealthNav, queueMonitorNav,
+        NavigationItem[] navItems = {dashboardNav, emailHealthNav, queueMonitorNav,
+            pmtaStatusNav, pmtaConfigNav, pmtaDkimNav, pmtaQueueNav,
             awsInstancesNav, awsElasticIpsNav, azureVmsNav, azurePublicIpsNav, manualServersNav,
-            dnsNav, bulkOpsNav, automationNav, auditLogNav, settingsNav};
+            dnsNav, dnsRecordsNav, dmarcNav, serverHealthNav, sshCredentialsNav,
+            bulkOpsNav, automationNav, auditLogNav, settingsNav};
         for (NavigationItem item : navItems) {
             if (item != null) item.setCollapsedMode(sidebarCollapsed);
         }
 
-        if (sidebarCollapsed) {
-            sideNav.setPrefWidth(52);
-            sideNav.setMinWidth(52);
-            sideNav.setMaxWidth(52);
-            if (sideNavScroll != null) {
-                sideNavScroll.setMinWidth(52);
-                sideNavScroll.setMaxWidth(52);
-            }
-            toggleIcon.setIconCode(FontAwesomeSolid.ANGLE_DOUBLE_RIGHT);
+        toggleIcon.setIconCode(sidebarCollapsed
+                ? FontAwesomeSolid.ANGLE_DOUBLE_RIGHT
+                : FontAwesomeSolid.ANGLE_DOUBLE_LEFT);
+
+        // Animate sidebar width
+        Timeline sidebarAnim = new Timeline();
+        if (sideNavScroll != null) {
+            sidebarAnim.getKeyFrames().add(new KeyFrame(
+                    Duration.millis(AppTheme.ANIM_NORMAL),
+                    new KeyValue(sideNav.prefWidthProperty(), targetWidth, Interpolator.EASE_BOTH),
+                    new KeyValue(sideNav.minWidthProperty(), targetWidth, Interpolator.EASE_BOTH),
+                    new KeyValue(sideNav.maxWidthProperty(), targetWidth, Interpolator.EASE_BOTH),
+                    new KeyValue(sideNavScroll.minWidthProperty(), targetWidth, Interpolator.EASE_BOTH),
+                    new KeyValue(sideNavScroll.maxWidthProperty(), targetWidth, Interpolator.EASE_BOTH)
+            ));
         } else {
-            sideNav.setPrefWidth(Region.USE_COMPUTED_SIZE);
-            sideNav.setMinWidth(Region.USE_COMPUTED_SIZE);
-            sideNav.setMaxWidth(Region.USE_COMPUTED_SIZE);
-            if (sideNavScroll != null) {
-                sideNavScroll.setMinWidth(240);
-                sideNavScroll.setMaxWidth(240);
-            }
-            toggleIcon.setIconCode(FontAwesomeSolid.ANGLE_DOUBLE_LEFT);
+            sidebarAnim.getKeyFrames().add(new KeyFrame(
+                    Duration.millis(AppTheme.ANIM_NORMAL),
+                    new KeyValue(sideNav.prefWidthProperty(), targetWidth, Interpolator.EASE_BOTH),
+                    new KeyValue(sideNav.minWidthProperty(), targetWidth, Interpolator.EASE_BOTH),
+                    new KeyValue(sideNav.maxWidthProperty(), targetWidth, Interpolator.EASE_BOTH)
+            ));
         }
+
+        sidebarAnim.play();
     }
 
     private void setContent(Pane content) {
-        // Page transition animation
+        // Page transition: fade + subtle slide-up
         content.setOpacity(0);
+        content.setTranslateY(12);
         contentArea.getChildren().clear();
         contentArea.getChildren().add(content);
 
         FadeTransition fadeIn = new FadeTransition(Duration.millis(AppTheme.ANIM_NORMAL), content);
         fadeIn.setFromValue(0);
         fadeIn.setToValue(1);
-        fadeIn.play();
+
+        TranslateTransition slideUp = new TranslateTransition(Duration.millis(AppTheme.ANIM_NORMAL), content);
+        slideUp.setFromY(12);
+        slideUp.setToY(0);
+        slideUp.setInterpolator(Interpolator.EASE_OUT);
+
+        new ParallelTransition(fadeIn, slideUp).play();
     }
 
     /**
@@ -1961,13 +2042,20 @@ public class MainController {
         delay.setOnFinished(e -> {
             Pane actual = contentBuilder.get();
             actual.setOpacity(0);
+            actual.setTranslateY(12);
             contentArea.getChildren().clear();
             contentArea.getChildren().add(actual);
 
             FadeTransition fadeIn = new FadeTransition(Duration.millis(AppTheme.ANIM_NORMAL), actual);
             fadeIn.setFromValue(0);
             fadeIn.setToValue(1);
-            fadeIn.play();
+
+            TranslateTransition slideUp = new TranslateTransition(Duration.millis(AppTheme.ANIM_NORMAL), actual);
+            slideUp.setFromY(12);
+            slideUp.setToY(0);
+            slideUp.setInterpolator(Interpolator.EASE_OUT);
+
+            new ParallelTransition(fadeIn, slideUp).play();
         });
         delay.play();
     }
@@ -1984,8 +2072,26 @@ public class MainController {
 
     private void showPmtaStatus() {
         selectNavItem(pmtaStatusNav);
-        breadcrumbNav.setPath("MTA Operations", "PMTA Status");
-        setContent(buildPmtaStatusView());
+        breadcrumbNav.setPath("PMTA Management", "Service Status");
+        setContent(new PmtaServiceStatusPane(vaultService, getAllCombinedServers()));
+    }
+
+    private void showPmtaConfigManager() {
+        selectNavItem(pmtaConfigNav);
+        breadcrumbNav.setPath("PMTA Management", "Config Manager");
+        setContent(new PmtaConfigManagerPane(vaultService, getAllCombinedServers()));
+    }
+
+    private void showPmtaDkim() {
+        selectNavItem(pmtaDkimNav);
+        breadcrumbNav.setPath("PMTA Management", "DKIM & Signing");
+        setContent(new PmtaDkimPane(vaultService, getAllCombinedServers()));
+    }
+
+    private void showPmtaQueueViewer() {
+        selectNavItem(pmtaQueueNav);
+        breadcrumbNav.setPath("PMTA Management", "Queue Viewer");
+        setContent(new PmtaQueueViewerPane(vaultService, getAllCombinedServers()));
     }
 
     private void showEmailHealth() {
@@ -2060,6 +2166,30 @@ public class MainController {
         selectNavItem(dnsNav);
         breadcrumbNav.setPath("Operations", "DNS & PTR");
         setContent(buildDnsView());
+    }
+
+    private void showDnsRecordsManagement() {
+        selectNavItem(dnsRecordsNav);
+        breadcrumbNav.setPath("Operations", "DNS Records");
+        setContent(new DnsRecordsManagerPane(vaultService));
+    }
+
+    private void showDmarcManager() {
+        selectNavItem(dmarcNav);
+        breadcrumbNav.setPath("Operations", "DMARC Manager");
+        new DmarcManagerDialog(vaultService).showAndWait();
+    }
+
+    private void showServerHealthDashboard() {
+        selectNavItem(serverHealthNav);
+        breadcrumbNav.setPath("Operations", "Server Health");
+        setContent(new com.agency.mtacontrol.ui.components.ServerHealthDashboard(vaultService, new ArrayList<>(cachedServers)));
+    }
+
+    private void showSshCredentialManager() {
+        selectNavItem(sshCredentialsNav);
+        breadcrumbNav.setPath("Operations", "SSH Credentials");
+        new SshCredentialManagerDialog(vaultService, getAllCombinedServers()).showAndWait();
     }
 
     private void showBulkOperations() {
@@ -2587,6 +2717,26 @@ public class MainController {
         } catch (Exception ex) {
             log.error("Error showing DKIM Configuration dialog", ex);
             DialogUtils.showError("Error", "Failed to open DKIM Configuration", "An error occurred: " + ex.getMessage());
+        }
+    }
+
+    private void showDkimCheckerDialog(TableView<Server> table) {
+        List<Server> servers = table.getSelectionModel().isEmpty() ?
+                new ArrayList<>(filteredServers) :
+                new ArrayList<>(table.getSelectionModel().getSelectedItems());
+
+        if (servers.isEmpty()) {
+            DialogUtils.showWarning("No Servers Selected", "No Servers Available",
+                    "Please select at least one server to check DKIM status.");
+            return;
+        }
+
+        try {
+            DkimCheckerDialog dialog = new DkimCheckerDialog(vaultService, servers);
+            dialog.showAndWait();
+        } catch (Exception ex) {
+            log.error("Error showing DKIM Checker dialog", ex);
+            DialogUtils.showError("Error", "Failed to open DKIM Checker", "An error occurred: " + ex.getMessage());
         }
     }
 
@@ -3325,6 +3475,31 @@ public class MainController {
         return days + " day" + (days > 1 ? "s" : "") + " ago";
     }
 
+    // ===== Helpers =====
+
+    /**
+     * Combine all servers from AWS, Azure, and Manual sources into a single list.
+     */
+    private List<Server> getAllCombinedServers() {
+        List<Server> all = new java.util.ArrayList<>();
+        all.addAll(cachedAwsServers);
+        all.addAll(cachedAzureVms);
+        all.addAll(cachedManualServers);
+        if (all.isEmpty()) {
+            all.addAll(cachedServers);
+        }
+        // Also add vault manual servers if not already included
+        Vault vault = vaultService.getCurrentVault();
+        if (vault != null) {
+            for (Server s : vault.getManualServers()) {
+                boolean exists = all.stream().anyMatch(a ->
+                        s.getId() != null && s.getId().equals(a.getId()));
+                if (!exists) all.add(s);
+            }
+        }
+        return all;
+    }
+
     // ===== Quick Action Handlers =====
 
     private void handleRestartPmta() {
@@ -3421,118 +3596,6 @@ public class MainController {
 
     // ===== MTA-Specific Views =====
 
-    private Pane buildPmtaStatusView() {
-        VBox view = new VBox(16);
-        view.setPadding(new Insets(0));
-
-        // Header
-        Label title = new Label("PMTA Status");
-        title.getStyleClass().add("page-title");
-
-        Label subtitle = new Label("Monitor PowerMTA service status across all servers");
-        subtitle.getStyleClass().add("page-subtitle");
-
-        VBox header = new VBox(4, title, subtitle);
-        header.getStyleClass().add("page-header");
-
-        // Action bar
-        HBox actionBar = new HBox(12);
-        actionBar.setAlignment(Pos.CENTER_LEFT);
-
-        Button refreshBtn = new Button("Refresh Status");
-        refreshBtn.getStyleClass().addAll("button", "button-primary");
-        FontIcon refreshIcon = new FontIcon(FontAwesomeSolid.SYNC);
-        refreshIcon.setIconSize(12);
-        refreshIcon.setIconColor(Color.WHITE);
-        refreshBtn.setGraphic(refreshIcon);
-
-        Button restartAllBtn = new Button("Restart All PMTA");
-        restartAllBtn.getStyleClass().addAll("button", "button-warning");
-        FontIcon restartIcon = new FontIcon(FontAwesomeSolid.REDO);
-        restartIcon.setIconSize(12);
-        restartAllBtn.setGraphic(restartIcon);
-
-        Button reloadAllBtn = new Button("Reload All Configs");
-        reloadAllBtn.getStyleClass().add("button");
-        FontIcon reloadIcon = new FontIcon(FontAwesomeSolid.SYNC_ALT);
-        reloadIcon.setIconSize(12);
-        reloadAllBtn.setGraphic(reloadIcon);
-
-        actionBar.getChildren().addAll(refreshBtn, restartAllBtn, reloadAllBtn);
-
-        // PMTA Status Table
-        TableView<PmtaStatusEntry> table = new TableView<>();
-        table.setPlaceholder(EmptyState.emptyTable("PMTA servers").compact());
-
-        TableColumn<PmtaStatusEntry, String> serverCol = new TableColumn<>("Server");
-        serverCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().serverName));
-        serverCol.setPrefWidth(180);
-
-        TableColumn<PmtaStatusEntry, String> statusCol = new TableColumn<>("Status");
-        statusCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().status));
-        statusCol.setPrefWidth(100);
-        statusCol.setCellFactory(col -> new TableCell<>() {
-            @Override
-            protected void updateItem(String item, boolean empty) {
-                super.updateItem(item, empty);
-                if (empty || item == null) {
-                    setText(null);
-                    setGraphic(null);
-                } else {
-                    setText(null);
-                    setGraphic(StatusBadge.fromString(item, StatusBadge.Style.DOT));
-                }
-            }
-        });
-
-        TableColumn<PmtaStatusEntry, String> versionCol = new TableColumn<>("Version");
-        versionCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().version));
-        versionCol.setPrefWidth(100);
-
-        TableColumn<PmtaStatusEntry, String> uptimeCol = new TableColumn<>("Uptime");
-        uptimeCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().uptime));
-        uptimeCol.setPrefWidth(120);
-
-        TableColumn<PmtaStatusEntry, String> connectionsCol = new TableColumn<>("Connections");
-        connectionsCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().connections));
-        connectionsCol.setPrefWidth(100);
-
-        TableColumn<PmtaStatusEntry, String> queueCol = new TableColumn<>("Queue");
-        queueCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().queueSize));
-        queueCol.setPrefWidth(100);
-
-        table.getColumns().addAll(serverCol, statusCol, versionCol, uptimeCol, connectionsCol, queueCol);
-
-        // Sample data
-        table.getItems().addAll(
-                new PmtaStatusEntry("mail-server-01", "Running", "5.0.4", "15d 3h 24m", "1,234", "2,345"),
-                new PmtaStatusEntry("mail-server-02", "Running", "5.0.4", "15d 3h 24m", "987", "1,876"),
-                new PmtaStatusEntry("mail-server-03", "Running", "5.0.4", "8d 12h 45m", "1,456", "3,234"),
-                new PmtaStatusEntry("mail-server-04", "Stopped", "5.0.4", "-", "0", "0")
-        );
-
-        VBox.setVgrow(table, Priority.ALWAYS);
-        view.getChildren().addAll(header, actionBar, table);
-
-        ScrollPane scrollPane = new ScrollPane(view);
-        scrollPane.setFitToWidth(true);
-        scrollPane.setStyle("-fx-background-color: transparent;");
-
-        return new StackPane(scrollPane);
-    }
-
-    // Helper class for PMTA status table
-    private static class PmtaStatusEntry {
-        final String serverName, status, version, uptime, connections, queueSize;
-        PmtaStatusEntry(String serverName, String status, String version, String uptime, String connections, String queueSize) {
-            this.serverName = serverName;
-            this.status = status;
-            this.version = version;
-            this.uptime = uptime;
-            this.connections = connections;
-            this.queueSize = queueSize;
-        }
-    }
 
     private Pane buildEmailHealthView() {
         VBox view = new VBox(16);
@@ -4010,6 +4073,8 @@ public class MainController {
                 new SeparatorMenuItem(),
                 createToolbarMenuItem("DKIM Configuration", FontAwesomeSolid.KEY,
                         e -> showDkimConfigDialog(table)),
+                createToolbarMenuItem("DKIM Checker", FontAwesomeSolid.CHECK_CIRCLE,
+                        e -> showDkimCheckerDialog(table)),
                 new SeparatorMenuItem(),
                 createToolbarMenuItem("Set PTR", FontAwesomeSolid.EXCHANGE_ALT,
                         e -> showSetPtrForInstances(table))

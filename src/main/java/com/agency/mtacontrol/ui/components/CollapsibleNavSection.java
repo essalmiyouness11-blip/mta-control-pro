@@ -34,8 +34,6 @@ public class CollapsibleNavSection extends VBox {
     private boolean collapsible = true;
 
     // Colors (from AppTheme)
-    private static final String COLOR_HEADER_BG = "transparent";
-    private static final String COLOR_HEADER_HOVER = AppTheme.NEUTRAL_BG;
     private static final String COLOR_ICON = AppTheme.TEXT_TERTIARY;
     private static final String COLOR_ICON_ACTIVE = AppTheme.PRIMARY;
     private static final String COLOR_TEXT = AppTheme.TEXT_TERTIARY;
@@ -54,8 +52,7 @@ public class CollapsibleNavSection extends VBox {
         header = new HBox(10);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(10, 12, 10, 12));
-        header.setStyle("-fx-background-color: " + COLOR_HEADER_BG +
-                "; -fx-border-color: transparent transparent " + AppTheme.BORDER + " transparent; -fx-border-width: 0 0 1 0;");
+        header.getStyleClass().add("collapsible-header");
 
         if (collapsible) {
             header.setCursor(Cursor.HAND);
@@ -96,16 +93,9 @@ public class CollapsibleNavSection extends VBox {
 
         getChildren().addAll(header, content);
 
-        // Click to toggle
+        // Click to toggle — hover effects handled by CSS (.collapsible-header:hover)
         if (collapsible) {
             header.setOnMouseClicked(e -> toggle());
-
-            header.setOnMouseEntered(e ->
-                    header.setStyle("-fx-background-color: " + COLOR_HEADER_HOVER +
-                            "; -fx-border-color: transparent transparent " + AppTheme.BORDER + " transparent; -fx-border-width: 0 0 1 0;"));
-            header.setOnMouseExited(e ->
-                    header.setStyle("-fx-background-color: " + COLOR_HEADER_BG +
-                            "; -fx-border-color: transparent transparent " + AppTheme.BORDER + " transparent; -fx-border-width: 0 0 1 0;"));
         }
     }
 

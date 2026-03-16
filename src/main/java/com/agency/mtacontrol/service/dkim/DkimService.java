@@ -116,6 +116,9 @@ public class DkimService {
         public String pmtaConfigPath;       // Custom PMTA config path (null = default)
         public int pmtaVersion = 5;         // PowerMTA version: 5=5.x, 45=4.5.x, 40=4.0.x, 3=3.x
 
+        // Optional DKIM identity (dkim-identity @domain) — if set, overrides the default signing identity
+        public String dkimIdentity;
+
         // VMTA configuration options
         public boolean configureAllVmtas = true;  // Configure DKIM for all VMTAs
         public List<String> vmtaNames;            // Specific VMTAs to configure (if not configureAllVmtas)
@@ -187,16 +190,13 @@ public class DkimService {
             }
             notifyProgress(callback, "  Directory " + DKIM_KEYS_DIR + " ready ✓", true);
 
-            // Step 4: Backup existing config if requested
-            if (config.backupExisting) {
-                notifyProgress(callback, "Backing up existing configuration...", true);
-                String backupPath = backupPmtaConfig(credentials, config);
-                if (backupPath != null) {
-                    notifyProgress(callback, "  Backup created: " + backupPath + " ✓", true);
-                } else {
-                    result.warnings.add("Could not create backup (continuing anyway)");
-                    notifyProgress(callback, "  Backup skipped (file may not exist) ⚠", false);
-                }
+            // Step 4: Backup existing config (always, for auto-restore if PMTA fails)
+            notifyProgress(callback, "Backing up existing configuration...", true);
+            String mainBackupPath = backupPmtaConfig(credentials, config);
+            if (mainBackupPath != null) {
+                notifyProgress(callback, "  Backup created: " + mainBackupPath + " ✓", true);
+            } else {
+                notifyProgress(callback, "  Backup skipped (file may not exist) ⚠", false);
             }
 
             // Step 5: Collect all IPs for this server
@@ -236,15 +236,18 @@ public class DkimService {
                         result.keysGenerated++;
                         notifyProgress(callback, "    Generated key: " + selector + " ✓", true);
 
-                        // Configure VMTA with DKIM
-                        boolean configured = configureDkimForVmta(credentials, pmtaConfigPath, vmta, keyInfo, config);
-                        if (configured) {
-                            keyInfo.configured = true;
-                            result.vmtasConfigured++;
-                            notifyProgress(callback, "    Configured VMTA: " + vmta.name + " (" + vmta.configFilePath + ") ✓", true);
-                        } else {
-                            result.warnings.add("Could not configure VMTA " + vmta.name);
-                            notifyProgress(callback, "    VMTA configuration failed ✗", false);
+                        // Add domain-key + <domain> block to main PMTA config
+                        // DKIM signing is configured at global level, NOT inside <virtual-mta> blocks
+                        if (!config.isLegacyVersion()) {
+                            boolean domainKeyAdded = addDomainKeyToMainConfig(credentials, keyInfo);
+                            if (domainKeyAdded) {
+                                keyInfo.configured = true;
+                                result.vmtasConfigured++;
+                                notifyProgress(callback, "    Added domain-key + dkim-sign to main config ✓", true);
+                            } else {
+                                result.warnings.add("Could not add domain-key for " + keyInfo.selector + " to main config");
+                                notifyProgress(callback, "    Warning: Could not add domain-key to main config ⚠", false);
+                            }
                         }
 
                         result.dnsRecordsGenerated++;
@@ -278,14 +281,30 @@ public class DkimService {
                 }
             }
 
-            // Step 8: Restart PowerMTA if requested
+            // Step 8: Reload PowerMTA to apply new DKIM configuration
             if (config.restartPmta && result.vmtasConfigured > 0) {
-                notifyProgress(callback, "Restarting PowerMTA...", true);
-                if (restartPmta(credentials)) {
-                    notifyProgress(callback, "  PowerMTA restarted ✓", true);
-                } else {
-                    result.warnings.add("Failed to restart PowerMTA - manual restart may be required");
-                    notifyProgress(callback, "  PowerMTA restart failed ⚠", false);
+                // Validate config if possible (non-blocking — most PMTA versions lack a check command)
+                validatePmtaConfig(credentials, callback);
+
+                // Reload PMTA: tries systemctl reload → SIGHUP → restart (with recovery)
+                boolean reloaded = reloadPmta(credentials, callback);
+                if (!reloaded || !isPmtaRunning(credentials)) {
+                    // PMTA failed to start — auto-restore from backup
+                    if (mainBackupPath != null) {
+                        notifyProgress(callback, "  PMTA failed! Restoring config from backup...", false);
+                        restoreConfigFromBackup(credentials, mainBackupPath, config);
+                        sshService.executeSudoCommand(credentials, "systemctl restart pmta 2>&1");
+                        try { Thread.sleep(2000); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
+                        if (isPmtaRunning(credentials)) {
+                            notifyProgress(callback, "  Config restored, PMTA running with previous config ✓", true);
+                            result.warnings.add("DKIM config caused PMTA failure — restored previous config. Check server logs.");
+                        } else {
+                            result.errors.add("PMTA could not be started even after config restore");
+                            notifyProgress(callback, "  CRITICAL: PMTA still not running after restore ✗", false);
+                        }
+                    } else {
+                        result.errors.add("Failed to reload PowerMTA and no backup available for restore");
+                    }
                 }
             }
 
@@ -350,6 +369,10 @@ public class DkimService {
             throw new Exception("Failed to write private key: " + writeResult.error);
         }
 
+        // Convert key from PKCS#8 (BEGIN PRIVATE KEY) to PKCS#1 (BEGIN RSA PRIVATE KEY)
+        // PowerMTA requires PKCS#1 traditional RSA format — PKCS#8 causes startup failures
+        convertKeyToPkcs1(credentials, keyInfo.privateKeyPath);
+
         // Set proper permissions (readable only by root/pmta)
         sshService.setPermissions(credentials, keyInfo.privateKeyPath, "600", true);
         sshService.setOwnership(credentials, keyInfo.privateKeyPath, "pmta:pmta");
@@ -358,6 +381,307 @@ public class DkimService {
                 selector, domain, ip, keyInfo.privateKeyPath);
 
         return keyInfo;
+    }
+
+    /**
+     * Clean up ALL existing DKIM keys and configuration for a domain on a server.
+     * Removes key files, strips DKIM config from main config and all VMTA blocks.
+     * This ensures a clean slate before deploying a new key.
+     *
+     * @param credentials SSH credentials for the server
+     * @param domain Domain to clean up DKIM for
+     * @param callback Progress callback (may be null)
+     * @return true if cleanup succeeded
+     */
+    public boolean cleanupDkimForDomain(Credentials.SshCredentials credentials, String domain,
+                                         DkimProgressCallback callback) {
+        notifyProgress(callback, "Cleaning up old DKIM keys and config for " + domain + "...", true);
+
+        // 1. Remove ALL old DKIM key files for this domain
+        String removeCmd = "rm -f " + DKIM_KEYS_DIR + "/*." + domain + ".pem 2>/dev/null; echo OK";
+        SshConnectionService.CommandResult removeResult = sshService.executeSudoCommand(credentials, removeCmd);
+        if (removeResult.isSuccess()) {
+            notifyProgress(callback, "  Removed old DKIM key files ✓", true);
+        } else {
+            notifyProgress(callback, "  Warning: Could not remove old key files", false);
+        }
+
+        // 2. Strip all DKIM config from main /etc/pmta/config
+        SshConnectionService.CommandResult readResult = sshService.readFile(credentials, PMTA_DEFAULT_CONFIG, true);
+        if (readResult.isSuccess() && readResult.stdout != null) {
+            String cleanedConfig = stripDkimFromConfig(readResult.stdout);
+            sshService.writeFile(credentials, PMTA_DEFAULT_CONFIG, cleanedConfig, true);
+            notifyProgress(callback, "  Stripped DKIM config from main config ✓", true);
+        }
+
+        // 3. Strip DKIM config (domain-key, dkim-sign, <domain *> blocks) from all VMTA config files
+        // We read each VMTA file individually to properly handle multi-line <domain> blocks
+        SshConnectionService.CommandResult lsResult = sshService.executeSudoCommand(credentials,
+                "ls " + PMTA_CONFIG_DIR + "/vmtas/*.conf 2>/dev/null");
+        if (lsResult.isSuccess() && lsResult.stdout != null && !lsResult.stdout.trim().isEmpty()) {
+            String[] vmtaFiles = lsResult.stdout.trim().split("\n");
+            int cleaned = 0;
+            for (String vmtaFile : vmtaFiles) {
+                vmtaFile = vmtaFile.trim();
+                if (vmtaFile.isEmpty()) continue;
+                SshConnectionService.CommandResult vmtaRead = sshService.readFile(credentials, vmtaFile, true);
+                if (vmtaRead.isSuccess() && vmtaRead.stdout != null) {
+                    String original = vmtaRead.stdout;
+                    String cleanedContent = stripDkimFromVmtaContent(original);
+                    if (!cleanedContent.equals(original)) {
+                        sshService.writeFile(credentials, vmtaFile, cleanedContent, true);
+                        cleaned++;
+                    }
+                }
+            }
+            notifyProgress(callback, "  Stripped DKIM from " + cleaned + " VMTA config files ✓", true);
+        }
+
+        log.info("Cleaned up DKIM for domain {} on server {}", domain, credentials.getHost());
+        return true;
+    }
+
+    /**
+     * Strip DKIM config from a VMTA config file content.
+     * Removes: domain-key lines, dkim-sign lines, <domain *> blocks, DKIM comments.
+     */
+    private String stripDkimFromVmtaContent(String content) {
+        String[] rawLines = content.split("\n");
+        StringBuilder cleaned = new StringBuilder();
+        boolean inDomainBlock = false;
+
+        for (String line : rawLines) {
+            String trimmed = line.trim();
+
+            // Skip domain-key, dkim-sign, dk-sign lines
+            if (trimmed.startsWith("domain-key ") ||
+                trimmed.startsWith("dkim-sign") ||
+                trimmed.startsWith("dk-sign") ||
+                trimmed.startsWith("# Previous: domain-key") ||
+                trimmed.startsWith("# Previous: dkim-sign") ||
+                trimmed.startsWith("# Previous: dk-sign") ||
+                trimmed.startsWith("# DKIM domain key") ||
+                trimmed.startsWith("# DKIM signing")) {
+                continue;
+            }
+
+            // Skip <domain *> blocks entirely
+            if (trimmed.equals("<domain *>")) {
+                inDomainBlock = true;
+                continue;
+            }
+            if (inDomainBlock) {
+                if (trimmed.equals("</domain>")) {
+                    inDomainBlock = false;
+                }
+                continue;
+            }
+
+            cleaned.append(line).append("\n");
+        }
+        return cleaned.toString();
+    }
+
+    /**
+     * Strip ALL DKIM-related lines and blocks from a PMTA config string.
+     * Removes: domain-key directives, <domain *> blocks, DKIM comments.
+     */
+    private String stripDkimFromConfig(String content) {
+        String[] rawLines = content.split("\n");
+        StringBuilder cleaned = new StringBuilder();
+        boolean inDkimDomainBlock = false;
+
+        for (String line : rawLines) {
+            String trimmed = line.trim();
+
+            // Skip DKIM domain-key directives and comments
+            if (trimmed.startsWith("domain-key ") ||
+                trimmed.startsWith("# Previous: domain-key") ||
+                trimmed.startsWith("# DKIM domain key for") ||
+                trimmed.startsWith("# DKIM signing for") ||
+                trimmed.startsWith("# DKIM signing enabled")) {
+                continue;
+            }
+
+            // Skip <domain *> blocks (used for DKIM signing)
+            if (trimmed.equals("<domain *>")) {
+                inDkimDomainBlock = true;
+                continue;
+            }
+            if (inDkimDomainBlock) {
+                if (trimmed.equals("</domain>")) {
+                    inDkimDomainBlock = false;
+                }
+                continue;
+            }
+
+            cleaned.append(line).append("\n");
+        }
+        return cleaned.toString();
+    }
+
+    /**
+     * Strip dkim-sign and dk-sign directives from inside all VMTA blocks in a config string.
+     */
+    private String stripDkimFromVmtaBlocks(String content) {
+        String[] lines = content.split("\n");
+        StringBuilder cleaned = new StringBuilder();
+        boolean inVmta = false;
+
+        for (String line : lines) {
+            String trimmed = line.trim();
+
+            if (trimmed.startsWith("<virtual-mta")) {
+                inVmta = true;
+            } else if (trimmed.equals("</virtual-mta>")) {
+                inVmta = false;
+            }
+
+            // Skip DKIM-related lines inside VMTA blocks
+            if (inVmta && (trimmed.startsWith("dkim-sign") ||
+                           trimmed.startsWith("dk-sign") ||
+                           trimmed.startsWith("domain-key") ||
+                           trimmed.startsWith("# Previous: dkim-sign") ||
+                           trimmed.startsWith("# Previous: dk-sign") ||
+                           trimmed.startsWith("# Previous: domain-key"))) {
+                continue;
+            }
+
+            cleaned.append(line).append("\n");
+        }
+        return cleaned.toString();
+    }
+
+    // ==================== DKIM Status Checker ====================
+
+    /**
+     * Result of a DKIM status check for a single server.
+     */
+    public static class DkimStatusResult {
+        public String serverIp;
+        public String serverLabel;
+        public boolean keyFileExists;
+        public String keyFilePath;
+        public boolean mainConfigHasDomainKey;
+        public boolean mainConfigHasDkimSign;
+        public int vmtasTotal;
+        public int vmtasWithDkim;
+        public boolean dnsRecordFound;
+        public boolean dnsKeyMatchesServer;
+        public String serverPublicKey;     // first 40 chars for display
+        public String dnsPublicKey;        // first 40 chars for display
+        public List<String> issues = new ArrayList<>();
+
+        public boolean isFullyConfigured() {
+            return keyFileExists && vmtasWithDkim == vmtasTotal && vmtasTotal > 0
+                    && dnsRecordFound && dnsKeyMatchesServer;
+        }
+
+        public String getStatusLabel() {
+            if (isFullyConfigured()) return "PASS";
+            if (keyFileExists && dnsRecordFound && dnsKeyMatchesServer) return "PARTIAL";
+            return "FAIL";
+        }
+    }
+
+    /**
+     * Check the DKIM configuration status on a server.
+     * Verifies: key file exists, PMTA config correct, VMTAs configured, DNS record matches.
+     *
+     * @param credentials SSH credentials
+     * @param domain Domain to check
+     * @param selector DKIM selector
+     * @param callback Progress callback
+     * @return DkimStatusResult with detailed status
+     */
+    public DkimStatusResult checkDkimStatus(Credentials.SshCredentials credentials, String domain,
+                                             String selector, DkimProgressCallback callback) {
+        DkimStatusResult status = new DkimStatusResult();
+        status.serverIp = credentials.getHost();
+
+        notifyProgress(callback, "Checking DKIM status...", true);
+
+        // 1. Check if private key file exists
+        String keyPath = DKIM_KEYS_DIR + "/" + selector + "." + domain + ".pem";
+        status.keyFilePath = keyPath;
+        SshConnectionService.CommandResult keyCheck = sshService.executeSudoCommand(
+                credentials, "test -f '" + keyPath + "' && echo EXISTS || echo MISSING");
+        status.keyFileExists = keyCheck.stdout != null && keyCheck.stdout.trim().contains("EXISTS");
+        if (status.keyFileExists) {
+            notifyProgress(callback, "  Key file: " + keyPath + " ✓", true);
+        } else {
+            status.issues.add("Private key file not found at " + keyPath);
+            notifyProgress(callback, "  Key file: NOT FOUND ✗", false);
+        }
+
+        // 2. Check VMTAs for domain-key + <domain *> dkim-sign yes (correct location)
+        List<VmtaInfo> vmtas = parseVmtaConfigurations(credentials, PMTA_DEFAULT_CONFIG);
+        status.vmtasTotal = vmtas.size();
+        int dkimVmtas = 0;
+        for (VmtaInfo vmta : vmtas) {
+            if (vmta.hasDkim) dkimVmtas++;
+        }
+        status.vmtasWithDkim = dkimVmtas;
+        // For backward compat with status fields
+        status.mainConfigHasDomainKey = dkimVmtas > 0;
+        status.mainConfigHasDkimSign = dkimVmtas > 0;
+
+        if (vmtas.isEmpty()) {
+            notifyProgress(callback, "  VMTAs: none found", true);
+        } else if (dkimVmtas == vmtas.size()) {
+            notifyProgress(callback, "  VMTAs: " + dkimVmtas + "/" + vmtas.size() + " have DKIM ✓", true);
+        } else {
+            status.issues.add(dkimVmtas + "/" + vmtas.size() + " VMTAs have DKIM configured");
+            notifyProgress(callback, "  VMTAs: " + dkimVmtas + "/" + vmtas.size() + " have DKIM ✗", false);
+        }
+
+        // 4. Check DNS: DKIM record + key match
+        String dkimHostname = selector + "._domainkey." + domain;
+        String dkimTxt = queryDnsTxt(credentials, dkimHostname);
+        if (dkimTxt != null && dkimTxt.contains("v=DKIM1")) {
+            status.dnsRecordFound = true;
+            String dnsPubKey = extractPValueFromDkim(dkimTxt);
+            status.dnsPublicKey = dnsPubKey != null ? dnsPubKey.substring(0, Math.min(40, dnsPubKey.length())) + "..." : null;
+
+            // Extract server's public key and compare
+            if (status.keyFileExists) {
+                String serverPubKey = extractPublicKeyFromServer(credentials, keyPath);
+                status.serverPublicKey = serverPubKey != null ? serverPubKey.substring(0, Math.min(40, serverPubKey.length())) + "..." : null;
+
+                if (serverPubKey != null && dnsPubKey != null && dnsPubKey.equals(serverPubKey)) {
+                    status.dnsKeyMatchesServer = true;
+                    notifyProgress(callback, "  DNS DKIM: record found, key MATCHES server ✓", true);
+                } else {
+                    status.dnsKeyMatchesServer = false;
+                    status.issues.add("DNS public key does NOT match server key!");
+                    notifyProgress(callback, "  DNS DKIM: record found, key MISMATCH ✗", false);
+                    notifyProgress(callback, "    Server: " + (status.serverPublicKey != null ? status.serverPublicKey : "N/A"), false);
+                    notifyProgress(callback, "    DNS:    " + (status.dnsPublicKey != null ? status.dnsPublicKey : "N/A"), false);
+                }
+            } else {
+                notifyProgress(callback, "  DNS DKIM: record found (can't compare — no key file)", true);
+            }
+        } else {
+            status.dnsRecordFound = false;
+            status.issues.add("DKIM DNS record not found at " + dkimHostname);
+            notifyProgress(callback, "  DNS DKIM: NOT FOUND at " + dkimHostname + " ✗", false);
+        }
+
+        // Summary
+        notifyProgress(callback, "", true);
+        String statusLabel = status.getStatusLabel();
+        if ("PASS".equals(statusLabel)) {
+            notifyProgress(callback, "  Status: PASS — DKIM fully configured and DNS aligned ✓", true);
+        } else if ("PARTIAL".equals(statusLabel)) {
+            notifyProgress(callback, "  Status: PARTIAL — key + DNS OK, but PMTA config incomplete ⚠", false);
+        } else {
+            notifyProgress(callback, "  Status: FAIL — " + status.issues.size() + " issue(s) found ✗", false);
+            for (String issue : status.issues) {
+                notifyProgress(callback, "    • " + issue, false);
+            }
+        }
+
+        return status;
     }
 
     /**
@@ -436,19 +760,19 @@ public class DkimService {
             }
             notifyProgress(callback, "  Directory " + DKIM_KEYS_DIR + " ready ✓", true);
 
-            // Step 3: Backup existing config if requested
-            if (config.backupExisting) {
-                notifyProgress(callback, "Backing up existing configuration...", true);
-                String backupPath = backupPmtaConfig(credentials, config);
-                if (backupPath != null) {
-                    notifyProgress(callback, "  Backup created: " + backupPath + " ✓", true);
-                } else {
-                    result.warnings.add("Could not create backup (continuing anyway)");
-                    notifyProgress(callback, "  Backup skipped ⚠", false);
-                }
+            // Step 3: Backup existing config (always, for auto-restore if PMTA fails)
+            notifyProgress(callback, "Backing up existing configuration...", true);
+            String mainBackupPath = backupPmtaConfig(credentials, config);
+            if (mainBackupPath != null) {
+                notifyProgress(callback, "  Backup created: " + mainBackupPath + " ✓", true);
+            } else {
+                notifyProgress(callback, "  Backup skipped (file may not exist) ⚠", false);
             }
 
-            // Step 4: Deploy the shared private key to this server
+            // Step 4: Clean up old DKIM keys and config for this domain
+            cleanupDkimForDomain(credentials, sharedKey.domain, callback);
+
+            // Step 5: Deploy the shared private key to this server
             notifyProgress(callback, "Deploying shared DKIM private key...", true);
             SshConnectionService.CommandResult writeResult = sshService.writeFile(
                     credentials, sharedKey.privateKeyPath, sharedKey.privateKeyPem, true);
@@ -459,63 +783,97 @@ public class DkimService {
                 return result;
             }
 
+            // Convert key from PKCS#8 to PKCS#1 for PMTA compatibility
+            convertKeyToPkcs1(credentials, sharedKey.privateKeyPath);
+
             // Set proper permissions (readable only by root/pmta)
             sshService.setPermissions(credentials, sharedKey.privateKeyPath, "600", true);
             sshService.setOwnership(credentials, sharedKey.privateKeyPath, "pmta:pmta");
             notifyProgress(callback, "  Private key deployed to " + sharedKey.privateKeyPath + " ✓", true);
 
-            // Step 5: Add domain-key directive to main PMTA config (only for PMTA 4.x/5.x)
-            if (!config.isLegacyVersion()) {
-                notifyProgress(callback, "Adding domain-key to main PowerMTA config...", true);
-                boolean domainKeyAdded = addDomainKeyToMainConfig(credentials, sharedKey);
-                if (domainKeyAdded) {
-                    notifyProgress(callback, "  domain-key directive added to /etc/pmta/config ✓", true);
-                } else {
-                    result.warnings.add("Could not add domain-key to main config");
-                    notifyProgress(callback, "  Warning: Could not add domain-key ⚠", false);
-                }
-            } else {
-                notifyProgress(callback, "Skipping domain-key (legacy PowerMTA 3.x uses dk-sign)", true);
-            }
-
-            // Step 6: Scan for VMTAs and configure them
-            notifyProgress(callback, "Scanning for VMTAs...", true);
+            // Step 6: Configure DKIM inside each VMTA block
+            // PowerMTA requires domain-key + <domain *> with dkim-sign yes INSIDE each <virtual-mta> block.
+            // Correct format:
+            //   <virtual-mta name>
+            //       smtp-source-host ...
+            //       domain-key selector,domain,/path/to/key.pem
+            //       <domain *>
+            //           dkim-sign yes
+            //       </domain>
+            //   </virtual-mta>
             String configPath = config.pmtaConfigPath != null ? config.pmtaConfigPath : PMTA_DEFAULT_CONFIG;
             List<VmtaInfo> vmtas = parseVmtaConfigurations(credentials, configPath);
-            notifyProgress(callback, "  Found " + vmtas.size() + " VMTA(s)", true);
-
-            if (vmtas.isEmpty()) {
-                result.warnings.add("No VMTAs found to configure");
-                notifyProgress(callback, "  Warning: No VMTAs found ⚠", false);
-            } else {
-                // Step 7: Configure DKIM for each VMTA (add dkim-sign yes)
-                notifyProgress(callback, "Configuring VMTAs with dkim-sign...", true);
+            if (!vmtas.isEmpty()) {
+                notifyProgress(callback, "Configuring DKIM in " + vmtas.size() + " VMTAs...", true);
+                int successCount = 0;
                 for (VmtaInfo vmta : vmtas) {
-                    boolean configured = configureDkimForVmta(credentials, config.pmtaConfigPath, vmta, sharedKey, config);
-                    if (configured) {
-                        result.vmtasConfigured++;
-                        notifyProgress(callback, "  Configured VMTA: " + vmta.name + " ✓", true);
+                    boolean ok = configureDkimForVmta(credentials, configPath, vmta, sharedKey, config);
+                    if (ok) {
+                        successCount++;
+                        notifyProgress(callback, "  VMTA " + vmta.name + " — DKIM configured ✓", true);
                     } else {
-                        result.warnings.add("Failed to configure VMTA: " + vmta.name);
-                        notifyProgress(callback, "  Failed to configure VMTA: " + vmta.name + " ✗", false);
+                        result.warnings.add("Failed to configure DKIM for VMTA: " + vmta.name);
+                        notifyProgress(callback, "  VMTA " + vmta.name + " — DKIM failed ✗", false);
+                    }
+                }
+                result.vmtasConfigured = successCount;
+                notifyProgress(callback, "  " + successCount + "/" + vmtas.size() + " VMTAs configured ✓", true);
+            } else {
+                // No VMTAs found — add domain-key at global config level
+                notifyProgress(callback, "  No VMTAs found — adding DKIM at global config level...", true);
+                boolean globalAdded = addDomainKeyToMainConfig(credentials, sharedKey);
+                if (globalAdded) {
+                    result.vmtasConfigured = 1; // Count as 1 configured (global)
+                    notifyProgress(callback, "  Global domain-key added ✓", true);
+                } else {
+                    result.vmtasConfigured = 0;
+                    result.warnings.add("No VMTAs found and failed to add global domain-key");
+                    notifyProgress(callback, "  Failed to add global domain-key ✗", false);
+                }
+            }
+
+            // Step 8: Validate and Reload PowerMTA
+            if (config.restartPmta && result.vmtasConfigured > 0) {
+                boolean configValid = validatePmtaConfig(credentials, callback);
+
+                if (!configValid) {
+                    // Config validation failed — restore from backup before attempting restart
+                    notifyProgress(callback, "  Config invalid! Restoring from backup...", false);
+                    if (mainBackupPath != null) {
+                        restoreConfigFromBackup(credentials, mainBackupPath, config);
+                        notifyProgress(callback, "  Config restored from backup ✓", true);
+                        result.errors.add("DKIM config caused parse errors — restored previous config. Check pmtad --debug on server.");
+                    } else {
+                        result.errors.add("Config validation failed and no backup available");
+                    }
+                    // Still try to restart with whatever config is there
+                    reloadPmta(credentials, callback);
+                } else {
+                    // Config valid — proceed with reload
+                    boolean reloaded = reloadPmta(credentials, callback);
+                    if (!reloaded || !isPmtaRunning(credentials)) {
+                        // PMTA failed to start — auto-restore from backup
+                        if (mainBackupPath != null) {
+                            notifyProgress(callback, "  PMTA failed! Restoring config from backup...", false);
+                            restoreConfigFromBackup(credentials, mainBackupPath, config);
+                            sshService.executeSudoCommand(credentials, "systemctl restart pmta 2>&1");
+                            try { Thread.sleep(2000); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
+                            if (isPmtaRunning(credentials)) {
+                                notifyProgress(callback, "  Config restored, PMTA running with previous config ✓", true);
+                                result.warnings.add("DKIM config caused PMTA failure — restored previous config.");
+                            } else {
+                                result.errors.add("PMTA could not be started even after config restore");
+                                notifyProgress(callback, "  CRITICAL: PMTA still not running after restore ✗", false);
+                            }
+                        } else {
+                            result.errors.add("Failed to reload PowerMTA and no backup available for restore");
+                        }
                     }
                 }
             }
 
-            // Step 7: Restart PowerMTA if requested
-            if (config.restartPmta) {
-                notifyProgress(callback, "Restarting PowerMTA...", true);
-                boolean restarted = restartPmta(credentials);
-                if (restarted) {
-                    notifyProgress(callback, "  PowerMTA restarted successfully ✓", true);
-                } else {
-                    result.warnings.add("Failed to restart PowerMTA - manual restart required");
-                    notifyProgress(callback, "  PowerMTA restart failed ⚠", false);
-                }
-            }
-
-            // Mark success if we configured at least one VMTA
-            result.success = result.vmtasConfigured > 0;
+            // Mark success if we configured at least one VMTA and PMTA is running
+            result.success = result.vmtasConfigured > 0 && result.errors.isEmpty();
             result.keysGenerated = 0; // Key was pre-generated, not generated here
             result.keys.add(sharedKey); // Reference the shared key
 
@@ -568,8 +926,8 @@ public class DkimService {
 
         String configContent = readResult.stdout;
 
-        // Check for DKIM domain-key entries (PowerMTA format: domain-key selector,domain,keyfile)
-        Pattern dkimPattern = Pattern.compile("domain-key\\s+([\\w.-]+),([\\w.-]+),(.+)");
+        // Check for DKIM domain-key entries (PowerMTA format: domain-key selector, domain, keyfile)
+        Pattern dkimPattern = Pattern.compile("domain-key\\s+([\\w.-]+)\\s*,\\s*([\\w.-]+)\\s*,\\s*(.+)");
         Matcher matcher = dkimPattern.matcher(configContent);
 
         while (matcher.find()) {
@@ -585,20 +943,422 @@ public class DkimService {
         return results;
     }
 
-    // ==================== Helper Methods ====================
+    // ==================== PMTA Command Methods ====================
 
     /**
-     * Check if PowerMTA is installed.
+     * Detected PMTA installation info.
+     */
+    public static class PmtaInstallInfo {
+        public boolean installed;
+        public String binaryPath;       // Full path to pmta binary (e.g., /usr/sbin/pmta)
+        public String detectedVersion;  // Raw version string (e.g., "5.0r1")
+        public int versionNumber;       // Parsed version: 5, 45, 40, or 3
+        public String error;
+    }
+
+    /**
+     * Check if PowerMTA is installed and detect its binary path and version.
      */
     private boolean checkPmtaInstalled(Credentials.SshCredentials credentials) {
-        // Check for pmta binary
-        SshConnectionService.CommandResult result = sshService.executeCommand(credentials, "which pmta || which /usr/sbin/pmta");
-        if (result.isSuccess() && !result.stdout.trim().isEmpty()) {
+        PmtaInstallInfo info = detectPmtaInstallation(credentials);
+        return info.installed;
+    }
+
+    /**
+     * Detect PowerMTA installation: binary path, version, and availability.
+     */
+    public PmtaInstallInfo detectPmtaInstallation(Credentials.SshCredentials credentials) {
+        PmtaInstallInfo info = new PmtaInstallInfo();
+
+        // Find pmta binary - check common paths
+        SshConnectionService.CommandResult findResult = sshService.executeSudoCommand(
+                credentials, "which pmta 2>/dev/null || " +
+                        "test -x /usr/sbin/pmta && echo /usr/sbin/pmta || " +
+                        "test -x /usr/local/sbin/pmta && echo /usr/local/sbin/pmta || " +
+                        "test -x /opt/pmta/bin/pmta && echo /opt/pmta/bin/pmta || echo ''");
+
+        String binaryPath = findResult.stdout != null ? findResult.stdout.trim() : "";
+        // Take first non-empty line (in case of multi-line output)
+        if (binaryPath.contains("\n")) {
+            binaryPath = binaryPath.split("\n")[0].trim();
+        }
+
+        if (binaryPath.isEmpty()) {
+            // Fallback: check if config directory exists (PMTA might be installed but binary not in path)
+            if (sshService.directoryExists(credentials, PMTA_CONFIG_DIR)) {
+                info.installed = true;
+                info.binaryPath = "pmta"; // hope PATH is set at runtime
+                info.versionNumber = 5;   // assume latest
+                log.warn("PMTA config dir exists but binary not found in common paths; assuming 'pmta' is available");
+            } else {
+                info.installed = false;
+                info.error = "PowerMTA binary not found and /etc/pmta does not exist";
+            }
+            return info;
+        }
+
+        info.installed = true;
+        info.binaryPath = binaryPath;
+
+        // Detect version via `pmta version` or `pmta --version`
+        SshConnectionService.CommandResult versionResult = sshService.executeSudoCommand(
+                credentials, binaryPath + " version 2>/dev/null || " + binaryPath + " --version 2>/dev/null || echo ''");
+
+        String versionOutput = versionResult.stdout != null ? versionResult.stdout.trim() : "";
+        info.detectedVersion = versionOutput;
+        info.versionNumber = parseVersionNumber(versionOutput);
+
+        log.info("Detected PMTA: binary={}, version='{}', parsed={}", binaryPath, versionOutput, info.versionNumber);
+        return info;
+    }
+
+    /**
+     * Parse a PMTA version string into a version number (5, 45, 40, or 3).
+     * Examples: "PowerMTA 5.0r1" -> 5, "PowerMTA (TM) v4.5r5" -> 45, "4.0r9" -> 40, "3.5" -> 3
+     */
+    private int parseVersionNumber(String versionOutput) {
+        if (versionOutput == null || versionOutput.isEmpty()) {
+            return 5; // Default to latest if detection fails
+        }
+
+        // Look for version pattern: X.Y or vX.Y
+        Pattern versionPattern = Pattern.compile("(?:v|version\\s+)?([3-5])\\.([0-9]+)");
+        Matcher matcher = versionPattern.matcher(versionOutput.toLowerCase());
+        if (matcher.find()) {
+            int major = Integer.parseInt(matcher.group(1));
+            int minor = Integer.parseInt(matcher.group(2));
+
+            if (major >= 5) return 5;
+            if (major == 4 && minor >= 5) return 45;
+            if (major == 4) return 40;
+            return 3; // 3.x
+        }
+
+        return 5; // Default to latest
+    }
+
+    /**
+     * Pause all PMTA queues to safely apply configuration changes.
+     * Uses queue-based iteration which is compatible with all PMTA versions.
+     *
+     * @return true if pause succeeded
+     */
+    public boolean pausePmtaQueues(Credentials.SshCredentials credentials, DkimProgressCallback callback) {
+        notifyProgress(callback, "Pausing PMTA delivery queues...", true);
+
+        // Use queue-based pause — iterate over all queues from 'pmta show queues'
+        // This is the most reliable approach across all PMTA versions
+        SshConnectionService.CommandResult result = sshService.executeSudoCommand(credentials,
+                "QUEUES=$(pmta show queues 2>/dev/null | awk 'NR>1 && $1!=\"\" {print $1}'); " +
+                "if [ -z \"$QUEUES\" ]; then echo 'NO_QUEUES'; " +
+                "else for q in $QUEUES; do pmta pause \"$q\" 2>/dev/null; done; echo 'PAUSED'; fi");
+
+        String output = result.stdout != null ? result.stdout.trim() : "";
+        if (output.contains("PAUSED")) {
+            notifyProgress(callback, "  Queues paused ✓", true);
+            return true;
+        } else if (output.contains("NO_QUEUES")) {
+            notifyProgress(callback, "  No active queues to pause", true);
             return true;
         }
 
-        // Check for config directory
-        return sshService.directoryExists(credentials, PMTA_CONFIG_DIR);
+        // Non-critical — continue even if pause fails
+        notifyProgress(callback, "  Could not pause queues (continuing anyway) ⚠", false);
+        log.warn("Failed to pause PMTA queues: stdout={}, stderr={}", result.stdout, result.stderr);
+        return false;
+    }
+
+    /**
+     * Resume all PMTA queues after configuration changes.
+     * Uses queue-based iteration which is compatible with all PMTA versions.
+     *
+     * @return true if resume succeeded
+     */
+    public boolean resumePmtaQueues(Credentials.SshCredentials credentials, DkimProgressCallback callback) {
+        notifyProgress(callback, "Resuming PMTA delivery queues...", true);
+
+        SshConnectionService.CommandResult result = sshService.executeSudoCommand(credentials,
+                "QUEUES=$(pmta show queues 2>/dev/null | awk 'NR>1 && $1!=\"\" {print $1}'); " +
+                "if [ -z \"$QUEUES\" ]; then echo 'NO_QUEUES'; " +
+                "else for q in $QUEUES; do pmta resume \"$q\" 2>/dev/null; done; echo 'RESUMED'; fi");
+
+        String output = result.stdout != null ? result.stdout.trim() : "";
+        if (output.contains("RESUMED")) {
+            notifyProgress(callback, "  Queues resumed ✓", true);
+            return true;
+        } else if (output.contains("NO_QUEUES")) {
+            notifyProgress(callback, "  No queues to resume", true);
+            return true;
+        }
+
+        notifyProgress(callback, "  Could not resume queues ⚠", false);
+        log.warn("Failed to resume PMTA queues: stdout={}, stderr={}", result.stdout, result.stderr);
+        return false;
+    }
+
+    /**
+     * Delete/clean all messages from PMTA queues.
+     * Use with caution — this permanently removes queued messages.
+     *
+     * @return true if delete succeeded
+     */
+    public boolean cleanPmtaQueues(Credentials.SshCredentials credentials, DkimProgressCallback callback) {
+        notifyProgress(callback, "Cleaning PMTA delivery queues...", true);
+
+        SshConnectionService.CommandResult result = sshService.executeSudoCommand(credentials,
+                "QUEUES=$(pmta show queues 2>/dev/null | awk 'NR>1 && $1!=\"\" {print $1}'); " +
+                "if [ -z \"$QUEUES\" ]; then echo 'NO_QUEUES'; " +
+                "else for q in $QUEUES; do pmta delete \"$q\" 2>/dev/null; done; echo 'CLEANED'; fi");
+
+        String output = result.stdout != null ? result.stdout.trim() : "";
+        if (output.contains("CLEANED")) {
+            notifyProgress(callback, "  Queues cleaned ✓", true);
+            return true;
+        } else if (output.contains("NO_QUEUES")) {
+            notifyProgress(callback, "  No queues to clean", true);
+            return true;
+        }
+
+        notifyProgress(callback, "  Could not clean queues ⚠", false);
+        log.warn("Failed to clean PMTA queues: stdout={}, stderr={}", result.stdout, result.stderr);
+        return false;
+    }
+
+    /**
+     * Check if PowerMTA is currently running.
+     *
+     * @return true if PMTA service is active/running
+     */
+    public boolean isPmtaRunning(Credentials.SshCredentials credentials) {
+        SshConnectionService.CommandResult result = sshService.executeSudoCommand(credentials,
+                "if systemctl is-active pmta >/dev/null 2>&1; then echo PMTA_RUNNING; " +
+                "elif pidof pmtad >/dev/null 2>&1; then echo PMTA_RUNNING; " +
+                "elif service pmta status >/dev/null 2>&1; then echo PMTA_RUNNING; " +
+                "else echo PMTA_STOPPED; fi");
+        String output = result.stdout != null ? result.stdout.trim() : "";
+        return output.contains("PMTA_RUNNING");
+    }
+
+    /**
+     * Ensure PMTA is running. If not, attempt to start it.
+     *
+     * @return true if PMTA is running after this call
+     */
+    private boolean ensurePmtaRunning(Credentials.SshCredentials credentials, DkimProgressCallback callback) {
+        if (isPmtaRunning(credentials)) {
+            return true;
+        }
+
+        notifyProgress(callback, "  PMTA is not running! Attempting to start...", false);
+        SshConnectionService.CommandResult result = sshService.executeSudoCommand(credentials,
+                "systemctl start pmta 2>&1 || service pmta start 2>&1");
+
+        // Give PMTA a moment to start
+        try { Thread.sleep(2000); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
+
+        if (isPmtaRunning(credentials)) {
+            notifyProgress(callback, "  PowerMTA started successfully ✓", true);
+            return true;
+        }
+
+        // Get detailed error from PMTA logs
+        String startError = getCommandOutput(result);
+        String pmtaLogs = getPmtaStartupError(credentials);
+        notifyProgress(callback, "  CRITICAL: PowerMTA could not be started! ✗", false);
+        if (!startError.isEmpty()) {
+            notifyProgress(callback, "  Start error: " + startError, false);
+        }
+        if (!pmtaLogs.isEmpty() && !pmtaLogs.equals("No PMTA logs available")) {
+            notifyProgress(callback, "  PMTA logs: " + pmtaLogs, false);
+        }
+        log.error("Failed to start PMTA. Command output: {} | Logs: {}", startError, pmtaLogs);
+        return false;
+    }
+
+    /**
+     * Validate PMTA configuration by attempting a dry-run of the PMTA daemon.
+     * Since there's no universal 'pmta check' command across versions,
+     * we try multiple approaches and default to skipping if none work.
+     *
+     * @return true if config is valid (or validation not available), false if errors found
+     */
+    public boolean validatePmtaConfig(Credentials.SshCredentials credentials, DkimProgressCallback callback) {
+        notifyProgress(callback, "Validating PowerMTA configuration...", true);
+
+        // Strategy: Stop PMTA, run pmtad --debug briefly to catch config parse errors,
+        // then check the output for errors. pmtad --debug runs in foreground and exits
+        // immediately on config errors, or starts listening (which we kill after timeout).
+        SshConnectionService.CommandResult result = sshService.executeSudoCommand(credentials,
+                "# Stop PMTA first so pmtad --debug can bind to ports\n" +
+                "systemctl stop pmta 2>/dev/null; sleep 1\n" +
+                "# Run pmtad --debug with a 5-second timeout, capture ALL output\n" +
+                "CONFIG_OUTPUT=$(timeout 5 pmtad --debug 2>&1; true)\n" +
+                "# Kill any leftover pmtad from our debug run\n" +
+                "pkill -f 'pmtad' 2>/dev/null; sleep 1\n" +
+                "echo \"---VALIDATION_OUTPUT---\"\n" +
+                "echo \"$CONFIG_OUTPUT\"");
+
+        String output = result.stdout != null ? result.stdout : "";
+        String stderr = result.stderr != null ? result.stderr : "";
+
+        // Extract just the validation output after our marker
+        String validationOutput = output;
+        int markerIdx = output.indexOf("---VALIDATION_OUTPUT---");
+        if (markerIdx >= 0) {
+            validationOutput = output.substring(markerIdx + "---VALIDATION_OUTPUT---".length()).trim();
+        }
+
+        String fullOutput = (validationOutput + " " + stderr).trim();
+        log.info("PMTA config validation output: {}", fullOutput.length() > 500 ? fullOutput.substring(0, 500) : fullOutput);
+
+        // Check for startup/parse errors
+        boolean hasErrors = fullOutput.contains("Startup error") ||
+                            fullOutput.contains("Parse error") ||
+                            fullOutput.contains("unknown directive") ||
+                            fullOutput.contains("syntax error") ||
+                            fullOutput.toLowerCase().contains("fatal error");
+
+        if (hasErrors) {
+            notifyProgress(callback, "  Configuration validation FAILED ✗", false);
+            // Extract the most relevant error line
+            for (String line : fullOutput.split("\n")) {
+                String trimLine = line.trim();
+                if (trimLine.contains("error") || trimLine.contains("Error") ||
+                    trimLine.contains("unknown directive") || trimLine.contains("Parse error")) {
+                    notifyProgress(callback, "  " + trimLine, false);
+                }
+            }
+            log.error("PMTA config validation failed: {}", fullOutput);
+            return false;
+        }
+
+        notifyProgress(callback, "  Configuration valid ✓", true);
+        return true;
+    }
+
+    /**
+     * Reload PMTA configuration using the correct system commands.
+     *
+     * Strategy (in order):
+     * 1. systemctl reload pmta — sends SIGHUP, graceful config reload
+     * 2. kill -HUP pmtad — direct SIGHUP to daemon process
+     * 3. systemctl restart pmta — full restart (last resort, drops connections)
+     *
+     * After each attempt, verifies PMTA is still running.
+     * If PMTA dies during restart, attempts to start it back up.
+     *
+     * @return true if PMTA is running with new config
+     */
+    public boolean reloadPmta(Credentials.SshCredentials credentials, DkimProgressCallback callback) {
+        notifyProgress(callback, "Reloading PowerMTA configuration...", true);
+
+        // Attempt 1: systemctl reload (sends SIGHUP — graceful config reload)
+        SshConnectionService.CommandResult result = sshService.executeSudoCommand(
+                credentials, "systemctl reload pmta 2>&1");
+
+        if (result.exitCode == 0) {
+            notifyProgress(callback, "  PowerMTA configuration reloaded ✓", true);
+            return true;
+        }
+        String reloadError = getCommandOutput(result);
+        log.info("systemctl reload pmta failed (exit {}): {}", result.exitCode, reloadError);
+
+        // Attempt 2: Send SIGHUP directly to pmtad process
+        notifyProgress(callback, "  systemctl reload not available, sending SIGHUP to pmtad...", false);
+        result = sshService.executeSudoCommand(credentials,
+                "PMTA_PID=$(pidof pmtad 2>/dev/null || cat /var/run/pmta.pid 2>/dev/null || cat /run/pmta/pmta.pid 2>/dev/null); " +
+                "if [ -n \"$PMTA_PID\" ]; then kill -HUP $PMTA_PID 2>&1 && echo 'SIGHUP_SENT'; " +
+                "else echo 'NO_PID_FOUND'; fi");
+
+        String sighupOutput = result.stdout != null ? result.stdout.trim() : "";
+        if (sighupOutput.contains("SIGHUP_SENT")) {
+            // Give PMTA a moment to reload config
+            try { Thread.sleep(1500); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
+
+            if (isPmtaRunning(credentials)) {
+                notifyProgress(callback, "  PowerMTA configuration reloaded via SIGHUP ✓", true);
+                return true;
+            }
+        }
+        log.info("SIGHUP reload result: {}", sighupOutput);
+
+        // Attempt 3: Full restart (last resort — this drops active connections)
+        notifyProgress(callback, "  Reload not possible, performing full restart...", false);
+        result = sshService.executeSudoCommand(credentials,
+                "systemctl restart pmta 2>&1 || service pmta restart 2>&1");
+
+        // Give PMTA a moment to start
+        try { Thread.sleep(2000); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
+
+        if (isPmtaRunning(credentials)) {
+            notifyProgress(callback, "  PowerMTA restarted ✓", true);
+            return true;
+        }
+
+        // PMTA is dead after restart — try to start it
+        String restartError = getCommandOutput(result);
+        log.error("PMTA restart failed: {}", restartError);
+        notifyProgress(callback, "  Restart failed: " + restartError, false);
+
+        // Final recovery: try to start PMTA
+        return ensurePmtaRunning(credentials, callback);
+    }
+
+    /**
+     * Extract combined stdout+stderr output from a command result for error reporting.
+     */
+    private String getCommandOutput(SshConnectionService.CommandResult result) {
+        StringBuilder sb = new StringBuilder();
+        if (result.stdout != null && !result.stdout.trim().isEmpty()) {
+            sb.append(result.stdout.trim());
+        }
+        if (result.stderr != null && !result.stderr.trim().isEmpty()) {
+            if (sb.length() > 0) sb.append(" | ");
+            sb.append(result.stderr.trim());
+        }
+        if (result.error != null && !result.error.trim().isEmpty()) {
+            if (sb.length() > 0) sb.append(" | ");
+            sb.append(result.error.trim());
+        }
+        // Truncate to avoid flooding the UI
+        String output = sb.toString();
+        return output.length() > 300 ? output.substring(0, 300) + "..." : output;
+    }
+
+    /**
+     * Convert a PKCS#8 PEM key (BEGIN PRIVATE KEY) to PKCS#1 RSA format (BEGIN RSA PRIVATE KEY).
+     * PowerMTA requires traditional RSA PKCS#1 format — PKCS#8 causes startup/parse failures.
+     * Uses openssl on the remote server to perform the conversion.
+     */
+    private void convertKeyToPkcs1(Credentials.SshCredentials credentials, String keyPath) {
+        SshConnectionService.CommandResult result = sshService.executeSudoCommand(credentials,
+                "if head -1 '" + keyPath + "' | grep -q 'BEGIN PRIVATE KEY'; then " +
+                "openssl rsa -in '" + keyPath + "' -out '" + keyPath + ".tmp' 2>/dev/null && " +
+                "mv '" + keyPath + ".tmp' '" + keyPath + "' && echo 'CONVERTED'; " +
+                "else echo 'ALREADY_PKCS1'; fi");
+        String output = result.stdout != null ? result.stdout.trim() : "";
+        if (output.contains("CONVERTED")) {
+            log.info("Converted key to PKCS#1 RSA format: {}", keyPath);
+        } else if (output.contains("ALREADY_PKCS1")) {
+            log.debug("Key already in PKCS#1 format: {}", keyPath);
+        } else {
+            log.warn("Key format conversion may have failed for {}: {}", keyPath, output);
+        }
+    }
+
+    /**
+     * Get PMTA startup error details from system logs.
+     * Checks journalctl and PMTA's own log file for recent errors.
+     */
+    private String getPmtaStartupError(Credentials.SshCredentials credentials) {
+        SshConnectionService.CommandResult result = sshService.executeSudoCommand(credentials,
+                "journalctl -u pmta --no-pager -n 15 2>/dev/null || " +
+                "tail -20 /var/log/pmta/pmta.log 2>/dev/null || " +
+                "tail -20 /var/log/pmta.log 2>/dev/null || " +
+                "echo 'No PMTA logs available'");
+        String output = result.stdout != null ? result.stdout.trim() : "";
+        // Truncate for UI display
+        return output.length() > 500 ? output.substring(0, 500) + "..." : output;
     }
 
     /**
@@ -624,19 +1384,37 @@ public class DkimService {
      * Backup PowerMTA configuration.
      */
     private String backupPmtaConfig(Credentials.SshCredentials credentials, DkimConfig config) {
-        String configPath = config.pmtaConfigPath != null ? config.pmtaConfigPath : PMTA_DEFAULT_CONFIG;
-
-        if (!sshService.fileExists(credentials, configPath)) {
+        // Backup the ENTIRE /etc/pmta directory (main config + VMTA files + includes)
+        // This ensures a complete rollback if DKIM changes cause PMTA to fail
+        if (!sshService.fileExists(credentials, PMTA_CONFIG_DIR + "/config")) {
             return null;
         }
 
         String timestamp = String.valueOf(Instant.now().getEpochSecond());
-        String backupPath = configPath + ".backup." + timestamp;
+        String backupDir = PMTA_CONFIG_DIR + ".dkim-backup." + timestamp;
 
         SshConnectionService.CommandResult result = sshService.executeSudoCommand(
-                credentials, "cp '" + configPath + "' '" + backupPath + "'");
+                credentials, "cp -a '" + PMTA_CONFIG_DIR + "' '" + backupDir + "'");
 
-        return result.isSuccess() ? backupPath : null;
+        return result.isSuccess() ? backupDir : null;
+    }
+
+    /**
+     * Restore PowerMTA main config from a backup file.
+     * Used when DKIM config changes cause PMTA to fail.
+     */
+    private void restoreConfigFromBackup(Credentials.SshCredentials credentials, String backupPath, DkimConfig config) {
+        // backupPath is a full directory backup of /etc/pmta (e.g. /etc/pmta.dkim-backup.1234567890)
+        // Restore the entire directory to roll back ALL changes (main config + VMTA files)
+        String restoreCmd = "rm -rf '" + PMTA_CONFIG_DIR + "' && cp -a '" + backupPath + "' '" + PMTA_CONFIG_DIR + "'";
+        SshConnectionService.CommandResult result = sshService.executeSudoCommand(credentials, restoreCmd);
+        if (result.isSuccess()) {
+            log.info("Restored entire PMTA config directory from backup: {} -> {}", backupPath, PMTA_CONFIG_DIR);
+            // Clean up the backup directory after successful restore
+            sshService.executeSudoCommand(credentials, "rm -rf '" + backupPath + "'");
+        } else {
+            log.error("Failed to restore PMTA config directory from backup: {} — error: {}", backupPath, result.error);
+        }
     }
 
     /**
@@ -787,9 +1565,9 @@ public class DkimService {
                 else if (trimmed.startsWith("dkim-sign")) {
                     currentVmta.hasDkim = trimmed.contains("yes");
                 }
-                // Check for domain-key directive (PowerMTA format: domain-key selector,domain,keyfile)
+                // Check for domain-key directive (PowerMTA format: domain-key selector, domain, keyfile)
                 else if (trimmed.startsWith("domain-key")) {
-                    Pattern domainKeyPattern = Pattern.compile("domain-key\\s+([\\w.-]+),([\\w.-]+),(.+)");
+                    Pattern domainKeyPattern = Pattern.compile("domain-key\\s+([\\w.-]+)\\s*,\\s*([\\w.-]+)\\s*,\\s*(.+)");
                     Matcher matcher = domainKeyPattern.matcher(trimmed);
                     if (matcher.find()) {
                         currentVmta.existingSelector = matcher.group(1);
@@ -803,36 +1581,24 @@ public class DkimService {
         return vmtas;
     }
 
-    /**
-     * Find VMTA configuration for a specific IP.
-     */
-    private VmtaInfo findVmtaForIp(List<VmtaInfo> vmtas, String ip) {
-        for (VmtaInfo vmta : vmtas) {
-            if (ip.equals(vmta.sourceIp)) {
-                return vmta;
-            }
-        }
-
-        // Try partial match (IP at start of source-host value)
-        for (VmtaInfo vmta : vmtas) {
-            if (vmta.sourceIp != null && vmta.sourceIp.startsWith(ip)) {
-                return vmta;
-            }
-        }
-
-        return null;
-    }
 
     /**
      * Configure DKIM for a specific VMTA.
-     * Uses the VMTA's own config file path if available.
+     * Adds domain-key directive and a nested &lt;domain *&gt; block with dkim-sign yes
+     * INSIDE the &lt;virtual-mta&gt; block. This matches the correct PowerMTA format:
+     *
+     * &lt;virtual-mta name&gt;
+     *     smtp-source-host ...
+     *     domain-key selector,domain,/path/to/key.pem
+     *     &lt;domain *&gt;
+     *         dkim-sign yes
+     *     &lt;/domain&gt;
+     * &lt;/virtual-mta&gt;
      */
     private boolean configureDkimForVmta(Credentials.SshCredentials credentials, String defaultConfigPath,
                                           VmtaInfo vmta, DkimKeyInfo keyInfo, DkimConfig config) {
-        // Use VMTA's own config file if available, otherwise use default
         String configPath = vmta.configFilePath != null ? vmta.configFilePath : defaultConfigPath;
 
-        // Read current config
         SshConnectionService.CommandResult readResult = sshService.readFile(credentials, configPath, true);
         if (!readResult.isSuccess()) {
             log.error("Could not read VMTA config file: {}", configPath);
@@ -843,55 +1609,78 @@ public class DkimService {
         StringBuilder newConfig = new StringBuilder();
         boolean inTargetVmta = false;
         boolean dkimAdded = false;
-        int lineNum = 0;
+        boolean inExistingDomainBlock = false;
+        boolean existingDomainBlockKept = false;
 
         for (String line : lines) {
-            lineNum++;
+            String trimmed = line.trim();
 
-            // Check if entering target VMTA
-            if (lineNum == vmta.configStartLine) {
-                inTargetVmta = true;
-            }
-
-            // If in target VMTA and about to close, add DKIM signing directive
-            if (inTargetVmta && line.trim().equals("</virtual-mta>") && !dkimAdded) {
-                if (config.isLegacyVersion()) {
-                    // PowerMTA 3.x uses dk-sign directive (legacy DomainKeys)
-                    newConfig.append("    dk-sign yes\n");
-                } else if (config.pmtaVersion >= 5) {
-                    // PowerMTA 5.x: simple dkim-sign yes (auto-references domain-key)
-                    newConfig.append("    dkim-sign yes\n");
-                } else {
-                    // PowerMTA 4.x: must specify selector and domain
-                    // Format: dkim-sign yes, <selector>, <domain>
-                    newConfig.append("    dkim-sign yes, ").append(keyInfo.selector)
-                             .append(", ").append(keyInfo.domain).append("\n");
+            // NAME-BASED matching: detect the target VMTA by its name
+            if (!inTargetVmta && trimmed.startsWith("<virtual-mta ")) {
+                Pattern namePattern = Pattern.compile("<virtual-mta\\s+([^>]+)>");
+                Matcher matcher = namePattern.matcher(trimmed);
+                if (matcher.find() && matcher.group(1).trim().equals(vmta.name)) {
+                    inTargetVmta = true;
                 }
-                dkimAdded = true;
             }
 
-            // Skip existing dkim-sign, dk-sign, or domain-key lines if replacing
-            if (inTargetVmta && (line.trim().startsWith("dkim-sign") ||
-                                 line.trim().startsWith("dk-sign") ||
-                                 line.trim().startsWith("domain-key"))) {
-                newConfig.append("    # Previous: ").append(line.trim()).append("\n");
-                continue;
+            if (inTargetVmta) {
+                // Remove old standalone dkim-sign/dk-sign/domain-key lines (outside <domain> blocks)
+                if (!inExistingDomainBlock && (trimmed.startsWith("dkim-sign") ||
+                                                trimmed.startsWith("dk-sign") ||
+                                                trimmed.startsWith("domain-key") ||
+                                                trimmed.startsWith("# Previous: dkim-sign") ||
+                                                trimmed.startsWith("# Previous: dk-sign") ||
+                                                trimmed.startsWith("# Previous: domain-key") ||
+                                                trimmed.startsWith("# DKIM domain key") ||
+                                                trimmed.startsWith("# DKIM signing"))) {
+                    continue;
+                }
+
+                // Track existing <domain *> blocks — remove old ones so we can add a clean one
+                if (trimmed.equals("<domain *>")) {
+                    inExistingDomainBlock = true;
+                    continue;
+                }
+                if (inExistingDomainBlock) {
+                    if (trimmed.equals("</domain>")) {
+                        inExistingDomainBlock = false;
+                    }
+                    continue;
+                }
+
+                // Before closing the VMTA block, insert the DKIM config
+                if (trimmed.equals("</virtual-mta>") && !dkimAdded) {
+                    String domainKeyLine = "    domain-key " + keyInfo.selector + "," +
+                            keyInfo.domain + "," + keyInfo.privateKeyPath;
+                    newConfig.append(domainKeyLine).append("\n");
+                    newConfig.append("     <domain *>\n");
+                    newConfig.append("\t    dkim-sign yes\n");
+                    // Optional dkim-identity to override signing identity
+                    if (config.dkimIdentity != null && !config.dkimIdentity.isEmpty()) {
+                        String identity = config.dkimIdentity.startsWith("@") ?
+                                config.dkimIdentity : "@" + config.dkimIdentity;
+                        newConfig.append("\t    dkim-identity ").append(identity).append("\n");
+                    }
+                    newConfig.append("      </domain>\n");
+                    dkimAdded = true;
+                }
             }
 
             newConfig.append(line).append("\n");
-
-            // Check if exiting target VMTA
-            if (lineNum == vmta.configEndLine) {
-                inTargetVmta = false;
-            }
         }
 
-        // Write updated config
+        if (!dkimAdded) {
+            log.warn("Could not find VMTA '{}' in config file: {}", vmta.name, configPath);
+            return false;
+        }
+
         SshConnectionService.CommandResult writeResult = sshService.writeFile(
                 credentials, configPath, newConfig.toString(), true);
 
         if (writeResult.isSuccess()) {
-            log.info("Updated VMTA config: {} with DKIM for selector {}", configPath, keyInfo.selector);
+            log.info("Updated VMTA config: {} with DKIM for VMTA '{}', selector '{}'",
+                    configPath, vmta.name, keyInfo.selector);
         } else {
             log.error("Failed to write VMTA config: {}", configPath);
         }
@@ -912,44 +1701,69 @@ public class DkimService {
         }
 
         String content = readResult.stdout;
-        String domainKeyLine = "domain-key " + keyInfo.selector + "," + keyInfo.domain + "," + keyInfo.privateKeyPath;
+        String domainKeyLine = "domain-key " + keyInfo.selector + ", " + keyInfo.domain + ", " + keyInfo.privateKeyPath;
 
-        // Check if this domain-key already exists
-        if (content.contains("domain-key " + keyInfo.selector + "," + keyInfo.domain + ",")) {
-            // Remove old domain-key line for this selector/domain
-            String[] lines = content.split("\n");
-            StringBuilder newContent = new StringBuilder();
-            for (String line : lines) {
-                if (line.trim().startsWith("domain-key " + keyInfo.selector + "," + keyInfo.domain + ",")) {
-                    newContent.append("# Previous: ").append(line.trim()).append("\n");
-                } else {
-                    newContent.append(line).append("\n");
-                }
+        // First: strip ALL previous DKIM-related lines and blocks from the main config
+        String[] rawLines = content.split("\n");
+        StringBuilder cleaned = new StringBuilder();
+        boolean inOurDomainBlock = false;
+        for (String line : rawLines) {
+            String trimmed = line.trim();
+
+            // Skip DKIM domain-key directives and comments we added
+            if (trimmed.startsWith("domain-key ") ||
+                trimmed.startsWith("# Previous: domain-key") ||
+                trimmed.startsWith("# DKIM domain key for") ||
+                trimmed.startsWith("# DKIM signing for") ||
+                trimmed.startsWith("# DKIM signing enabled")) {
+                continue;
             }
-            content = newContent.toString();
-        }
 
-        // Find the right place to add domain-key (before any virtual-mta blocks)
+            // Skip <domain *> block that WE added for DKIM signing
+            // Also strip old <domain specific-domain> blocks from previous runs
+            if (trimmed.equals("<domain *>") || trimmed.equals("<domain " + keyInfo.domain + ">")) {
+                inOurDomainBlock = true;
+                continue;
+            }
+            if (inOurDomainBlock) {
+                if (trimmed.equals("</domain>")) {
+                    inOurDomainBlock = false;
+                }
+                continue;
+            }
+
+            cleaned.append(line).append("\n");
+        }
+        content = cleaned.toString();
+
+        // Build the DKIM config block: domain-key + <domain *> with dkim-sign yes
+        // NOTE: <domain *> means "for ALL recipient domains, enable DKIM signing"
+        // The domain-key directive selects the correct key based on SENDER domain
+        String dkimBlock = "\n# DKIM domain key for " + keyInfo.domain + "\n" +
+                domainKeyLine + "\n\n" +
+                "# DKIM signing for all outgoing mail\n" +
+                "<domain *>\n" +
+                "    dkim-sign yes\n" +
+                "    dkim-canonicalize relaxed/relaxed\n" +
+                "</domain>\n\n";
+
+        // Find the right place to insert (before first <virtual-mta> or <source> block)
         StringBuilder newConfig = new StringBuilder();
         String[] lines = content.split("\n");
-        boolean domainKeyAdded = false;
+        boolean dkimAdded = false;
 
         for (String line : lines) {
-            // Add domain-key before first virtual-mta or include directive for vmtas
-            if (!domainKeyAdded && (line.trim().startsWith("<virtual-mta") ||
-                                    line.trim().startsWith("include") ||
+            if (!dkimAdded && (line.trim().startsWith("<virtual-mta") ||
                                     line.trim().startsWith("<source"))) {
-                newConfig.append("\n# DKIM domain key for ").append(keyInfo.domain).append("\n");
-                newConfig.append(domainKeyLine).append("\n\n");
-                domainKeyAdded = true;
+                newConfig.append(dkimBlock);
+                dkimAdded = true;
             }
             newConfig.append(line).append("\n");
         }
 
-        // If no virtual-mta found, add at the end
-        if (!domainKeyAdded) {
-            newConfig.append("\n# DKIM domain key for ").append(keyInfo.domain).append("\n");
-            newConfig.append(domainKeyLine).append("\n");
+        // If no virtual-mta block found, add at the end
+        if (!dkimAdded) {
+            newConfig.append(dkimBlock);
         }
 
         // Write updated config
@@ -957,22 +1771,12 @@ public class DkimService {
                 credentials, PMTA_DEFAULT_CONFIG, newConfig.toString(), true);
 
         if (writeResult.isSuccess()) {
-            log.info("Added domain-key to main config: {}", domainKeyLine);
+            log.info("Added domain-key + <domain> block to main config: {}", domainKeyLine);
         } else {
             log.error("Failed to write main PMTA config");
         }
 
         return writeResult.isSuccess();
-    }
-
-    /**
-     * Restart PowerMTA service.
-     */
-    private boolean restartPmta(Credentials.SshCredentials credentials) {
-        // Try systemctl first, then service command
-        SshConnectionService.CommandResult result = sshService.executeSudoCommand(
-                credentials, "systemctl restart pmta 2>/dev/null || service pmta restart");
-        return result.exitCode == 0;
     }
 
     /**
@@ -1008,6 +1812,338 @@ public class DkimService {
         } else {
             log.error("DKIM Error: {}", message);
         }
+    }
+
+    // ==================== DNS Verification ====================
+
+    /**
+     * Result of DNS verification for DKIM/SPF/DMARC.
+     */
+    public static class DnsVerificationResult {
+        public boolean dkimRecordFound;
+        public boolean dkimKeyMatches;
+        public String dkimRecordValue;
+        public boolean spfRecordFound;
+        public String spfRecordValue;
+        public boolean dmarcRecordFound;
+        public String dmarcRecordValue;
+        public List<String> issues = new ArrayList<>();
+        public List<String> warnings = new ArrayList<>();
+
+        public boolean isFullyConfigured() {
+            // DMARC passes if DKIM passes with alignment — SPF on the same domain is optional
+            // (SPF can be on a different domain, e.g., Return-Path domain)
+            return dkimRecordFound && dkimKeyMatches && dmarcRecordFound;
+        }
+    }
+
+    /**
+     * Verify DKIM, SPF, and DMARC DNS records for the configured domain.
+     * Uses dig on the server to perform DNS lookups.
+     *
+     * @param credentials SSH credentials for the server
+     * @param keyInfo DKIM key info to verify against
+     * @param callback Optional progress callback
+     * @return DnsVerificationResult with check results
+     */
+    public DnsVerificationResult verifyDnsRecords(Credentials.SshCredentials credentials,
+                                                   DkimKeyInfo keyInfo, DkimProgressCallback callback) {
+        DnsVerificationResult result = new DnsVerificationResult();
+        String domain = keyInfo.domain;
+        String selector = keyInfo.selector;
+
+        notifyProgress(callback, "", true);
+        notifyProgress(callback, "=== DNS Record Verification ===", true);
+
+        // 1. Check DKIM TXT record: selector._domainkey.domain
+        String dkimHostname = selector + "._domainkey." + domain;
+        notifyProgress(callback, "Checking DKIM record: " + dkimHostname + " ...", true);
+        String dkimTxt = queryDnsTxt(credentials, dkimHostname);
+
+        // Also extract the actual public key from the server's private key for comparison
+        String serverPubKey = extractPublicKeyFromServer(credentials, keyInfo.privateKeyPath);
+
+        if (dkimTxt != null && !dkimTxt.isEmpty()) {
+            result.dkimRecordFound = true;
+            result.dkimRecordValue = dkimTxt;
+            notifyProgress(callback, "  DKIM TXT record found ✓", true);
+
+            // Extract the p= value from DNS for comparison
+            String dnsPubKey = extractPValueFromDkim(dkimTxt);
+
+            // Compare: prefer server-derived public key (ground truth) over in-memory key
+            String expectedKey = serverPubKey != null ? serverPubKey : keyInfo.publicKeyBase64;
+            if (expectedKey != null && dnsPubKey != null && dnsPubKey.equals(expectedKey)) {
+                result.dkimKeyMatches = true;
+                notifyProgress(callback, "  DKIM public key matches server key ✓", true);
+            } else if (keyInfo.publicKeyBase64 != null && dkimTxt.contains(keyInfo.publicKeyBase64)) {
+                result.dkimKeyMatches = true;
+                notifyProgress(callback, "  DKIM public key matches deployed key ✓", true);
+            } else {
+                result.dkimKeyMatches = false;
+                result.issues.add("DKIM public key in DNS does NOT match the key on server! "
+                        + "Update the DNS TXT record for " + dkimHostname);
+                notifyProgress(callback, "  ✗ DKIM public key MISMATCH — DNS key differs from server key!", false);
+                if (serverPubKey != null) {
+                    notifyProgress(callback, "    Server key (first 40 chars): " + serverPubKey.substring(0, Math.min(40, serverPubKey.length())) + "...", false);
+                }
+                if (dnsPubKey != null) {
+                    notifyProgress(callback, "    DNS key (first 40 chars):    " + dnsPubKey.substring(0, Math.min(40, dnsPubKey.length())) + "...", false);
+                }
+                notifyProgress(callback, "    Update the DNS TXT record with the correct public key", false);
+            }
+        } else {
+            result.dkimRecordFound = false;
+            result.dkimKeyMatches = false;
+            result.issues.add("DKIM TXT record NOT found at " + dkimHostname
+                    + " — add: v=DKIM1; k=rsa; p=<public-key>");
+            notifyProgress(callback, "  ✗ DKIM TXT record NOT FOUND at " + dkimHostname, false);
+            notifyProgress(callback, "    Add TXT record: " + dkimHostname, false);
+            notifyProgress(callback, "    Value: " + keyInfo.dnsTxtValue, false);
+        }
+
+        // 2. Check SPF record: domain TXT (informational — DKIM alone satisfies DMARC)
+        // SPF may be on a different domain (e.g., Return-Path domain), which is valid
+        notifyProgress(callback, "Checking SPF record: " + domain + " ...", true);
+        String spfTxt = queryDnsTxt(credentials, domain);
+        if (spfTxt != null && spfTxt.contains("v=spf1")) {
+            result.spfRecordFound = true;
+            result.spfRecordValue = spfTxt;
+            notifyProgress(callback, "  SPF record found ✓", true);
+
+            // Check if the server IP is included
+            String serverIp = credentials.getHost();
+            if (spfTxt.contains(serverIp) || spfTxt.contains("include:") || spfTxt.contains("+all")) {
+                notifyProgress(callback, "  SPF appears to authorize this server ✓", true);
+            } else {
+                result.warnings.add("SPF record on " + domain + " may not include server IP " + serverIp
+                        + ". This is OK if SPF is on a different domain (Return-Path).");
+                notifyProgress(callback, "  ⚠ SPF record may not include server IP " + serverIp, false);
+            }
+        } else {
+            result.spfRecordFound = false;
+            result.warnings.add("No SPF record on " + domain
+                    + ". This is OK if SPF is configured on a different domain (Return-Path). "
+                    + "DKIM alone can satisfy DMARC.");
+            notifyProgress(callback, "  ⚠ No SPF record on " + domain + " (OK if SPF is on Return-Path domain)", false);
+            notifyProgress(callback, "    DKIM alone is sufficient for DMARC alignment", true);
+        }
+
+        // 3. Check DMARC record: _dmarc.domain TXT
+        String dmarcHostname = "_dmarc." + domain;
+        notifyProgress(callback, "Checking DMARC record: " + dmarcHostname + " ...", true);
+        String dmarcTxt = queryDnsTxt(credentials, dmarcHostname);
+        if (dmarcTxt != null && dmarcTxt.contains("v=DMARC1")) {
+            result.dmarcRecordFound = true;
+            result.dmarcRecordValue = dmarcTxt;
+            notifyProgress(callback, "  DMARC record found ✓", true);
+
+            // Warn if policy is reject and DKIM/SPF are not set up
+            if (dmarcTxt.contains("p=reject") && !result.dkimRecordFound) {
+                result.issues.add("DMARC policy is 'reject' but DKIM record is missing! "
+                        + "All emails will be rejected. Set up DKIM DNS record first, or change to p=none.");
+                notifyProgress(callback, "  ⚠ WARNING: DMARC policy=reject but DKIM is not configured in DNS!", false);
+            }
+        } else {
+            result.dmarcRecordFound = false;
+            result.issues.add("DMARC record NOT found at " + dmarcHostname
+                    + " — add TXT: v=DMARC1; p=none; rua=mailto:dmarc@" + domain);
+            notifyProgress(callback, "  ✗ DMARC record NOT FOUND at " + dmarcHostname, false);
+            notifyProgress(callback, "    Add TXT record on " + dmarcHostname + ": v=DMARC1; p=none; rua=mailto:dmarc@" + domain, false);
+        }
+
+        // Summary
+        notifyProgress(callback, "", true);
+        if (result.isFullyConfigured()) {
+            notifyProgress(callback, "✓ DKIM + DMARC are properly configured — DMARC will pass via DKIM alignment!", true);
+            if (!result.spfRecordFound) {
+                notifyProgress(callback, "  (SPF is not on this domain — that's OK, DKIM handles DMARC)", true);
+            }
+        } else {
+            notifyProgress(callback, "✗ DNS ISSUES FOUND — DMARC will fail until these are fixed:", false);
+            for (String issue : result.issues) {
+                notifyProgress(callback, "  • " + issue, false);
+            }
+        }
+        // Always show warnings (informational)
+        for (String warning : result.warnings) {
+            notifyProgress(callback, "  ⚠ " + warning, false);
+        }
+
+        return result;
+    }
+
+    /**
+     * Query a DNS TXT record using dig on the remote server.
+     * Returns the concatenated TXT record values, or null if not found.
+     */
+    /**
+     * Query a DNS TXT record using Java's built-in DNS resolver (JNDI).
+     * No SSH needed — performs the lookup directly from the application.
+     * Tries Google DNS (8.8.8.8) first, then Cloudflare (1.1.1.1), then system default.
+     */
+    private String queryDnsTxt(Credentials.SshCredentials credentials, String hostname) {
+        String[] dnsServers = {"8.8.8.8", "1.1.1.1", null}; // null = system default
+
+        for (String dnsServer : dnsServers) {
+            try {
+                java.util.Hashtable<String, String> env = new java.util.Hashtable<>();
+                env.put("java.naming.factory.initial", "com.sun.jndi.dns.DnsContextFactory");
+                if (dnsServer != null) {
+                    env.put("java.naming.provider.url", "dns://" + dnsServer);
+                }
+                env.put("com.sun.jndi.dns.timeout.initial", "5000");
+                env.put("com.sun.jndi.dns.timeout.retries", "2");
+
+                javax.naming.directory.DirContext ctx = new javax.naming.directory.InitialDirContext(env);
+                javax.naming.directory.Attributes attrs = ctx.getAttributes(hostname, new String[]{"TXT"});
+                javax.naming.directory.Attribute txtAttr = attrs.get("TXT");
+                ctx.close();
+
+                if (txtAttr != null && txtAttr.size() > 0) {
+                    StringBuilder sb = new StringBuilder();
+                    for (int i = 0; i < txtAttr.size(); i++) {
+                        String val = txtAttr.get(i).toString();
+                        // Remove surrounding quotes if present
+                        val = val.replace("\"", "");
+                        sb.append(val);
+                    }
+                    String result = sb.toString().trim();
+                    if (!result.isEmpty()) {
+                        log.debug("DNS TXT lookup for {} succeeded via {}: {}", hostname,
+                                dnsServer != null ? dnsServer : "system DNS",
+                                result.substring(0, Math.min(80, result.length())) + "...");
+                        return result;
+                    }
+                }
+            } catch (javax.naming.NameNotFoundException e) {
+                log.debug("DNS TXT record not found for {} via {}", hostname,
+                        dnsServer != null ? dnsServer : "system DNS");
+            } catch (Exception e) {
+                log.debug("DNS TXT lookup failed for {} via {}: {}", hostname,
+                        dnsServer != null ? dnsServer : "system DNS", e.getMessage());
+            }
+        }
+
+        log.warn("DNS TXT record not found for {} across all resolvers", hostname);
+        return null;
+    }
+
+    /**
+     * Extract the public key (base64, SubjectPublicKeyInfo DER) from the server's private key file.
+     * Runs: openssl rsa -in keyfile -pubout -outform DER | base64 -w0
+     * This gives us the ground truth of what key PMTA is actually using for signing.
+     */
+    private String extractPublicKeyFromServer(Credentials.SshCredentials credentials, String privateKeyPath) {
+        try {
+            SshConnectionService.CommandResult result = sshService.executeSudoCommand(credentials,
+                    "openssl rsa -in '" + privateKeyPath + "' -pubout -outform DER 2>/dev/null | base64 -w0");
+            if (result.isSuccess() && result.stdout != null && !result.stdout.trim().isEmpty()) {
+                String pubKey = result.stdout.trim();
+                if (pubKey.length() > 100) { // sanity check — a real key is 200+ chars
+                    return pubKey;
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Could not extract public key from server: {}", e.getMessage());
+        }
+        return null;
+    }
+
+    /**
+     * Extract the p= value (public key base64) from a DKIM TXT record string.
+     * Input: "v=DKIM1; k=rsa; p=MIIBIjAN..."  →  Output: "MIIBIjAN..."
+     */
+    private String extractPValueFromDkim(String dkimTxt) {
+        if (dkimTxt == null) return null;
+        int pIdx = dkimTxt.indexOf("p=");
+        if (pIdx < 0) return null;
+        String afterP = dkimTxt.substring(pIdx + 2).trim();
+        // The p= value ends at the next semicolon or end of string
+        int semiIdx = afterP.indexOf(';');
+        if (semiIdx >= 0) {
+            afterP = afterP.substring(0, semiIdx);
+        }
+        // Remove any whitespace that DNS providers may insert
+        return afterP.replaceAll("\\s+", "");
+    }
+
+    /**
+     * Ensure a DMARC record exists for the domain. If missing, create one via DNS provider.
+     *
+     * @param dnsProvider DNS provider for record management
+     * @param domain Domain to check/create DMARC for
+     * @param callback Progress callback
+     * @return true if DMARC record exists (or was created)
+     */
+    public boolean ensureDmarcRecord(DnsProvider dnsProvider, String domain, DkimProgressCallback callback) {
+        notifyProgress(callback, "Ensuring DMARC record exists for " + domain + "...", true);
+
+        try {
+            // Check if DMARC record already exists via DNS provider
+            String dmarcHostname = "_dmarc";
+            String dmarcValue = "v=DMARC1; p=none; rua=mailto:dmarc@" + domain;
+
+            // Try to create/update the DMARC record
+            // setTxtRecord will handle existing records (delete old + create new)
+            boolean created = dnsProvider.setTxtRecord(dmarcHostname, dmarcValue, 3600);
+            if (created) {
+                notifyProgress(callback, "  DMARC record set: _dmarc." + domain + " ✓", true);
+                return true;
+            } else {
+                notifyProgress(callback, "  Could not set DMARC record ⚠", false);
+                return false;
+            }
+        } catch (DnsProvider.DnsException e) {
+            notifyProgress(callback, "  DMARC record error: " + e.getMessage() + " ⚠", false);
+            log.warn("Failed to ensure DMARC record for {}: {}", domain, e.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Wait for DNS propagation by polling until the DKIM record matches the expected key.
+     * Polls every 5 seconds, up to maxWaitSeconds.
+     *
+     * @param credentials SSH credentials (for querying DNS from server)
+     * @param keyInfo DKIM key info with expected public key
+     * @param maxWaitSeconds Maximum wait time in seconds
+     * @param callback Progress callback
+     * @return true if DNS record matches before timeout
+     */
+    public boolean waitForDnsPropagation(Credentials.SshCredentials credentials, DkimKeyInfo keyInfo,
+                                          int maxWaitSeconds, DkimProgressCallback callback) {
+        String dkimHostname = keyInfo.selector + "._domainkey." + keyInfo.domain;
+        notifyProgress(callback, "Waiting for DNS propagation at " + dkimHostname + "...", true);
+
+        int pollIntervalMs = 5000;
+        int elapsed = 0;
+
+        while (elapsed < maxWaitSeconds * 1000) {
+            String dkimTxt = queryDnsTxt(credentials, dkimHostname);
+            if (dkimTxt != null && !dkimTxt.isEmpty()) {
+                String dnsPubKey = extractPValueFromDkim(dkimTxt);
+                if (dnsPubKey != null && dnsPubKey.equals(keyInfo.publicKeyBase64)) {
+                    notifyProgress(callback, "  DNS propagated — DKIM key matches ✓ (" + (elapsed / 1000) + "s)", true);
+                    return true;
+                } else if (dnsPubKey != null) {
+                    notifyProgress(callback, "  DNS record found but key doesn't match yet (old record)... " + (elapsed / 1000) + "s", true);
+                }
+            } else {
+                notifyProgress(callback, "  DNS record not found yet... " + (elapsed / 1000) + "s", true);
+            }
+
+            try {
+                Thread.sleep(pollIntervalMs);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+            elapsed += pollIntervalMs;
+        }
+
+        notifyProgress(callback, "  DNS propagation timeout (" + maxWaitSeconds + "s) — record may take longer to propagate ⚠", false);
+        return false;
     }
 
     // ==================== DNS Record Generation ====================

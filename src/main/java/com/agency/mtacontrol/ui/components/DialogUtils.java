@@ -150,9 +150,8 @@ public class DialogUtils {
         DialogPane dialogPane = alert.getDialogPane();
         Button dangerBtn = (Button) dialogPane.lookupButton(dangerButton);
         if (dangerBtn != null) {
-            dangerBtn.setStyle("-fx-background-color: " + COLOR_DANGER + "; -fx-text-fill: white; " +
-                    "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
-                    "-fx-padding: 8 16; -fx-cursor: hand; -fx-min-width: 80;");
+            dangerBtn.setStyle("");
+            dangerBtn.getStyleClass().addAll("button", "button-danger");
         }
         Button cancelBtn = (Button) dialogPane.lookupButton(cancelButton);
         if (cancelBtn != null) {
@@ -314,38 +313,15 @@ public class DialogUtils {
     }
 
     private static void stylePrimaryButton(Button button) {
-        button.setStyle("-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: white; " +
-                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
-                "-fx-padding: 8 16; -fx-cursor: hand; -fx-min-width: 80;");
-
-        button.setOnMouseEntered(e -> button.setStyle(
-                "-fx-background-color: " + AppTheme.PRIMARY_HOVER + "; -fx-text-fill: white; " +
-                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
-                "-fx-padding: 8 16; -fx-cursor: hand; -fx-min-width: 80;"));
-
-        button.setOnMouseExited(e -> button.setStyle(
-                "-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: white; " +
-                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
-                "-fx-padding: 8 16; -fx-cursor: hand; -fx-min-width: 80;"));
+        button.setStyle("");
+        button.getStyleClass().addAll("button", "button-primary");
     }
 
     private static void styleSecondaryButton(Button button) {
-        button.setStyle("-fx-background-color: white; -fx-text-fill: " + COLOR_TEXT + "; " +
-                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
-                "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 4; " +
-                "-fx-padding: 8 16; -fx-cursor: hand; -fx-min-width: 80;");
-
-        button.setOnMouseEntered(e -> button.setStyle(
-                "-fx-background-color: " + COLOR_BACKGROUND_SUBTLE + "; -fx-text-fill: " + COLOR_TEXT + "; " +
-                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
-                "-fx-border-color: " + AppTheme.NEUTRAL_LIGHT + "; -fx-border-radius: 4; " +
-                "-fx-padding: 8 16; -fx-cursor: hand; -fx-min-width: 80;"));
-
-        button.setOnMouseExited(e -> button.setStyle(
-                "-fx-background-color: white; -fx-text-fill: " + COLOR_TEXT + "; " +
-                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
-                "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 4; " +
-                "-fx-padding: 8 16; -fx-cursor: hand; -fx-min-width: 80;"));
+        button.setStyle("");
+        if (!button.getStyleClass().contains("button")) {
+            button.getStyleClass().add("button");
+        }
     }
 
     private static void styleTextInputDialog(TextInputDialog dialog) {

@@ -20,169 +20,72 @@ public final class StyleUtils {
 
     // ==================== Button Styling ====================
 
-    /**
-     * Apply primary button style (filled blue).
-     */
+    private static final java.util.List<String> BUTTON_VARIANT_CLASSES = java.util.List.of(
+        "button-primary", "button-secondary", "button-success", "button-danger",
+        "button-warning", "button-accent", "button-ghost", "button-subtle",
+        "button-link", "button-icon"
+    );
+
+    private static void applyButtonClass(Button btn, String... variantClasses) {
+        btn.setMinHeight(HEIGHT_BUTTON);
+        btn.setStyle(""); // Clear any leftover inline styles
+        btn.getStyleClass().removeAll(BUTTON_VARIANT_CLASSES);
+        if (!btn.getStyleClass().contains("button")) {
+            btn.getStyleClass().add("button");
+        }
+        for (String cls : variantClasses) {
+            if (!btn.getStyleClass().contains(cls)) {
+                btn.getStyleClass().add(cls);
+            }
+        }
+    }
+
+    /** Apply primary button style (filled blue). */
     public static void applyPrimaryButton(Button btn) {
-        btn.setMinHeight(HEIGHT_BUTTON);
-        btn.setStyle(buttonStyle(PRIMARY, TEXT_INVERSE));
-
-        btn.setOnMouseEntered(e -> btn.setStyle(buttonStyle(PRIMARY_HOVER, TEXT_INVERSE)));
-        btn.setOnMouseExited(e -> btn.setStyle(buttonStyle(PRIMARY, TEXT_INVERSE)));
-        btn.setOnMousePressed(e -> btn.setStyle(buttonStyle(PRIMARY_PRESSED, TEXT_INVERSE)));
-        btn.setOnMouseReleased(e -> {
-            if (btn.isHover()) {
-                btn.setStyle(buttonStyle(PRIMARY_HOVER, TEXT_INVERSE));
-            } else {
-                btn.setStyle(buttonStyle(PRIMARY, TEXT_INVERSE));
-            }
-        });
+        applyButtonClass(btn, "button-primary");
     }
 
-    /**
-     * Apply success button style (filled green).
-     */
+    /** Apply success button style (filled green). */
     public static void applySuccessButton(Button btn) {
-        btn.setMinHeight(HEIGHT_BUTTON);
-        btn.setStyle(buttonStyle(SUCCESS, TEXT_INVERSE));
-
-        btn.setOnMouseEntered(e -> btn.setStyle(buttonStyle(SUCCESS_HOVER, TEXT_INVERSE)));
-        btn.setOnMouseExited(e -> btn.setStyle(buttonStyle(SUCCESS, TEXT_INVERSE)));
-        btn.setOnMousePressed(e -> btn.setStyle(buttonStyle(SUCCESS_DARK, TEXT_INVERSE)));
-        btn.setOnMouseReleased(e -> {
-            if (btn.isHover()) {
-                btn.setStyle(buttonStyle(SUCCESS_HOVER, TEXT_INVERSE));
-            } else {
-                btn.setStyle(buttonStyle(SUCCESS, TEXT_INVERSE));
-            }
-        });
+        applyButtonClass(btn, "button-success");
     }
 
-    /**
-     * Apply danger button style (filled red).
-     */
+    /** Apply danger button style (filled red). */
     public static void applyDangerButton(Button btn) {
-        btn.setMinHeight(HEIGHT_BUTTON);
-        btn.setStyle(buttonStyle(DANGER, TEXT_INVERSE));
-
-        btn.setOnMouseEntered(e -> btn.setStyle(buttonStyle(DANGER_HOVER, TEXT_INVERSE)));
-        btn.setOnMouseExited(e -> btn.setStyle(buttonStyle(DANGER, TEXT_INVERSE)));
-        btn.setOnMousePressed(e -> btn.setStyle(buttonStyle(DANGER_DARK, TEXT_INVERSE)));
-        btn.setOnMouseReleased(e -> {
-            if (btn.isHover()) {
-                btn.setStyle(buttonStyle(DANGER_HOVER, TEXT_INVERSE));
-            } else {
-                btn.setStyle(buttonStyle(DANGER, TEXT_INVERSE));
-            }
-        });
+        applyButtonClass(btn, "button-danger");
     }
 
-    /**
-     * Apply warning button style (filled orange).
-     */
+    /** Apply warning button style (filled orange). */
     public static void applyWarningButton(Button btn) {
-        btn.setMinHeight(HEIGHT_BUTTON);
-        btn.setStyle(buttonStyle(WARNING, TEXT_PRIMARY));
-
-        btn.setOnMouseEntered(e -> btn.setStyle(buttonStyle(WARNING_HOVER, TEXT_PRIMARY)));
-        btn.setOnMouseExited(e -> btn.setStyle(buttonStyle(WARNING, TEXT_PRIMARY)));
-        btn.setOnMousePressed(e -> btn.setStyle(buttonStyle(WARNING_DARK, TEXT_INVERSE)));
-        btn.setOnMouseReleased(e -> {
-            if (btn.isHover()) {
-                btn.setStyle(buttonStyle(WARNING_HOVER, TEXT_PRIMARY));
-            } else {
-                btn.setStyle(buttonStyle(WARNING, TEXT_PRIMARY));
-            }
-        });
+        applyButtonClass(btn, "button-warning");
     }
 
-    /**
-     * Apply secondary button style (outlined).
-     */
+    /** Apply secondary button style (outlined). Uses base .button class. */
     public static void applySecondaryButton(Button btn) {
-        btn.setMinHeight(HEIGHT_BUTTON);
-        btn.setStyle(buttonOutlineStyle(BORDER, TEXT_PRIMARY));
-
-        btn.setOnMouseEntered(e -> btn.setStyle(buttonOutlineStyle(BORDER_MEDIUM, TEXT_PRIMARY)
-                .replace("-fx-background-color: " + SURFACE, "-fx-background-color: " + SURFACE_HOVER)));
-        btn.setOnMouseExited(e -> btn.setStyle(buttonOutlineStyle(BORDER, TEXT_PRIMARY)));
-        btn.setOnMousePressed(e -> btn.setStyle(buttonOutlineStyle(BORDER_MEDIUM, TEXT_PRIMARY)
-                .replace("-fx-background-color: " + SURFACE, "-fx-background-color: " + SURFACE_ACTIVE)));
-        btn.setOnMouseReleased(e -> {
-            if (btn.isHover()) {
-                btn.setStyle(buttonOutlineStyle(BORDER_MEDIUM, TEXT_PRIMARY)
-                        .replace("-fx-background-color: " + SURFACE, "-fx-background-color: " + SURFACE_HOVER));
-            } else {
-                btn.setStyle(buttonOutlineStyle(BORDER, TEXT_PRIMARY));
-            }
-        });
+        applyButtonClass(btn); // base .button class = outlined style
     }
 
-    /**
-     * Apply accent button style (filled purple).
-     */
+    /** Apply accent button style (filled purple). */
     public static void applyAccentButton(Button btn) {
-        btn.setMinHeight(HEIGHT_BUTTON);
-        btn.setStyle(buttonStyle(ACCENT, TEXT_INVERSE));
-
-        btn.setOnMouseEntered(e -> btn.setStyle(buttonStyle(ACCENT_HOVER, TEXT_INVERSE)));
-        btn.setOnMouseExited(e -> btn.setStyle(buttonStyle(ACCENT, TEXT_INVERSE)));
+        applyButtonClass(btn, "button-accent");
     }
 
-    /**
-     * Apply ghost button style (transparent).
-     */
+    /** Apply ghost button style (transparent). */
     public static void applyGhostButton(Button btn) {
-        btn.setMinHeight(HEIGHT_BUTTON);
-        String baseStyle = String.format(
-            "-fx-background-color: transparent; -fx-text-fill: %s; " +
-            "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-padding: 8 12; -fx-cursor: hand;",
-            NEUTRAL, FONT_MD, FONT_WEIGHT_MEDIUM
-        );
-        btn.setStyle(baseStyle);
-
-        btn.setOnMouseEntered(e -> btn.setStyle(baseStyle
-                .replace("transparent", SURFACE_HOVER)
-                .replace(NEUTRAL, TEXT_PRIMARY)));
-        btn.setOnMouseExited(e -> btn.setStyle(baseStyle));
+        applyButtonClass(btn, "button-ghost");
     }
 
-    /**
-     * Apply link button style.
-     */
+    /** Apply link button style. */
     public static void applyLinkButton(Button btn) {
-        String baseStyle = String.format(
-            "-fx-background-color: transparent; -fx-text-fill: %s; " +
-            "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-padding: 0; -fx-cursor: hand; -fx-underline: false;",
-            TEXT_LINK, FONT_MD, FONT_WEIGHT_MEDIUM
-        );
-        btn.setStyle(baseStyle);
-
-        btn.setOnMouseEntered(e -> btn.setStyle(baseStyle
-                .replace(TEXT_LINK, PRIMARY_LIGHT)
-                .replace("-fx-underline: false", "-fx-underline: true")));
-        btn.setOnMouseExited(e -> btn.setStyle(baseStyle));
+        applyButtonClass(btn, "button-link");
     }
 
-    /**
-     * Apply icon button style (square, transparent).
-     */
+    /** Apply icon button style (square, transparent). */
     public static void applyIconButton(Button btn) {
-        String baseStyle = String.format(
-            "-fx-background-color: transparent; -fx-padding: 8; -fx-cursor: hand; " +
-            "-fx-min-width: %.0fpx; -fx-max-width: %.0fpx; " +
-            "-fx-min-height: %.0fpx; -fx-max-height: %.0fpx; -fx-background-radius: %.0fpx;",
-            HEIGHT_BUTTON, HEIGHT_BUTTON, HEIGHT_BUTTON, HEIGHT_BUTTON, RADIUS_SM
-        );
-        btn.setStyle(baseStyle);
-
-        btn.setOnMouseEntered(e -> btn.setStyle(baseStyle.replace("transparent", SURFACE_HOVER)));
-        btn.setOnMouseExited(e -> btn.setStyle(baseStyle));
+        applyButtonClass(btn, "button-icon");
     }
 
-    /**
-     * Create a styled button with icon.
-     */
+    /** Create a styled button with icon. */
     public static Button createIconButton(Ikon icon, String tooltip) {
         Button btn = new Button();
         FontIcon fontIcon = new FontIcon(icon);
@@ -190,11 +93,7 @@ public final class StyleUtils {
         fontIcon.setIconColor(Color.web(NEUTRAL));
         btn.setGraphic(fontIcon);
         btn.setTooltip(new Tooltip(tooltip));
-        applyIconButton(btn);
-
-        btn.setOnMouseEntered(e -> fontIcon.setIconColor(Color.web(PRIMARY)));
-        btn.setOnMouseExited(e -> fontIcon.setIconColor(Color.web(NEUTRAL)));
-
+        applyButtonClass(btn, "button-icon");
         return btn;
     }
 

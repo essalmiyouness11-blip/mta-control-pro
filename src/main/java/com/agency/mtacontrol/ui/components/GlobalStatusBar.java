@@ -1,6 +1,7 @@
 package com.agency.mtacontrol.ui.components;
 
 import com.agency.mtacontrol.service.OperationManager;
+import com.agency.mtacontrol.ui.theme.AppTheme;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -45,12 +46,12 @@ public class GlobalStatusBar extends HBox {
     private String lastCompletedOperation = "";
     private LocalDateTime lastCompletedTime;
 
-    // Colors
-    private static final String COLOR_SUCCESS = "#28a745";
-    private static final String COLOR_WARNING = "#ff9800";
-    private static final String COLOR_ERROR = "#dc3545";
-    private static final String COLOR_INFO = "#007bff";
-    private static final String COLOR_MUTED = "#6c757d";
+    // Colors (from centralized AppTheme)
+    private static final String COLOR_SUCCESS = AppTheme.SUCCESS;
+    private static final String COLOR_WARNING = AppTheme.WARNING;
+    private static final String COLOR_ERROR = AppTheme.DANGER;
+    private static final String COLOR_INFO = AppTheme.INFO;
+    private static final String COLOR_MUTED = AppTheme.TEXT_TERTIARY;
 
     public GlobalStatusBar() {
         super(12);
@@ -58,7 +59,7 @@ public class GlobalStatusBar extends HBox {
 
         setAlignment(Pos.CENTER_LEFT);
         setPadding(new Insets(6, 12, 6, 12));
-        setStyle("-fx-background-color: #252526; -fx-border-color: #3c3c3c; -fx-border-width: 1 0 0 0;");
+        getStyleClass().add("global-status-bar");
         setMinHeight(28);
         setMaxHeight(28);
 
@@ -68,7 +69,7 @@ public class GlobalStatusBar extends HBox {
         operationsIcon.setIconColor(Color.web(COLOR_MUTED));
 
         operationsLabel = new Label("No operations");
-        operationsLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: #808080;");
+        operationsLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_MUTED + ";");
         operationsLabel.setTooltip(new Tooltip("Click to open Operations Center"));
         operationsLabel.setOnMouseClicked(e -> OperationCenterPanel.expandPanel());
         operationsLabel.setCursor(javafx.scene.Cursor.HAND);
@@ -87,7 +88,7 @@ public class GlobalStatusBar extends HBox {
         lastActionIcon.setIconColor(Color.web(COLOR_MUTED));
 
         lastActionLabel = new Label("Ready");
-        lastActionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: #808080;");
+        lastActionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_MUTED + ";");
 
         HBox lastActionBox = new HBox(4, lastActionIcon, lastActionLabel);
         lastActionBox.setAlignment(Pos.CENTER_LEFT);
@@ -102,7 +103,7 @@ public class GlobalStatusBar extends HBox {
         memoryIcon.setIconColor(Color.web(COLOR_MUTED));
 
         memoryLabel = new Label("0 MB");
-        memoryLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: #808080;");
+        memoryLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_MUTED + ";");
         memoryLabel.setTooltip(new Tooltip("Memory usage"));
 
         HBox memoryBox = new HBox(4, memoryIcon, memoryLabel);
@@ -131,7 +132,7 @@ public class GlobalStatusBar extends HBox {
         timeIcon.setIconColor(Color.web(COLOR_MUTED));
 
         timeLabel = new Label("00:00:00");
-        timeLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: #808080;");
+        timeLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_MUTED + ";");
 
         HBox timeBox = new HBox(4, timeIcon, timeLabel);
         timeBox.setAlignment(Pos.CENTER_LEFT);
@@ -153,7 +154,6 @@ public class GlobalStatusBar extends HBox {
     private Separator createSeparator() {
         Separator sep = new Separator();
         sep.setOrientation(javafx.geometry.Orientation.VERTICAL);
-        sep.setStyle("-fx-background-color: #3c3c3c;");
         return sep;
     }
 
@@ -270,7 +270,7 @@ public class GlobalStatusBar extends HBox {
     public void showMessage(String message) {
         Platform.runLater(() -> {
             lastActionLabel.setText(message);
-            lastActionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: #808080;");
+            lastActionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_MUTED + ";");
         });
     }
 

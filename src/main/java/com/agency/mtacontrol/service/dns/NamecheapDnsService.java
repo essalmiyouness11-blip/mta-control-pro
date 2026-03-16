@@ -400,11 +400,90 @@ public class NamecheapDnsService implements DnsProvider {
         return setHostRecords(existingRecords);
     }
 
-    private static class HostRecord {
+    public static class HostRecord {
         String name;
         String type;
         String address;
         String mxPref;
         int ttl = 1800;
+    }
+
+    /**
+     * Fetch all host records from Namecheap for the configured domain.
+     * This is a public wrapper around the internal getHostRecords() method.
+     *
+     * @return list of all HostRecord entries
+     * @throws DnsException if the API call fails
+     */
+    public List<HostRecord> getAllHostRecords() throws DnsException {
+        return getHostRecords();
+    }
+
+    @Override
+    public List<GenericDnsRecord> listAllRecords() throws DnsException {
+        List<HostRecord> hostRecords = getAllHostRecords();
+        List<GenericDnsRecord> result = new ArrayList<>();
+        for (HostRecord hr : hostRecords) {
+            // Use type+name as the ID since Namecheap doesn't expose record IDs
+            String id = hr.type + ":" + hr.name;
+            result.add(new GenericDnsRecord(id, hr.type, hr.name, hr.address, hr.ttl));
+        }
+        return result;
+    }
+
+    @Override
+    public boolean createRecord(String type, String name, String value, int ttl) throws DnsException {
+        log.info("Namecheap: Creating {} record {}.{} -> {}", type, name, domain, value);
+
+        List<HostRecord> existingRecords = getHostRecords();
+
+        HostRecord newRecord = new HostRecord();
+        newRecord.name = name;
+        newRecord.type = type;
+        newRecord.address = value;
+        newRecord.ttl = Math.max(ttl, 60);
+        existingRecords.add(newRecord);
+
+        return setHostRecords(existingRecords);
+    }
+
+    @Override
+    public boolean updateRecord(String recordId, String type, String name, String value, int ttl) throws DnsException {
+        log.info("Namecheap: Updating {} record {}.{} -> {}", type, name, domain, value);
+
+        List<HostRecord> existingRecords = getHostRecords();
+
+        boolean found = false;
+        for (HostRecord r : existingRecords) {
+            if (r.type.equalsIgnoreCase(type) && r.name.equalsIgnoreCase(name)) {
+                r.address = value;
+                r.ttl = Math.max(ttl, 60);
+                found = true;
+                break;
+            }
+        }
+
+        if (!found) {
+            throw new DnsException("Namecheap: No existing " + type + " record found for " + name);
+        }
+
+        return setHostRecords(existingRecords);
+    }
+
+    @Override
+    public boolean deleteRecordByTypeAndName(String type, String name) throws DnsException {
+        log.info("Namecheap: Deleting {} record {}.{}", type, name, domain);
+
+        List<HostRecord> existingRecords = getHostRecords();
+
+        boolean removed = existingRecords.removeIf(r ->
+                r.type.equalsIgnoreCase(type) && r.name.equalsIgnoreCase(name));
+
+        if (!removed) {
+            log.info("Namecheap: {} record for {} doesn't exist, nothing to delete", type, name);
+            return true;
+        }
+
+        return setHostRecords(existingRecords);
     }
 }

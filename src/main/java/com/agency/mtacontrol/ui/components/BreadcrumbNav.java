@@ -47,9 +47,7 @@ public class BreadcrumbNav extends HBox {
         Label homeLabel = new Label();
         homeLabel.setGraphic(homeIcon);
         homeLabel.setCursor(Cursor.HAND);
-        homeLabel.setStyle("-fx-padding: 2 4;");
-        homeLabel.setOnMouseEntered(e -> homeIcon.setIconColor(Color.web(AppTheme.PRIMARY)));
-        homeLabel.setOnMouseExited(e -> homeIcon.setIconColor(Color.web(AppTheme.NEUTRAL)));
+        homeLabel.getStyleClass().add("breadcrumb-link");
         if (onHomeClick != null) {
             homeLabel.setOnMouseClicked(e -> onHomeClick.run());
         }
@@ -67,15 +65,11 @@ public class BreadcrumbNav extends HBox {
 
             if (isLast) {
                 // Current page - not clickable, bold
-                segmentLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+                segmentLabel.getStyleClass().add("breadcrumb-current");
             } else {
-                // Clickable ancestor
-                segmentLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.NEUTRAL + ";");
+                // Clickable ancestor — hover handled by CSS (.breadcrumb-link:hover)
+                segmentLabel.getStyleClass().add("breadcrumb-link");
                 segmentLabel.setCursor(Cursor.HAND);
-                segmentLabel.setOnMouseEntered(e ->
-                        segmentLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.PRIMARY + "; -fx-underline: true;"));
-                segmentLabel.setOnMouseExited(e ->
-                        segmentLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.NEUTRAL + ";"));
             }
 
             BreadcrumbItem item = new BreadcrumbItem(segments[i], segmentLabel);

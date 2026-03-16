@@ -372,13 +372,32 @@ public class MtaControlApp extends Application {
             mainController.cleanup();
         }
 
-        // Lock vault on exit
+        // End user session monitor (prevents lingering threads)
+        try {
+            com.agency.mtacontrol.security.UserSession.getInstance().endSession();
+        } catch (Exception e) {
+            log.debug("UserSession shutdown: {}", e.getMessage());
+        }
+
+        // Shutdown SSH connection pool
+        try {
+            com.agency.mtacontrol.service.ssh.SshConnectionPool.getInstance().shutdown();
+        } catch (Exception e) {
+            log.debug("SSH pool shutdown: {}", e.getMessage());
+        }
+
+        // Lock vault on exit — clear the callback first to avoid triggering showLoginScreen
         if (sessionManager != null) {
+            sessionManager.setOnSessionLocked(null);
             sessionManager.lockSession();
         }
         if (userService != null) {
             userService.lock();
         }
+
+        // Force JVM exit to kill any lingering non-daemon threads (SSH, HTTP clients, etc.)
+        log.info("Application shutdown complete, forcing JVM exit");
+        System.exit(0);
     }
 
     public static void main(String[] args) {

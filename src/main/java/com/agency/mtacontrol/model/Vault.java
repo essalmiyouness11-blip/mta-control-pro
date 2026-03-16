@@ -1,6 +1,7 @@
 package com.agency.mtacontrol.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -31,6 +32,12 @@ public class Vault {
 
     // Server label to instance ID mapping (for cloud discovery)
     private Map<String, String> serverLabels = new HashMap<>();
+
+    // Global SSH default credentials (template: username + key, applied to all servers unless overridden)
+    private Credentials.SshCredentials globalSshCredentials;
+
+    // Per-provider SSH defaults (e.g., all AWS servers use ec2-user + key)
+    private Map<CloudProvider, Credentials.SshCredentials> providerSshDefaults = new HashMap<>();
 
     // Global settings
     private Settings settings = new Settings();
@@ -184,6 +191,50 @@ public class Vault {
             group.setCloudAccountId(AccountScope.getActiveCloudAccountId());
         }
         taskGroups.add(group);
+        markModified();
+    }
+
+    // Global SSH credential accessors
+
+    @JsonTypeInfo(use = JsonTypeInfo.Id.NONE)
+    public Credentials.SshCredentials getGlobalSshCredentials() {
+        return globalSshCredentials;
+    }
+
+    @JsonTypeInfo(use = JsonTypeInfo.Id.NONE)
+    public void setGlobalSshCredentials(Credentials.SshCredentials globalSshCredentials) {
+        this.globalSshCredentials = globalSshCredentials;
+        markModified();
+    }
+
+    @JsonTypeInfo(use = JsonTypeInfo.Id.NONE)
+    public Map<CloudProvider, Credentials.SshCredentials> getProviderSshDefaults() {
+        if (providerSshDefaults == null) {
+            providerSshDefaults = new HashMap<>();
+        }
+        return providerSshDefaults;
+    }
+
+    @JsonTypeInfo(use = JsonTypeInfo.Id.NONE)
+    public void setProviderSshDefaults(Map<CloudProvider, Credentials.SshCredentials> providerSshDefaults) {
+        this.providerSshDefaults = providerSshDefaults;
+        markModified();
+    }
+
+    public Credentials.SshCredentials getProviderSshDefault(CloudProvider provider) {
+        if (providerSshDefaults == null) return null;
+        return providerSshDefaults.get(provider);
+    }
+
+    public void setProviderSshDefault(CloudProvider provider, Credentials.SshCredentials creds) {
+        if (providerSshDefaults == null) {
+            providerSshDefaults = new HashMap<>();
+        }
+        if (creds == null) {
+            providerSshDefaults.remove(provider);
+        } else {
+            providerSshDefaults.put(provider, creds);
+        }
         markModified();
     }
 

@@ -419,6 +419,112 @@ public class GodaddyDnsService implements DnsProvider {
         }
     }
 
+    // ==================== Generic CRUD Methods ====================
+
+    /**
+     * Get all DNS records for the domain (all types).
+     */
+    public List<DnsRecord> getAllRecords() throws DnsException {
+        Request request = new Request.Builder()
+                .url(BASE_URL + "/domains/" + domain + "/records")
+                .header("Authorization", "sso-key " + apiKey + ":" + apiSecret)
+                .get()
+                .build();
+
+        try (Response response = httpClient.newCall(request).execute()) {
+            String responseBody = response.body() != null ? response.body().string() : "";
+
+            if (response.isSuccessful()) {
+                return objectMapper.readValue(responseBody, new TypeReference<List<DnsRecord>>() {});
+            } else if (response.code() == 404) {
+                return new ArrayList<>();
+            } else {
+                throw new DnsException("GoDaddy get all records error " + response.code() + ": " + responseBody);
+            }
+        } catch (IOException e) {
+            throw new DnsException("GoDaddy get all records request failed: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public List<GenericDnsRecord> listAllRecords() throws DnsException {
+        List<DnsRecord> records = getAllRecords();
+        List<GenericDnsRecord> result = new ArrayList<>();
+        for (DnsRecord record : records) {
+            String id = record.type + ":" + record.name;
+            result.add(new GenericDnsRecord(id, record.type, record.name, record.data, record.ttl));
+        }
+        return result;
+    }
+
+    @Override
+    public boolean createRecord(String type, String name, String value, int ttl) throws DnsException {
+        log.info("GoDaddy: Creating {} record {}.{} -> {}", type, name, domain, value);
+
+        DnsRecord record = new DnsRecord();
+        record.data = value;
+        record.name = name;
+        record.ttl = Math.max(ttl, 600); // GoDaddy minimum TTL is 600
+        record.type = type;
+
+        List<DnsRecord> records = List.of(record);
+
+        try {
+            String jsonBody = objectMapper.writeValueAsString(records);
+
+            Request request = new Request.Builder()
+                    .url(BASE_URL + "/domains/" + domain + "/records/" + type + "/" + name)
+                    .header("Authorization", "sso-key " + apiKey + ":" + apiSecret)
+                    .header("Content-Type", "application/json")
+                    .put(RequestBody.create(jsonBody, JSON))
+                    .build();
+
+            try (Response response = httpClient.newCall(request).execute()) {
+                String responseBody = response.body() != null ? response.body().string() : "";
+
+                if (response.isSuccessful()) {
+                    log.info("GoDaddy: {} record {}.{} created successfully", type, name, domain);
+                    return true;
+                } else {
+                    throw new DnsException("GoDaddy API error " + response.code() + ": " + responseBody);
+                }
+            }
+        } catch (IOException e) {
+            throw new DnsException("GoDaddy request failed: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public boolean updateRecord(String recordId, String type, String name, String value, int ttl) throws DnsException {
+        log.info("GoDaddy: Updating {} record {}.{} -> {}", type, name, domain, value);
+        // GoDaddy uses PUT to replace records at type+name, so update is the same as create
+        return createRecord(type, name, value, ttl);
+    }
+
+    @Override
+    public boolean deleteRecordByTypeAndName(String type, String name) throws DnsException {
+        log.info("GoDaddy: Deleting {} record {}.{}", type, name, domain);
+
+        Request request = new Request.Builder()
+                .url(BASE_URL + "/domains/" + domain + "/records/" + type + "/" + name)
+                .header("Authorization", "sso-key " + apiKey + ":" + apiSecret)
+                .delete()
+                .build();
+
+        try (Response response = httpClient.newCall(request).execute()) {
+            String responseBody = response.body() != null ? response.body().string() : "";
+
+            if (response.isSuccessful() || response.code() == 404) {
+                log.info("GoDaddy: {} record {}.{} deleted", type, name, domain);
+                return true;
+            } else {
+                throw new DnsException("GoDaddy delete error " + response.code() + ": " + responseBody);
+            }
+        } catch (IOException e) {
+            throw new DnsException("GoDaddy delete request failed: " + e.getMessage(), e);
+        }
+    }
+
     // ==================== Data Classes ====================
 
     @JsonIgnoreProperties(ignoreUnknown = true)
