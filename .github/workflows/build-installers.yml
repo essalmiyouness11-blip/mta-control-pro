@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version number (e.g., 1.1.0)'
+        description: 'Version number (e.g., 1.2.0)'
         required: false
         default: ''
 
@@ -16,6 +16,7 @@ permissions:
 
 env:
   JAVA_VERSION: '21'
+  JAVAFX_VERSION: '21.0.2'
   APP_NAME: 'MTA Control Center'
   APP_VERSION: '1.2.0'
   SHADED_JAR: 'mta-control-center-1.2.0-shaded.jar'
@@ -40,6 +41,12 @@ jobs:
       - name: Install RPM build tools
         run: sudo apt-get update && sudo apt-get install -y rpm fakeroot
 
+      - name: Download JavaFX jmods (Linux)
+        run: |
+          curl -sL "https://download2.gluonhq.com/openjfx/${{ env.JAVAFX_VERSION }}/openjfx-${{ env.JAVAFX_VERSION }}_linux-x64_bin-jmods.zip" -o javafx-jmods.zip
+          unzip -q javafx-jmods.zip -d javafx-jmods
+          echo "JAVAFX_JMODS=$(find javafx-jmods -type d -name 'javafx-jmods-*' | head -1)" >> $GITHUB_ENV
+
       - name: Build shaded JAR
         run: mvn clean package -DskipTests -q
 
@@ -60,20 +67,21 @@ jobs:
             --main-jar "${{ env.SHADED_JAR }}" \
             --input target/staging \
             --dest target/installer \
+            --module-path "${{ env.JAVAFX_JMODS }}" \
+            --add-modules javafx.controls,javafx.fxml,javafx.graphics,java.sql,java.naming,jdk.crypto.ec \
             --java-options "-Xms64m" \
             --java-options "-Xmx512m" \
             --java-options "-XX:+UseG1GC" \
-            --java-options "-XX:MaxGCPauseMillis=100" \
-            --java-options "-XX:+UseStringDeduplication" \
-            --java-options "-XX:MaxMetaspaceSize=128m" \
-            --java-options "--add-opens=javafx.graphics/javafx.scene=ALL-UNNAMED" \
+            --java-options "--add-opens=java.base/java.lang=ALL-UNNAMED" \
+            --java-options "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED" \
+            --java-options "--add-opens=java.base/java.io=ALL-UNNAMED" \
             --type deb \
             --icon src/main/resources/icons/app-icon.png \
             --linux-shortcut \
-            --linux-menu-group "Development" \
+            --linux-menu-group "Network" \
             --linux-package-name "mta-control-center" \
             --linux-deb-maintainer "support@agency.com" \
-            --linux-app-category "Development"
+            --linux-app-category "Network"
 
       - name: Build RPM package
         run: |
@@ -87,19 +95,20 @@ jobs:
             --main-jar "${{ env.SHADED_JAR }}" \
             --input target/staging \
             --dest target/installer \
+            --module-path "${{ env.JAVAFX_JMODS }}" \
+            --add-modules javafx.controls,javafx.fxml,javafx.graphics,java.sql,java.naming,jdk.crypto.ec \
             --java-options "-Xms64m" \
             --java-options "-Xmx512m" \
             --java-options "-XX:+UseG1GC" \
-            --java-options "-XX:MaxGCPauseMillis=100" \
-            --java-options "-XX:+UseStringDeduplication" \
-            --java-options "-XX:MaxMetaspaceSize=128m" \
-            --java-options "--add-opens=javafx.graphics/javafx.scene=ALL-UNNAMED" \
+            --java-options "--add-opens=java.base/java.lang=ALL-UNNAMED" \
+            --java-options "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED" \
+            --java-options "--add-opens=java.base/java.io=ALL-UNNAMED" \
             --type rpm \
             --icon src/main/resources/icons/app-icon.png \
             --linux-shortcut \
-            --linux-menu-group "Development" \
+            --linux-menu-group "Network" \
             --linux-package-name "mta-control-center" \
-            --linux-app-category "Development"
+            --linux-app-category "Network"
 
       - name: List output
         run: ls -lh target/installer/
@@ -109,14 +118,14 @@ jobs:
         with:
           name: linux-deb
           path: target/installer/*.deb
-          retention-days: 30
+          retention-days: 5
 
       - name: Upload RPM artifact
         uses: actions/upload-artifact@v4
         with:
           name: linux-rpm
           path: target/installer/*.rpm
-          retention-days: 30
+          retention-days: 5
 
   # ─────────────────────────────────────────────
   # Windows: Build MSI + EXE installers
@@ -133,6 +142,14 @@ jobs:
           distribution: 'temurin'
           java-version: ${{ env.JAVA_VERSION }}
           cache: 'maven'
+
+      - name: Download JavaFX jmods (Windows)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://download2.gluonhq.com/openjfx/${{ env.JAVAFX_VERSION }}/openjfx-${{ env.JAVAFX_VERSION }}_windows-x64_bin-jmods.zip" -OutFile javafx-jmods.zip
+          Expand-Archive -Path javafx-jmods.zip -DestinationPath javafx-jmods
+          $jmodsDir = Get-ChildItem -Path javafx-jmods -Directory | Select-Object -First 1
+          echo "JAVAFX_JMODS=$($jmodsDir.FullName)" >> $env:GITHUB_ENV
 
       - name: Build shaded JAR
         run: mvn clean package -DskipTests -q
@@ -156,13 +173,14 @@ jobs:
             --main-jar "${{ env.SHADED_JAR }}" `
             --input target/staging `
             --dest target/installer `
+            --module-path "${{ env.JAVAFX_JMODS }}" `
+            --add-modules javafx.controls,javafx.fxml,javafx.graphics,java.sql,java.naming,jdk.crypto.ec `
             --java-options "-Xms64m" `
             --java-options "-Xmx512m" `
             --java-options "-XX:+UseG1GC" `
-            --java-options "-XX:MaxGCPauseMillis=100" `
-            --java-options "-XX:+UseStringDeduplication" `
-            --java-options "-XX:MaxMetaspaceSize=128m" `
-            --java-options "--add-opens=javafx.graphics/javafx.scene=ALL-UNNAMED" `
+            --java-options "--add-opens=java.base/java.lang=ALL-UNNAMED" `
+            --java-options "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED" `
+            --java-options "--add-opens=java.base/java.io=ALL-UNNAMED" `
             --type msi `
             --icon src/main/resources/icons/app-icon.ico `
             --win-dir-chooser `
@@ -184,13 +202,14 @@ jobs:
             --main-jar "${{ env.SHADED_JAR }}" `
             --input target/staging `
             --dest target/installer `
+            --module-path "${{ env.JAVAFX_JMODS }}" `
+            --add-modules javafx.controls,javafx.fxml,javafx.graphics,java.sql,java.naming,jdk.crypto.ec `
             --java-options "-Xms64m" `
             --java-options "-Xmx512m" `
             --java-options "-XX:+UseG1GC" `
-            --java-options "-XX:MaxGCPauseMillis=100" `
-            --java-options "-XX:+UseStringDeduplication" `
-            --java-options "-XX:MaxMetaspaceSize=128m" `
-            --java-options "--add-opens=javafx.graphics/javafx.scene=ALL-UNNAMED" `
+            --java-options "--add-opens=java.base/java.lang=ALL-UNNAMED" `
+            --java-options "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED" `
+            --java-options "--add-opens=java.base/java.io=ALL-UNNAMED" `
             --type exe `
             --icon src/main/resources/icons/app-icon.ico `
             --win-dir-chooser `
@@ -211,13 +230,14 @@ jobs:
             --main-jar "${{ env.SHADED_JAR }}" `
             --input target/staging `
             --dest target/portable `
+            --module-path "${{ env.JAVAFX_JMODS }}" `
+            --add-modules javafx.controls,javafx.fxml,javafx.graphics,java.sql,java.naming,jdk.crypto.ec `
             --java-options "-Xms64m" `
             --java-options "-Xmx512m" `
             --java-options "-XX:+UseG1GC" `
-            --java-options "-XX:MaxGCPauseMillis=100" `
-            --java-options "-XX:+UseStringDeduplication" `
-            --java-options "-XX:MaxMetaspaceSize=128m" `
-            --java-options "--add-opens=javafx.graphics/javafx.scene=ALL-UNNAMED" `
+            --java-options "--add-opens=java.base/java.lang=ALL-UNNAMED" `
+            --java-options "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED" `
+            --java-options "--add-opens=java.base/java.io=ALL-UNNAMED" `
             --type app-image `
             --icon src/main/resources/icons/app-icon.ico
         shell: pwsh
@@ -236,21 +256,21 @@ jobs:
         with:
           name: windows-msi
           path: target/installer/*.msi
-          retention-days: 30
+          retention-days: 5
 
       - name: Upload EXE artifact
         uses: actions/upload-artifact@v4
         with:
           name: windows-exe
           path: target/installer/*.exe
-          retention-days: 30
+          retention-days: 5
 
       - name: Upload Portable ZIP artifact
         uses: actions/upload-artifact@v4
         with:
           name: windows-portable
           path: target/installer/*portable*.zip
-          retention-days: 30
+          retention-days: 5
 
   # ─────────────────────────────────────────────
   # macOS: Build DMG + PKG
@@ -267,6 +287,12 @@ jobs:
           distribution: 'temurin'
           java-version: ${{ env.JAVA_VERSION }}
           cache: 'maven'
+
+      - name: Download JavaFX jmods (macOS)
+        run: |
+          curl -sL "https://download2.gluonhq.com/openjfx/${{ env.JAVAFX_VERSION }}/openjfx-${{ env.JAVAFX_VERSION }}_osx-aarch64_bin-jmods.zip" -o javafx-jmods.zip
+          unzip -q javafx-jmods.zip -d javafx-jmods
+          echo "JAVAFX_JMODS=$(find javafx-jmods -type d -name 'javafx-jmods-*' | head -1)" >> $GITHUB_ENV
 
       - name: Build shaded JAR
         run: mvn clean package -DskipTests -q
@@ -313,13 +339,14 @@ jobs:
             --main-jar "${{ env.SHADED_JAR }}" \
             --input target/staging \
             --dest target/installer \
+            --module-path "${{ env.JAVAFX_JMODS }}" \
+            --add-modules javafx.controls,javafx.fxml,javafx.graphics,java.sql,java.naming,jdk.crypto.ec \
             --java-options "-Xms64m" \
             --java-options "-Xmx512m" \
             --java-options "-XX:+UseG1GC" \
-            --java-options "-XX:MaxGCPauseMillis=100" \
-            --java-options "-XX:+UseStringDeduplication" \
-            --java-options "-XX:MaxMetaspaceSize=128m" \
-            --java-options "--add-opens=javafx.graphics/javafx.scene=ALL-UNNAMED" \
+            --java-options "--add-opens=java.base/java.lang=ALL-UNNAMED" \
+            --java-options "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED" \
+            --java-options "--add-opens=java.base/java.io=ALL-UNNAMED" \
             --type dmg \
             --icon src/main/resources/icons/app-icon.icns \
             --mac-package-identifier "com.agency.mtacontrol" \
@@ -337,13 +364,14 @@ jobs:
             --main-jar "${{ env.SHADED_JAR }}" \
             --input target/staging \
             --dest target/installer \
+            --module-path "${{ env.JAVAFX_JMODS }}" \
+            --add-modules javafx.controls,javafx.fxml,javafx.graphics,java.sql,java.naming,jdk.crypto.ec \
             --java-options "-Xms64m" \
             --java-options "-Xmx512m" \
             --java-options "-XX:+UseG1GC" \
-            --java-options "-XX:MaxGCPauseMillis=100" \
-            --java-options "-XX:+UseStringDeduplication" \
-            --java-options "-XX:MaxMetaspaceSize=128m" \
-            --java-options "--add-opens=javafx.graphics/javafx.scene=ALL-UNNAMED" \
+            --java-options "--add-opens=java.base/java.lang=ALL-UNNAMED" \
+            --java-options "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED" \
+            --java-options "--add-opens=java.base/java.io=ALL-UNNAMED" \
             --type pkg \
             --icon src/main/resources/icons/app-icon.icns \
             --mac-package-identifier "com.agency.mtacontrol" \
@@ -357,14 +385,14 @@ jobs:
         with:
           name: macos-dmg
           path: target/installer/*.dmg
-          retention-days: 30
+          retention-days: 5
 
       - name: Upload PKG artifact
         uses: actions/upload-artifact@v4
         with:
           name: macos-pkg
           path: target/installer/*.pkg
-          retention-days: 30
+          retention-days: 5
 
   # ─────────────────────────────────────────────
   # Create GitHub Release with all installers
@@ -405,7 +433,7 @@ jobs:
             | Linux    | RPM    | Red Hat/Fedora/CentOS package |
 
             ### System Requirements
-            - No Java installation required (JRE is bundled)
+            - No Java installation required (JRE + JavaFX bundled)
             - 4GB RAM minimum
             - 200MB disk space
             - Display: 1280x720 or higher
