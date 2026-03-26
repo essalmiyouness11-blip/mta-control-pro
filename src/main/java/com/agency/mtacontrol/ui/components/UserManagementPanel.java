@@ -1,6 +1,7 @@
 package com.agency.mtacontrol.ui.components;
 
 import com.agency.mtacontrol.security.*;
+import com.agency.mtacontrol.ui.theme.AppTheme;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -37,10 +38,10 @@ public class UserManagementPanel extends Dialog<Void> {
 
     private static final Logger log = LoggerFactory.getLogger(UserManagementPanel.class);
 
-    private static final String COLOR_PRIMARY = "#0073bb";
-    private static final String COLOR_ERROR = "#dc3545";
-    private static final String COLOR_WARNING = "#ffc107";
-    private static final String COLOR_MUTED = "#6c757d";
+    private static final String COLOR_PRIMARY = AppTheme.PRIMARY;
+    private static final String COLOR_ERROR = AppTheme.DANGER;
+    private static final String COLOR_WARNING = AppTheme.WARNING;
+    private static final String COLOR_MUTED = AppTheme.NEUTRAL;
 
     private final Path dataDirectory;
     private final LicenseManager licenseManager;

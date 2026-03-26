@@ -163,6 +163,13 @@
             <version>1.5.3</version>
         </dependency>
 
+        <!-- Embedded Database -->
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <version>2.2.224</version>
+        </dependency>
+
         <!-- DNS -->
         <dependency>
             <groupId>dnsjava</groupId>
@@ -329,6 +336,10 @@
                                 </filter>
                                 <filter>
                                     <artifact>net.datafaker:*</artifact>
+                                    <includes><include>**</include></includes>
+                                </filter>
+                                <filter>
+                                    <artifact>com.h2database:*</artifact>
                                     <includes><include>**</include></includes>
                                 </filter>
                             </filters>

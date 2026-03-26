@@ -59,15 +59,15 @@ public class SetPtrExecutionDialog extends Stage {
     // ==================== Group Status ====================
 
     public enum GroupStatus {
-        QUEUED("Queued", "#6c757d"),
-        DNS_SETUP("DNS Setup", "#17a2b8"),
-        DNS_RECORDS("Creating A Records", "#0065FF"),
-        PROPAGATING("Propagating", "#fd7e14"),
-        VERIFYING_DNS("Verifying DNS", "#6f42c1"),
-        SETTING_PTR("Setting PTR", "#007bff"),
-        COMPLETED("Completed", "#28a745"),
-        FAILED("Failed", "#dc3545"),
-        SKIPPED("Skipped", "#97A0AF");
+        QUEUED("Queued", AppTheme.NEUTRAL),
+        DNS_SETUP("DNS Setup", AppTheme.INFO),
+        DNS_RECORDS("Creating A Records", AppTheme.INFO),
+        PROPAGATING("Propagating", AppTheme.WARNING),
+        VERIFYING_DNS("Verifying DNS", AppTheme.ACCENT),
+        SETTING_PTR("Setting PTR", AppTheme.PRIMARY),
+        COMPLETED("Completed", AppTheme.SUCCESS),
+        FAILED("Failed", AppTheme.DANGER),
+        SKIPPED("Skipped", AppTheme.NEUTRAL_LIGHT);
 
         final String label;
         final String color;
@@ -369,7 +369,7 @@ public class SetPtrExecutionDialog extends Stage {
         HBox header = new HBox(12, icon, titleBox);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(14, 20, 14, 20));
-        header.setStyle("-fx-background-color: #e83e8c;");
+        header.setStyle("-fx-background-color: " + AppTheme.ACCENT + ";");
 
         return header;
     }

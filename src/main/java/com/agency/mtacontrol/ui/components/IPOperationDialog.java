@@ -50,12 +50,12 @@ public class IPOperationDialog extends Stage {
     // ==================== Instance Status ====================
 
     public enum InstanceStatus {
-        QUEUED("Queued", "#6c757d"),
-        DISCOVERING("Discovering", "#0065FF"),
-        RUNNING("Running", "#007bff"),
-        COMPLETED("Completed", "#28a745"),
-        FAILED("Failed", "#dc3545"),
-        SKIPPED("Skipped", "#97A0AF");
+        QUEUED("Queued", AppTheme.NEUTRAL),
+        DISCOVERING("Discovering", AppTheme.INFO),
+        RUNNING("Running", AppTheme.PRIMARY),
+        COMPLETED("Completed", AppTheme.SUCCESS),
+        FAILED("Failed", AppTheme.DANGER),
+        SKIPPED("Skipped", AppTheme.NEUTRAL_LIGHT);
 
         final String label;
         final String color;
@@ -261,7 +261,7 @@ public class IPOperationDialog extends Stage {
         HBox header = new HBox(12, icon, titleBox);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(14, 20, 14, 20));
-        String headerColor = mode == Mode.RENEW ? "#fd7e14" : AppTheme.DANGER;
+        String headerColor = mode == Mode.RENEW ? AppTheme.WARNING : AppTheme.DANGER;
         header.setStyle("-fx-background-color: " + headerColor + ";");
 
         return header;

@@ -11,6 +11,8 @@ import org.kordamp.ikonli.Ikon;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
 
+import com.agency.mtacontrol.ui.theme.AppTheme;
+
 import java.util.function.Function;
 
 /**
@@ -19,34 +21,34 @@ import java.util.function.Function;
  */
 public class TableViewStyler {
 
-    // ==================== Color Palette ====================
+    // ==================== Color Palette (from AppTheme) ====================
     // Primary Colors
-    public static final String COLOR_PRIMARY = "#0969DA";
-    public static final String COLOR_PRIMARY_HOVER = "#0550AE";
-    public static final String COLOR_PRIMARY_BG = "#DDF4FF";
+    public static final String COLOR_PRIMARY = AppTheme.PRIMARY;
+    public static final String COLOR_PRIMARY_HOVER = AppTheme.PRIMARY_HOVER;
+    public static final String COLOR_PRIMARY_BG = AppTheme.PRIMARY_SUBTLE;
 
     // Text Colors
-    public static final String COLOR_TEXT_PRIMARY = "#1F2328";
-    public static final String COLOR_TEXT_SECONDARY = "#656D76";
-    public static final String COLOR_TEXT_MUTED = "#8B949E";
-    public static final String COLOR_TEXT_LINK = "#0969DA";
+    public static final String COLOR_TEXT_PRIMARY = AppTheme.TEXT_PRIMARY;
+    public static final String COLOR_TEXT_SECONDARY = AppTheme.TEXT_SECONDARY;
+    public static final String COLOR_TEXT_MUTED = AppTheme.TEXT_MUTED;
+    public static final String COLOR_TEXT_LINK = AppTheme.TEXT_LINK;
 
     // Status Colors
-    public static final String COLOR_SUCCESS = "#1A7F37";
-    public static final String COLOR_SUCCESS_BG = "#DAFBE1";
-    public static final String COLOR_WARNING = "#9A6700";
-    public static final String COLOR_WARNING_BG = "#FFF8C5";
-    public static final String COLOR_DANGER = "#CF222E";
-    public static final String COLOR_DANGER_BG = "#FFEBE9";
-    public static final String COLOR_INFO = "#0550AE";
-    public static final String COLOR_INFO_BG = "#DDF4FF";
-    public static final String COLOR_NEUTRAL = "#656D76";
-    public static final String COLOR_NEUTRAL_BG = "#F6F8FA";
+    public static final String COLOR_SUCCESS = AppTheme.SUCCESS;
+    public static final String COLOR_SUCCESS_BG = AppTheme.SUCCESS_BG;
+    public static final String COLOR_WARNING = AppTheme.WARNING;
+    public static final String COLOR_WARNING_BG = AppTheme.WARNING_BG;
+    public static final String COLOR_DANGER = AppTheme.DANGER;
+    public static final String COLOR_DANGER_BG = AppTheme.DANGER_BG;
+    public static final String COLOR_INFO = AppTheme.INFO;
+    public static final String COLOR_INFO_BG = AppTheme.INFO_BG;
+    public static final String COLOR_NEUTRAL = AppTheme.NEUTRAL;
+    public static final String COLOR_NEUTRAL_BG = AppTheme.NEUTRAL_BG;
 
     // Row Colors
-    public static final String COLOR_ROW_HOVER = "#F6F8FA";
-    public static final String COLOR_ROW_SELECTED = "#DDF4FF";
-    public static final String COLOR_BORDER = "#D0D7DE";
+    public static final String COLOR_ROW_HOVER = AppTheme.SURFACE_HOVER;
+    public static final String COLOR_ROW_SELECTED = AppTheme.PRIMARY_SUBTLE;
+    public static final String COLOR_BORDER = AppTheme.BORDER;
 
     // ==================== Table Styling ====================
 

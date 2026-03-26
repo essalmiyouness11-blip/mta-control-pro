@@ -4,6 +4,8 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.agency.mtacontrol.service.db.DatabaseService;
+import com.agency.mtacontrol.service.db.IpEventRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -284,6 +286,29 @@ public class IPHistoryService {
 
         } catch (IOException e) {
             log.error("Failed to save IP history event", e);
+        }
+
+        // Persist to H2 database
+        persistIpEventToDatabase(event);
+    }
+
+    private void persistIpEventToDatabase(IPHistoryEvent event) {
+        try {
+            if (!DatabaseService.getInstance().isInitialized()) return;
+
+            IpEventRepository repo = new IpEventRepository();
+            IpEventRepository.IpEvent ipEvent = new IpEventRepository.IpEvent();
+            ipEvent.publicIp = event.publicIp;
+            ipEvent.eventType = event.eventType != null ? event.eventType.name() : null;
+            ipEvent.details = event.details;
+            ipEvent.timestamp = event.timestamp;
+            ipEvent.instanceId = event.instanceId;
+            ipEvent.region = event.region;
+            ipEvent.username = event.user;
+
+            repo.save(ipEvent);
+        } catch (Exception e) {
+            log.debug("Failed to persist IP event to H2 database: {}", e.getMessage());
         }
     }
 

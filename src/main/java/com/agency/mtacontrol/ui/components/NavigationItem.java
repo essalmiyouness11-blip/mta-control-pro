@@ -5,6 +5,7 @@ import javafx.event.EventHandler;
 import javafx.geometry.Pos;
 import javafx.scene.Cursor;
 import javafx.scene.control.Label;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.paint.Color;
 import com.agency.mtacontrol.ui.theme.AppTheme;
@@ -39,6 +40,10 @@ public class NavigationItem extends HBox {
 
         label = new Label(text);
         label.setStyle("-fx-font-weight: 500;");
+
+        Tooltip tooltip = new Tooltip(text);
+        tooltip.setStyle("-fx-font-size: 12px;");
+        Tooltip.install(this, tooltip);
 
         getChildren().addAll(icon, label);
 

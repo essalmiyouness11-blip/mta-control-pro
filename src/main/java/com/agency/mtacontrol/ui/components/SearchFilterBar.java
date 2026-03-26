@@ -16,7 +16,9 @@ import org.kordamp.ikonli.javafx.FontIcon;
 
 import com.agency.mtacontrol.ui.theme.AppTheme;
 
+import javafx.animation.PauseTransition;
 import javafx.collections.ListChangeListener;
+import javafx.util.Duration;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -43,6 +45,7 @@ public class SearchFilterBar<T> extends VBox {
     private ObservableList<T> sourceItems;
     private ObservableList<T> filteredItems;
     private ListChangeListener<T> sourceItemsListener;
+    private PauseTransition debounce;
 
     // Custom filter predicate for "All attributes" search
     private BiPredicate<T, String> allAttributesMatcher;
@@ -110,10 +113,14 @@ public class SearchFilterBar<T> extends VBox {
             clearBtn.setVisible(false);
         });
 
+        // Debounced search: wait 250ms after last keystroke before filtering
+        debounce = new PauseTransition(Duration.millis(250));
+        debounce.setOnFinished(e -> applyFilters());
+
         // Show/hide clear button based on text
         searchField.textProperty().addListener((obs, oldVal, newVal) -> {
             clearBtn.setVisible(newVal != null && !newVal.isEmpty());
-            applyFilters();
+            debounce.playFromStart();
         });
 
         // Add filter on Enter key

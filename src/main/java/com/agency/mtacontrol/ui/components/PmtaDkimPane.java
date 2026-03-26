@@ -432,7 +432,10 @@ public class PmtaDkimPane extends VBox {
 
         final Operation[] opHolder = new Operation[1];
         opHolder[0] = OperationManager.getInstance().submit("DKIM Key Scan", OperationType.DKIM, () -> {
-            Operation op = opHolder[0];
+            Operation op;
+            { int _r = 0; op = opHolder[0]; while (op == null && _r++ < 50) { try { Thread.sleep(10); } catch (InterruptedException ignored) {} op = opHolder[0]; } }
+            if (op == null) { log.error("Failed to obtain Operation reference"); return OperationResult.failure("Internal error"); }
+            final Operation operation = op;
             try {
                 Vault vault = vaultService.getCurrentVault();
                 if (vault == null) {
@@ -470,16 +473,16 @@ public class PmtaDkimPane extends VBox {
                 List<CompletableFuture<Void>> futures = serversWithCreds.stream()
                         .map(swc -> CompletableFuture.runAsync(() -> {
                             try {
-                                List<DkimKeyInfo> keys = scanServer(swc.server, swc.credentials, op);
+                                List<DkimKeyInfo> keys = scanServer(swc.server, swc.credentials, operation);
                                 results.put(swc.server.getDisplayName(), keys);
-                                op.logInfo("Found " + keys.size() + " DKIM keys on " + swc.server.getDisplayName());
+                                operation.logInfo("Found " + keys.size() + " DKIM keys on " + swc.server.getDisplayName());
                             } catch (Exception ex) {
                                 log.error("Error scanning server {}: {}", swc.server.getDisplayName(), ex.getMessage());
-                                op.logError("Failed to scan " + swc.server.getDisplayName() + ": " + ex.getMessage());
+                                operation.logError("Failed to scan " + swc.server.getDisplayName() + ": " + ex.getMessage());
                                 results.put(swc.server.getDisplayName(), Collections.emptyList());
                             } finally {
                                 int done = completed.incrementAndGet();
-                                op.setItemProgress(done, totalServers);
+                                operation.setItemProgress(done, totalServers);
                             }
                         }))
                         .collect(Collectors.toList());
@@ -751,6 +754,8 @@ public class PmtaDkimPane extends VBox {
         final Operation[] opHolder = new Operation[1];
         opHolder[0] = OperationManager.getInstance().submit("DKIM Key Export", OperationType.DKIM, () -> {
             Operation op = opHolder[0];
+                    { int _r = 0; while (op == null && _r++ < 50) { try { Thread.sleep(10); } catch (InterruptedException ignored) {} op = opHolder[0]; } }
+                    if (op == null) { log.error("Failed to obtain Operation reference"); return OperationResult.failure("Internal error"); }
             int totalKeys = keyList.size();
             AtomicInteger exported = new AtomicInteger(0);
             AtomicInteger failed = new AtomicInteger(0);

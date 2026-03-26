@@ -15,10 +15,13 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.paint.Color;
-import javafx.util.Duration;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
 
+import com.agency.mtacontrol.service.cloud.AWSSessionManager;
+import com.agency.mtacontrol.service.cloud.CloudAccountRegistry;
+
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
@@ -36,6 +39,8 @@ public class GlobalStatusBar extends HBox {
     private final Label lastActionLabel;
     private final Label connectionLabel;
     private final FontIcon connectionIcon;
+    private final Label sessionLabel;
+    private final FontIcon sessionIcon;
     private final Label timeLabel;
     private final Label memoryLabel;
 
@@ -124,6 +129,21 @@ public class GlobalStatusBar extends HBox {
         connectionBox.setAlignment(Pos.CENTER_LEFT);
 
         // Separator
+        Separator sep3a = createSeparator();
+
+        // AWS session status
+        sessionIcon = new FontIcon(FontAwesomeSolid.KEY);
+        sessionIcon.setIconSize(12);
+        sessionIcon.setIconColor(Color.web(COLOR_MUTED));
+
+        sessionLabel = new Label("");
+        sessionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_MUTED + ";");
+        sessionLabel.setTooltip(new Tooltip("AWS session status"));
+
+        HBox sessionBox = new HBox(4, sessionIcon, sessionLabel);
+        sessionBox.setAlignment(Pos.CENTER_LEFT);
+
+        // Separator
         Separator sep3 = createSeparator();
 
         // Time
@@ -139,11 +159,11 @@ public class GlobalStatusBar extends HBox {
 
         getChildren().addAll(
                 operationsBox, sep1, lastActionBox, spacer,
-                memoryBox, sep2, connectionBox, sep3, timeBox
+                memoryBox, sep2, connectionBox, sep3a, sessionBox, sep3, timeBox
         );
 
         // Setup update timeline
-        updateTimeline = new Timeline(new KeyFrame(Duration.seconds(1), e -> updateStatus()));
+        updateTimeline = new Timeline(new KeyFrame(javafx.util.Duration.seconds(1), e -> updateStatus()));
         updateTimeline.setCycleCount(Animation.INDEFINITE);
         updateTimeline.play();
 
@@ -218,6 +238,9 @@ public class GlobalStatusBar extends HBox {
             operationsLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_SUCCESS + ";");
         }
 
+        // Update AWS session status
+        updateSessionStatus();
+
         // Update last action
         if (lastCompletedOperation != null && !lastCompletedOperation.isEmpty()) {
             String timeAgo = getTimeAgo(lastCompletedTime);
@@ -230,6 +253,43 @@ public class GlobalStatusBar extends HBox {
             } else {
                 lastActionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_SUCCESS + ";");
             }
+        }
+    }
+
+    private void updateSessionStatus() {
+        CloudAccountRegistry registry = CloudAccountRegistry.getInstance();
+        AWSSessionManager sessionManager = registry != null ? registry.getActiveSessionManager() : null;
+
+        if (sessionManager == null || !sessionManager.isConfigured()) {
+            sessionLabel.setText("");
+            sessionIcon.setVisible(false);
+            return;
+        }
+
+        sessionIcon.setVisible(true);
+
+        if (!sessionManager.isSessionValid()) {
+            sessionIcon.setIconColor(Color.web(COLOR_ERROR));
+            sessionLabel.setText("Session: Expired");
+            sessionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_ERROR + ";");
+            return;
+        }
+
+        Duration remaining = sessionManager.getRemainingSessionTime();
+        long totalMinutes = remaining.toMinutes();
+
+        if (totalMinutes > 10) {
+            sessionIcon.setIconColor(Color.web(COLOR_SUCCESS));
+            sessionLabel.setText("Session: OK");
+            sessionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_SUCCESS + ";");
+        } else if (totalMinutes >= 5) {
+            sessionIcon.setIconColor(Color.web(COLOR_WARNING));
+            sessionLabel.setText("Session: " + totalMinutes + "m remaining");
+            sessionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_WARNING + ";");
+        } else {
+            sessionIcon.setIconColor(Color.web(COLOR_ERROR));
+            sessionLabel.setText("Session: " + totalMinutes + "m remaining - Refresh!");
+            sessionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_ERROR + ";");
         }
     }
 

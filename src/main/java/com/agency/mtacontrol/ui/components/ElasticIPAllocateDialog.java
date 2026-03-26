@@ -6,6 +6,9 @@ import com.agency.mtacontrol.service.OperationManager.OperationType;
 import com.agency.mtacontrol.service.OperationManager.OperationStatus;
 import com.agency.mtacontrol.service.cloud.AWSClientFactory;
 import com.agency.mtacontrol.service.cloud.ElasticIPService;
+import com.agency.mtacontrol.ui.theme.AppTheme;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -14,11 +17,13 @@ import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 import javafx.stage.Modality;
 import javafx.stage.Window;
+import javafx.util.Duration;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.LocalDateTime;
 import java.util.function.Supplier;
 
 /**
@@ -28,16 +33,16 @@ import java.util.function.Supplier;
 public class ElasticIPAllocateDialog extends Dialog<Void> {
     private static final Logger log = LoggerFactory.getLogger(ElasticIPAllocateDialog.class);
 
-    // Professional color palette
-    private static final String COLOR_PRIMARY = "#3d8fd1";
-    private static final String COLOR_SUCCESS = "#23d160";
-    private static final String COLOR_DANGER = "#ff3860";
-    private static final String COLOR_BG_DARK = "#1a1a1a";
-    private static final String COLOR_BG_CARD = "#242424";
-    private static final String COLOR_BORDER = "#333333";
-    private static final String COLOR_TEXT = "#e0e0e0";
-    private static final String COLOR_TEXT_MUTED = "#888888";
-    private static final String COLOR_ACCENT = "#61afef";
+    // Theme colors — delegated to AppTheme for consistency
+    private static final String COLOR_PRIMARY = AppTheme.PRIMARY;
+    private static final String COLOR_SUCCESS = AppTheme.SUCCESS;
+    private static final String COLOR_DANGER = AppTheme.DANGER;
+    private static final String COLOR_BG_DARK = AppTheme.BG_PRIMARY;
+    private static final String COLOR_BG_CARD = AppTheme.SURFACE;
+    private static final String COLOR_BORDER = AppTheme.BORDER;
+    private static final String COLOR_TEXT = AppTheme.TEXT_PRIMARY;
+    private static final String COLOR_TEXT_MUTED = AppTheme.TEXT_SECONDARY;
+    private static final String COLOR_ACCENT = AppTheme.PRIMARY_LIGHT;
 
     private final Supplier<AWSClientFactory> clientFactorySupplier;
     private final Runnable onSuccess;
@@ -51,11 +56,15 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
     private Label resultLabel;
     private Button allocateBtn;
     private Button moveToBackgroundBtn;
+    private Button retryBtn;
     private Button closeBtn;
+    private Label elapsedLabel;
 
     // Execution state
     private Operation currentOperation;
     private int allocateCount;
+    private Timeline elapsedTimer;
+    private LocalDateTime executionStartTime;
 
     public ElasticIPAllocateDialog(Window owner, Supplier<AWSClientFactory> clientFactorySupplier, Runnable onSuccess) {
         this.clientFactorySupplier = clientFactorySupplier;
@@ -106,7 +115,7 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
         HBox header = new HBox(14);
         header.setPadding(new Insets(20, 24, 20, 24));
         header.setAlignment(Pos.CENTER_LEFT);
-        header.setStyle("-fx-background-color: linear-gradient(to right, #2563a8, #3d8fd1);");
+        header.setStyle("-fx-background-color: linear-gradient(to right, " + AppTheme.PRIMARY_HOVER + ", " + COLOR_PRIMARY + ");");
 
         FontIcon headerIcon = new FontIcon(FontAwesomeSolid.PLUS_CIRCLE);
         headerIcon.setIconSize(22);
@@ -145,7 +154,7 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
         countSpinner.setPrefWidth(90);
         countSpinner.getStyleClass().add("split-arrows-horizontal");
         countSpinner.setStyle(
-                "-fx-background-color: #2a2a2a; " +
+                "-fx-background-color: " + AppTheme.BG_SECONDARY + "; " +
                 "-fx-border-color: " + COLOR_BORDER + "; " +
                 "-fx-border-radius: 4; " +
                 "-fx-background-radius: 4;"
@@ -163,7 +172,7 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
         HBox infoBox = new HBox(12);
         infoBox.setPadding(new Insets(16, 24, 16, 24));
         infoBox.setAlignment(Pos.TOP_LEFT);
-        infoBox.setStyle("-fx-background-color: #1c2a3a; -fx-border-color: " + COLOR_BORDER + "; -fx-border-width: 1 0 0 0;");
+        infoBox.setStyle("-fx-background-color: " + AppTheme.INFO_BG + "; -fx-border-color: " + COLOR_BORDER + "; -fx-border-width: 1 0 0 0;");
 
         FontIcon infoIcon = new FontIcon(FontAwesomeSolid.INFO_CIRCLE);
         infoIcon.setIconSize(14);
@@ -175,7 +184,7 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
                 "Unassociated IPs incur hourly charges.\n" +
                 "Default limit: 5 per region."
         );
-        infoText.setStyle("-fx-font-size: 11px; -fx-text-fill: #8ab4d8; -fx-line-spacing: 2;");
+        infoText.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-line-spacing: 2;");
         infoText.setWrapText(true);
         infoContent.getChildren().add(infoText);
 
@@ -249,7 +258,11 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
         resultLabel.setWrapText(true);
         resultLabel.setAlignment(Pos.CENTER);
 
-        progressSection.getChildren().addAll(spinnerIcon, statusLabel, progressBar, resultLabel);
+        // Elapsed time label
+        elapsedLabel = new Label("Elapsed: 0s");
+        elapsedLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + COLOR_TEXT_MUTED + ";");
+
+        progressSection.getChildren().addAll(spinnerIcon, statusLabel, progressBar, elapsedLabel, resultLabel);
 
         // Execution action row
         HBox actionRow = new HBox(10);
@@ -265,9 +278,20 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
         bgIcon.setIconSize(11);
         bgIcon.setIconColor(Color.WHITE);
         moveToBackgroundBtn.setGraphic(bgIcon);
-        moveToBackgroundBtn.setStyle("-fx-background-color: #3d5a80; -fx-text-fill: white; " +
+        moveToBackgroundBtn.setStyle("-fx-background-color: " + AppTheme.NEUTRAL_DARK + "; -fx-text-fill: white; " +
                 "-fx-padding: 8 16; -fx-background-radius: 4; -fx-cursor: hand;");
         moveToBackgroundBtn.setOnAction(e -> moveToBackground());
+
+        retryBtn = new Button("Retry");
+        FontIcon retryIcon = new FontIcon(FontAwesomeSolid.REDO);
+        retryIcon.setIconSize(11);
+        retryIcon.setIconColor(Color.WHITE);
+        retryBtn.setGraphic(retryIcon);
+        retryBtn.setStyle("-fx-background-color: " + AppTheme.WARNING + "; -fx-text-fill: white; " +
+                "-fx-padding: 8 16; -fx-background-radius: 4; -fx-font-weight: bold; -fx-cursor: hand;");
+        retryBtn.setOnAction(e -> retryExecution());
+        retryBtn.setVisible(false);
+        retryBtn.setManaged(false);
 
         closeBtn = new Button("Done");
         closeBtn.setStyle("-fx-background-color: " + COLOR_SUCCESS + "; -fx-text-fill: white; " +
@@ -276,10 +300,29 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
         closeBtn.setVisible(false);
         closeBtn.setManaged(false);
 
-        actionRow.getChildren().addAll(spacer, moveToBackgroundBtn, closeBtn);
+        actionRow.getChildren().addAll(spacer, moveToBackgroundBtn, retryBtn, closeBtn);
 
         content.getChildren().addAll(progressSection, actionRow);
         return content;
+    }
+
+    private void retryExecution() {
+        // Reset UI for a fresh execution attempt
+        statusLabel.setText("Allocating...");
+        statusLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_TEXT + ";");
+        resultLabel.setText("");
+        resultLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + COLOR_ACCENT + "; -fx-font-family: 'JetBrains Mono', monospace;");
+        progressBar.setProgress(0);
+        elapsedLabel.setText("Elapsed: 0s");
+
+        retryBtn.setVisible(false);
+        retryBtn.setManaged(false);
+        closeBtn.setVisible(false);
+        closeBtn.setManaged(false);
+        moveToBackgroundBtn.setVisible(true);
+        moveToBackgroundBtn.setManaged(true);
+
+        runAllocation();
     }
 
     private void startExecution() {
@@ -290,6 +333,23 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
         configContent.setManaged(false);
         executionContent.setVisible(true);
         executionContent.setManaged(true);
+
+        runAllocation();
+    }
+
+    private void runAllocation() {
+        // Start elapsed timer
+        executionStartTime = LocalDateTime.now();
+        elapsedLabel.setText("Elapsed: 0s");
+        if (elapsedTimer != null) {
+            elapsedTimer.stop();
+        }
+        elapsedTimer = new Timeline(new KeyFrame(Duration.seconds(1), e -> {
+            long seconds = java.time.Duration.between(executionStartTime, LocalDateTime.now()).getSeconds();
+            elapsedLabel.setText("Elapsed: " + seconds + "s");
+        }));
+        elapsedTimer.setCycleCount(Timeline.INDEFINITE);
+        elapsedTimer.play();
 
         // Create operation for tracking
         currentOperation = new Operation(
@@ -411,6 +471,11 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
     }
 
     private void onExecutionComplete(boolean success, String message) {
+        // Stop elapsed timer
+        if (elapsedTimer != null) {
+            elapsedTimer.stop();
+        }
+
         statusLabel.setText(success ? "Allocation Complete" : "Allocation Failed");
         statusLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: " +
                 (success ? COLOR_SUCCESS : COLOR_DANGER) + ";");
@@ -429,6 +494,10 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
             closeBtn.setStyle("-fx-background-color: " + COLOR_DANGER + "; -fx-text-fill: white; " +
                     "-fx-padding: 8 18; -fx-background-radius: 4; -fx-font-weight: bold; -fx-cursor: hand;");
             closeBtn.setText("Close");
+
+            // Show retry button on failure
+            retryBtn.setVisible(true);
+            retryBtn.setManaged(true);
         }
     }
 

@@ -1,5 +1,7 @@
 package com.agency.mtacontrol.security;
 
+import com.agency.mtacontrol.service.db.AuditRepository;
+import com.agency.mtacontrol.service.db.DatabaseService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -178,6 +180,32 @@ public class AuditLogger {
         writer.write(json);
         writer.newLine();
         writer.flush();
+
+        // Persist to H2 database
+        persistToDatabase(entry);
+    }
+
+    /**
+     * Persist an audit entry to the H2 database.
+     */
+    private void persistToDatabase(AuditEntry entry) {
+        try {
+            if (!DatabaseService.getInstance().isInitialized()) return;
+
+            AuditRepository repo = new AuditRepository();
+            AuditRepository.SecurityAuditEntry auditEntry = new AuditRepository.SecurityAuditEntry();
+            auditEntry.timestamp = LocalDateTime.ofInstant(entry.getTimestamp(), ZoneId.systemDefault());
+            auditEntry.action = entry.getAction();
+            auditEntry.details = entry.getDetails();
+            auditEntry.username = entry.getUsername();
+            auditEntry.sessionId = entry.getSessionId();
+            auditEntry.role = entry.getRole();
+            auditEntry.ipAddress = entry.getMachineId();
+
+            repo.saveSecurityAudit(auditEntry);
+        } catch (Exception e) {
+            log.debug("Failed to persist audit entry to H2 database: {}", e.getMessage());
+        }
     }
 
     /**

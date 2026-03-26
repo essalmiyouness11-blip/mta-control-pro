@@ -3,6 +3,8 @@ package com.agency.mtacontrol.service.cloud.common;
 import com.agency.mtacontrol.security.Permission;
 import com.agency.mtacontrol.security.UserSession;
 import com.agency.mtacontrol.service.cloud.CloudAccount;
+import com.agency.mtacontrol.service.db.AuditRepository;
+import com.agency.mtacontrol.service.db.DatabaseService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -226,6 +228,31 @@ public class CloudOperationAuditService {
             auditLog.remove(0);
         }
         auditLog.add(entry);
+
+        // Persist to H2 database
+        persistToDatabase(entry);
+    }
+
+    private void persistToDatabase(CloudOperationAuditEntry entry) {
+        if (!DatabaseService.getInstance().isInitialized()) return;
+        try {
+            AuditRepository repo = new AuditRepository();
+            AuditRepository.CloudAuditEntry dbEntry = new AuditRepository.CloudAuditEntry();
+            dbEntry.timestamp = entry.getTimestamp() != null ?
+                    java.time.LocalDateTime.ofInstant(entry.getTimestamp(), java.time.ZoneId.systemDefault()) :
+                    java.time.LocalDateTime.now();
+            dbEntry.username = entry.getUsername();
+            dbEntry.operation = entry.getOperation();
+            dbEntry.provider = entry.getProvider() != null ? entry.getProvider().name() : null;
+            dbEntry.resourceType = entry.getResourceGroup();
+            dbEntry.authorized = entry.isAuthorized();
+            dbEntry.success = entry.isSuccess();
+            dbEntry.durationMs = entry.getDurationMs();
+            dbEntry.errorMessage = entry.getErrorMessage();
+            repo.saveCloudAudit(dbEntry);
+        } catch (Exception e) {
+            log.debug("Failed to persist cloud audit to H2: {}", e.getMessage());
+        }
     }
 
     /**

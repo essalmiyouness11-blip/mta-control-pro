@@ -6,6 +6,8 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.agency.mtacontrol.service.db.AuditRepository;
+import com.agency.mtacontrol.service.db.DatabaseService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -98,8 +100,11 @@ public class DnsAuditService {
             globalHistory.remove(globalHistory.size() - 1);
         }
 
-        // Persist asynchronously
+        // Persist asynchronously to JSON
         persistHistoryAsync();
+
+        // Persist to H2 database
+        persistDnsAuditToDatabase(entry);
 
         logger.info("DNS audit: {} {} record {} on {} - {}",
                 request.getOperation(), request.getRecordType(),
@@ -326,6 +331,29 @@ public class DnsAuditService {
     }
 
     // ==================== Persistence ====================
+
+    private void persistDnsAuditToDatabase(DnsAuditEntry entry) {
+        if (!DatabaseService.getInstance().isInitialized()) return;
+        try {
+            AuditRepository repo = new AuditRepository();
+            AuditRepository.DnsAuditEntry dbEntry = new AuditRepository.DnsAuditEntry();
+            dbEntry.timestamp = entry.getTimestamp();
+            dbEntry.domain = entry.getDomain();
+            dbEntry.recordType = entry.getRecordType();
+            dbEntry.recordName = entry.getRecordName();
+            dbEntry.operation = entry.getOperation() != null ? entry.getOperation().name() : null;
+            dbEntry.oldValue = entry.getOldValue();
+            dbEntry.newValue = entry.getNewValue();
+            dbEntry.provider = entry.getProvider();
+            dbEntry.ttl = entry.getTtl();
+            dbEntry.username = entry.getUser();
+            dbEntry.success = entry.isSuccess();
+            dbEntry.errorMessage = entry.getErrorMessage();
+            repo.saveDnsAudit(dbEntry);
+        } catch (Exception e) {
+            logger.debug("Failed to persist DNS audit to H2: {}", e.getMessage());
+        }
+    }
 
     private void persistHistoryAsync() {
         Thread.startVirtualThread(this::persistHistory);

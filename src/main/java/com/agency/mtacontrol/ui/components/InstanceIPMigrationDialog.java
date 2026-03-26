@@ -358,6 +358,7 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
         srcPtrCol.setPrefWidth(80);
 
         sourceIpsTable.getColumns().addAll(srcIpCol, srcPrivateCol, srcAllocCol, srcPtrCol);
+        sourceIpsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         sourceBox.getChildren().addAll(sourceTitle, sourceStatusLabel, sourceIpsTable);
 
         // Target instance info
@@ -390,6 +391,7 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
         tgtPtrCol.setPrefWidth(80);
 
         targetIpsTable.getColumns().addAll(tgtIpCol, tgtPrivateCol, tgtAllocCol, tgtPtrCol);
+        targetIpsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         targetBox.getChildren().addAll(targetTitle, targetStatusLabel, targetIpsTable);
 
         section.getChildren().addAll(headerBox, sourceBox, targetBox);

@@ -508,6 +508,9 @@ public class PmtaQueueViewerPane extends VBox {
                     List<QueueRecord> allRecords = Collections.synchronizedList(new ArrayList<>());
                     Map<String, long[]> countersByServer = new ConcurrentHashMap<>();
                     Operation op = opHolder[0];
+                    { int _r = 0; while (op == null && _r++ < 50) { try { Thread.sleep(10); } catch (InterruptedException ignored) {} op = opHolder[0]; } }
+                    if (op == null) { log.error("Failed to obtain Operation reference"); return OperationResult.failure("Internal error"); }
+                    final Operation operation = op;
 
                     List<CompletableFuture<Void>> futures = serverCreds.stream()
                             .map(pair -> CompletableFuture.runAsync(() -> {
@@ -522,7 +525,7 @@ public class PmtaQueueViewerPane extends VBox {
                                         List<QueueRecord> records = parseQueueOutput(queuesResult.stdout, serverName);
                                         allRecords.addAll(records);
                                         reachableCount.incrementAndGet();
-                                        op.logInfo("Loaded " + records.size() + " queue entries from " + serverName);
+                                        operation.logInfo("Loaded " + records.size() + " queue entries from " + serverName);
                                     } else {
                                         // Server unreachable or command failed
                                         QueueRecord unreachable = new QueueRecord();
@@ -531,7 +534,7 @@ public class PmtaQueueViewerPane extends VBox {
                                         unreachable.domain = "-";
                                         unreachable.status = "unreachable";
                                         allRecords.add(unreachable);
-                                        op.logInfo("Server unreachable: " + serverName);
+                                        operation.logInfo("Server unreachable: " + serverName);
                                     }
 
                                     // Run pmta show counters
@@ -553,7 +556,7 @@ public class PmtaQueueViewerPane extends VBox {
                                     allRecords.add(errRecord);
                                 } finally {
                                     int done = completed.incrementAndGet();
-                                    op.setItemProgress(done, totalServers);
+                                    operation.setItemProgress(done, totalServers);
                                 }
                             }))
                             .collect(Collectors.toList());

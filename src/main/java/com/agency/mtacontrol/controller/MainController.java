@@ -49,6 +49,7 @@ import com.agency.mtacontrol.ui.components.PmtaConfigManagerPane;
 import com.agency.mtacontrol.ui.components.PmtaDkimPane;
 import com.agency.mtacontrol.ui.components.PmtaQueueViewerPane;
 import com.agency.mtacontrol.ui.components.PmtaServiceStatusPane;
+import com.agency.mtacontrol.ui.components.AuditTrailPane;
 import com.agency.mtacontrol.ui.components.SshCredentialManagerDialog;
 import com.agency.mtacontrol.ui.components.SetPtrDialog;
 import com.agency.mtacontrol.ui.components.IPOperationDialog;
@@ -267,6 +268,23 @@ public class MainController {
     private S3SyncService s3SyncService;
     private TeamSyncConfigStore syncConfigStore;
     private SyncStatusIndicator syncStatusIndicator;
+
+    // Cached pane instances (avoid recreating on every navigation)
+    private PmtaServiceStatusPane cachedPmtaStatusPane;
+    private PmtaDkimPane cachedPmtaDkimPane;
+    private PmtaQueueViewerPane cachedPmtaQueuePane;
+    private PmtaConfigManagerPane cachedPmtaConfigPane;
+    private DnsRecordsManagerPane cachedDnsRecordsPane;
+    private AuditTrailPane cachedAuditTrailPane;
+
+    // Shared background executor (replaces raw new Thread() calls)
+    private final java.util.concurrent.ExecutorService backgroundExecutor =
+        java.util.concurrent.Executors.newCachedThreadPool(r -> {
+            Thread t = new Thread(r);
+            t.setDaemon(true);
+            t.setName("mta-bg-" + t.getId());
+            return t;
+        });
 
     public MainController(VaultService vaultService, UserService userService,
                           SessionManager sessionManager, Runnable onLogout) {
@@ -624,7 +642,8 @@ public class MainController {
         if (cloudAccountSelector != null) {
             cloudAccountSelector.stopTimer();
         }
-        log.info("MainController cleanup: all sessions ended, credentials wiped");
+        backgroundExecutor.shutdownNow();
+        log.info("MainController cleanup: all sessions ended, credentials wiped, executor shut down");
     }
 
     private void buildUI() {
@@ -962,6 +981,23 @@ public class MainController {
             syncWrap.setPadding(new Insets(0, 8, 0, 0));
             topNav.getChildren().add(syncWrap);
         }
+
+        // === Notification Bell ===
+        FontIcon bellIcon = new FontIcon(FontAwesomeSolid.BELL);
+        bellIcon.setIconSize(16);
+        bellIcon.setIconColor(Color.web("rgba(255,255,255,0.7)"));
+        StackPane bellBtn = new StackPane(bellIcon);
+        bellBtn.setPadding(new Insets(6));
+        bellBtn.setStyle("-fx-cursor: hand; -fx-background-radius: 4;");
+        bellBtn.setOnMouseEntered(e -> bellBtn.setStyle("-fx-cursor: hand; -fx-background-radius: 4; -fx-background-color: rgba(255,255,255,0.1);"));
+        bellBtn.setOnMouseExited(e -> bellBtn.setStyle("-fx-cursor: hand; -fx-background-radius: 4;"));
+        Tooltip.install(bellBtn, new Tooltip("Notification History"));
+        bellBtn.setOnMouseClicked(e -> showNotificationHistory());
+
+        HBox bellWrap = new HBox(bellBtn);
+        bellWrap.setAlignment(Pos.CENTER);
+        bellWrap.setPadding(new Insets(0, 4, 0, 0));
+        topNav.getChildren().add(bellWrap);
 
         // Divider before user section
         Region divider2 = new Region();
@@ -1886,6 +1922,36 @@ public class MainController {
             auditLogNav = new NavigationItem("Audit Log", FontAwesomeSolid.HISTORY);
         }
 
+        // Theme toggle at bottom of sidebar
+        Region sidebarSpacer = new Region();
+        VBox.setVgrow(sidebarSpacer, Priority.ALWAYS);
+
+        HBox themeToggleBox = new HBox(10);
+        themeToggleBox.setAlignment(Pos.CENTER_LEFT);
+        themeToggleBox.setPadding(new Insets(12, 16, 12, 16));
+        themeToggleBox.setStyle("-fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 1 0 0 0;");
+
+        FontIcon themeIcon = new FontIcon(FontAwesomeSolid.MOON);
+        themeIcon.setIconSize(16);
+        themeIcon.setIconColor(Color.web(AppTheme.NEUTRAL));
+
+        Label themeLabel = new Label("Dark Mode");
+        themeLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 500; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+
+        ToggleButton themeToggle = new ToggleButton();
+        themeToggle.setSelected(ThemeManager.getInstance().isDarkMode());
+        themeToggle.setStyle("-fx-background-color: " + (themeToggle.isSelected() ? AppTheme.PRIMARY : AppTheme.BORDER) + "; -fx-background-radius: 10; -fx-min-width: 36; -fx-max-width: 36; -fx-min-height: 20; -fx-max-height: 20;");
+        themeToggle.setOnAction(e -> {
+            ThemeManager.getInstance().toggleDarkMode();
+            boolean dark = ThemeManager.getInstance().isDarkMode();
+            themeToggle.setSelected(dark);
+            themeIcon.setIconCode(dark ? FontAwesomeSolid.SUN : FontAwesomeSolid.MOON);
+            themeToggle.setStyle("-fx-background-color: " + (dark ? AppTheme.PRIMARY : AppTheme.BORDER) + "; -fx-background-radius: 10; -fx-min-width: 36; -fx-max-width: 36; -fx-min-height: 20; -fx-max-height: 20;");
+        });
+
+        themeToggleBox.getChildren().addAll(themeIcon, themeLabel, themeToggle);
+        sideNav.getChildren().addAll(sidebarSpacer, themeToggleBox);
+
         return sideNav;
     }
 
@@ -2073,25 +2139,37 @@ public class MainController {
     private void showPmtaStatus() {
         selectNavItem(pmtaStatusNav);
         breadcrumbNav.setPath("PMTA Management", "Service Status");
-        setContent(new PmtaServiceStatusPane(vaultService, getAllCombinedServers()));
+        if (cachedPmtaStatusPane == null) {
+            cachedPmtaStatusPane = new PmtaServiceStatusPane(vaultService, getAllCombinedServers());
+        }
+        setContent(cachedPmtaStatusPane);
     }
 
     private void showPmtaConfigManager() {
         selectNavItem(pmtaConfigNav);
         breadcrumbNav.setPath("PMTA Management", "Config Manager");
-        setContent(new PmtaConfigManagerPane(vaultService, getAllCombinedServers()));
+        if (cachedPmtaConfigPane == null) {
+            cachedPmtaConfigPane = new PmtaConfigManagerPane(vaultService, getAllCombinedServers());
+        }
+        setContent(cachedPmtaConfigPane);
     }
 
     private void showPmtaDkim() {
         selectNavItem(pmtaDkimNav);
         breadcrumbNav.setPath("PMTA Management", "DKIM & Signing");
-        setContent(new PmtaDkimPane(vaultService, getAllCombinedServers()));
+        if (cachedPmtaDkimPane == null) {
+            cachedPmtaDkimPane = new PmtaDkimPane(vaultService, getAllCombinedServers());
+        }
+        setContent(cachedPmtaDkimPane);
     }
 
     private void showPmtaQueueViewer() {
         selectNavItem(pmtaQueueNav);
         breadcrumbNav.setPath("PMTA Management", "Queue Viewer");
-        setContent(new PmtaQueueViewerPane(vaultService, getAllCombinedServers()));
+        if (cachedPmtaQueuePane == null) {
+            cachedPmtaQueuePane = new PmtaQueueViewerPane(vaultService, getAllCombinedServers());
+        }
+        setContent(cachedPmtaQueuePane);
     }
 
     private void showEmailHealth() {
@@ -2171,7 +2249,10 @@ public class MainController {
     private void showDnsRecordsManagement() {
         selectNavItem(dnsRecordsNav);
         breadcrumbNav.setPath("Operations", "DNS Records");
-        setContent(new DnsRecordsManagerPane(vaultService));
+        if (cachedDnsRecordsPane == null) {
+            cachedDnsRecordsPane = new DnsRecordsManagerPane(vaultService);
+        }
+        setContent(cachedDnsRecordsPane);
     }
 
     private void showDmarcManager() {
@@ -2504,7 +2585,7 @@ public class MainController {
         dialog.getDialogPane().setContent(loadingContent);
 
         // Fetch in background
-        new Thread(() -> {
+        backgroundExecutor.submit(() -> {
             try {
                 AWSClientFactory clientFactory = createActiveClientFactory();
                 SecondaryIPRenewalService service = new SecondaryIPRenewalService(clientFactory);
@@ -2605,7 +2686,7 @@ public class MainController {
                     dialog.getDialogPane().setContent(errorContent);
                 });
             }
-        }).start();
+        });
 
         dialog.showAndWait();
     }
@@ -2774,44 +2855,8 @@ public class MainController {
                         Server::getDisplayName,
                         (a, b) -> a));
 
-        // If cached Elastic IPs available, use them instantly
-        if (!cachedElasticIps.isEmpty()) {
-            java.util.Set<String> selectedIds = new java.util.HashSet<>(instanceIds);
-            List<IpAllocation> allIps = new ArrayList<>();
-            java.util.Set<String> matched = new java.util.HashSet<>();
-
-            for (IpAllocation eip : cachedElasticIps) {
-                if (eip.getInstanceId() != null && selectedIds.contains(eip.getInstanceId())) {
-                    if (eip.getInstanceName() == null || eip.getInstanceName().isBlank()) {
-                        eip.setInstanceName(instanceNameMap.get(eip.getInstanceId()));
-                    }
-                    allIps.add(eip);
-                    matched.add(eip.getInstanceId());
-                }
-            }
-            // Add primary IP for instances without Elastic IPs
-            for (Server server : servers) {
-                if (server.getId() != null && !matched.contains(server.getId())) {
-                    String pubIp = server.getPrimaryPublicIp();
-                    if (pubIp != null && !pubIp.isBlank()) {
-                        IpAllocation alloc = new IpAllocation();
-                        alloc.setPublicIp(pubIp);
-                        alloc.setInstanceId(server.getId());
-                        alloc.setInstanceName(server.getDisplayName());
-                        allIps.add(alloc);
-                    }
-                }
-            }
-            if (allIps.isEmpty()) {
-                DialogUtils.showWarning("No IPs Found", "No Public IPs Found",
-                        "No public IPs found for the selected instances.");
-                return;
-            }
-            showSetPtrDialog(allIps, () -> log.info("PTR records configured for {} IPs", allIps.size()));
-            return;
-        }
-
-        // No cache — fetch Elastic IPs in background (single fast API call)
+        // Always fetch fresh Elastic IPs for PTR operations — cached allocation IDs
+        // may be stale after new IP allocations, causing PTR set failures.
         javafx.scene.control.Alert loadingAlert = new javafx.scene.control.Alert(
                 javafx.scene.control.Alert.AlertType.NONE);
         loadingAlert.setTitle("Loading IPs");
@@ -2881,6 +2926,18 @@ public class MainController {
                         "No public IPs found for the selected instances.");
                 return;
             }
+            // Update cache with fresh allocation data so Elastic IPs pane stays in sync
+            for (IpAllocation freshIp : allIps) {
+                if (freshIp.getAllocationId() != null) {
+                    for (int i = 0; i < cachedElasticIps.size(); i++) {
+                        IpAllocation cached = cachedElasticIps.get(i);
+                        if (freshIp.getPublicIp() != null && freshIp.getPublicIp().equals(cached.getPublicIp())) {
+                            cachedElasticIps.set(i, freshIp);
+                            break;
+                        }
+                    }
+                }
+            }
             showSetPtrDialog(allIps, () -> log.info("PTR records configured for {} IPs", allIps.size()));
         });
 
@@ -2894,9 +2951,7 @@ public class MainController {
         // Cancel support
         loadingAlert.setOnCloseRequest(e -> fetchTask.cancel());
 
-        Thread thread = new Thread(fetchTask);
-        thread.setDaemon(true);
-        thread.start();
+        backgroundExecutor.submit(fetchTask);
     }
 
 
@@ -3046,7 +3101,10 @@ public class MainController {
         Label subtitle = new Label("Real-time overview of your email infrastructure");
         subtitle.getStyleClass().add("page-subtitle");
 
-        VBox header = new VBox(6, title, subtitle);
+        Label dashboardRefreshLabel = new Label("Last refreshed: " + java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")));
+        dashboardRefreshLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+
+        VBox header = new VBox(6, title, subtitle, dashboardRefreshLabel);
         header.getStyleClass().add("page-header");
         header.setPadding(new Insets(0, 0, 8, 0));
 
@@ -3061,24 +3119,23 @@ public class MainController {
                 AppTheme.TEXT_TERTIARY + "; -fx-letter-spacing: 0.5;");
         emailSectionHeader.getChildren().addAll(emailSectionIcon, emailSectionLabel);
 
-        HBox emailStatsRow = new HBox(16);
-        emailStatsRow.setFillHeight(true);
+        FlowPane emailStatsRow = new FlowPane(16, 16);
 
-        deliveryRateCard = new MetricCard("Delivery Rate", FontAwesomeSolid.CHECK_CIRCLE, "98.5%", "Last 24 hours");
+        deliveryRateCard = new MetricCard("Delivery Rate", FontAwesomeSolid.CHECK_CIRCLE, "\u2014", "Last 24 hours");
         deliveryRateCard.setStatus(MetricCard.Status.NORMAL);
         deliveryRateCard.setTrend(MetricCard.TrendDirection.UP, "+0.3%");
         deliveryRateCard.setCardTooltip("Percentage of emails successfully delivered");
 
-        bounceRateCard = new MetricCard("Bounce Rate", FontAwesomeSolid.EXCLAMATION_TRIANGLE, "1.2%", "Last 24 hours");
+        bounceRateCard = new MetricCard("Bounce Rate", FontAwesomeSolid.EXCLAMATION_TRIANGLE, "\u2014", "Last 24 hours");
         bounceRateCard.setStatus(MetricCard.Status.WARNING);
         bounceRateCard.setTrend(MetricCard.TrendDirection.DOWN, "-0.1%");
         bounceRateCard.setCardTooltip("Percentage of bounced emails");
 
-        queueSizeCard = new MetricCard("Queue Size", FontAwesomeSolid.STREAM, "1,234", "Pending emails");
+        queueSizeCard = new MetricCard("Queue Size", FontAwesomeSolid.STREAM, "\u2014", "Pending emails");
         queueSizeCard.setStatus(MetricCard.Status.INFO);
         queueSizeCard.setCardTooltip("Total emails waiting in queue");
 
-        rblStatusCard = new MetricCard("RBL Status", FontAwesomeSolid.SHIELD_ALT, "Clean", "All IPs checked");
+        rblStatusCard = new MetricCard("RBL Status", FontAwesomeSolid.SHIELD_ALT, "\u2014", "All IPs checked");
         rblStatusCard.setStatus(MetricCard.Status.NORMAL);
         rblStatusCard.setCardTooltip("Real-time Blacklist monitoring status");
 
@@ -3095,8 +3152,7 @@ public class MainController {
                 AppTheme.TEXT_TERTIARY + "; -fx-letter-spacing: 0.5;");
         infraSectionHeader.getChildren().addAll(infraSectionIcon, infraSectionLabel);
 
-        HBox infraStatsRow = new HBox(16);
-        infraStatsRow.setFillHeight(true);
+        FlowPane infraStatsRow = new FlowPane(16, 16);
 
         long runningInstances = cachedServers.stream()
                 .filter(s -> s.getInstanceState() == Server.Status.RUNNING)
@@ -3112,11 +3168,11 @@ public class MainController {
         ipsCard.setStatus(MetricCard.Status.NEUTRAL);
         ipsCard.setCardTooltip("Total Elastic IP addresses in use");
 
-        MetricCard pmtaCard = new MetricCard("PMTA Status", FontAwesomeSolid.ENVELOPE, "Running", "All servers");
+        MetricCard pmtaCard = new MetricCard("PMTA Status", FontAwesomeSolid.ENVELOPE, "\u2014", "All servers");
         pmtaCard.setStatus(MetricCard.Status.NORMAL);
         pmtaCard.setCardTooltip("PowerMTA service status across all servers");
 
-        MetricCard dnsCard = new MetricCard("DNS Status", FontAwesomeSolid.GLOBE, "Synced", "PTR/SPF/DKIM");
+        MetricCard dnsCard = new MetricCard("DNS Status", FontAwesomeSolid.GLOBE, "\u2014", "PTR/SPF/DKIM");
         dnsCard.setStatus(MetricCard.Status.NORMAL);
         dnsCard.setCardTooltip("DNS record synchronization status");
 
@@ -3138,7 +3194,7 @@ public class MainController {
         qaHeader.getChildren().addAll(qaIcon, qaTitle);
 
         // Quick action buttons using QuickActionButton component
-        HBox qaRow1 = new HBox(16);
+        FlowPane qaRow1 = new FlowPane(16, 12);
         qaRow1.setPadding(new Insets(16, 20, 8, 20));
 
         QuickActionButton restartPmtaBtn = new QuickActionButton("Restart PMTA", FontAwesomeSolid.REDO, QuickActionButton.Style.DANGER);
@@ -3159,7 +3215,7 @@ public class MainController {
 
         qaRow1.getChildren().addAll(restartPmtaBtn, reloadPmtaBtn, flushQueueBtn, checkRblBtn);
 
-        HBox qaRow2 = new HBox(16);
+        FlowPane qaRow2 = new FlowPane(16, 12);
         qaRow2.setPadding(new Insets(8, 20, 16, 20));
 
         QuickActionButton renewIpsBtn = new QuickActionButton("Renew IPs", FontAwesomeSolid.EXCHANGE_ALT, QuickActionButton.Style.PRIMARY);
@@ -3370,9 +3426,7 @@ public class MainController {
         if (styleClasses.length > 0) {
             btn.getStyleClass().addAll(styleClasses);
         }
-        if ("Refresh".equals(text)) {
-            btn.setTooltip(new Tooltip("Refresh (Ctrl+R)"));
-        }
+        btn.setTooltip(new Tooltip(text));
         return btn;
     }
 
@@ -3681,6 +3735,7 @@ public class MainController {
         lastCheckedCol.setPrefWidth(150);
 
         rblTable.getColumns().addAll(ipCol, rblStatusCol, blacklistsCol, lastCheckedCol);
+        rblTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         VBox rblContent = new VBox(rblTable);
         rblContent.getStyleClass().add("card-content");
@@ -3781,6 +3836,7 @@ public class MainController {
         rateCol.setPrefWidth(120);
 
         table.getColumns().addAll(serverCol, pendingCol, deferredCol, failedCol, rateCol);
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         // Sample data
         table.getItems().addAll(
@@ -3813,122 +3869,14 @@ public class MainController {
     }
 
     private Pane buildAuditLogView() {
-        VBox view = new VBox(16);
-        view.setPadding(new Insets(0));
-
-        // Header
-        Label title = new Label("Audit Log");
-        title.getStyleClass().add("page-title");
-
-        Label subtitle = new Label("Track all operations performed in the system");
-        subtitle.getStyleClass().add("page-subtitle");
-
-        VBox header = new VBox(4, title, subtitle);
-        header.getStyleClass().add("page-header");
-
-        // Filter bar
-        HBox filterBar = new HBox(12);
-        filterBar.setAlignment(Pos.CENTER_LEFT);
-
-        ComboBox<String> typeFilter = new ComboBox<>();
-        typeFilter.getItems().addAll("All Types", "PMTA_RESTART", "PMTA_RELOAD", "DNS_UPDATE", "IP_RENEWAL", "DKIM_CONFIG");
-        typeFilter.setValue("All Types");
-        typeFilter.setPromptText("Operation Type");
-
-        ComboBox<String> statusFilter = new ComboBox<>();
-        statusFilter.getItems().addAll("All Status", "Success", "Failed", "In Progress");
-        statusFilter.setValue("All Status");
-
-        DatePicker fromDate = new DatePicker();
-        fromDate.setPromptText("From Date");
-
-        DatePicker toDate = new DatePicker();
-        toDate.setPromptText("To Date");
-
-        Button searchBtn = new Button("Search");
-        searchBtn.getStyleClass().addAll("button", "button-primary");
-
-        Button exportBtn = new Button("Export");
-        exportBtn.getStyleClass().add("button");
-        FontIcon exportIcon = new FontIcon(FontAwesomeSolid.FILE_EXPORT);
-        exportIcon.setIconSize(12);
-        exportBtn.setGraphic(exportIcon);
-
-        filterBar.getChildren().addAll(typeFilter, statusFilter, fromDate, toDate, searchBtn, exportBtn);
-
-        // Audit log table
-        TableView<AuditLogEntry> table = new TableView<>();
-        table.setPlaceholder(EmptyState.emptyTable("audit log entries").compact());
-
-        TableColumn<AuditLogEntry, String> timestampCol = new TableColumn<>("Timestamp");
-        timestampCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().timestamp));
-        timestampCol.setPrefWidth(160);
-
-        TableColumn<AuditLogEntry, String> userCol = new TableColumn<>("User");
-        userCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().user));
-        userCol.setPrefWidth(100);
-
-        TableColumn<AuditLogEntry, String> operationCol = new TableColumn<>("Operation");
-        operationCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().operation));
-        operationCol.setPrefWidth(150);
-
-        TableColumn<AuditLogEntry, String> targetCol = new TableColumn<>("Targets");
-        targetCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().targets));
-        targetCol.setPrefWidth(200);
-
-        TableColumn<AuditLogEntry, String> statusCol = new TableColumn<>("Status");
-        statusCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().status));
-        statusCol.setPrefWidth(100);
-        statusCol.setCellFactory(col -> new TableCell<>() {
-            @Override
-            protected void updateItem(String item, boolean empty) {
-                super.updateItem(item, empty);
-                if (empty || item == null) {
-                    setText(null);
-                } else {
-                    setText(item);
-                    String color = item.equals("Success") ? "#1d8102" :
-                                   item.equals("Failed") ? "#d13212" : "#ff9900";
-                    setStyle("-fx-text-fill: " + color + "; -fx-font-weight: bold;");
-                }
-            }
-        });
-
-        TableColumn<AuditLogEntry, String> durationCol = new TableColumn<>("Duration");
-        durationCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().duration));
-        durationCol.setPrefWidth(100);
-
-        table.getColumns().addAll(timestampCol, userCol, operationCol, targetCol, statusCol, durationCol);
-
-        // Load audit entries from service
-        try {
-            var auditLog = OperationAuditLog.getInstance();
-            var entries = auditLog.getRecentEntries(50);
-            for (var entry : entries) {
-                int targetCount = (entry.getTargetServers() != null ? entry.getTargetServers().size() : 0) +
-                                  (entry.getTargetIps() != null ? entry.getTargetIps().size() : 0);
-                table.getItems().add(new AuditLogEntry(
-                        entry.getTimestamp() != null ?
-                            entry.getTimestamp().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")) : "-",
-                        entry.getUsername() != null ? entry.getUsername() : "-",
-                        entry.getOperationType() != null ? entry.getOperationType() : "-",
-                        targetCount + " targets",
-                        entry.getStatus() != null ? entry.getStatus() : "-",
-                        entry.getDurationMs() > 0 ? (entry.getDurationMs() / 1000) + "s" : "-"
-                ));
-            }
-        } catch (Exception e) {
-            log.warn("Could not load audit entries: {}", e.getMessage());
+        // Use the new H2-backed AuditTrailPane with filtering, search, and CSV export
+        if (cachedAuditTrailPane == null) {
+            cachedAuditTrailPane = new AuditTrailPane();
         }
-
-        VBox.setVgrow(table, Priority.ALWAYS);
-        view.getChildren().addAll(header, filterBar, table);
-
-        ScrollPane scrollPane = new ScrollPane(view);
-        scrollPane.setFitToWidth(true);
-        scrollPane.setStyle("-fx-background-color: transparent;");
-
-        return new StackPane(scrollPane);
+        VBox.setVgrow(cachedAuditTrailPane, Priority.ALWAYS);
+        StackPane wrapper = new StackPane(cachedAuditTrailPane);
+        VBox.setVgrow(wrapper, Priority.ALWAYS);
+        return wrapper;
     }
 
     // Helper class for audit log table
@@ -3958,7 +3906,10 @@ public class MainController {
         filteredLabel.setVisible(false);
         filteredLabel.setManaged(false);
 
-        HBox titleBox = new HBox(8, title, countLabel, filteredLabel);
+        Label ec2RefreshLabel = new Label();
+        ec2RefreshLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+
+        HBox titleBox = new HBox(8, title, countLabel, filteredLabel, ec2RefreshLabel);
         titleBox.setAlignment(Pos.CENTER_LEFT);
 
         // Status message for when no session
@@ -4132,7 +4083,6 @@ public class MainController {
         checkCol.setPrefWidth(40);
         checkCol.setMinWidth(40);
         checkCol.setMaxWidth(40);
-        checkCol.setSortable(false);
         checkCol.setResizable(false);
 
         // Select All checkbox in header
@@ -4233,6 +4183,22 @@ public class MainController {
         privateIpCol.setCellFactory(col -> TableViewStyler.createIPCell());
 
         table.getColumns().addAll(checkCol, nameCol, idCol, stateCol, typeCol, zoneCol, publicIpCol, privateIpCol);
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+
+        // Double-click to copy public IP
+        table.setRowFactory(tv -> {
+            TableRow<Server> row = new TableRow<>();
+            row.setOnMouseClicked(event -> {
+                if (event.getClickCount() == 2 && !row.isEmpty()) {
+                    Server server = row.getItem();
+                    if (server.getPrimaryPublicIp() != null) {
+                        copyToClipboard(server.getPrimaryPublicIp());
+                        ToastNotification.info("Copied " + server.getPrimaryPublicIp());
+                    }
+                }
+            });
+            return row;
+        });
 
         VBox.setVgrow(table, Priority.ALWAYS);
 
@@ -4361,6 +4327,7 @@ public class MainController {
                 List<Server> servers = discoveryTask.getValue();
                 cachedServers.setAll(servers);
                 countLabel.setText("(" + servers.size() + ")");
+                ec2RefreshLabel.setText("Last refreshed: " + java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")));
 
                 if (instancesCard != null) {
                     long running = servers.stream()
@@ -4396,9 +4363,7 @@ public class MainController {
                 ToastNotification.error("Discovery failed: " + ex.getMessage());
             });
 
-            Thread thread = new Thread(discoveryTask);
-            thread.setDaemon(true);
-            thread.start();
+            backgroundExecutor.submit(discoveryTask);
         };
 
         refreshBtn.setOnAction(e -> refreshAction.run());
@@ -4574,9 +4539,7 @@ public class MainController {
                     log.error("EC2 launch failed", ex);
                 });
 
-                Thread t = new Thread(launchTask);
-                t.setDaemon(true);
-                t.start();
+                backgroundExecutor.submit(launchTask);
             });
         });
 
@@ -4795,9 +4758,7 @@ public class MainController {
             ToastNotification.error(actionName + " failed: " + ex.getMessage());
         });
 
-        Thread thread = new Thread(task);
-        thread.setDaemon(true);
-        thread.start();
+        backgroundExecutor.submit(task);
     }
 
     /**
@@ -4838,7 +4799,10 @@ public class MainController {
         filteredLabel.setVisible(false);
         filteredLabel.setManaged(false);
 
-        HBox titleBox = new HBox(8, title, countLabel, filteredLabel);
+        Label eipRefreshLabel = new Label();
+        eipRefreshLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+
+        HBox titleBox = new HBox(8, title, countLabel, filteredLabel, eipRefreshLabel);
         titleBox.setAlignment(Pos.CENTER_LEFT);
 
         // Status message for when no session
@@ -4970,7 +4934,6 @@ public class MainController {
         checkCol.setPrefWidth(40);
         checkCol.setMinWidth(40);
         checkCol.setMaxWidth(40);
-        checkCol.setSortable(false);
         checkCol.setResizable(false);
 
         // Select All checkbox in header
@@ -5070,6 +5033,22 @@ public class MainController {
         ptrCol.setCellFactory(col -> TableViewStyler.createPtrRecordCell());
 
         table.getColumns().addAll(checkCol, ipCol, privateIpCol, allocIdCol, assocCol, eniCol, instanceCol, ptrCol);
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+
+        // Double-click to copy IP address
+        table.setRowFactory(tv -> {
+            TableRow<IpAllocation> row = new TableRow<>();
+            row.setOnMouseClicked(event -> {
+                if (event.getClickCount() == 2 && !row.isEmpty()) {
+                    IpAllocation ip = row.getItem();
+                    if (ip.getPublicIp() != null) {
+                        copyToClipboard(ip.getPublicIp());
+                        ToastNotification.info("Copied " + ip.getPublicIp());
+                    }
+                }
+            });
+            return row;
+        });
 
         VBox.setVgrow(table, Priority.ALWAYS);
 
@@ -5144,6 +5123,7 @@ public class MainController {
                 List<IpAllocation> ips = discoveryTask.getValue();
                 cachedElasticIps.setAll(ips);
                 countLabel.setText("(" + ips.size() + ")");
+                eipRefreshLabel.setText("Last refreshed: " + java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")));
 
                 if (ipsCard != null) {
                     ipsCard.setValue(String.valueOf(ips.size()));
@@ -5167,9 +5147,7 @@ public class MainController {
                 refreshBtn.setText("Refresh");
             });
 
-            Thread thread = new Thread(discoveryTask);
-            thread.setDaemon(true);
-            thread.start();
+            backgroundExecutor.submit(discoveryTask);
         };
 
         refreshBtn.setOnAction(e -> refreshAction.run());
@@ -5541,7 +5519,52 @@ public class MainController {
             resetPtrForSelectedIps(selectedIps, statusLabel, refreshAction);
         });
 
-        view.getChildren().addAll(titleBox, searchBar, statusLabel, actionBar, table);
+        // === Multi-Select Summary Bar ===
+        HBox selectionBar = new HBox(12);
+        selectionBar.getStyleClass().add("selection-bar");
+        selectionBar.setAlignment(Pos.CENTER_LEFT);
+        selectionBar.setVisible(false);
+        selectionBar.setManaged(false);
+
+        Label selCountLabel = new Label();
+        Region selSpacer = new Region();
+        HBox.setHgrow(selSpacer, Priority.ALWAYS);
+
+        Button selPtrBtn = new Button("Set PTR");
+        selPtrBtn.setStyle(AppTheme.buttonStyle(AppTheme.PRIMARY, "white"));
+        selPtrBtn.setOnAction(ev -> {
+            List<IpAllocation> sel = new ArrayList<>(table.getSelectionModel().getSelectedItems());
+            if (!sel.isEmpty()) showSetPtrDialog(sel, refreshAction);
+        });
+
+        Button selCopyBtn = new Button("Copy IPs");
+        selCopyBtn.setStyle(AppTheme.buttonOutlineStyle(AppTheme.PRIMARY, AppTheme.PRIMARY));
+        selCopyBtn.setOnAction(ev -> {
+            List<IpAllocation> sel = new ArrayList<>(table.getSelectionModel().getSelectedItems());
+            if (!sel.isEmpty()) copyElasticIpsWithPtr(sel);
+        });
+
+        Button selClearBtn = new Button("Clear");
+        selClearBtn.setStyle(AppTheme.buttonOutlineStyle(AppTheme.BORDER, AppTheme.TEXT_SECONDARY));
+        selClearBtn.setOnAction(ev -> table.getSelectionModel().clearSelection());
+
+        selectionBar.getChildren().addAll(selCountLabel, selSpacer, selPtrBtn, selCopyBtn, selClearBtn);
+
+        table.getSelectionModel().getSelectedItems().addListener(
+            (javafx.collections.ListChangeListener<IpAllocation>) c -> {
+                int selCount = table.getSelectionModel().getSelectedItems().size();
+                if (selCount > 1) {
+                    selCountLabel.setText(selCount + " IPs selected");
+                    selectionBar.setVisible(true);
+                    selectionBar.setManaged(true);
+                } else {
+                    selectionBar.setVisible(false);
+                    selectionBar.setManaged(false);
+                }
+            }
+        );
+
+        view.getChildren().addAll(titleBox, searchBar, statusLabel, selectionBar, actionBar, table);
 
         return view;
     }
@@ -5593,7 +5616,6 @@ public class MainController {
         checkCol.setMaxWidth(40);
         checkCol.setMinWidth(40);
         checkCol.setResizable(false);
-        checkCol.setSortable(false);
 
         CheckBox selectAllCheckbox = new CheckBox();
         checkCol.setGraphic(selectAllCheckbox);
@@ -5715,6 +5737,7 @@ public class MainController {
 
         table.getColumns().addAll(checkCol, requestIdCol, instanceIdCol, typeCol, stateCol,
                                    statusCol, priceCol, maxPriceCol, createdCol, azCol);
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         // Toolbar
         HBox toolbar = new HBox(8);
@@ -5803,9 +5826,7 @@ public class MainController {
                 statusLabel.setManaged(true);
             });
 
-            Thread thread = new Thread(task);
-            thread.setDaemon(true);
-            thread.start();
+            backgroundExecutor.submit(task);
         };
 
         refreshBtn.setOnAction(e -> refreshAction.run());
@@ -5880,9 +5901,7 @@ public class MainController {
                     });
                 });
 
-                Thread thread = new Thread(requestTask);
-                thread.setDaemon(true);
-                thread.start();
+                backgroundExecutor.submit(requestTask);
             } catch (Exception ex) {
                 log.error("Failed to open spot request dialog", ex);
                 ToastNotification.error("Failed to open spot request dialog: " + ex.getMessage());
@@ -5962,9 +5981,7 @@ public class MainController {
                         });
                     });
 
-                    Thread thread = new Thread(cancelTask);
-                    thread.setDaemon(true);
-                    thread.start();
+                    backgroundExecutor.submit(cancelTask);
                 }
             });
         });
@@ -6123,6 +6140,7 @@ public class MainController {
         ipCol.setPrefWidth(130);
 
         table.getColumns().addAll(nameCol, stateCol, sizeCol, regionCol, ipCol);
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         // Action toolbar
         HBox actionBar = createProfessionalToolbar();
@@ -6208,7 +6226,7 @@ public class MainController {
                 log.error("Failed to refresh Azure VMs", ex);
             });
 
-            new Thread(discoveryTask).start();
+            backgroundExecutor.submit(discoveryTask);
         };
 
         refreshBtn.setOnAction(e -> refreshAction.run());
@@ -6285,9 +6303,7 @@ public class MainController {
                     log.error("Azure VM creation failed", ex);
                 });
 
-                Thread t = new Thread(createTask);
-                t.setDaemon(true);
-                t.start();
+                backgroundExecutor.submit(createTask);
             });
         });
 
@@ -6350,9 +6366,7 @@ public class MainController {
                         log.error("Azure VM deletion failed", ex);
                     });
 
-                    Thread t = new Thread(deleteTask);
-                    t.setDaemon(true);
-                    t.start();
+                    backgroundExecutor.submit(deleteTask);
                 }
             });
         });
@@ -6419,7 +6433,7 @@ public class MainController {
             log.error("Azure VM " + action + " failed", ex);
         });
 
-        new Thread(task).start();
+        backgroundExecutor.submit(task);
     }
 
     /**
@@ -6469,6 +6483,7 @@ public class MainController {
         assocCol.setPrefWidth(180);
 
         table.getColumns().addAll(ipCol, rgCol, assocCol);
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         // Action toolbar
         HBox actionBar = createProfessionalToolbar();
@@ -6531,7 +6546,7 @@ public class MainController {
                 log.error("Failed to refresh Azure Public IPs", ex);
             });
 
-            new Thread(discoveryTask).start();
+            backgroundExecutor.submit(discoveryTask);
         };
 
         refreshBtn.setOnAction(e -> refreshAction.run());
@@ -6647,6 +6662,7 @@ public class MainController {
         statusCol.setPrefWidth(100);
 
         table.getColumns().addAll(labelCol, hostCol, portCol, userCol, authCol, statusCol);
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         // Action toolbar
         HBox actionBar = createProfessionalToolbar();
@@ -6825,7 +6841,7 @@ public class MainController {
             log.error("SSH connection test failed", ex);
         });
 
-        new Thread(testTask).start();
+        backgroundExecutor.submit(testTask);
     }
 
     /**
@@ -7055,9 +7071,7 @@ public class MainController {
             log.error("Renewal analysis failed", ex);
         });
 
-        Thread thread = new Thread(analysisTask);
-        thread.setDaemon(true);
-        thread.start();
+        backgroundExecutor.submit(analysisTask);
     }
 
     /**
@@ -7209,9 +7223,7 @@ public class MainController {
             log.error("IP renewal failed", ex);
         });
 
-        Thread thread = new Thread(task);
-        thread.setDaemon(true);
-        thread.start();
+        backgroundExecutor.submit(task);
     }
 
     /**
@@ -7324,7 +7336,7 @@ public class MainController {
             OperationManager.getInstance().addOperation(operation);
 
             // Execute in background
-            Thread thread = new Thread(() -> {
+            java.util.concurrent.Future<?> future = backgroundExecutor.submit(() -> {
                 try {
                     AWSClientFactory factory = createActiveClientFactory();
                     AWSNetworkService networkService = new AWSNetworkService(factory);
@@ -7389,15 +7401,85 @@ public class MainController {
                     Platform.runLater(() -> ToastNotification.error("PTR reset failed: " + e.getMessage()));
                 }
             });
-            thread.setDaemon(true);
-            thread.setName("reset-ptr-bulk");
-            operation.setOnCancel(thread::interrupt);
-            thread.start();
+            operation.setOnCancel(() -> future.cancel(true));
 
             // Show in Operation Center
             OperationCenterPanel.expandPanel();
             ToastNotification.info("PTR reset started — see Operation Center", 5000, OperationCenterPanel::expandPanel);
         });
+    }
+
+    /**
+     * Show notification history dialog.
+     */
+    private void showNotificationHistory() {
+        Dialog<Void> dialog = new Dialog<>();
+        dialog.setTitle("Notification History");
+        dialog.initOwner(contentArea.getScene().getWindow());
+        dialog.setResizable(true);
+        dialog.getDialogPane().setPrefSize(500, 450);
+        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+
+        VBox content = new VBox(0);
+        List<ToastNotification.NotificationRecord> records = ToastNotification.getHistory();
+
+        if (records.isEmpty()) {
+            Label emptyLabel = new Label("No notifications yet");
+            emptyLabel.setStyle("-fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-font-size: 14px; -fx-padding: 40;");
+            emptyLabel.setAlignment(Pos.CENTER);
+            emptyLabel.setMaxWidth(Double.MAX_VALUE);
+            content.getChildren().add(emptyLabel);
+        } else {
+            for (ToastNotification.NotificationRecord record : records) {
+                HBox row = new HBox(10);
+                row.setPadding(new Insets(10, 16, 10, 16));
+                row.setAlignment(Pos.CENTER_LEFT);
+                row.setStyle("-fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
+
+                FontIcon icon = new FontIcon(record.type.getIcon());
+                icon.setIconSize(14);
+                icon.setIconColor(Color.web(record.type.getColor()));
+
+                Label msgLabel = new Label(record.message);
+                msgLabel.setWrapText(true);
+                msgLabel.setMaxWidth(340);
+                msgLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+                HBox.setHgrow(msgLabel, Priority.ALWAYS);
+
+                Label timeLabel = new Label(record.getFormattedTime());
+                timeLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+
+                row.getChildren().addAll(icon, msgLabel, timeLabel);
+                content.getChildren().add(row);
+            }
+        }
+
+        ScrollPane scrollPane = new ScrollPane(content);
+        scrollPane.setFitToWidth(true);
+        scrollPane.setStyle("-fx-background-color: transparent;");
+
+        VBox wrapper = new VBox(0);
+        HBox header = new HBox(10);
+        header.setPadding(new Insets(12, 16, 12, 16));
+        header.setAlignment(Pos.CENTER_LEFT);
+        header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
+        Label titleLabel = new Label("Recent Notifications (" + records.size() + ")");
+        titleLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        Region hSpacer = new Region();
+        HBox.setHgrow(hSpacer, Priority.ALWAYS);
+        Button clearBtn = new Button("Clear All");
+        clearBtn.setStyle(AppTheme.buttonOutlineStyle(AppTheme.BORDER, AppTheme.TEXT_SECONDARY));
+        clearBtn.setOnAction(e -> {
+            ToastNotification.clearHistory();
+            dialog.close();
+        });
+        header.getChildren().addAll(titleLabel, hSpacer, clearBtn);
+
+        VBox.setVgrow(scrollPane, Priority.ALWAYS);
+        wrapper.getChildren().addAll(header, scrollPane);
+
+        dialog.getDialogPane().setContent(wrapper);
+        dialog.showAndWait();
     }
 
     /**
@@ -7606,7 +7688,7 @@ public class MainController {
         previewTable.setPrefHeight(200);
         previewTable.setMaxHeight(Double.MAX_VALUE);
         previewTable.setMaxWidth(Double.MAX_VALUE);
-        previewTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        previewTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         TableColumn<PtrPreviewRow, String> ipCol = new TableColumn<>("IP Address");
         ipCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().ip));
@@ -7859,9 +7941,7 @@ public class MainController {
             });
         });
 
-        Thread thread = new Thread(task);
-        thread.setDaemon(true);
-        thread.start();
+        backgroundExecutor.submit(task);
     }
 
     /**
@@ -8241,9 +8321,7 @@ public class MainController {
             }
         });
 
-        Thread thread = new Thread(task);
-        thread.setDaemon(true);
-        thread.start();
+        backgroundExecutor.submit(task);
     }
 
     /**
@@ -8634,9 +8712,7 @@ public class MainController {
             }
         });
 
-        Thread thread = new Thread(task);
-        thread.setDaemon(true);
-        thread.start();
+        backgroundExecutor.submit(task);
     }
 
     /**
@@ -8853,6 +8929,7 @@ public class MainController {
         responseCol.setPrefWidth(150);
 
         resultsTable.getColumns().addAll(blCol, statusCol, severityCol, responseCol);
+        resultsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         resultsBox.getChildren().addAll(statusLabel, resultsTable);
         VBox.setVgrow(resultsBox, Priority.ALWAYS);
@@ -8872,7 +8949,7 @@ public class MainController {
             resultsTable.getItems().clear();
             checkBtn.setDisable(true);
 
-            new Thread(() -> {
+            backgroundExecutor.submit(() -> {
                 try {
                     DnsBlacklistService.BlacklistReport report;
                     if (query.matches("\\d+\\.\\d+\\.\\d+\\.\\d+")) {
@@ -8908,7 +8985,7 @@ public class MainController {
                         checkBtn.setDisable(false);
                     });
                 }
-            }).start();
+            });
         });
 
         content.getChildren().addAll(inputRow, resultsBox);
@@ -8993,7 +9070,7 @@ public class MainController {
             resultsArea.clear();
             lookupBtn.setDisable(true);
 
-            new Thread(() -> {
+            backgroundExecutor.submit(() -> {
                 try {
                     DnsVerificationService.RecordType recordType = typeCombo.getValue();
                     DnsVerificationService.DnsLookupResult result = dnsService.lookup(
@@ -9029,7 +9106,7 @@ public class MainController {
                         lookupBtn.setDisable(false);
                     });
                 }
-            }).start();
+            });
         });
 
         content.getChildren().addAll(inputRow, resultsBox);
@@ -9133,6 +9210,7 @@ public class MainController {
         statusCol.setCellFactory(col -> createStatusCell());
 
         accountsTable.getColumns().addAll(nameCol, zoneCol, statusCol);
+        accountsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         // Enable/disable buttons based on selection
         accountsTable.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
@@ -9454,6 +9532,7 @@ public class MainController {
         statusCol.setCellFactory(col -> createStatusCell());
 
         accountsTable.getColumns().addAll(nameCol, userCol, statusCol);
+        accountsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         accountsTable.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
             boolean hasSelection = newVal != null;
@@ -9796,6 +9875,7 @@ public class MainController {
         statusCol.setCellFactory(col -> createStatusCell());
 
         accountsTable.getColumns().addAll(nameCol, domainCol, statusCol);
+        accountsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         accountsTable.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
             boolean hasSelection = newVal != null;
@@ -10255,6 +10335,7 @@ public class MainController {
         });
 
         accountsTable.getColumns().addAll(nameCol, emailCol, domainCol, statusCol);
+        accountsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         // Enable/disable buttons based on selection
         accountsTable.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
@@ -10317,9 +10398,7 @@ public class MainController {
                         row.status = "Checking...";
                         accountsTable.getItems().add(row);
 
-                        Thread thread = new Thread(task);
-                        thread.setDaemon(true);
-                        thread.start();
+                        backgroundExecutor.submit(task);
                     }
                 }
 
@@ -10541,9 +10620,7 @@ public class MainController {
                 });
             });
 
-            Thread thread = new Thread(task);
-            thread.setDaemon(true);
-            thread.start();
+            backgroundExecutor.submit(task);
         });
 
         dialog.setResultConverter(buttonType -> {
@@ -10650,9 +10727,7 @@ public class MainController {
             });
         });
 
-        Thread thread = new Thread(task);
-        thread.setDaemon(true);
-        thread.start();
+        backgroundExecutor.submit(task);
     }
 
     /**
@@ -11894,6 +11969,7 @@ public class MainController {
         });
 
         table.getColumns().addAll(usernameCol, displayNameCol, roleCol, statusCol, createdCol, lastLoginCol, actionsCol);
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         // Double-click to open details
         table.setRowFactory(tv -> {

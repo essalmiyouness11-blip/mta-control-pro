@@ -312,6 +312,7 @@ public class PTRManagementDialog extends Dialog<Void> {
         ptrCol.setEditable(true);
 
         ptrMappingsTable.getColumns().addAll(allocCol, ipCol, ptrCol);
+        ptrMappingsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         HBox buttonBox = new HBox(8);
         buttonBox.setAlignment(Pos.CENTER_LEFT);

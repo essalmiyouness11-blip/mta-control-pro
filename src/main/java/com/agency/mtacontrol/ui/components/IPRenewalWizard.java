@@ -57,15 +57,15 @@ public class IPRenewalWizard extends WizardDialog {
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(IPRenewalWizard.class);
 
     // Colors
-    private static final String COLOR_PRIMARY = "#0052CC";
-    private static final String COLOR_SUCCESS = "#36B37E";
-    private static final String COLOR_WARNING = "#FFAB00";
-    private static final String COLOR_DANGER = "#DE350B";
-    private static final String COLOR_TEXT = "#172B4D";
-    private static final String COLOR_TEXT_SUBTLE = "#6B778C";
-    private static final String COLOR_BORDER = "#DFE1E6";
-    private static final String COLOR_BACKGROUND = "#FFFFFF";
-    private static final String COLOR_BACKGROUND_SUBTLE = "#F4F5F7";
+    private static final String COLOR_PRIMARY = AppTheme.PRIMARY;
+    private static final String COLOR_SUCCESS = AppTheme.SUCCESS;
+    private static final String COLOR_WARNING = AppTheme.WARNING;
+    private static final String COLOR_DANGER = AppTheme.DANGER;
+    private static final String COLOR_TEXT = AppTheme.TEXT_PRIMARY;
+    private static final String COLOR_TEXT_SUBTLE = AppTheme.NEUTRAL;
+    private static final String COLOR_BORDER = AppTheme.BORDER;
+    private static final String COLOR_BACKGROUND = AppTheme.SURFACE;
+    private static final String COLOR_BACKGROUND_SUBTLE = AppTheme.BG_SECONDARY;
 
     private final AWSClientFactory clientFactory;
     private final SecondaryIPRenewalService renewalService;
@@ -225,7 +225,7 @@ public class IPRenewalWizard extends WizardDialog {
         content.getChildren().add(instanceSearchField);
 
         // Selection controls
-        HBox controls = new HBox(12);
+        FlowPane controls = new FlowPane(8, 8);
         controls.setAlignment(Pos.CENTER_LEFT);
 
         Button selectAllBtn = createSmallButton("Select All", FontAwesomeSolid.CHECK_DOUBLE);
@@ -245,13 +245,10 @@ public class IPRenewalWizard extends WizardDialog {
         Button copyIpsRdnsBtn = createSmallButton("Copy IPs & RDNS", FontAwesomeSolid.CLIPBOARD_LIST);
         copyIpsRdnsBtn.setOnAction(e -> fetchAndShowIpsWithRdns());
 
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-
         selectionSummaryLabel = new Label("Loading instances...");
         selectionSummaryLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_PRIMARY + ";");
 
-        controls.getChildren().addAll(selectAllBtn, deselectAllBtn, refreshBtn, historyBtn, copyIpsRdnsBtn, spacer, selectionSummaryLabel);
+        controls.getChildren().addAll(selectAllBtn, deselectAllBtn, refreshBtn, historyBtn, copyIpsRdnsBtn, selectionSummaryLabel);
         content.getChildren().add(controls);
 
         // Instances table - use FilteredList
@@ -265,28 +262,28 @@ public class IPRenewalWizard extends WizardDialog {
         selectCol.setCellValueFactory(cd -> cd.getValue().selectedProperty());
         selectCol.setCellFactory(CheckBoxTableCell.forTableColumn(selectCol));
         selectCol.setEditable(true);
-        selectCol.setPrefWidth(40);
+        selectCol.prefWidthProperty().bind(instancesTable.widthProperty().multiply(0.04));
 
         // Name column
         TableColumn<InstanceRowData, String> nameCol = new TableColumn<>("Instance Name");
         nameCol.setCellValueFactory(cd -> cd.getValue().instanceNameProperty());
-        nameCol.setPrefWidth(150);
+        nameCol.prefWidthProperty().bind(instancesTable.widthProperty().multiply(0.18));
 
         // Instance ID column
         TableColumn<InstanceRowData, String> idCol = new TableColumn<>("Instance ID");
         idCol.setCellValueFactory(cd -> cd.getValue().instanceIdProperty());
-        idCol.setPrefWidth(180);
+        idCol.prefWidthProperty().bind(instancesTable.widthProperty().multiply(0.20));
 
         // Secondary IPs column
         TableColumn<InstanceRowData, Number> ipCountCol = new TableColumn<>("Secondary IPs");
         ipCountCol.setCellValueFactory(cd -> cd.getValue().ipCountProperty());
-        ipCountCol.setPrefWidth(100);
+        ipCountCol.prefWidthProperty().bind(instancesTable.widthProperty().multiply(0.10));
         ipCountCol.setStyle("-fx-alignment: CENTER;");
 
         // Public IPs column - show with color coding
-        TableColumn<InstanceRowData, String> publicIpsCol = new TableColumn<>("Secondary Public IPs");
+        TableColumn<InstanceRowData, String> publicIpsCol = new TableColumn<>("Public IP Status");
         publicIpsCol.setCellValueFactory(cd -> cd.getValue().ipsPreviewProperty());
-        publicIpsCol.setPrefWidth(280);
+        publicIpsCol.prefWidthProperty().bind(instancesTable.widthProperty().multiply(0.35));
         publicIpsCol.setCellFactory(col -> new TableCell<>() {
             @Override
             protected void updateItem(String item, boolean empty) {
@@ -310,10 +307,11 @@ public class IPRenewalWizard extends WizardDialog {
         // With RDNS column
         TableColumn<InstanceRowData, Number> rdnsCol = new TableColumn<>("With RDNS");
         rdnsCol.setCellValueFactory(cd -> cd.getValue().rdnsCountProperty());
-        rdnsCol.setPrefWidth(80);
+        rdnsCol.prefWidthProperty().bind(instancesTable.widthProperty().multiply(0.10));
         rdnsCol.setStyle("-fx-alignment: CENTER;");
 
         instancesTable.getColumns().addAll(selectCol, nameCol, idCol, ipCountCol, publicIpsCol, rdnsCol);
+        instancesTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         // Update selection count when checkbox changes
         instancesData.addListener((javafx.collections.ListChangeListener<InstanceRowData>) c -> updateSelectionSummary());
@@ -3822,6 +3820,7 @@ public class IPRenewalWizard extends WizardDialog {
         btn.setStyle("-fx-background-color: white; -fx-text-fill: " + COLOR_TEXT + "; " +
                 "-fx-font-size: 12px; -fx-padding: 6 12; -fx-background-radius: 4; " +
                 "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 4;");
+        btn.setMinWidth(Region.USE_PREF_SIZE);
         return btn;
     }
 

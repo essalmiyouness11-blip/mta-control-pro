@@ -1,6 +1,7 @@
 package com.agency.mtacontrol.ui.components;
 
 import com.agency.mtacontrol.service.OperationManager;
+import com.agency.mtacontrol.ui.theme.AppTheme;
 import com.agency.mtacontrol.service.OperationManager.Operation;
 import com.agency.mtacontrol.service.OperationManager.OperationStatus;
 import javafx.animation.Animation;
@@ -55,7 +56,7 @@ public class OperationCenterPanel extends VBox {
 
         FontIcon icon = new FontIcon(FontAwesomeSolid.TASKS);
         icon.setIconSize(16);
-        icon.setIconColor(Color.web("#0052CC"));
+        icon.setIconColor(Color.web(AppTheme.PRIMARY));
 
         headerLabel = new Label("Operation Center");
         headerLabel.getStyleClass().add("op-center-header");
@@ -65,7 +66,7 @@ public class OperationCenterPanel extends VBox {
 
         // Toggle button
         toggleBtn = new Button();
-        toggleBtn.setGraphic(createIcon(FontAwesomeSolid.CHEVRON_DOWN, 12, "#6B778C"));
+        toggleBtn.setGraphic(createIcon(FontAwesomeSolid.CHEVRON_DOWN, 12, AppTheme.NEUTRAL));
         toggleBtn.getStyleClass().add("op-btn-toolbar");
         toggleBtn.setOnAction(e -> toggleExpanded());
 
@@ -86,14 +87,14 @@ public class OperationCenterPanel extends VBox {
 
         // View details button (opens full dialog)
         Button viewAllBtn = new Button();
-        viewAllBtn.setGraphic(createIcon(FontAwesomeSolid.EXTERNAL_LINK_ALT, 12, "#0052CC"));
+        viewAllBtn.setGraphic(createIcon(FontAwesomeSolid.EXTERNAL_LINK_ALT, 12, AppTheme.PRIMARY));
         viewAllBtn.getStyleClass().add("op-btn-toolbar");
         viewAllBtn.setTooltip(new Tooltip("Open Operations Center dialog"));
         viewAllBtn.setOnAction(e -> openOperationsCenterDialog());
 
         // Minimize button
         Button minimizeBtn = new Button();
-        minimizeBtn.setGraphic(createIcon(FontAwesomeSolid.MINUS, 12, "#6B778C"));
+        minimizeBtn.setGraphic(createIcon(FontAwesomeSolid.MINUS, 12, AppTheme.NEUTRAL));
         minimizeBtn.getStyleClass().add("op-btn-toolbar");
         minimizeBtn.setTooltip(new Tooltip("Minimize"));
         minimizeBtn.setOnAction(e -> toggleMinimized());
@@ -145,7 +146,7 @@ public class OperationCenterPanel extends VBox {
         scrollPane.setManaged(expanded);
         toggleBtn.setGraphic(createIcon(
                 expanded ? FontAwesomeSolid.CHEVRON_DOWN : FontAwesomeSolid.CHEVRON_UP,
-                12, "#6B778C"));
+                12, AppTheme.NEUTRAL));
     }
 
     private void toggleMinimized() {
@@ -322,7 +323,7 @@ public class OperationCenterPanel extends VBox {
             // Status icon
             statusIcon = new FontIcon(FontAwesomeSolid.SPINNER);
             statusIcon.setIconSize(14);
-            statusIcon.setIconColor(Color.web("#0052CC"));
+            statusIcon.setIconColor(Color.web(AppTheme.PRIMARY));
 
             // Info section: name, type badge, message
             VBox infoBox = new VBox(2);
@@ -388,8 +389,8 @@ public class OperationCenterPanel extends VBox {
 
             // View Errors button
             viewErrorsBtn = new Button("Errors");
-            viewErrorsBtn.setGraphic(createIcon(FontAwesomeSolid.EXCLAMATION_TRIANGLE, 10, "#FFFFFF"));
-            viewErrorsBtn.setStyle("-fx-background-color: #DE350B; -fx-text-fill: white; " +
+            viewErrorsBtn.setGraphic(createIcon(FontAwesomeSolid.EXCLAMATION_TRIANGLE, 10, AppTheme.TEXT_INVERSE));
+            viewErrorsBtn.setStyle("-fx-background-color: " + AppTheme.DANGER + "; -fx-text-fill: white; " +
                     "-fx-font-size: 10px; -fx-padding: 4 8; -fx-background-radius: 4; -fx-cursor: hand;");
             viewErrorsBtn.setTooltip(new Tooltip("View error details"));
             viewErrorsBtn.setVisible(false);
@@ -401,7 +402,7 @@ public class OperationCenterPanel extends VBox {
             actionBtns.setAlignment(Pos.CENTER);
 
             pauseBtn = new Button();
-            pauseBtn.setGraphic(createIcon(FontAwesomeSolid.PAUSE, 10, "#FF9900"));
+            pauseBtn.setGraphic(createIcon(FontAwesomeSolid.PAUSE, 10, AppTheme.WARNING));
             pauseBtn.getStyleClass().add("op-btn-action");
             pauseBtn.setTooltip(new Tooltip("Pause"));
             pauseBtn.setVisible(false);
@@ -409,7 +410,7 @@ public class OperationCenterPanel extends VBox {
             pauseBtn.setOnAction(e -> OperationManager.getInstance().pauseOperation(op.getId()));
 
             resumeBtn = new Button();
-            resumeBtn.setGraphic(createIcon(FontAwesomeSolid.PLAY, 10, "#36B37E"));
+            resumeBtn.setGraphic(createIcon(FontAwesomeSolid.PLAY, 10, AppTheme.SUCCESS));
             resumeBtn.getStyleClass().add("op-btn-action");
             resumeBtn.setTooltip(new Tooltip("Resume"));
             resumeBtn.setVisible(false);
@@ -417,7 +418,7 @@ public class OperationCenterPanel extends VBox {
             resumeBtn.setOnAction(e -> OperationManager.getInstance().resumeOperation(op.getId()));
 
             cancelBtn = new Button();
-            cancelBtn.setGraphic(createIcon(FontAwesomeSolid.TIMES, 10, "#DE350B"));
+            cancelBtn.setGraphic(createIcon(FontAwesomeSolid.TIMES, 10, AppTheme.DANGER));
             cancelBtn.getStyleClass().add("op-btn-action");
             cancelBtn.setTooltip(new Tooltip("Cancel"));
             cancelBtn.setOnAction(e -> {
@@ -529,27 +530,27 @@ public class OperationCenterPanel extends VBox {
             switch (status) {
                 case RUNNING -> {
                     statusIcon.setIconCode(FontAwesomeSolid.SPINNER);
-                    statusIcon.setIconColor(Color.web("#0052CC"));
+                    statusIcon.setIconColor(Color.web(AppTheme.PRIMARY));
                 }
                 case PENDING -> {
                     statusIcon.setIconCode(FontAwesomeSolid.CLOCK);
-                    statusIcon.setIconColor(Color.web("#6B778C"));
+                    statusIcon.setIconColor(Color.web(AppTheme.NEUTRAL));
                 }
                 case PAUSED -> {
                     statusIcon.setIconCode(FontAwesomeSolid.PAUSE_CIRCLE);
-                    statusIcon.setIconColor(Color.web("#FF9900"));
+                    statusIcon.setIconColor(Color.web(AppTheme.WARNING));
                 }
                 case COMPLETED -> {
                     statusIcon.setIconCode(FontAwesomeSolid.CHECK_CIRCLE);
-                    statusIcon.setIconColor(Color.web("#36B37E"));
+                    statusIcon.setIconColor(Color.web(AppTheme.SUCCESS));
                 }
                 case FAILED -> {
                     statusIcon.setIconCode(FontAwesomeSolid.TIMES_CIRCLE);
-                    statusIcon.setIconColor(Color.web("#DE350B"));
+                    statusIcon.setIconColor(Color.web(AppTheme.DANGER));
                 }
                 case CANCELLED -> {
                     statusIcon.setIconCode(FontAwesomeSolid.BAN);
-                    statusIcon.setIconColor(Color.web("#6B778C"));
+                    statusIcon.setIconColor(Color.web(AppTheme.NEUTRAL));
                 }
             }
         }

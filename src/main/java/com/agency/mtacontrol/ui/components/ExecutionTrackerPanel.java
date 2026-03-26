@@ -1,6 +1,7 @@
 package com.agency.mtacontrol.ui.components;
 
 import com.agency.mtacontrol.service.OperationManager;
+import com.agency.mtacontrol.ui.theme.AppTheme;
 import javafx.animation.*;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -17,9 +18,9 @@ import org.kordamp.ikonli.javafx.FontIcon;
  */
 public class ExecutionTrackerPanel {
 
-    private static final String COLOR_PRIMARY = "#0052CC";
-    private static final String COLOR_SUCCESS = "#36B37E";
-    private static final String COLOR_TEXT_SUBTLE = "#6B778C";
+    private static final String COLOR_PRIMARY = AppTheme.PRIMARY;
+    private static final String COLOR_SUCCESS = AppTheme.SUCCESS;
+    private static final String COLOR_TEXT_SUBTLE = AppTheme.NEUTRAL;
 
     /**
      * Create a compact toolbar indicator that shows running operation count.
@@ -57,8 +58,8 @@ public class ExecutionTrackerPanel {
             if (running > 0) {
                 countLabel.setText(running + " running");
                 icon.setIconCode(FontAwesomeSolid.SPINNER);
-                icon.setIconColor(Color.web("#FFFFFF"));
-                countLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #FFFFFF;");
+                icon.setIconColor(Color.web(AppTheme.TEXT_INVERSE));
+                countLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.TEXT_INVERSE + ";");
                 indicator.setStyle("-fx-background-color: " + COLOR_PRIMARY + "; -fx-cursor: hand; " +
                         "-fx-background-radius: 6; -fx-effect: dropshadow(gaussian, rgba(0,82,204,0.4), 6, 0, 0, 2);");
                 if (pulse.getStatus() != Animation.Status.RUNNING) {
@@ -69,7 +70,7 @@ public class ExecutionTrackerPanel {
                 icon.setIconCode(FontAwesomeSolid.TASKS);
                 icon.setIconColor(Color.web(COLOR_SUCCESS));
                 countLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: " + COLOR_SUCCESS + ";");
-                indicator.setStyle("-fx-background-color: #F0FDF4; -fx-cursor: hand; " +
+                indicator.setStyle("-fx-background-color: " + AppTheme.SUCCESS_BG + "; -fx-cursor: hand; " +
                         "-fx-background-radius: 6; -fx-border-color: " + COLOR_SUCCESS + "; -fx-border-radius: 6; -fx-border-width: 1;");
                 pulse.stop();
                 indicator.setOpacity(1.0);

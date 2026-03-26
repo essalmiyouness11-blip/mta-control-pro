@@ -5,6 +5,8 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.*;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 import javafx.stage.Modality;
@@ -112,6 +114,28 @@ public abstract class BaseDialog<R> extends Dialog<R> {
 
         // Apply standard dialog styling
         applyStandardStyling();
+
+        // Enter to submit — activate default button
+        dialogPane.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == KeyCode.ENTER && !event.isShiftDown()) {
+                // Don't consume if focus is on TextArea (allow newlines)
+                if (dialogPane.getScene() != null && dialogPane.getScene().getFocusOwner() instanceof TextArea) {
+                    return;
+                }
+                // Find and fire the default/primary button
+                for (ButtonType bt : dialogPane.getButtonTypes()) {
+                    if (bt.getButtonData() == ButtonBar.ButtonData.OK_DONE ||
+                        bt.getButtonData() == ButtonBar.ButtonData.APPLY) {
+                        Node btn = dialogPane.lookupButton(bt);
+                        if (btn instanceof Button button && !button.isDisabled()) {
+                            button.fire();
+                            event.consume();
+                            return;
+                        }
+                    }
+                }
+            }
+        });
     }
 
     private void applyStandardStyling() {
@@ -214,7 +238,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
         TextField field = new TextField();
         field.setPromptText(promptText);
         field.setStyle("-fx-font-size: 13px; -fx-padding: 8 12; " +
-                "-fx-background-color: white; -fx-border-color: " + COLOR_BORDER + "; " +
+                "-fx-background-color: " + AppTheme.SURFACE + "; -fx-border-color: " + COLOR_BORDER + "; " +
                 "-fx-border-radius: 4; -fx-background-radius: 4;");
         field.setPrefHeight(36);
         return field;
@@ -225,7 +249,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
      */
     protected <T> ComboBox<T> createStyledComboBox() {
         ComboBox<T> combo = new ComboBox<>();
-        combo.setStyle("-fx-font-size: 13px; -fx-background-color: white; " +
+        combo.setStyle("-fx-font-size: 13px; -fx-background-color: " + AppTheme.SURFACE + "; " +
                 "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 4; -fx-background-radius: 4;");
         combo.setPrefHeight(36);
         combo.setMaxWidth(Double.MAX_VALUE);
@@ -239,7 +263,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
         TextArea area = new TextArea();
         area.setPromptText(promptText);
         area.setStyle("-fx-font-size: 13px; -fx-font-family: monospace; " +
-                "-fx-background-color: white; -fx-border-color: " + COLOR_BORDER + "; " +
+                "-fx-background-color: " + AppTheme.SURFACE + "; -fx-border-color: " + COLOR_BORDER + "; " +
                 "-fx-border-radius: 4; -fx-background-radius: 4;");
         area.setPrefRowCount(rows);
         area.setWrapText(true);
@@ -332,6 +356,67 @@ public abstract class BaseDialog<R> extends Dialog<R> {
     }
 
     /**
+     * Mark a text field as having an error. Adds red border and shows error message below.
+     * Returns the error label so it can be removed later.
+     */
+    protected Label markFieldError(TextField field, String errorMessage) {
+        field.getStyleClass().remove("input-success");
+        if (!field.getStyleClass().contains("input-error")) {
+            field.getStyleClass().add("input-error");
+        }
+        Label errorLabel = new Label(errorMessage);
+        errorLabel.getStyleClass().add("input-error-label");
+        errorLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-size: 11px; -fx-padding: 2 0 0 4;");
+        // Store reference on the field for later removal
+        field.getProperties().put("error-label", errorLabel);
+        // Try to add after the field in its parent
+        if (field.getParent() instanceof VBox vbox) {
+            int idx = vbox.getChildren().indexOf(field);
+            if (idx >= 0 && idx < vbox.getChildren().size()) {
+                vbox.getChildren().add(idx + 1, errorLabel);
+            }
+        }
+        return errorLabel;
+    }
+
+    /**
+     * Clear error state from a text field.
+     */
+    protected void clearFieldError(TextField field) {
+        field.getStyleClass().remove("input-error");
+        Object errorLabel = field.getProperties().remove("error-label");
+        if (errorLabel instanceof Label label && field.getParent() instanceof VBox vbox) {
+            vbox.getChildren().remove(label);
+        }
+    }
+
+    /**
+     * Mark a text field as valid/success.
+     */
+    protected void markFieldSuccess(TextField field) {
+        field.getStyleClass().remove("input-error");
+        if (!field.getStyleClass().contains("input-success")) {
+            field.getStyleClass().add("input-success");
+        }
+        Object errorLabel = field.getProperties().remove("error-label");
+        if (errorLabel instanceof Label label && field.getParent() instanceof VBox vbox) {
+            vbox.getChildren().remove(label);
+        }
+    }
+
+    /**
+     * Validate a required field. Returns true if valid.
+     */
+    protected boolean validateRequired(TextField field, String fieldName) {
+        if (field.getText() == null || field.getText().trim().isEmpty()) {
+            markFieldError(field, fieldName + " is required");
+            return false;
+        }
+        clearFieldError(field);
+        return true;
+    }
+
+    /**
      * Create a horizontal separator.
      */
     protected Region createSeparator() {
@@ -348,7 +433,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
     protected VBox createCard(String title, Node... content) {
         VBox card = new VBox(12);
         card.setPadding(new Insets(16));
-        card.setStyle("-fx-background-color: white; -fx-background-radius: 8; " +
+        card.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-background-radius: 8; " +
                 "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 8;");
 
         if (title != null && !title.isEmpty()) {

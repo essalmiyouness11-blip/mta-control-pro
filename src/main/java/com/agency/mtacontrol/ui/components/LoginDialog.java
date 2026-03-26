@@ -36,11 +36,11 @@ public class LoginDialog extends Dialog<UserSession> {
 
     private static final Logger log = LoggerFactory.getLogger(LoginDialog.class);
 
-    // Colors
-    private static final String COLOR_PRIMARY = "#0073bb";
-    private static final String COLOR_SUCCESS = "#28a745";
-    private static final String COLOR_ERROR = "#dc3545";
-    private static final String COLOR_WARNING = "#ffc107";
+    // Colors - using AppTheme constants
+    private static final String COLOR_PRIMARY = AppTheme.PRIMARY;
+    private static final String COLOR_SUCCESS = AppTheme.SUCCESS;
+    private static final String COLOR_ERROR = AppTheme.DANGER;
+    private static final String COLOR_WARNING = AppTheme.WARNING;
 
     // Preferences keys for remembering last license
     private static final String PREF_LAST_LICENSE_PATH = "lastLicensePath";
@@ -98,7 +98,7 @@ public class LoginDialog extends Dialog<UserSession> {
 
     private VBox buildContent() {
         VBox root = new VBox(0);
-        root.setStyle("-fx-background-color: white; -fx-background-radius: 12;");
+        root.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-background-radius: 12;");
         root.setEffect(new DropShadow(20, Color.rgb(0, 0, 0, 0.3)));
 
         // Header with gradient
@@ -146,7 +146,7 @@ public class LoginDialog extends Dialog<UserSession> {
         bg.heightProperty().bind(header.heightProperty());
         bg.setFill(new LinearGradient(0, 0, 1, 1, true, CycleMethod.NO_CYCLE,
                 new Stop(0, Color.web(AppTheme.BG_DARK)),
-                new Stop(1, Color.web("#37475a"))));
+                new Stop(1, Color.web(AppTheme.NEUTRAL_DARK))));
 
         // Content
         VBox headerContent = new VBox(8);
@@ -164,7 +164,7 @@ public class LoginDialog extends Dialog<UserSession> {
 
         // Subtitle
         Label subtitle = new Label("Sign in with your license file");
-        subtitle.setStyle("-fx-font-size: 13px; -fx-text-fill: #aab7b8;");
+        subtitle.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_MUTED + ";");
 
         headerContent.getChildren().addAll(logo, title, subtitle);
 
@@ -172,11 +172,11 @@ public class LoginDialog extends Dialog<UserSession> {
         Button closeBtn = new Button();
         FontIcon closeIcon = new FontIcon(FontAwesomeSolid.TIMES);
         closeIcon.setIconSize(16);
-        closeIcon.setIconColor(Color.web("#aab7b8"));
+        closeIcon.setIconColor(Color.web(AppTheme.TEXT_MUTED));
         closeBtn.setGraphic(closeIcon);
         closeBtn.setStyle("-fx-background-color: transparent; -fx-cursor: hand;");
         closeBtn.setOnMouseEntered(e -> closeIcon.setIconColor(Color.WHITE));
-        closeBtn.setOnMouseExited(e -> closeIcon.setIconColor(Color.web("#aab7b8")));
+        closeBtn.setOnMouseExited(e -> closeIcon.setIconColor(Color.web(AppTheme.TEXT_MUTED)));
         closeBtn.setOnAction(e -> {
             setResult(null);
             close();
@@ -202,7 +202,7 @@ public class LoginDialog extends Dialog<UserSession> {
         licensePathField.setPromptText("Select your .mtakey license file");
         licensePathField.setPrefWidth(320);
         licensePathField.setEditable(false);
-        licensePathField.setStyle("-fx-background-color: #f8f9fa; -fx-border-color: #dee2e6; " +
+        licensePathField.setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + "; -fx-border-color: " + AppTheme.BORDER + "; " +
                 "-fx-border-radius: 6; -fx-background-radius: 6; -fx-padding: 10;");
 
         Button browseBtn = new Button("Browse");
@@ -211,7 +211,7 @@ public class LoginDialog extends Dialog<UserSession> {
         browseBtn.setGraphic(browseIcon);
         browseBtn.setStyle("-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: white; " +
                 "-fx-background-radius: 6; -fx-padding: 10 20; -fx-cursor: hand;");
-        browseBtn.setOnMouseEntered(e -> browseBtn.setStyle("-fx-background-color: #005a92; -fx-text-fill: white; " +
+        browseBtn.setOnMouseEntered(e -> browseBtn.setStyle("-fx-background-color: " + AppTheme.PRIMARY_HOVER + "; -fx-text-fill: white; " +
                 "-fx-background-radius: 6; -fx-padding: 10 20; -fx-cursor: hand;"));
         browseBtn.setOnMouseExited(e -> browseBtn.setStyle("-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: white; " +
                 "-fx-background-radius: 6; -fx-padding: 10 20; -fx-cursor: hand;"));
@@ -231,8 +231,8 @@ public class LoginDialog extends Dialog<UserSession> {
     private VBox buildLicenseInfoBox() {
         VBox box = new VBox(12);
         box.setPadding(new Insets(16));
-        box.setStyle("-fx-background-color: #f8f9fa; -fx-background-radius: 8; " +
-                "-fx-border-color: #dee2e6; -fx-border-radius: 8;");
+        box.setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + "; -fx-background-radius: 8; " +
+                "-fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 8;");
         return box;
     }
 
@@ -311,7 +311,7 @@ public class LoginDialog extends Dialog<UserSession> {
 
     private void addInfoRow(GridPane grid, int row, String label, String value) {
         Label labelNode = new Label(label);
-        labelNode.setStyle("-fx-text-fill: #6c757d; -fx-font-size: 12px;");
+        labelNode.setStyle("-fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-font-size: 12px;");
 
         Label valueNode = new Label(value != null ? value : "—");
         valueNode.setStyle("-fx-font-size: 12px; -fx-font-weight: bold;");
@@ -336,7 +336,7 @@ public class LoginDialog extends Dialog<UserSession> {
                 "-fx-font-size: 14px; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;");
         loginButton.setOnMouseEntered(e -> {
             if (!loginButton.isDisabled()) {
-                loginButton.setStyle("-fx-background-color: #218838; -fx-text-fill: white; " +
+                loginButton.setStyle("-fx-background-color: " + AppTheme.SUCCESS_DARK + "; -fx-text-fill: white; " +
                         "-fx-font-size: 14px; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;");
             }
         });
@@ -360,22 +360,22 @@ public class LoginDialog extends Dialog<UserSession> {
         Separator sep = new Separator();
 
         Label helpLabel = new Label("Don't have a license? Contact your administrator.");
-        helpLabel.setStyle("-fx-text-fill: #6c757d; -fx-font-size: 11px;");
+        helpLabel.setStyle("-fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-font-size: 11px;");
 
         // Machine ID info (for admin reference)
         HBox machineInfo = new HBox(8);
         machineInfo.setAlignment(Pos.CENTER);
 
         Label machineLabel = new Label("Machine ID:");
-        machineLabel.setStyle("-fx-text-fill: #adb5bd; -fx-font-size: 10px;");
+        machineLabel.setStyle("-fx-text-fill: " + AppTheme.TEXT_MUTED + "; -fx-font-size: 10px;");
 
         Label machineValue = new Label(LicenseManager.getMachineId());
-        machineValue.setStyle("-fx-text-fill: #6c757d; -fx-font-size: 10px; -fx-font-family: monospace;");
+        machineValue.setStyle("-fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-font-size: 10px; -fx-font-family: monospace;");
 
         Button copyBtn = new Button();
         FontIcon copyIcon = new FontIcon(FontAwesomeSolid.COPY);
         copyIcon.setIconSize(10);
-        copyIcon.setIconColor(Color.web("#6c757d"));
+        copyIcon.setIconColor(Color.web(AppTheme.TEXT_SECONDARY));
         copyBtn.setGraphic(copyIcon);
         copyBtn.setStyle("-fx-background-color: transparent; -fx-cursor: hand; -fx-padding: 2;");
         copyBtn.setTooltip(new Tooltip("Copy Machine ID"));

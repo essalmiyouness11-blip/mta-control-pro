@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 
 /**
  * Standalone JavaFX VBox pane that shows real-time PMTA service status across all servers.
@@ -694,38 +695,41 @@ public class PmtaServiceStatusPane extends VBox {
         OperationManager.getInstance().submit("Restart PMTA (All Servers)", OperationType.OTHER, () -> {
             Operation operation = findLatestOperation("Restart PMTA (All Servers)");
 
-            for (ServerWithCreds swc : serversWithCreds) {
-                try {
-                    String serverName = swc.server.getDisplayName();
-                    if (operation != null) {
-                        operation.logInfo("Restarting PMTA on " + serverName + "...");
-                    }
-
-                    SshConnectionService.CommandResult result = sshService.executeSudoCommand(swc.creds,
-                        "systemctl restart pmta 2>/dev/null || service pmta restart 2>/dev/null");
-
-                    if (result.isSuccess()) {
-                        successCount.incrementAndGet();
+            List<CompletableFuture<Void>> futures = serversWithCreds.stream()
+                .map(swc -> CompletableFuture.runAsync(() -> {
+                    try {
+                        String serverName = swc.server.getDisplayName();
                         if (operation != null) {
-                            operation.logSuccess("PMTA restarted on " + serverName);
+                            operation.logInfo("Restarting PMTA on " + serverName + "...");
                         }
-                    } else {
-                        if (operation != null) {
-                            operation.logError("Failed to restart PMTA on " + serverName + ": " +
-                                (result.error != null ? result.error : result.stderr));
-                        }
-                    }
-                } catch (Exception e) {
-                    if (operation != null) {
-                        operation.logError("Error restarting PMTA on " + swc.server.getDisplayName() + ": " + e.getMessage());
-                    }
-                }
 
-                int done = completed.incrementAndGet();
-                if (operation != null) {
-                    operation.setItemProgress(done, totalServers);
-                }
-            }
+                        SshConnectionService.CommandResult result = sshService.executeSudoCommand(swc.creds,
+                            "systemctl restart pmta 2>/dev/null || service pmta restart 2>/dev/null");
+
+                        if (result.isSuccess()) {
+                            successCount.incrementAndGet();
+                            if (operation != null) {
+                                operation.logSuccess("PMTA restarted on " + serverName);
+                            }
+                        } else {
+                            if (operation != null) {
+                                operation.logError("Failed to restart PMTA on " + serverName + ": " +
+                                    (result.error != null ? result.error : result.stderr));
+                            }
+                        }
+                    } catch (Exception e) {
+                        if (operation != null) {
+                            operation.logError("Error restarting PMTA on " + swc.server.getDisplayName() + ": " + e.getMessage());
+                        }
+                    }
+
+                    int done = completed.incrementAndGet();
+                    if (operation != null) {
+                        operation.setItemProgress(done, totalServers);
+                    }
+                }))
+                .collect(Collectors.toList());
+            CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
 
             Platform.runLater(() -> {
                 restartAllBtn.setDisable(false);
@@ -771,38 +775,41 @@ public class PmtaServiceStatusPane extends VBox {
         OperationManager.getInstance().submit("Reload PMTA Config (All Servers)", OperationType.OTHER, () -> {
             Operation operation = findLatestOperation("Reload PMTA Config (All Servers)");
 
-            for (ServerWithCreds swc : serversWithCreds) {
-                try {
-                    String serverName = swc.server.getDisplayName();
-                    if (operation != null) {
-                        operation.logInfo("Reloading PMTA config on " + serverName + "...");
-                    }
-
-                    SshConnectionService.CommandResult result = sshService.executeSudoCommand(swc.creds,
-                        "pmta reload 2>/dev/null || systemctl reload pmta 2>/dev/null");
-
-                    if (result.isSuccess()) {
-                        successCount.incrementAndGet();
+            List<CompletableFuture<Void>> futures = serversWithCreds.stream()
+                .map(swc -> CompletableFuture.runAsync(() -> {
+                    try {
+                        String serverName = swc.server.getDisplayName();
                         if (operation != null) {
-                            operation.logSuccess("PMTA config reloaded on " + serverName);
+                            operation.logInfo("Reloading PMTA config on " + serverName + "...");
                         }
-                    } else {
-                        if (operation != null) {
-                            operation.logError("Failed to reload PMTA config on " + serverName + ": " +
-                                (result.error != null ? result.error : result.stderr));
-                        }
-                    }
-                } catch (Exception e) {
-                    if (operation != null) {
-                        operation.logError("Error reloading config on " + swc.server.getDisplayName() + ": " + e.getMessage());
-                    }
-                }
 
-                int done = completed.incrementAndGet();
-                if (operation != null) {
-                    operation.setItemProgress(done, totalServers);
-                }
-            }
+                        SshConnectionService.CommandResult result = sshService.executeSudoCommand(swc.creds,
+                            "pmta reload 2>/dev/null || systemctl reload pmta 2>/dev/null");
+
+                        if (result.isSuccess()) {
+                            successCount.incrementAndGet();
+                            if (operation != null) {
+                                operation.logSuccess("PMTA config reloaded on " + serverName);
+                            }
+                        } else {
+                            if (operation != null) {
+                                operation.logError("Failed to reload PMTA config on " + serverName + ": " +
+                                    (result.error != null ? result.error : result.stderr));
+                            }
+                        }
+                    } catch (Exception e) {
+                        if (operation != null) {
+                            operation.logError("Error reloading config on " + swc.server.getDisplayName() + ": " + e.getMessage());
+                        }
+                    }
+
+                    int done = completed.incrementAndGet();
+                    if (operation != null) {
+                        operation.setItemProgress(done, totalServers);
+                    }
+                }))
+                .collect(Collectors.toList());
+            CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
 
             Platform.runLater(() -> {
                 reloadAllBtn.setDisable(false);

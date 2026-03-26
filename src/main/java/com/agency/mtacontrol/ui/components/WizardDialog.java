@@ -190,16 +190,16 @@ public class WizardDialog {
         mainLayout.getChildren().addAll(sidebar, contentPane);
 
         // Enforce layout constraints on mainLayout
-        mainLayout.setMinWidth(1050);
-        mainLayout.setPrefWidth(1100);
+        mainLayout.setMinWidth(1150);
+        mainLayout.setPrefWidth(1200);
 
         // Create scene and set explicit Stage dimensions (Scene constructor dims unreliable on Linux)
         Scene scene = new Scene(mainLayout);
         scene.getRoot().setStyle("-fx-background-color: " + COLOR_BACKGROUND + ";");
         stage.setScene(scene);
-        stage.setWidth(1100);
+        stage.setWidth(1200);
         stage.setHeight(750);
-        stage.setMinWidth(1050);
+        stage.setMinWidth(1150);
         stage.setMinHeight(700);
 
         // Intercept window close (X button)

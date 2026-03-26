@@ -29,8 +29,8 @@ import java.util.UUID;
  */
 public class AddManualServerDialog extends Dialog<Server> {
 
-    private static final String COLOR_HEADER = "#2d3436";
-    private static final String COLOR_ACCENT = "#0984e3";
+    private static final String COLOR_HEADER = AppTheme.BG_DARK;
+    private static final String COLOR_ACCENT = AppTheme.PRIMARY;
 
     private final VaultService vaultService;
     private final Server existingServer;
@@ -78,17 +78,17 @@ public class AddManualServerDialog extends Dialog<Server> {
         DialogPane dialogPane = getDialogPane();
         dialogPane.getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
         dialogPane.setPrefWidth(500);
-        dialogPane.setStyle("-fx-background-color: white;");
+        dialogPane.setStyle("-fx-background-color: " + AppTheme.SURFACE + ";");
 
         // Style buttons
         Button okButton = (Button) dialogPane.lookupButton(ButtonType.OK);
         okButton.setText(isEditMode ? "Save" : "Add Server");
-        okButton.setStyle("-fx-background-color: " + COLOR_ACCENT + "; -fx-text-fill: white; " +
+        okButton.setStyle("-fx-background-color: " + COLOR_ACCENT + "; -fx-text-fill: " + AppTheme.TEXT_INVERSE + "; " +
                 "-fx-font-weight: bold; -fx-padding: 8 24; -fx-background-radius: 4;");
 
         // Main container
         VBox container = new VBox(0);
-        container.setStyle("-fx-background-color: white;");
+        container.setStyle("-fx-background-color: " + AppTheme.SURFACE + ";");
 
         // Header
         container.getChildren().add(buildHeader());
@@ -117,10 +117,10 @@ public class AddManualServerDialog extends Dialog<Server> {
 
         // Title
         Label titleLabel = new Label(isEditMode ? "Edit VPS Server" : "Add VPS Server");
-        titleLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: white;");
+        titleLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.TEXT_INVERSE + ";");
 
         Label subtitleLabel = new Label("Configure SSH connection to your server");
-        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #b2bec3;");
+        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_MUTED + ";");
 
         VBox titleBox = new VBox(2, titleLabel, subtitleLabel);
 
@@ -131,7 +131,7 @@ public class AddManualServerDialog extends Dialog<Server> {
     private VBox buildForm() {
         VBox form = new VBox(16);
         form.setPadding(new Insets(20));
-        form.setStyle("-fx-background-color: white;");
+        form.setStyle("-fx-background-color: " + AppTheme.SURFACE + ";");
 
         // Server Label
         labelField = new TextField();
@@ -208,7 +208,7 @@ public class AddManualServerDialog extends Dialog<Server> {
         testBox.setAlignment(Pos.CENTER_LEFT);
 
         testConnectionBtn = new Button("Test Connection");
-        testConnectionBtn.setStyle("-fx-background-color: #27ae60; -fx-text-fill: white; " +
+        testConnectionBtn.setStyle("-fx-background-color: " + AppTheme.SUCCESS + "; -fx-text-fill: " + AppTheme.TEXT_INVERSE + "; " +
                 "-fx-padding: 8 16; -fx-background-radius: 4;");
         FontIcon testIcon = new FontIcon(FontAwesomeSolid.PLUG);
         testIcon.setIconSize(14);
@@ -231,23 +231,23 @@ public class AddManualServerDialog extends Dialog<Server> {
         VBox container = new VBox(4);
 
         Label lbl = new Label(label);
-        lbl.setStyle("-fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: #2d3436;");
+        lbl.setStyle("-fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
 
         container.getChildren().add(lbl);
         container.getChildren().add(field);
 
         if (hint != null) {
             Label hintLbl = new Label(hint);
-            hintLbl.setStyle("-fx-font-size: 11px; -fx-text-fill: #636e72;");
+            hintLbl.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
             container.getChildren().add(hintLbl);
         }
 
         if (field instanceof TextField) {
-            ((TextField) field).setStyle("-fx-padding: 8; -fx-border-color: #ddd; -fx-border-radius: 4; -fx-background-radius: 4;");
+            ((TextField) field).setStyle("-fx-padding: 8; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 4; -fx-background-radius: 4;");
         } else if (field instanceof TextArea) {
-            ((TextArea) field).setStyle("-fx-padding: 8; -fx-border-color: #ddd; -fx-border-radius: 4; -fx-background-radius: 4;");
+            ((TextArea) field).setStyle("-fx-padding: 8; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 4; -fx-background-radius: 4;");
         } else if (field instanceof ComboBox) {
-            ((ComboBox<?>) field).setStyle("-fx-padding: 4; -fx-border-color: #ddd; -fx-border-radius: 4; -fx-background-radius: 4;");
+            ((ComboBox<?>) field).setStyle("-fx-padding: 4; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 4; -fx-background-radius: 4;");
         }
 
         return container;
@@ -442,13 +442,13 @@ public class AddManualServerDialog extends Dialog<Server> {
         // Validate required fields first
         if (hostField.getText().isBlank() || usernameField.getText().isBlank()) {
             statusLabel.setText("Please fill in host and username");
-            statusLabel.setStyle("-fx-text-fill: #e74c3c;");
+            statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
             return;
         }
 
         testConnectionBtn.setDisable(true);
         statusLabel.setText("Testing connection...");
-        statusLabel.setStyle("-fx-text-fill: #2980b9;");
+        statusLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + ";");
 
         // Create credentials for test
         Credentials.SshCredentials testCreds = new Credentials.SshCredentials();
@@ -482,10 +482,10 @@ public class AddManualServerDialog extends Dialog<Server> {
             SshConnectionService.ConnectionInfo result = testTask.getValue();
             if (result.connected) {
                 statusLabel.setText("✓ Connection successful!");
-                statusLabel.setStyle("-fx-text-fill: #27ae60; -fx-font-weight: bold;");
+                statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS + "; -fx-font-weight: bold;");
             } else {
                 statusLabel.setText("✗ Failed: " + (result.error != null ? result.error : "Unknown error"));
-                statusLabel.setStyle("-fx-text-fill: #e74c3c;");
+                statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
             }
         });
 
@@ -493,7 +493,7 @@ public class AddManualServerDialog extends Dialog<Server> {
             testConnectionBtn.setDisable(false);
             Throwable ex = testTask.getException();
             statusLabel.setText("✗ Error: " + (ex != null ? ex.getMessage() : "Unknown error"));
-            statusLabel.setStyle("-fx-text-fill: #e74c3c;");
+            statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
         });
 
         new Thread(testTask).start();

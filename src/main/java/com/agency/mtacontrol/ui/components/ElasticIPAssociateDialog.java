@@ -8,6 +8,7 @@ import com.agency.mtacontrol.service.OperationManager.OperationType;
 import com.agency.mtacontrol.service.OperationManager.OperationStatus;
 import com.agency.mtacontrol.service.cloud.AWSClientFactory;
 import com.agency.mtacontrol.service.cloud.ElasticIPService;
+import com.agency.mtacontrol.ui.theme.AppTheme;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -31,16 +32,16 @@ import java.util.function.Supplier;
 public class ElasticIPAssociateDialog extends Dialog<Void> {
     private static final Logger log = LoggerFactory.getLogger(ElasticIPAssociateDialog.class);
 
-    // Professional color palette
-    private static final String COLOR_PRIMARY = "#2ea44f";
-    private static final String COLOR_SUCCESS = "#23d160";
-    private static final String COLOR_DANGER = "#ff3860";
-    private static final String COLOR_BG_DARK = "#1a1a1a";
-    private static final String COLOR_BG_CARD = "#242424";
-    private static final String COLOR_BORDER = "#333333";
-    private static final String COLOR_TEXT = "#e0e0e0";
-    private static final String COLOR_TEXT_MUTED = "#888888";
-    private static final String COLOR_ACCENT = "#61afef";
+    // Theme colors — delegated to AppTheme for consistency
+    private static final String COLOR_PRIMARY = AppTheme.SUCCESS;
+    private static final String COLOR_SUCCESS = AppTheme.SUCCESS;
+    private static final String COLOR_DANGER = AppTheme.DANGER;
+    private static final String COLOR_BG_DARK = AppTheme.BG_PRIMARY;
+    private static final String COLOR_BG_CARD = AppTheme.SURFACE;
+    private static final String COLOR_BORDER = AppTheme.BORDER;
+    private static final String COLOR_TEXT = AppTheme.TEXT_PRIMARY;
+    private static final String COLOR_TEXT_MUTED = AppTheme.TEXT_SECONDARY;
+    private static final String COLOR_ACCENT = AppTheme.PRIMARY_LIGHT;
 
     private final IpAllocation elasticIp;
     private final List<Server> availableInstances;
@@ -113,7 +114,7 @@ public class ElasticIPAssociateDialog extends Dialog<Void> {
         HBox header = new HBox(14);
         header.setPadding(new Insets(20, 24, 20, 24));
         header.setAlignment(Pos.CENTER_LEFT);
-        header.setStyle("-fx-background-color: linear-gradient(to right, #238636, #2ea44f);");
+        header.setStyle("-fx-background-color: linear-gradient(to right, " + AppTheme.SUCCESS_DARK + ", " + COLOR_PRIMARY + ");");
 
         FontIcon headerIcon = new FontIcon(FontAwesomeSolid.LINK);
         headerIcon.setIconSize(22);
@@ -166,7 +167,7 @@ public class ElasticIPAssociateDialog extends Dialog<Void> {
         instanceComboBox.setMaxWidth(Double.MAX_VALUE);
         instanceComboBox.setPromptText("Select an instance...");
         instanceComboBox.setStyle(
-                "-fx-background-color: #2a2a2a; " +
+                "-fx-background-color: " + AppTheme.BG_SECONDARY + "; " +
                 "-fx-border-color: " + COLOR_BORDER + "; " +
                 "-fx-border-radius: 4; " +
                 "-fx-background-radius: 4;"
@@ -205,7 +206,7 @@ public class ElasticIPAssociateDialog extends Dialog<Void> {
                     setText(null);
 
                     setStyle("-fx-background-color: transparent;");
-                    setOnMouseEntered(e -> setStyle("-fx-background-color: #1a4d2e;"));
+                    setOnMouseEntered(e -> setStyle("-fx-background-color: " + AppTheme.SUCCESS_BG + ";"));
                     setOnMouseExited(e -> setStyle("-fx-background-color: transparent;"));
                 }
             }
@@ -237,14 +238,14 @@ public class ElasticIPAssociateDialog extends Dialog<Void> {
         HBox warningBox = new HBox(12);
         warningBox.setPadding(new Insets(14, 24, 14, 24));
         warningBox.setAlignment(Pos.CENTER_LEFT);
-        warningBox.setStyle("-fx-background-color: #2d2a16; -fx-border-color: " + COLOR_BORDER + "; -fx-border-width: 1 0 0 0;");
+        warningBox.setStyle("-fx-background-color: " + AppTheme.WARNING_BG + "; -fx-border-color: " + COLOR_BORDER + "; -fx-border-width: 1 0 0 0;");
 
         FontIcon warnIcon = new FontIcon(FontAwesomeSolid.EXCLAMATION_CIRCLE);
         warnIcon.setIconSize(14);
-        warnIcon.setIconColor(Color.web("#c9a45c"));
+        warnIcon.setIconColor(Color.web(AppTheme.WARNING_DARK));
 
         Label warnLabel = new Label("Existing Elastic IP on instance will be replaced");
-        warnLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #c9a45c;");
+        warnLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.WARNING_DARK + ";");
 
         warningBox.getChildren().addAll(warnIcon, warnLabel);
 
@@ -335,7 +336,7 @@ public class ElasticIPAssociateDialog extends Dialog<Void> {
         bgIcon.setIconSize(11);
         bgIcon.setIconColor(Color.WHITE);
         moveToBackgroundBtn.setGraphic(bgIcon);
-        moveToBackgroundBtn.setStyle("-fx-background-color: #3d5a80; -fx-text-fill: white; " +
+        moveToBackgroundBtn.setStyle("-fx-background-color: " + AppTheme.NEUTRAL_DARK + "; -fx-text-fill: white; " +
                 "-fx-padding: 8 16; -fx-background-radius: 4; -fx-cursor: hand;");
         moveToBackgroundBtn.setOnAction(e -> moveToBackground());
 

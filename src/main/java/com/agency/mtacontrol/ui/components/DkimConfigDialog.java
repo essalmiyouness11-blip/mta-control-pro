@@ -1029,12 +1029,20 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
         result.serverResults = Collections.synchronizedList(new ArrayList<>());
 
         // Submit to OperationManager for background tracking
+        // Use CountDownLatch to ensure opHolder is assigned before the task reads it
+        java.util.concurrent.CountDownLatch opReady = new java.util.concurrent.CountDownLatch(1);
         Operation[] opHolder = new Operation[1];
         opHolder[0] = OperationManager.getInstance().submit(
                 "DKIM Config: " + domain + " (" + selectedServers.size() + " servers)",
                 OperationType.DKIM,
                 () -> {
+                    // Wait for opHolder assignment
+                    try { opReady.await(5, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) {}
                     Operation op = opHolder[0];
+                    if (op == null) {
+                        log.error("Failed to obtain Operation reference");
+                        return;
+                    }
                     op.setItemProgress(0, selectedServers.size());
 
                     List<DkimService.DkimKeyInfo> allKeys = Collections.synchronizedList(new ArrayList<>());
@@ -1276,6 +1284,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
                     operationRunning.set(false);
                     Platform.runLater(() -> applyButton.setDisable(false));
                 });
+        opReady.countDown();
     }
 
     private void appendLog(String message) {

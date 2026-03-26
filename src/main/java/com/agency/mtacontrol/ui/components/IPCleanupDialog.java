@@ -281,6 +281,7 @@ public class IPCleanupDialog extends Dialog<Void> {
         tagsCol.setPrefWidth(300);
 
         orphanedIpsTable.getColumns().addAll(ipCol, allocCol, ptrCol, tagsCol);
+        orphanedIpsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         section.getChildren().addAll(headerBox, orphanedIpsTable);
         return section;

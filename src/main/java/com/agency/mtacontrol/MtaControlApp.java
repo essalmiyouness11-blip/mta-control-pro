@@ -8,6 +8,7 @@ import com.agency.mtacontrol.security.SessionManager;
 import com.agency.mtacontrol.security.UserService;
 import com.agency.mtacontrol.security.VaultService;
 import com.agency.mtacontrol.service.IPHistoryService;
+import com.agency.mtacontrol.service.db.DatabaseService;
 import com.agency.mtacontrol.service.NotificationService;
 import com.agency.mtacontrol.service.UserPreferencesService;
 import com.agency.mtacontrol.model.SyncMetadata;
@@ -96,6 +97,10 @@ public class MtaControlApp extends Application {
             // Phase 2: Deferred initialization — runs after login screen is visible
             Platform.runLater(() -> {
                 try {
+                    // Initialize H2 database for audit/history persistence
+                    DatabaseService.getInstance().initialize(appDataDir);
+                    DatabaseService.getInstance().cleanupOldRecords(90);
+
                     UserPreferencesService.initialize(appDataDir);
                     IPHistoryService.initialize(appDataDir);
 
@@ -124,6 +129,7 @@ public class MtaControlApp extends Application {
                 try {
                     if (mainController != null) mainController.cleanup();
                     if (vaultService != null && vaultService.isUnlocked()) vaultService.lockVault();
+                    DatabaseService.getInstance().shutdown();
                 } catch (Exception e) {
                     log.debug("Shutdown cleanup error: {}", e.getMessage());
                 }

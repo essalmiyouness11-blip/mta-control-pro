@@ -3,6 +3,8 @@ package com.agency.mtacontrol.service;
 import com.agency.mtacontrol.service.OperationManager.Operation;
 import com.agency.mtacontrol.service.OperationManager.OperationType;
 import com.agency.mtacontrol.service.OperationManager.OperationStatus;
+import com.agency.mtacontrol.service.db.DatabaseService;
+import com.agency.mtacontrol.service.db.OperationRepository;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -128,6 +130,9 @@ public class OperationHistoryService {
         history.add(entry);
         saveHistory();
 
+        // Persist to H2 database
+        persistToDatabase(operation);
+
         log.debug("Added operation to history: {} ({})", operation.getName(), operation.getStatus());
     }
 
@@ -177,6 +182,41 @@ public class OperationHistoryService {
     /**
      * Clear all history.
      */
+    /**
+     * Persist operation to H2 database for long-term queryable storage.
+     */
+    private void persistToDatabase(Operation operation) {
+        if (!DatabaseService.getInstance().isInitialized()) return;
+
+        try {
+            OperationRepository repo = new OperationRepository();
+            OperationRepository.OperationRecord record = new OperationRepository.OperationRecord();
+            record.id = operation.getId();
+            record.name = operation.getName();
+            record.type = operation.getType().name();
+            record.status = operation.getStatus().name();
+            record.startTime = operation.getStartTime();
+            record.endTime = operation.getEndTime();
+            record.durationMs = operation.getDuration() != null ?
+                    java.time.Duration.between(operation.getStartTime(), operation.getEndTime()).toMillis() : 0;
+            record.message = operation.getMessage();
+            record.itemCount = 0;
+            record.successCount = 0;
+            record.errorCount = operation.getErrorCount();
+
+            repo.save(record);
+
+            // Save errors
+            if (operation.getErrors() != null) {
+                for (String error : operation.getErrors()) {
+                    repo.addError(record.id, error);
+                }
+            }
+        } catch (Exception e) {
+            log.debug("Failed to persist operation to H2: {}", e.getMessage());
+        }
+    }
+
     public void clearHistory() {
         history.clear();
         saveHistory();

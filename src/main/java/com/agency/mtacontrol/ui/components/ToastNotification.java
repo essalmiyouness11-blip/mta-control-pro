@@ -13,7 +13,12 @@ import org.kordamp.ikonli.javafx.FontIcon;
 
 import com.agency.mtacontrol.ui.theme.AppTheme;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedList;
+import java.util.List;
 import java.util.Queue;
 
 /**
@@ -51,6 +56,45 @@ public class ToastNotification {
     private static final Queue<HBox> pendingToasts = new LinkedList<>();
     private static final int MAX_VISIBLE_TOASTS = 5;
     private static int visibleCount = 0;
+
+    // Notification history
+    private static final List<NotificationRecord> history = Collections.synchronizedList(new ArrayList<>());
+    private static final int MAX_HISTORY = 100;
+
+    public static class NotificationRecord {
+        public final String message;
+        public final Type type;
+        public final LocalDateTime timestamp;
+
+        NotificationRecord(String message, Type type) {
+            this.message = message;
+            this.type = type;
+            this.timestamp = LocalDateTime.now();
+        }
+
+        public String getFormattedTime() {
+            return timestamp.format(DateTimeFormatter.ofPattern("HH:mm:ss"));
+        }
+    }
+
+    public static List<NotificationRecord> getHistory() {
+        return Collections.unmodifiableList(new ArrayList<>(history));
+    }
+
+    public static void clearHistory() {
+        history.clear();
+    }
+
+    public static int getUnreadCount() {
+        return history.size();
+    }
+
+    private static void recordNotification(String message, Type type) {
+        history.add(0, new NotificationRecord(message, type));
+        if (history.size() > MAX_HISTORY) {
+            history.remove(history.size() - 1);
+        }
+    }
 
     /**
      * Initialize the toast system with the main container.
@@ -197,6 +241,8 @@ public class ToastNotification {
      * Show a toast notification with specified type, duration, and optional click action.
      */
     public static void show(String message, Type type, int durationMs, Runnable onClick) {
+        recordNotification(message, type);
+
         if (toastContainer == null || toastStack == null) {
             System.err.println("ToastNotification not initialized. Call initialize() first.");
             return;

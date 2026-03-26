@@ -2114,3 +2114,67 @@
 .error-summary-panel .scroll-bar .track {
     -fx-background-color: #FFEBE620;
 }
+
+/* ========== Input Validation States ========== */
+
+.text-field.input-error, .password-field.input-error, .text-area.input-error {
+    -fx-border-color: #DE350B;
+    -fx-border-width: 2;
+    -fx-background-color: #FFEBE6;
+}
+
+.text-field.input-success, .password-field.input-success {
+    -fx-border-color: #36B37E;
+    -fx-border-width: 2;
+}
+
+.input-error-label {
+    -fx-text-fill: #DE350B;
+    -fx-font-size: 11px;
+    -fx-padding: 2 0 0 2;
+}
+
+/* ========== Multi-Select Summary Bar ========== */
+
+.selection-bar {
+    -fx-background-color: #DEEBFF;
+    -fx-border-color: #4C9AFF;
+    -fx-border-width: 1 0;
+    -fx-padding: 8 16;
+}
+
+.selection-bar .label {
+    -fx-text-fill: #0052CC;
+    -fx-font-size: 13px;
+    -fx-font-weight: 600;
+}
+
+.selection-bar .button {
+    -fx-background-color: #0052CC;
+    -fx-text-fill: white;
+    -fx-font-size: 12px;
+    -fx-font-weight: 600;
+    -fx-background-radius: 4;
+    -fx-padding: 4 12;
+    -fx-cursor: hand;
+}
+
+.selection-bar .button:hover {
+    -fx-background-color: #0747A6;
+}
+
+.selection-bar .button-outline {
+    -fx-background-color: transparent;
+    -fx-text-fill: #0052CC;
+    -fx-font-size: 12px;
+    -fx-font-weight: 600;
+    -fx-border-color: #0052CC;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+    -fx-padding: 4 12;
+    -fx-cursor: hand;
+}
+
+.selection-bar .button-outline:hover {
+    -fx-background-color: #DEEBFF;
+}

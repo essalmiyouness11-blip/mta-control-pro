@@ -162,6 +162,14 @@ public class DialogUtils {
         return result.isPresent() && result.get() == dangerButton;
     }
 
+    /**
+     * Convenience alias for {@link #showDangerConfirmation(String, String, String, String)}.
+     * Provides a shorter name for the common pattern of confirming dangerous actions.
+     */
+    public static boolean confirmDangerous(String title, String message, String confirmButtonText) {
+        return showDangerConfirmation(title, title, message, confirmButtonText);
+    }
+
     // ===== Input Dialogs =====
 
     /**

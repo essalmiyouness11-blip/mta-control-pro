@@ -49,13 +49,13 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
     // ==================== Release Phase ====================
 
     public enum ReleasePhase {
-        QUEUED("Queued", "#6c757d"),
-        PTR_RESET("PTR Reset", "#17a2b8"),
-        DISASSOCIATING("Disassociating", "#fd7e14"),
-        WAITING_PTR("Waiting PTR", "#6f42c1"),
-        RELEASING("Releasing", "#007bff"),
-        COMPLETED("Completed", "#28a745"),
-        FAILED("Failed", "#dc3545");
+        QUEUED("Queued", AppTheme.NEUTRAL),
+        PTR_RESET("PTR Reset", AppTheme.INFO),
+        DISASSOCIATING("Disassociating", AppTheme.WARNING),
+        WAITING_PTR("Waiting PTR", AppTheme.ACCENT),
+        RELEASING("Releasing", AppTheme.PRIMARY),
+        COMPLETED("Completed", AppTheme.SUCCESS),
+        FAILED("Failed", AppTheme.DANGER);
 
         final String label;
         final String color;
@@ -240,7 +240,7 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
         HBox header = new HBox(12, icon, titleBox);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(14, 20, 14, 20));
-        header.setStyle("-fx-background-color: linear-gradient(to right, #DE350B, #FF5630);");
+        header.setStyle("-fx-background-color: linear-gradient(to right, " + AppTheme.DANGER + ", " + AppTheme.DANGER_HOVER + ");");
 
         return header;
     }

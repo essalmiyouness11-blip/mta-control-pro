@@ -36,8 +36,8 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
 
     private static final Logger log = LoggerFactory.getLogger(AddUserDialog.class);
 
-    private static final String COLOR_SUCCESS = "#28a745";
-    private static final String COLOR_MUTED = "#6c757d";
+    private static final String COLOR_SUCCESS = AppTheme.SUCCESS;
+    private static final String COLOR_MUTED = AppTheme.NEUTRAL;
 
     private final Window owner;
     private final Path dataDirectory;

@@ -1301,3 +1301,39 @@
     -fx-control-inner-background: #010409;
     -fx-text-fill: #8B949E;
 }
+
+/* ===== Dark Mode - Input Validation ===== */
+.dark-mode .text-field.input-error, .dark-mode .password-field.input-error, .dark-mode .text-area.input-error {
+    -fx-border-color: #F85149;
+    -fx-border-width: 2;
+    -fx-control-inner-background: #2D1418;
+}
+
+.dark-mode .text-field.input-success, .dark-mode .password-field.input-success {
+    -fx-border-color: #3FB950;
+    -fx-border-width: 2;
+}
+
+.dark-mode .input-error-label {
+    -fx-text-fill: #F85149;
+}
+
+/* ===== Dark Mode - Selection Bar ===== */
+.dark-mode .selection-bar {
+    -fx-background-color: #1A2332;
+    -fx-border-color: #58A6FF;
+}
+
+.dark-mode .selection-bar .label {
+    -fx-text-fill: #58A6FF;
+}
+
+.dark-mode .selection-bar .button {
+    -fx-background-color: #58A6FF;
+    -fx-text-fill: #0D1117;
+}
+
+.dark-mode .selection-bar .button-outline {
+    -fx-text-fill: #58A6FF;
+    -fx-border-color: #58A6FF;
+}
