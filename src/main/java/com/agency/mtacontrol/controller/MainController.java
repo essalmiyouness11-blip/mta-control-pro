@@ -50,6 +50,7 @@ import com.agency.mtacontrol.ui.components.PmtaDkimPane;
 import com.agency.mtacontrol.ui.components.PmtaQueueViewerPane;
 import com.agency.mtacontrol.ui.components.PmtaServiceStatusPane;
 import com.agency.mtacontrol.ui.components.AuditTrailPane;
+import com.agency.mtacontrol.ui.components.DomainHealthDashboard;
 import com.agency.mtacontrol.ui.components.SshCredentialManagerDialog;
 import com.agency.mtacontrol.ui.components.SetPtrDialog;
 import com.agency.mtacontrol.ui.components.IPOperationDialog;
@@ -1790,7 +1791,7 @@ public class MainController {
         dashboardNav = new NavigationItem("Dashboard", FontAwesomeSolid.TACHOMETER_ALT);
         dashboardNav.setOnAction(e -> { showDashboard(); highlightSection(mtaOpsSection); });
 
-        emailHealthNav = new NavigationItem("Email Health", FontAwesomeSolid.HEARTBEAT);
+        emailHealthNav = new NavigationItem("Domain Health", FontAwesomeSolid.SHIELD_ALT);
         emailHealthNav.setOnAction(e -> { showEmailHealth(); highlightSection(mtaOpsSection); });
 
         queueMonitorNav = new NavigationItem("Queue Monitor", FontAwesomeSolid.STREAM);
@@ -1917,7 +1918,7 @@ public class MainController {
         } else {
             // Create dummy nav items for non-admins to avoid null pointer
             settingsNav = new NavigationItem("Settings", FontAwesomeSolid.COG);
-            emailHealthNav = new NavigationItem("Email Health", FontAwesomeSolid.HEARTBEAT);
+            emailHealthNav = new NavigationItem("Domain Health", FontAwesomeSolid.SHIELD_ALT);
             queueMonitorNav = new NavigationItem("Queue Monitor", FontAwesomeSolid.STREAM);
             auditLogNav = new NavigationItem("Audit Log", FontAwesomeSolid.HISTORY);
         }
@@ -2172,10 +2173,15 @@ public class MainController {
         setContent(cachedPmtaQueuePane);
     }
 
+    private DomainHealthDashboard cachedDomainHealthDashboard;
+
     private void showEmailHealth() {
         selectNavItem(emailHealthNav);
-        breadcrumbNav.setPath("MTA Operations", "Email Health");
-        setContent(buildEmailHealthView());
+        breadcrumbNav.setPath("MTA Operations", "Domain Health");
+        if (cachedDomainHealthDashboard == null) {
+            cachedDomainHealthDashboard = new DomainHealthDashboard();
+        }
+        setContent(cachedDomainHealthDashboard);
     }
 
     private void showQueueMonitor() {
