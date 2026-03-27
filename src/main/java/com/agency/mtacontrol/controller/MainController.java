@@ -83,6 +83,7 @@ import com.agency.mtacontrol.ui.components.DialogUtils;
 import com.agency.mtacontrol.ui.components.EmptyState;
 import com.agency.mtacontrol.ui.components.StatusBadge;
 import com.agency.mtacontrol.ui.components.BreadcrumbNav;
+import com.agency.mtacontrol.ui.components.CommandPalette;
 import com.agency.mtacontrol.ui.components.KeyboardShortcutLegend;
 import com.agency.mtacontrol.ui.components.SkeletonLoader;
 import com.agency.mtacontrol.ui.ThemeManager;
@@ -138,8 +139,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javafx.scene.Node;
-import javafx.scene.input.Clipboard;
-import javafx.scene.input.ClipboardContent;
+import javafx.scene.input.*;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -698,6 +698,9 @@ public class MainController {
         shortcutLegend = new KeyboardShortcutLegend();
         contentArea.getChildren().add(shortcutLegend);
 
+        // Initialize command palette (Ctrl+K)
+        initCommandPalette();
+
         // Initialize keyboard shortcuts
         initializeKeyboardShortcuts();
 
@@ -706,6 +709,29 @@ public class MainController {
 
         // Setup session expiry handlers
         setupSessionExpiryHandlers();
+    }
+
+    private CommandPalette commandPalette;
+
+    private void initCommandPalette() {
+        List<CommandPalette.Command> commands = new ArrayList<>();
+        commands.add(new CommandPalette.Command("Dashboard", "Navigation", FontAwesomeSolid.TACHOMETER_ALT, this::showDashboard, "Ctrl+1"));
+        commands.add(new CommandPalette.Command("Email Health", "Navigation", FontAwesomeSolid.HEARTBEAT, this::showEmailHealth));
+        commands.add(new CommandPalette.Command("Queue Monitor", "Navigation", FontAwesomeSolid.STREAM, this::showQueueMonitor));
+        commands.add(new CommandPalette.Command("EC2 Instances", "AWS Cloud", FontAwesomeSolid.SERVER, this::showAwsInstances));
+        commands.add(new CommandPalette.Command("Elastic IPs", "AWS Cloud", FontAwesomeSolid.NETWORK_WIRED, this::showAwsElasticIps));
+        commands.add(new CommandPalette.Command("Spot Instances", "AWS Cloud", FontAwesomeSolid.BOLT, this::showAwsSpotInstances));
+        commands.add(new CommandPalette.Command("Service Status", "PMTA", FontAwesomeSolid.HEARTBEAT, this::showPmtaStatus));
+        commands.add(new CommandPalette.Command("Config Manager", "PMTA", FontAwesomeSolid.COGS, this::showPmtaConfigManager));
+        commands.add(new CommandPalette.Command("DKIM & Signing", "PMTA", FontAwesomeSolid.KEY, this::showPmtaDkim));
+        commands.add(new CommandPalette.Command("Queue Viewer", "PMTA", FontAwesomeSolid.LIST_ALT, this::showPmtaQueueViewer));
+        commands.add(new CommandPalette.Command("DNS & PTR", "Operations", FontAwesomeSolid.GLOBE, this::showDnsManagement));
+        commands.add(new CommandPalette.Command("DNS Records", "Operations", FontAwesomeSolid.DATABASE, this::showDnsRecordsManagement));
+        commands.add(new CommandPalette.Command("Domain Health", "Operations", FontAwesomeSolid.SHIELD_ALT, this::showEmailHealth));
+        commands.add(new CommandPalette.Command("DMARC Manager", "Operations", FontAwesomeSolid.CHECK_DOUBLE, this::showDmarcManager));
+        commands.add(new CommandPalette.Command("SSH Credentials", "Operations", FontAwesomeSolid.LOCK, this::showSshCredentialManager));
+        commands.add(new CommandPalette.Command("Server Health", "Operations", FontAwesomeSolid.STETHOSCOPE, this::showServerHealthDashboard));
+        commandPalette = new CommandPalette(commands);
     }
 
     /**
@@ -728,6 +754,18 @@ public class MainController {
                 }
             }
         });
+
+        // Command palette (Ctrl+K) — via scene event filter
+        if (contentArea.getScene() != null) {
+            contentArea.getScene().addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+                if (e.isControlDown() && e.getCode() == KeyCode.K) {
+                    if (commandPalette != null) {
+                        commandPalette.showCentered(contentArea.getScene().getWindow());
+                    }
+                    e.consume();
+                }
+            });
+        }
 
         // Search shortcut
         shortcuts.setSearchAction(() -> {
