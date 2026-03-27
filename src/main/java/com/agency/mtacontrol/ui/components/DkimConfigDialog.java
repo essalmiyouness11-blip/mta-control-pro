@@ -12,6 +12,7 @@ import com.agency.mtacontrol.service.dns.*;
 import com.agency.mtacontrol.service.ssh.SshConnectionService;
 import com.agency.mtacontrol.service.ssh.SshCredentialResolver;
 import javafx.application.Platform;
+import java.util.prefs.Preferences;
 import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -73,6 +74,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
     private PasswordField sshPassphraseField;
 
     // DKIM Configuration
+    private static final Preferences prefs = Preferences.userNodeForPackage(DkimConfigDialog.class);
     private TextField domainField;
     private TextField selectorField;
     private CheckBox useIpBasedSelectorsCheckbox;
@@ -355,7 +357,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
         VBox domainBox = new VBox(AppTheme.SPACING_XS);
         Label domainLabel = new Label("Signing Domain:");
         domainLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
-        domainField = new TextField();
+        domainField = new TextField(prefs.get("dkim.domain", ""));
         domainField.setPromptText("e.g., example.com");
         domainField.setPrefWidth(200);
         domainBox.getChildren().addAll(domainLabel, domainField);
@@ -363,7 +365,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
         VBox selectorBox = new VBox(AppTheme.SPACING_XS);
         Label selectorLabel = new Label("DKIM Selector:");
         selectorLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
-        selectorField = new TextField("mail");
+        selectorField = new TextField(prefs.get("dkim.selector", "mail"));
         selectorField.setPromptText("e.g., mail, dkim2024");
         selectorField.setPrefWidth(150);
         selectorBox.getChildren().addAll(selectorLabel, selectorField);
@@ -915,6 +917,10 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
             showError("Please enter a signing domain.");
             return;
         }
+
+        // Persist last-used values
+        prefs.put("dkim.domain", domain);
+        prefs.put("dkim.selector", selectorField.getText().trim());
 
         List<Integer> selectedIndices = new ArrayList<>(serverListView.getSelectionModel().getSelectedIndices());
         if (selectedIndices.isEmpty()) {
