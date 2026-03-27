@@ -167,6 +167,12 @@ public class GlobalStatusBar extends HBox {
         updateTimeline.setCycleCount(Animation.INDEFINITE);
         updateTimeline.play();
 
+        sceneProperty().addListener((obs, oldScene, newScene) -> {
+            if (newScene == null && updateTimeline != null) {
+                updateTimeline.stop();
+            }
+        });
+
         // Listen to operation events
         setupOperationListeners();
     }

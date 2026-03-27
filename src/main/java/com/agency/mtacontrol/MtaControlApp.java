@@ -43,9 +43,10 @@ import java.nio.file.Paths;
 public class MtaControlApp extends Application {
 
     private static final Logger log = LoggerFactory.getLogger(MtaControlApp.class);
+    private static final java.util.concurrent.atomic.AtomicBoolean shuttingDown = new java.util.concurrent.atomic.AtomicBoolean(false);
 
     public static final String APP_NAME = "MTA Control Center";
-    public static final String APP_VERSION = "1.1.0";
+    public static final String APP_VERSION = "1.3.0";
 
     private static final int DEFAULT_AUTO_LOCK_MINUTES = 480; // 8 hours
 
@@ -126,12 +127,14 @@ public class MtaControlApp extends Application {
 
             // JVM shutdown hook
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-                try {
-                    if (mainController != null) mainController.cleanup();
-                    if (vaultService != null && vaultService.isUnlocked()) vaultService.lockVault();
-                    DatabaseService.getInstance().shutdown();
-                } catch (Exception e) {
-                    log.debug("Shutdown cleanup error: {}", e.getMessage());
+                if (shuttingDown.compareAndSet(false, true)) {
+                    try {
+                        if (mainController != null) mainController.cleanup();
+                        if (vaultService != null && vaultService.isUnlocked()) vaultService.lockVault();
+                        DatabaseService.getInstance().shutdown();
+                    } catch (Exception e) {
+                        log.debug("Shutdown cleanup error: {}", e.getMessage());
+                    }
                 }
             }, "credential-cleanup"));
 
@@ -355,6 +358,10 @@ public class MtaControlApp extends Application {
 
     @Override
     public void stop() {
+        if (!shuttingDown.compareAndSet(false, true)) {
+            return; // Already shutting down
+        }
+
         log.info("Application shutting down");
 
         // Shutdown S3SyncService
@@ -400,6 +407,12 @@ public class MtaControlApp extends Application {
         if (userService != null) {
             userService.lock();
         }
+
+        // Shutdown OperationManager
+        try { com.agency.mtacontrol.service.OperationManager.getInstance().shutdown(); } catch (Exception e) {}
+
+        // Shutdown AuditLogger
+        try { com.agency.mtacontrol.security.AuditLogger.getInstance().shutdown(); } catch (Exception e) {}
 
         // Force JVM exit to kill any lingering non-daemon threads (SSH, HTTP clients, etc.)
         log.info("Application shutdown complete, forcing JVM exit");

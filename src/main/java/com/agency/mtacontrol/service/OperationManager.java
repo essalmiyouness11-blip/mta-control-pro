@@ -72,7 +72,7 @@ public class OperationManager {
      */
     public Operation submit(String name, OperationType type, Callable<OperationResult> task) {
         Operation operation = new Operation(name, type);
-        operations.add(operation);
+        Platform.runLater(() -> operations.add(operation));
 
         Future<?> future = CompletableFuture.supplyAsync(() -> {
             try {
@@ -635,10 +635,10 @@ public class OperationManager {
         private final OperationType type;
         private final LocalDateTime startTime;
         private LocalDateTime endTime;
-        private final List<String> errors = new ArrayList<>();
-        private final List<String> warnings = new ArrayList<>();
-        private final List<String> logs = new ArrayList<>();
-        private final List<LogEntry> structuredLogs = new ArrayList<>();
+        private final List<String> errors = new java.util.concurrent.CopyOnWriteArrayList<>();
+        private final List<String> warnings = new java.util.concurrent.CopyOnWriteArrayList<>();
+        private final List<String> logs = new java.util.concurrent.CopyOnWriteArrayList<>();
+        private final List<LogEntry> structuredLogs = new java.util.concurrent.CopyOnWriteArrayList<>();
         private volatile boolean cancellationRequested = false;
         private volatile boolean pauseRequested = false;
         private volatile Runnable onCancel;
@@ -1093,6 +1093,9 @@ public class OperationManager {
             if (message != null && !message.isEmpty()) {
                 LogEntry entry = new LogEntry(level, message);
                 structuredLogs.add(entry);
+                if (logs.size() > 5000) {
+                    logs.remove(0); // Keep last 5000 entries
+                }
                 logs.add(entry.getFormattedLine());
             }
         }

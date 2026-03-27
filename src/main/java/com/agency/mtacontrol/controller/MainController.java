@@ -280,12 +280,14 @@ public class MainController {
 
     // Shared background executor (replaces raw new Thread() calls)
     private final java.util.concurrent.ExecutorService backgroundExecutor =
-        java.util.concurrent.Executors.newCachedThreadPool(r -> {
-            Thread t = new Thread(r);
-            t.setDaemon(true);
-            t.setName("mta-bg-" + t.getId());
-            return t;
-        });
+        new java.util.concurrent.ThreadPoolExecutor(4, 16, 60L, java.util.concurrent.TimeUnit.SECONDS,
+            new java.util.concurrent.LinkedBlockingQueue<>(100),
+            r -> {
+                Thread t = new Thread(r);
+                t.setDaemon(true);
+                t.setName("mta-bg-" + t.getId());
+                return t;
+            });
 
     public MainController(VaultService vaultService, UserService userService,
                           SessionManager sessionManager, Runnable onLogout) {

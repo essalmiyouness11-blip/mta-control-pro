@@ -270,7 +270,7 @@ public class IPHistoryService {
 
     // ==================== Persistence ====================
 
-    private void saveEvent(IPHistoryEvent event) {
+    private synchronized void saveEvent(IPHistoryEvent event) {
         LocalDate date = event.timestamp.toLocalDate();
         Path filePath = getFilePathForDate(date);
 

@@ -44,9 +44,8 @@ public class DatabaseService {
 
         Path dbPath = dataDir.resolve("mtacontrol");
         this.jdbcUrl = "jdbc:h2:file:" + dbPath.toAbsolutePath()
-                + ";DB_CLOSE_ON_EXIT=TRUE"
-                + ";AUTO_RECONNECT=TRUE"
-                + ";FILE_LOCK=NO"
+                + ";DB_CLOSE_ON_EXIT=FALSE"
+                + ";FILE_LOCK=FILE"
                 + ";MODE=MySQL"
                 + ";TRACE_LEVEL_FILE=0";
 
@@ -355,19 +354,22 @@ public class DatabaseService {
     public void shutdown() {
         if (!initialized) return;
         try {
-            if (pool != null) {
-                pool.dispose();
+            // Run SHUTDOWN COMPACT using a pool connection BEFORE disposing
+            try (Connection conn = pool.getConnection();
+                 Statement stmt = conn.createStatement()) {
+                stmt.execute("SHUTDOWN COMPACT");
+                log.info("H2 database shutdown compact completed");
             }
         } catch (Exception e) {
-            log.debug("Pool disposal: {}", e.getMessage());
+            log.warn("H2 shutdown compact failed: {}", e.getMessage());
+        } finally {
+            // Now dispose the pool
+            try {
+                if (pool != null) pool.dispose();
+            } catch (Exception e) {
+                log.debug("Pool dispose: {}", e.getMessage());
+            }
+            initialized = false;
         }
-        try (Connection conn = DriverManager.getConnection(jdbcUrl);
-             Statement stmt = conn.createStatement()) {
-            stmt.execute("SHUTDOWN COMPACT");
-            log.info("H2 database shut down");
-        } catch (SQLException e) {
-            log.debug("Database shutdown: {}", e.getMessage());
-        }
-        initialized = false;
     }
 }
