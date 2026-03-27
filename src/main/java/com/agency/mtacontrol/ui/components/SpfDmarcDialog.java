@@ -3,6 +3,7 @@ package com.agency.mtacontrol.ui.components;
 import com.agency.mtacontrol.model.Credentials;
 import com.agency.mtacontrol.model.Vault;
 import com.agency.mtacontrol.security.VaultService;
+import com.agency.mtacontrol.service.ErrorSuggestionEngine;
 import com.agency.mtacontrol.service.dns.CloudflareDnsService;
 import com.agency.mtacontrol.service.dns.DnsProvider;
 import com.agency.mtacontrol.service.dns.SpfDmarcService;
@@ -111,7 +112,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
         dialogPane.setPrefHeight(780);
 
         // Style dialog
-        dialogPane.setStyle("-fx-background-color: #ffffff;");
+        dialogPane.setStyle("-fx-background-color: " + AppTheme.SURFACE + ";");
 
         // Initial state
         updatePreview();
@@ -119,7 +120,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
 
     private VBox buildContent() {
         VBox content = new VBox(0);
-        content.setStyle("-fx-background-color: #ffffff;");
+        content.setStyle("-fx-background-color: " + AppTheme.SURFACE + ";");
 
         // Header with gradient
         content.getChildren().add(buildHeader());
@@ -132,7 +133,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
 
         VBox scrollContent = new VBox(16);
         scrollContent.setPadding(new Insets(20));
-        scrollContent.setStyle("-fx-background-color: #ffffff;");
+        scrollContent.setStyle("-fx-background-color: " + AppTheme.SURFACE + ";");
 
         // DNS Provider Card
         scrollContent.getChildren().add(buildProviderCard());
@@ -165,7 +166,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
         HBox header = new HBox(12);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(20, 24, 20, 24));
-        header.setStyle("-fx-background-color: linear-gradient(to right, " + AppTheme.BG_DARK + ", #37475a);");
+        header.setStyle("-fx-background-color: linear-gradient(to right, " + AppTheme.BG_DARK + ", " + AppTheme.NEUTRAL_DARK + ");");
 
         FontIcon icon = new FontIcon(FontAwesomeSolid.SHIELD_ALT);
         icon.setIconSize(28);
@@ -382,7 +383,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
 
         spfPreviewLabel = new Label();
         spfPreviewLabel.setWrapText(true);
-        spfPreviewLabel.setStyle("-fx-background-color: #1e1e1e; -fx-text-fill: #9cdcfe; -fx-padding: 10; " +
+        spfPreviewLabel.setStyle("-fx-background-color: " + AppTheme.DARK_BG + "; -fx-text-fill: " + AppTheme.DARK_PRIMARY + "; -fx-padding: 10; " +
                 "-fx-background-radius: 4; -fx-font-family: 'Consolas', 'Monaco', monospace; -fx-font-size: 12px;");
         spfPreviewLabel.setMaxWidth(Double.MAX_VALUE);
 
@@ -479,7 +480,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
 
         dmarcPreviewLabel = new Label();
         dmarcPreviewLabel.setWrapText(true);
-        dmarcPreviewLabel.setStyle("-fx-background-color: #1e1e1e; -fx-text-fill: #ce9178; -fx-padding: 10; " +
+        dmarcPreviewLabel.setStyle("-fx-background-color: " + AppTheme.DARK_BG + "; -fx-text-fill: " + AppTheme.DARK_WARNING + "; -fx-padding: 10; " +
                 "-fx-background-radius: 4; -fx-font-family: 'Consolas', 'Monaco', monospace; -fx-font-size: 12px;");
         dmarcPreviewLabel.setMaxWidth(Double.MAX_VALUE);
 
@@ -685,7 +686,8 @@ public class SpfDmarcDialog extends Dialog<Void> {
                     }
                 });
             } catch (Exception e) {
-                Platform.runLater(() -> updateConnectionStatus("error", "Error: " + e.getMessage()));
+                String friendlyMsg = ErrorSuggestionEngine.friendly(e);
+                Platform.runLater(() -> updateConnectionStatus("error", "Error: " + friendlyMsg));
             }
         });
     }
@@ -782,7 +784,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
             spfPreviewLabel.setText(displayName + " TXT \"" + spf + "\"");
         } else {
             spfPreviewLabel.setText("(SPF record disabled)");
-            spfPreviewLabel.setStyle(spfPreviewLabel.getStyle().replace("#9cdcfe", "#6c757d"));
+            spfPreviewLabel.setStyle(spfPreviewLabel.getStyle().replace(AppTheme.DARK_PRIMARY, AppTheme.TEXT_SECONDARY));
         }
 
         // DMARC preview
@@ -798,7 +800,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
             dmarcPreviewLabel.setText("_dmarc." + domain + " TXT \"" + dmarc + "\"");
         } else {
             dmarcPreviewLabel.setText("(DMARC record disabled)");
-            dmarcPreviewLabel.setStyle(dmarcPreviewLabel.getStyle().replace("#ce9178", "#6c757d"));
+            dmarcPreviewLabel.setStyle(dmarcPreviewLabel.getStyle().replace(AppTheme.DARK_WARNING, AppTheme.TEXT_SECONDARY));
         }
     }
 
@@ -859,6 +861,14 @@ public class SpfDmarcDialog extends Dialog<Void> {
             ToastNotification.warning("Please select a provider, account, and domain");
             return;
         }
+
+        boolean confirmed = DialogUtils.showDangerConfirmation(
+            "Confirm DNS Changes",
+            "Apply SPF & DMARC records?",
+            "This will create or update DNS TXT records at your DNS provider. Existing records with the same name will be overwritten.",
+            "Apply Records"
+        );
+        if (!confirmed) return;
 
         // Confirm if wipe is enabled (destructive)
         if (wipeExistingRecordsCheckbox.isSelected()) {
@@ -935,16 +945,17 @@ public class SpfDmarcDialog extends Dialog<Void> {
 
             } catch (Exception e) {
                 log.error("SPF/DMARC configuration failed", e);
+                String friendlyMsg = ErrorSuggestionEngine.friendly(e);
                 Platform.runLater(() -> {
                     setControlsRunning(false);
                     executionPanel.stopTimer();
-                    executionPanel.logError("FATAL ERROR: " + e.getMessage());
+                    executionPanel.logError("FATAL ERROR: " + friendlyMsg);
 
                     if (trackedOperation != null) {
                         trackedOperation.setProgress(100);
                         trackedOperation.setEndTime(java.time.LocalDateTime.now());
                         trackedOperation.setStatus(OperationStatus.FAILED);
-                        trackedOperation.setMessage(e.getMessage());
+                        trackedOperation.setMessage(friendlyMsg);
                     }
                 });
             }
@@ -1002,7 +1013,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
                         appendLog("  ✓ Deleted " + wipeResult.txtRecordsDeleted + "/" + wipeResult.txtRecordsFound + " TXT records");
                     }
                 } catch (Exception e) {
-                    appendLog("  ⚠ Warning: " + e.getMessage());
+                    appendLog("  ⚠ Warning: " + ErrorSuggestionEngine.friendly(e));
                 }
                 appendLog("");
             }
@@ -1026,7 +1037,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
                                 (hostname.isEmpty() ? domain : hostname + "." + domain));
                     }
                 } catch (Exception e) {
-                    appendLog("  ✗ A records failed: " + e.getMessage());
+                    appendLog("  ✗ A records failed: " + ErrorSuggestionEngine.friendly(e));
                     log.error("A record creation failed via {}", provider, e);
                 }
                 appendLog("");
@@ -1042,7 +1053,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
                     result.spfSuccess = applySpfRecord(provider, credentials, domain, config);
                     appendLog(result.spfSuccess ? "  ✓ SPF record set successfully" : "  ✗ SPF record failed");
                 } catch (Exception e) {
-                    appendLog("  ✗ Error: " + e.getMessage());
+                    appendLog("  ✗ Error: " + ErrorSuggestionEngine.friendly(e));
                     result.spfError = e.getMessage();
                 }
                 appendLog("");
@@ -1059,7 +1070,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
                     result.dmarcSuccess = applyDmarcRecord(provider, credentials, domain, config);
                     appendLog(result.dmarcSuccess ? "  ✓ DMARC record set successfully" : "  ✗ DMARC record failed");
                 } catch (Exception e) {
-                    appendLog("  ✗ Error: " + e.getMessage());
+                    appendLog("  ✗ Error: " + ErrorSuggestionEngine.friendly(e));
                     result.dmarcError = e.getMessage();
                 }
             }
@@ -1071,7 +1082,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
             return result;
 
         } catch (Exception e) {
-            appendLog("ERROR: " + e.getMessage());
+            appendLog("ERROR: " + ErrorSuggestionEngine.friendly(e));
             log.error("SPF/DMARC apply failed", e);
             return null;
         }

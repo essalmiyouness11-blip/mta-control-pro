@@ -32,6 +32,8 @@ public class ExecutionStatsBar extends HBox {
     private final Map<String, StatCard> cards = new LinkedHashMap<>();
     private Timeline elapsedTimer;
     private LocalDateTime startTime;
+    private int trackedTotal = 0;
+    private int trackedCompleted = 0;
 
     public ExecutionStatsBar() {
         getStyleClass().add("execution-stats-bar");
@@ -77,8 +79,8 @@ public class ExecutionStatsBar extends HBox {
         updateStat(key, String.valueOf(value));
     }
 
-    public void setTotal(int total) { updateStat(KEY_TOTAL, total); }
-    public void setSuccess(int success) { updateStat(KEY_SUCCESS, success); }
+    public void setTotal(int total) { this.trackedTotal = total; updateStat(KEY_TOTAL, total); }
+    public void setSuccess(int success) { this.trackedCompleted = success; updateStat(KEY_SUCCESS, success); }
     public void setFailed(int failed) { updateStat(KEY_FAILED, failed); }
     public void setPending(int pending) { updateStat(KEY_PENDING, pending); }
     public void setElapsed(String elapsed) { updateStat(KEY_ELAPSED, elapsed); }
@@ -92,8 +94,18 @@ public class ExecutionStatsBar extends HBox {
         if (elapsedTimer != null) elapsedTimer.stop();
         elapsedTimer = new Timeline(new KeyFrame(Duration.seconds(1), e -> {
             if (startTime != null) {
-                long seconds = ChronoUnit.SECONDS.between(startTime, LocalDateTime.now());
-                setElapsed(formatTime(seconds));
+                long elapsedSeconds = ChronoUnit.SECONDS.between(startTime, LocalDateTime.now());
+                setElapsed(formatTime(elapsedSeconds));
+
+                // Calculate ETA based on completion rate
+                if (trackedCompleted > 0 && trackedTotal > trackedCompleted) {
+                    double rate = (double) trackedCompleted / elapsedSeconds;
+                    long remainingItems = trackedTotal - trackedCompleted;
+                    long etaSeconds = (long) (remainingItems / rate);
+                    setEta(formatTime(etaSeconds));
+                } else if (trackedTotal > 0 && trackedCompleted == 0) {
+                    setEta("calculating...");
+                }
             }
         }));
         elapsedTimer.setCycleCount(Timeline.INDEFINITE);
@@ -116,6 +128,8 @@ public class ExecutionStatsBar extends HBox {
     public void reset() {
         stopTimer();
         startTime = null;
+        trackedTotal = 0;
+        trackedCompleted = 0;
         setTotal(0);
         setSuccess(0);
         setFailed(0);

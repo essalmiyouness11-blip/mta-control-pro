@@ -1,5 +1,6 @@
 package com.agency.mtacontrol.ui.components;
 
+import com.agency.mtacontrol.service.ErrorSuggestionEngine;
 import com.agency.mtacontrol.service.OperationManager;
 import com.agency.mtacontrol.service.OperationManager.Operation;
 import com.agency.mtacontrol.service.OperationManager.OperationType;
@@ -73,13 +74,14 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
         initOwner(owner);
         initModality(Modality.APPLICATION_MODAL);
         setTitle("Allocate Elastic IP");
-        setResizable(false);
+        setResizable(true);
 
         buildUI();
     }
 
     private void buildUI() {
         DialogPane dialogPane = getDialogPane();
+        dialogPane.setMinWidth(440);
         dialogPane.setPrefWidth(440);
         dialogPane.setStyle("-fx-background-color: " + COLOR_BG_DARK + ";");
 
@@ -328,6 +330,14 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
     private void startExecution() {
         allocateCount = countSpinner.getValue();
 
+        boolean confirmed = DialogUtils.showDangerConfirmation(
+            "Confirm Allocation",
+            "Allocate " + allocateCount + " Elastic IP(s)?",
+            "This will allocate new Elastic IPs from the AWS pool. Each IP counts toward your account limit.",
+            "Allocate"
+        );
+        if (!confirmed) return;
+
         // Switch to execution view
         configContent.setVisible(false);
         configContent.setManaged(false);
@@ -438,14 +448,15 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
 
             } catch (Exception e) {
                 log.error("Allocation failed", e);
+                String friendlyMsg = ErrorSuggestionEngine.friendly(e);
                 currentOperation.setProgress(100);
                 currentOperation.setEndTime(java.time.LocalDateTime.now());
                 currentOperation.setStatus(OperationStatus.FAILED);
-                currentOperation.setMessage("Error: " + e.getMessage());
-                currentOperation.logError("Exception: " + e.getMessage());
-                currentOperation.addError(e.getMessage());
+                currentOperation.setMessage("Error: " + friendlyMsg);
+                currentOperation.logError("Exception: " + friendlyMsg);
+                currentOperation.addError(friendlyMsg);
                 Platform.runLater(() -> {
-                    onExecutionComplete(false, e.getMessage());
+                    onExecutionComplete(false, friendlyMsg);
                     ToastNotification.error("Allocation failed");
                 });
             }

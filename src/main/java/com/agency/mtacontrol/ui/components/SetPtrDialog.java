@@ -212,7 +212,7 @@ public class SetPtrDialog extends Dialog<Void> {
     private VBox createHeader() {
         VBox header = new VBox(4);
         header.setPadding(new Insets(20, 24, 16, 24));
-        header.setStyle("-fx-background-color: linear-gradient(to right, " + COLOR_PRIMARY + ", #00a1c9);");
+        header.setStyle("-fx-background-color: linear-gradient(to right, " + COLOR_PRIMARY + ", " + AppTheme.INFO + ");");
 
         HBox titleRow = new HBox(12);
         titleRow.setAlignment(Pos.CENTER_LEFT);

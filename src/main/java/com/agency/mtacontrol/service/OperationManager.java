@@ -25,7 +25,7 @@ public class OperationManager {
     private static final Logger log = LoggerFactory.getLogger(OperationManager.class);
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss");
     private static final DateTimeFormatter DATETIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-    private static final int MAX_OPERATION_HISTORY = 50;
+    private static final int MAX_OPERATION_HISTORY = 200;
 
     // Singleton instance
     private static OperationManager instance;
@@ -119,6 +119,32 @@ public class OperationManager {
                         if (onOperationFailed != null) {
                             onOperationFailed.accept(operation);
                         }
+                    }
+
+                    // System beep on completion
+                    try { java.awt.Toolkit.getDefaultToolkit().beep(); } catch (Exception ignored) {}
+
+                    // Persist to H2
+                    try {
+                        if (com.agency.mtacontrol.service.db.DatabaseService.getInstance().isInitialized()) {
+                            com.agency.mtacontrol.service.db.OperationRepository repo =
+                                com.agency.mtacontrol.service.db.DatabaseService.getInstance().operations();
+                            com.agency.mtacontrol.service.db.OperationRepository.OperationRecord record =
+                                new com.agency.mtacontrol.service.db.OperationRepository.OperationRecord();
+                            record.id = operation.getId();
+                            record.name = operation.getName();
+                            record.type = operation.getType().name();
+                            record.status = operation.getStatus().name();
+                            record.startTime = operation.getStartTime();
+                            record.endTime = operation.getEndTime();
+                            record.message = result != null ? result.getMessage() : "";
+                            record.itemCount = operation.getTotalItems();
+                            record.successCount = operation.getProcessedItems() - operation.getErrorCount();
+                            record.errorCount = operation.getErrorCount();
+                            repo.save(record);
+                        }
+                    } catch (Exception dbEx) {
+                        log.debug("Failed to persist operation to H2: {}", dbEx.getMessage());
                     }
                 });
 
@@ -217,7 +243,7 @@ public class OperationManager {
             if (!op.isFinished()) return false;
             if (op.getEndTime() == null) return false;
             Duration age = Duration.between(op.getEndTime(), LocalDateTime.now());
-            return age.getSeconds() > 60;
+            return age.getSeconds() > 86400;
         });
     }
 

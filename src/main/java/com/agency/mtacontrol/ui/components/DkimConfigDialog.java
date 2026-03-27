@@ -4,6 +4,7 @@ import com.agency.mtacontrol.model.Credentials;
 import com.agency.mtacontrol.model.Server;
 import com.agency.mtacontrol.model.Vault;
 import com.agency.mtacontrol.security.VaultService;
+import com.agency.mtacontrol.service.ErrorSuggestionEngine;
 import com.agency.mtacontrol.service.OperationManager;
 import com.agency.mtacontrol.service.OperationManager.Operation;
 import com.agency.mtacontrol.service.OperationManager.OperationType;
@@ -162,7 +163,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
             content.getChildren().add(wrapInCard("Execution", buildProgressSection()));
         } catch (Exception e) {
             log.error("Error building DKIM dialog content", e);
-            content.getChildren().add(new Label("Error building dialog: " + e.getMessage()));
+            content.getChildren().add(new Label("Error building dialog: " + ErrorSuggestionEngine.friendly(e)));
         }
 
         return content;
@@ -1095,16 +1096,17 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
                                     }
                                 } catch (Exception e) {
                                     connectionResults.put(server, false);
-                                    connectionErrors.put(server, e.getMessage());
-                                    op.logError(server.getDisplayName() + ": " + e.getMessage());
-                                    appendLog("  " + server.getDisplayName() + " (" + serverIp + "): Error - " + e.getMessage());
+                                    String friendlyMsg = ErrorSuggestionEngine.friendly(e);
+                                    connectionErrors.put(server, friendlyMsg);
+                                    op.logError(server.getDisplayName() + ": " + friendlyMsg);
+                                    appendLog("  " + server.getDisplayName() + " (" + serverIp + "): Error - " + friendlyMsg);
                                 }
                             })).toList();
 
                     try {
                         CompletableFuture.allOf(connectionTests.toArray(new CompletableFuture[0])).join();
                     } catch (Exception e) {
-                        op.logError("Connection test error: " + e.getMessage());
+                        op.logError("Connection test error: " + ErrorSuggestionEngine.friendly(e));
                     }
 
                     List<Server> connectableServers = selectedServers.stream()
@@ -1152,8 +1154,9 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
                         });
 
                     } catch (Exception e) {
-                        op.logError("Key generation failed: " + e.getMessage());
-                        appendLog("FAILED: " + e.getMessage());
+                        String friendlyMsg = ErrorSuggestionEngine.friendly(e);
+                        op.logError("Key generation failed: " + friendlyMsg);
+                        appendLog("FAILED: " + friendlyMsg);
                         executionPanel.failPhase(1);
                         executionPanel.stopTimer();
                         operationRunning.set(false);
@@ -1222,7 +1225,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
                     try {
                         CompletableFuture.allOf(deployFutures.toArray(new CompletableFuture[0])).join();
                     } catch (Exception e) {
-                        op.logError("Deployment error: " + e.getMessage());
+                        op.logError("Deployment error: " + ErrorSuggestionEngine.friendly(e));
                     }
 
                     // Phase 4: DNS records
