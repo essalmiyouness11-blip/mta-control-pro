@@ -731,6 +731,7 @@ public class MainController {
         commands.add(new CommandPalette.Command("DMARC Manager", "Operations", FontAwesomeSolid.CHECK_DOUBLE, this::showDmarcManager));
         commands.add(new CommandPalette.Command("SSH Credentials", "Operations", FontAwesomeSolid.LOCK, this::showSshCredentialManager));
         commands.add(new CommandPalette.Command("Server Health", "Operations", FontAwesomeSolid.STETHOSCOPE, this::showServerHealthDashboard));
+        commands.add(new CommandPalette.Command("About", "Help", FontAwesomeSolid.INFO_CIRCLE, this::showAboutDialog));
         commandPalette = new CommandPalette(commands);
     }
 
@@ -2102,22 +2103,47 @@ public class MainController {
     }
 
     private void setContent(Pane content) {
-        // Page transition: fade + subtle slide-up
-        content.setOpacity(0);
-        content.setTranslateY(12);
-        contentArea.getChildren().clear();
-        contentArea.getChildren().add(content);
+        // If content area is empty, just add and animate in
+        if (contentArea.getChildren().isEmpty()) {
+            content.setOpacity(0);
+            content.setTranslateY(12);
+            contentArea.getChildren().add(content);
 
-        FadeTransition fadeIn = new FadeTransition(Duration.millis(AppTheme.ANIM_NORMAL), content);
-        fadeIn.setFromValue(0);
-        fadeIn.setToValue(1);
+            FadeTransition fadeIn = new FadeTransition(Duration.millis(AppTheme.ANIM_NORMAL), content);
+            fadeIn.setFromValue(0);
+            fadeIn.setToValue(1);
 
-        TranslateTransition slideUp = new TranslateTransition(Duration.millis(AppTheme.ANIM_NORMAL), content);
-        slideUp.setFromY(12);
-        slideUp.setToY(0);
-        slideUp.setInterpolator(Interpolator.EASE_OUT);
+            TranslateTransition slideUp = new TranslateTransition(Duration.millis(AppTheme.ANIM_NORMAL), content);
+            slideUp.setFromY(12);
+            slideUp.setToY(0);
+            slideUp.setInterpolator(Interpolator.EASE_OUT);
 
-        new ParallelTransition(fadeIn, slideUp).play();
+            new ParallelTransition(fadeIn, slideUp).play();
+            return;
+        }
+
+        // Fade out old content, then swap and fade in new
+        Node oldContent = contentArea.getChildren().get(0);
+        FadeTransition fadeOut = new FadeTransition(Duration.millis(100), oldContent);
+        fadeOut.setFromValue(1.0);
+        fadeOut.setToValue(0.0);
+        fadeOut.setOnFinished(e -> {
+            contentArea.getChildren().setAll(content);
+            content.setOpacity(0);
+            content.setTranslateY(12);
+
+            FadeTransition fadeIn = new FadeTransition(Duration.millis(150), content);
+            fadeIn.setFromValue(0.0);
+            fadeIn.setToValue(1.0);
+
+            TranslateTransition slideUp = new TranslateTransition(Duration.millis(150), content);
+            slideUp.setFromY(12);
+            slideUp.setToY(0);
+            slideUp.setInterpolator(Interpolator.EASE_OUT);
+
+            new ParallelTransition(fadeIn, slideUp).play();
+        });
+        fadeOut.play();
     }
 
     /**
@@ -12467,6 +12493,68 @@ public class MainController {
     /**
      * Copy text to system clipboard.
      */
+    private void showAboutDialog() {
+        Dialog<Void> aboutDialog = new Dialog<>();
+        aboutDialog.setTitle("About MTA Control Center");
+        aboutDialog.initOwner(contentArea.getScene().getWindow());
+
+        VBox aboutContent = new VBox(16);
+        aboutContent.setPadding(new Insets(24));
+        aboutContent.setAlignment(Pos.CENTER);
+        aboutContent.setMinWidth(400);
+
+        // App icon
+        FontIcon appIcon = new FontIcon(FontAwesomeSolid.ENVELOPE_OPEN_TEXT);
+        appIcon.setIconSize(48);
+        appIcon.setIconColor(Color.web(AppTheme.PRIMARY));
+
+        Label nameLabel = new Label("MTA Control Center");
+        nameLabel.setStyle("-fx-font-size: 22px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+
+        Label versionLabel = new Label("Version 1.3.0");
+        versionLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+
+        Label descLabel = new Label("Enterprise Control Panel for Email Infrastructure Management");
+        descLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-wrap-text: true; -fx-text-alignment: center;");
+        descLabel.setWrapText(true);
+        descLabel.setMaxWidth(350);
+
+        Separator sep = new Separator();
+
+        // System info
+        VBox sysInfo = new VBox(6);
+        sysInfo.setAlignment(Pos.CENTER_LEFT);
+        sysInfo.getChildren().addAll(
+            createInfoRow("Java Version", System.getProperty("java.version")),
+            createInfoRow("JavaFX Version", System.getProperty("javafx.version")),
+            createInfoRow("OS", System.getProperty("os.name") + " " + System.getProperty("os.arch")),
+            createInfoRow("Memory", String.format("%d MB / %d MB",
+                (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / 1048576,
+                Runtime.getRuntime().maxMemory() / 1048576)),
+            createInfoRow("Database", "H2 Embedded (v2.2)")
+        );
+
+        Label copyrightLabel = new Label("Copyright 2024-2026 Agency. All rights reserved.");
+        copyrightLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+
+        aboutContent.getChildren().addAll(appIcon, nameLabel, versionLabel, descLabel, sep, sysInfo, copyrightLabel);
+
+        aboutDialog.getDialogPane().setContent(aboutContent);
+        aboutDialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+        aboutDialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + ";");
+        aboutDialog.showAndWait();
+    }
+
+    private HBox createInfoRow(String label, String value) {
+        HBox row = new HBox(8);
+        Label lbl = new Label(label + ":");
+        lbl.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-min-width: 120;");
+        Label val = new Label(value != null ? value : "N/A");
+        val.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        row.getChildren().addAll(lbl, val);
+        return row;
+    }
+
     private void copyToClipboard(String text) {
         if (text == null || text.isEmpty()) return;
         Clipboard clipboard = Clipboard.getSystemClipboard();

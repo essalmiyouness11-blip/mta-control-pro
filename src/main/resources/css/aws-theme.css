@@ -90,8 +90,8 @@
 
 /* ===== Global Resets ===== */
 * {
-    -fx-focus-color: transparent;
-    -fx-faint-focus-color: transparent;
+    -fx-focus-color: #0052CC44;
+    -fx-faint-focus-color: #0052CC22;
 }
 
 /* ===== Top Navigation Bar - AWS Dark Style ===== */
@@ -2177,4 +2177,63 @@
 
 .selection-bar .button-outline:hover {
     -fx-background-color: #DEEBFF;
+}
+
+/* === Metric Card === */
+.metric-card {
+    -fx-background-color: white;
+    -fx-background-radius: 8;
+    -fx-border-color: #DFE1E6;
+    -fx-border-radius: 8;
+    -fx-padding: 16;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.06), 4, 0, 0, 1);
+}
+.metric-card:hover {
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.12), 8, 0, 0, 2);
+}
+.metric-card .value {
+    -fx-font-size: 28px;
+    -fx-font-weight: 700;
+}
+.metric-card .title {
+    -fx-font-size: 12px;
+    -fx-font-weight: 600;
+    -fx-text-fill: #6B778C;
+}
+
+/* === Command Palette === */
+.command-palette {
+    -fx-background-color: white;
+    -fx-background-radius: 12;
+    -fx-border-color: #DFE1E6;
+    -fx-border-radius: 12;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.3), 20, 0, 0, 5);
+}
+.command-palette .search-field {
+    -fx-font-size: 15px;
+    -fx-padding: 12 16;
+    -fx-background-color: transparent;
+}
+.command-palette .result-row {
+    -fx-padding: 8 16;
+}
+.command-palette .result-row:hover,
+.command-palette .result-row.selected {
+    -fx-background-color: #DEEBFF;
+}
+.command-palette .category-label {
+    -fx-font-size: 10px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #6B778C;
+    -fx-padding: 8 16 4 16;
+}
+
+/* === About Dialog === */
+.about-dialog .version-label {
+    -fx-font-size: 24px;
+    -fx-font-weight: 700;
+}
+.about-dialog .info-label {
+    -fx-font-size: 13px;
+    -fx-text-fill: #6B778C;
 }

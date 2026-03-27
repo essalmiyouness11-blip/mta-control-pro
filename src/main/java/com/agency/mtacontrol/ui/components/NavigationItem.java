@@ -53,6 +53,15 @@ public class NavigationItem extends HBox {
                 onAction.handle(new ActionEvent(this, null));
             }
         });
+
+        // Keyboard accessibility
+        setFocusTraversable(true);
+        setOnKeyPressed(e -> {
+            if (e.getCode() == javafx.scene.input.KeyCode.ENTER || e.getCode() == javafx.scene.input.KeyCode.SPACE) {
+                if (onAction != null) onAction.handle(new ActionEvent(this, null));
+                e.consume();
+            }
+        });
     }
 
     public void setSelected(boolean selected) {

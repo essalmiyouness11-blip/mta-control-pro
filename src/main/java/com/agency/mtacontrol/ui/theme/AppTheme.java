@@ -55,8 +55,8 @@ public final class AppTheme {
     // ==================== Text Colors ====================
     public static final String TEXT_PRIMARY = "#172B4D";
     public static final String TEXT_SECONDARY = "#6B778C";
-    public static final String TEXT_TERTIARY = "#97A0AF";
-    public static final String TEXT_MUTED = "#B3BAC5";
+    public static final String TEXT_TERTIARY = "#6B778C";
+    public static final String TEXT_MUTED = "#8993A4";
     public static final String TEXT_INVERSE = "#FFFFFF";
     public static final String TEXT_LINK = "#0052CC";
     public static final String TEXT_PLACEHOLDER = "#7A869A";
@@ -102,10 +102,13 @@ public final class AppTheme {
     public static final double SPACING_XL = 20;
     public static final double SPACING_XXL = 24;
     public static final double SPACING_XXXL = 32;
+    public static final int SPACING_4XL = 40;
+    public static final int SPACING_5XL = 48;
+    public static final int SPACING_6XL = 64;
 
     // ==================== Border Radius ====================
     public static final double RADIUS_NONE = 0;
-    public static final double RADIUS_SM = 3;
+    public static final double RADIUS_SM = 6;
     public static final double RADIUS_MD = 4;
     public static final double RADIUS_LG = 6;
     public static final double RADIUS_XL = 8;

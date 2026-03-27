@@ -53,6 +53,7 @@ public class MetricCard extends VBox {
         setPrefWidth(220);
         setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(this, Priority.ALWAYS);
+        getStyleClass().add("metric-card");
 
         // Default styling — left accent border + shadow, no top/right/bottom border
         applyBaseStyle();
@@ -93,12 +94,14 @@ public class MetricCard extends VBox {
 
         // Title
         titleLabel = new Label(title.toUpperCase());
+        titleLabel.getStyleClass().add("title");
         titleLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY +
                 "; -fx-font-weight: 600; -fx-letter-spacing: 0.5;");
 
         // Value
         String displayValue = (initialValue == null || initialValue.equals("-")) ? "--" : initialValue;
         valueLabel = new Label(displayValue);
+        valueLabel.getStyleClass().add("value");
         String valueColor = displayValue.equals("--") ? AppTheme.TEXT_TERTIARY : AppTheme.TEXT_PRIMARY;
         valueLabel.setStyle("-fx-font-size: 32px; -fx-font-weight: bold; -fx-text-fill: " + valueColor + ";");
         this.currentValue = initialValue != null ? initialValue : "-";
@@ -241,8 +244,7 @@ public class MetricCard extends VBox {
     }
 
     private String buildStyle(String shadow) {
-        return "-fx-background-color: " + AppTheme.SURFACE + "; -fx-background-radius: 12; " +
-                "-fx-border-width: 0 0 0 4; -fx-border-color: " + accentColor + "; -fx-border-radius: 12; " +
+        return "-fx-border-width: 0 0 0 4; -fx-border-color: " + accentColor + "; " +
                 "-fx-effect: " + shadow + ";";
     }
 
