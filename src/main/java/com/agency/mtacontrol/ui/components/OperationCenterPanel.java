@@ -142,11 +142,36 @@ public class OperationCenterPanel extends VBox {
 
     private void toggleExpanded() {
         expanded = !expanded;
-        scrollPane.setVisible(expanded);
-        scrollPane.setManaged(expanded);
         toggleBtn.setGraphic(createIcon(
                 expanded ? FontAwesomeSolid.CHEVRON_DOWN : FontAwesomeSolid.CHEVRON_UP,
                 12, AppTheme.NEUTRAL));
+
+        if (expanded) {
+            // Show content first, then animate height from 0 to target
+            scrollPane.setVisible(true);
+            scrollPane.setManaged(true);
+            scrollPane.setMaxHeight(0);
+            scrollPane.setMinHeight(0);
+
+            javafx.animation.Timeline timeline = new javafx.animation.Timeline(
+                new javafx.animation.KeyFrame(javafx.util.Duration.millis(200),
+                    new javafx.animation.KeyValue(scrollPane.maxHeightProperty(), 300, javafx.animation.Interpolator.EASE_BOTH),
+                    new javafx.animation.KeyValue(scrollPane.minHeightProperty(), 60, javafx.animation.Interpolator.EASE_BOTH))
+            );
+            timeline.play();
+        } else {
+            // Animate height to 0, then hide
+            javafx.animation.Timeline timeline = new javafx.animation.Timeline(
+                new javafx.animation.KeyFrame(javafx.util.Duration.millis(200),
+                    new javafx.animation.KeyValue(scrollPane.maxHeightProperty(), 0, javafx.animation.Interpolator.EASE_BOTH),
+                    new javafx.animation.KeyValue(scrollPane.minHeightProperty(), 0, javafx.animation.Interpolator.EASE_BOTH))
+            );
+            timeline.setOnFinished(e -> {
+                scrollPane.setVisible(false);
+                scrollPane.setManaged(false);
+            });
+            timeline.play();
+        }
     }
 
     private void toggleMinimized() {

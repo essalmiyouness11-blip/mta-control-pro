@@ -2111,24 +2111,14 @@ public class MainController {
 
         double targetWidth = sidebarCollapsed ? 52 : 240;
 
-        // Update all sections and nav items
-        CollapsibleNavSection[] sections = {mtaOpsSection, pmtaSection, awsSection, azureSection, manualServersSection, opsSection, adminSection};
-        for (CollapsibleNavSection section : sections) {
-            if (section != null) section.setCollapsedMode(sidebarCollapsed);
-        }
-
-        NavigationItem[] navItems = {dashboardNav, emailHealthNav, queueMonitorNav,
-            pmtaStatusNav, pmtaConfigNav, pmtaDkimNav, pmtaQueueNav,
-            awsInstancesNav, awsElasticIpsNav, azureVmsNav, azurePublicIpsNav, manualServersNav,
-            dnsNav, dnsRecordsNav, dmarcNav, serverHealthNav, sshCredentialsNav,
-            bulkOpsNav, automationNav, auditLogNav, settingsNav};
-        for (NavigationItem item : navItems) {
-            if (item != null) item.setCollapsedMode(sidebarCollapsed);
-        }
-
         toggleIcon.setIconCode(sidebarCollapsed
                 ? FontAwesomeSolid.ANGLE_DOUBLE_RIGHT
                 : FontAwesomeSolid.ANGLE_DOUBLE_LEFT);
+
+        // When collapsing, switch nav items to icon-only mode immediately (before animation)
+        if (sidebarCollapsed) {
+            updateNavCollapsedMode(true);
+        }
 
         // Animate sidebar width
         Timeline sidebarAnim = new Timeline();
@@ -2150,7 +2140,28 @@ public class MainController {
             ));
         }
 
+        // When expanding, switch nav items to full mode after animation completes
+        if (!sidebarCollapsed) {
+            sidebarAnim.setOnFinished(e -> updateNavCollapsedMode(false));
+        }
+
         sidebarAnim.play();
+    }
+
+    private void updateNavCollapsedMode(boolean collapsed) {
+        CollapsibleNavSection[] sections = {mtaOpsSection, pmtaSection, awsSection, azureSection, manualServersSection, opsSection, adminSection};
+        for (CollapsibleNavSection section : sections) {
+            if (section != null) section.setCollapsedMode(collapsed);
+        }
+
+        NavigationItem[] navItems = {dashboardNav, emailHealthNav, queueMonitorNav,
+            pmtaStatusNav, pmtaConfigNav, pmtaDkimNav, pmtaQueueNav,
+            awsInstancesNav, awsElasticIpsNav, azureVmsNav, azurePublicIpsNav, manualServersNav,
+            dnsNav, dnsRecordsNav, dmarcNav, serverHealthNav, sshCredentialsNav,
+            bulkOpsNav, automationNav, auditLogNav, settingsNav};
+        for (NavigationItem item : navItems) {
+            if (item != null) item.setCollapsedMode(collapsed);
+        }
     }
 
     private void setContent(Pane content) {

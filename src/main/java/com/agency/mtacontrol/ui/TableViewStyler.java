@@ -134,6 +134,9 @@ public class TableViewStyler {
      */
     public static <T> TableCell<T, String> createPrimaryTextCell() {
         return new TableCell<>() {
+            {
+                getStyleClass().add("mono");
+            }
             @Override
             protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
@@ -176,6 +179,9 @@ public class TableViewStyler {
      */
     public static <T> TableCell<T, String> createLinkCell() {
         return new TableCell<>() {
+            {
+                getStyleClass().add("mono");
+            }
             @Override
             protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
@@ -201,6 +207,9 @@ public class TableViewStyler {
      */
     public static <T> TableCell<T, String> createMonospaceCell() {
         return new TableCell<>() {
+            {
+                getStyleClass().add("mono");
+            }
             @Override
             protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
@@ -224,6 +233,9 @@ public class TableViewStyler {
      */
     public static <T> TableCell<T, String> createIPCell() {
         return new TableCell<>() {
+            {
+                getStyleClass().add("mono");
+            }
             @Override
             protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);

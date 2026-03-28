@@ -345,6 +345,7 @@
 
 .button-primary:hover {
     -fx-background-color: #0065FF;
+    -fx-effect: dropshadow(gaussian, rgba(0,82,204,0.3), 6, 0, 0, 2);
 }
 
 .button-primary:pressed {
@@ -360,6 +361,7 @@
 
 .button-success:hover {
     -fx-background-color: #57D9A3;
+    -fx-effect: dropshadow(gaussian, rgba(0,135,90,0.3), 6, 0, 0, 2);
 }
 
 .button-success:pressed {
@@ -373,8 +375,9 @@
     -fx-border-color: transparent;
 }
 
-.button-danger:hover {
+.button-danger:hover, .button-danger-outline:hover {
     -fx-background-color: #FF5630;
+    -fx-effect: dropshadow(gaussian, rgba(222,53,11,0.3), 6, 0, 0, 2);
 }
 
 .button-danger:pressed {
@@ -2236,4 +2239,51 @@
 .about-dialog .info-label {
     -fx-font-size: 13px;
     -fx-text-fill: #6B778C;
+}
+
+/* === Monospace Utility === */
+.mono {
+    -fx-font-family: "SFMono-Regular", "Consolas", "Liberation Mono", "Menlo", monospace;
+}
+
+/* === Toolbar Button Group === */
+.button-group {
+    -fx-spacing: 0;
+}
+
+.button-group .button {
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
+    -fx-border-width: 1 0 1 1;
+}
+
+.button-group .group-first {
+    -fx-background-radius: 6 0 0 6;
+    -fx-border-radius: 6 0 0 6;
+}
+
+.button-group .group-last {
+    -fx-background-radius: 0 6 6 0;
+    -fx-border-radius: 0 6 6 0;
+    -fx-border-width: 1;
+}
+
+/* === Icon Button Circle === */
+.button-icon-circle {
+    -fx-background-radius: 999;
+    -fx-border-radius: 999;
+    -fx-padding: 6;
+    -fx-min-width: 32;
+    -fx-min-height: 32;
+}
+
+/* === Gradient Progress Bar === */
+.op-progress .progress-bar .bar {
+    -fx-background-color: linear-gradient(to right, #0052CC, #4C9AFF);
+    -fx-background-radius: 4;
+}
+
+.op-progress .progress-bar .track {
+    -fx-background-color: #EBECF0;
+    -fx-background-radius: 4;
 }

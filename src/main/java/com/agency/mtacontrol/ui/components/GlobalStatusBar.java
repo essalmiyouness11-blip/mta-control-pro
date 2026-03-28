@@ -9,12 +9,14 @@ import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
+import javafx.scene.control.ProgressBar;
 import javafx.scene.control.Separator;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.paint.Color;
+import javafx.scene.shape.Circle;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
 
@@ -43,6 +45,9 @@ public class GlobalStatusBar extends HBox {
     private final FontIcon sessionIcon;
     private final Label timeLabel;
     private final Label memoryLabel;
+    private final ProgressBar memBar;
+    private final Circle connectionDot;
+    private final Circle sessionDot;
 
     // Update timeline
     private final Timeline updateTimeline;
@@ -67,6 +72,7 @@ public class GlobalStatusBar extends HBox {
         getStyleClass().add("global-status-bar");
         setMinHeight(28);
         setMaxHeight(28);
+        setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 1 0 0 0;");
 
         // Operations indicator
         operationsIcon = new FontIcon(FontAwesomeSolid.TASKS);
@@ -108,10 +114,15 @@ public class GlobalStatusBar extends HBox {
         memoryIcon.setIconColor(Color.web(COLOR_MUTED));
 
         memoryLabel = new Label("0 MB");
-        memoryLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_MUTED + ";");
+        memoryLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
         memoryLabel.setTooltip(new Tooltip("Memory usage"));
 
-        HBox memoryBox = new HBox(4, memoryIcon, memoryLabel);
+        memBar = new ProgressBar(0);
+        memBar.setPrefWidth(50);
+        memBar.setPrefHeight(3);
+        memBar.setMaxHeight(3);
+
+        HBox memoryBox = new HBox(4, memoryIcon, memoryLabel, memBar);
         memoryBox.setAlignment(Pos.CENTER_LEFT);
 
         // Separator
@@ -122,10 +133,13 @@ public class GlobalStatusBar extends HBox {
         connectionIcon.setIconSize(12);
         connectionIcon.setIconColor(Color.web(COLOR_SUCCESS));
 
+        connectionDot = new Circle(4);
+        connectionDot.setFill(Color.web(AppTheme.SUCCESS));
+
         connectionLabel = new Label("Connected");
         connectionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_SUCCESS + ";");
 
-        HBox connectionBox = new HBox(4, connectionIcon, connectionLabel);
+        HBox connectionBox = new HBox(4, connectionIcon, connectionDot, connectionLabel);
         connectionBox.setAlignment(Pos.CENTER_LEFT);
 
         // Separator
@@ -136,11 +150,14 @@ public class GlobalStatusBar extends HBox {
         sessionIcon.setIconSize(12);
         sessionIcon.setIconColor(Color.web(COLOR_MUTED));
 
+        sessionDot = new Circle(4);
+        sessionDot.setFill(Color.web(COLOR_MUTED));
+
         sessionLabel = new Label("");
         sessionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_MUTED + ";");
         sessionLabel.setTooltip(new Tooltip("AWS session status"));
 
-        HBox sessionBox = new HBox(4, sessionIcon, sessionLabel);
+        HBox sessionBox = new HBox(4, sessionIcon, sessionDot, sessionLabel);
         sessionBox.setAlignment(Pos.CENTER_LEFT);
 
         // Separator
@@ -211,8 +228,10 @@ public class GlobalStatusBar extends HBox {
 
         // Update memory
         Runtime runtime = Runtime.getRuntime();
-        long usedMemory = (runtime.totalMemory() - runtime.freeMemory()) / (1024 * 1024);
-        memoryLabel.setText(usedMemory + " MB");
+        double used = (runtime.totalMemory() - runtime.freeMemory()) / (1024.0 * 1024.0);
+        double total = runtime.maxMemory() / (1024.0 * 1024.0);
+        memoryLabel.setText((int) used + " MB");
+        memBar.setProgress(used / total);
 
         // Update operations count
         OperationManager manager = OperationManager.getInstance();
@@ -276,6 +295,7 @@ public class GlobalStatusBar extends HBox {
 
         if (!sessionManager.isSessionValid()) {
             sessionIcon.setIconColor(Color.web(COLOR_ERROR));
+            sessionDot.setFill(Color.web(COLOR_ERROR));
             sessionLabel.setText("Session: Expired");
             sessionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_ERROR + ";");
             return;
@@ -286,14 +306,17 @@ public class GlobalStatusBar extends HBox {
 
         if (totalMinutes > 10) {
             sessionIcon.setIconColor(Color.web(COLOR_SUCCESS));
+            sessionDot.setFill(Color.web(COLOR_SUCCESS));
             sessionLabel.setText("Session: OK");
             sessionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_SUCCESS + ";");
         } else if (totalMinutes >= 5) {
             sessionIcon.setIconColor(Color.web(COLOR_WARNING));
+            sessionDot.setFill(Color.web(COLOR_WARNING));
             sessionLabel.setText("Session: " + totalMinutes + "m remaining");
             sessionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_WARNING + ";");
         } else {
             sessionIcon.setIconColor(Color.web(COLOR_ERROR));
+            sessionDot.setFill(Color.web(COLOR_ERROR));
             sessionLabel.setText("Session: " + totalMinutes + "m remaining - Refresh!");
             sessionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_ERROR + ";");
         }
@@ -320,10 +343,12 @@ public class GlobalStatusBar extends HBox {
         Platform.runLater(() -> {
             if (connected) {
                 connectionIcon.setIconColor(Color.web(COLOR_SUCCESS));
+                connectionDot.setFill(Color.web(COLOR_SUCCESS));
                 connectionLabel.setText(label != null ? label : "Connected");
                 connectionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_SUCCESS + ";");
             } else {
                 connectionIcon.setIconColor(Color.web(COLOR_ERROR));
+                connectionDot.setFill(Color.web(COLOR_ERROR));
                 connectionLabel.setText(label != null ? label : "Disconnected");
                 connectionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_ERROR + ";");
             }
@@ -336,7 +361,7 @@ public class GlobalStatusBar extends HBox {
     public void showMessage(String message) {
         Platform.runLater(() -> {
             lastActionLabel.setText(message);
-            lastActionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_MUTED + ";");
+            lastActionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
         });
     }
 
