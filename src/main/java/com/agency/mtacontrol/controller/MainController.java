@@ -4480,8 +4480,12 @@ public class MainController {
 
             statusLabel.setVisible(false);
             statusLabel.setManaged(false);
+            javafx.scene.Node originalIcon = refreshBtn.getGraphic();
+            ProgressIndicator spinner = new ProgressIndicator();
+            spinner.setMaxSize(14, 14);
+            refreshBtn.setGraphic(spinner);
             refreshBtn.setDisable(true);
-            refreshBtn.setText("Loading...");
+            refreshBtn.setText("Refreshing...");
 
             Task<List<Server>> discoveryTask = new Task<>() {
                 @Override
@@ -4505,6 +4509,7 @@ public class MainController {
                     instancesCard.setValue(String.valueOf(running));
                 }
 
+                refreshBtn.setGraphic(originalIcon);
                 refreshBtn.setDisable(false);
                 refreshBtn.setText("Refresh");
                 log.info("Discovered {} EC2 instances", servers.size());
@@ -4525,6 +4530,7 @@ public class MainController {
                 statusLabel.setVisible(true);
                 statusLabel.setManaged(true);
 
+                refreshBtn.setGraphic(originalIcon);
                 refreshBtn.setDisable(false);
                 refreshBtn.setText("Refresh");
 
@@ -5073,22 +5079,25 @@ public class MainController {
         actionBar.getChildren().addAll(refreshBtn, separator, releaseBtn, associateBtn, disassociateBtn,
                 separator2, setPtrBtn, resetPtrBtn, separator3, copyIpsPtrBtn, spacer, allocateBtn);
 
-        // Enable/disable buttons based on selection
-        table.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
-            boolean hasSelection = !table.getSelectionModel().isEmpty();
+        // Enable/disable buttons based on selection (supports multi-select)
+        table.getSelectionModel().getSelectedItems().addListener((javafx.collections.ListChangeListener<IpAllocation>) c -> {
+            List<IpAllocation> selectedItems = table.getSelectionModel().getSelectedItems();
+            boolean hasSelection = !selectedItems.isEmpty();
             boolean hasSession = hasActiveAwsSession();
 
             if (hasSelection && hasSession) {
-                IpAllocation selected = table.getSelectionModel().getSelectedItem();
-                boolean isAssociated = selected != null && selected.getAssociationId() != null;
+                boolean anyAssociated = selectedItems.stream()
+                        .anyMatch(ip -> ip != null && ip.getAssociationId() != null);
+                boolean anyNotAssociated = selectedItems.stream()
+                        .anyMatch(ip -> ip != null && ip.getAssociationId() == null);
 
                 releaseBtn.setDisable(false);
                 setPtrBtn.setDisable(false);
                 resetPtrBtn.setDisable(false);
-                // Associate only for unassociated IPs
-                associateBtn.setDisable(isAssociated);
-                // Disassociate only for associated IPs
-                disassociateBtn.setDisable(!isAssociated);
+                // Associate enabled if ANY selected item is NOT associated
+                associateBtn.setDisable(!anyNotAssociated);
+                // Disassociate enabled if ANY selected item IS associated
+                disassociateBtn.setDisable(!anyAssociated);
             } else {
                 releaseBtn.setDisable(true);
                 setPtrBtn.setDisable(true);
@@ -5276,8 +5285,12 @@ public class MainController {
 
             statusLabel.setVisible(false);
             statusLabel.setManaged(false);
+            javafx.scene.Node originalIcon = refreshBtn.getGraphic();
+            ProgressIndicator spinner = new ProgressIndicator();
+            spinner.setMaxSize(14, 14);
+            refreshBtn.setGraphic(spinner);
             refreshBtn.setDisable(true);
-            refreshBtn.setText("Loading...");
+            refreshBtn.setText("Refreshing...");
 
             Task<List<IpAllocation>> discoveryTask = new Task<>() {
                 @Override
@@ -5298,6 +5311,7 @@ public class MainController {
                     ipsCard.setValue(String.valueOf(ips.size()));
                 }
 
+                refreshBtn.setGraphic(originalIcon);
                 refreshBtn.setDisable(false);
                 refreshBtn.setText("Refresh");
                 log.info("Discovered {} Elastic IPs", ips.size());
@@ -5312,6 +5326,7 @@ public class MainController {
                 statusLabel.setVisible(true);
                 statusLabel.setManaged(true);
 
+                refreshBtn.setGraphic(originalIcon);
                 refreshBtn.setDisable(false);
                 refreshBtn.setText("Refresh");
             });

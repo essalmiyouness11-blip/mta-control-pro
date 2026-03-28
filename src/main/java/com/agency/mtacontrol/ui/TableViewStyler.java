@@ -417,13 +417,15 @@ public class TableViewStyler {
                 super.updateItem(item, empty);
                 if (empty || item == null || item.equals("-") || item.isBlank()) {
                     setGraphic(null);
-                    setText("—");
-                    setStyle("-fx-text-fill: " + COLOR_TEXT_MUTED + "; -fx-font-size: 13px;");
+                    setText("Not set");
+                    setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-size: 13px; -fx-font-style: italic;");
                 } else {
-                    label.setText(item);
-                    label.setStyle("-fx-font-size: 13px; -fx-text-fill: " + COLOR_TEXT_PRIMARY + ";");
+                    label.setText("\u2713 " + item);
+                    label.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.SUCCESS + ";");
+                    checkIcon.setIconColor(Color.web(AppTheme.SUCCESS));
                     setGraphic(container);
                     setText(null);
+                    setStyle("");
                 }
             }
         };

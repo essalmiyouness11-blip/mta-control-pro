@@ -33,7 +33,7 @@ public class WizardDialog {
     private static final String COLOR_TEXT = AppTheme.TEXT_PRIMARY;
     private static final String COLOR_TEXT_SUBTLE = AppTheme.TEXT_SECONDARY;
     private static final String COLOR_BORDER = AppTheme.BORDER;
-    private static final String COLOR_BACKGROUND = "#FFFFFF";
+    private static final String COLOR_BACKGROUND = AppTheme.SURFACE;
     private static final String COLOR_BACKGROUND_SUBTLE = AppTheme.BG_SECONDARY;
 
     private final Stage stage;
@@ -467,7 +467,7 @@ public class WizardDialog {
                 "-fx-padding: 10 20; -fx-cursor: hand;");
         btn.setOnMouseEntered(e -> {
             if (!btn.isDisabled()) {
-                btn.setStyle("-fx-background-color: #0747A6; -fx-text-fill: white; " +
+                btn.setStyle("-fx-background-color: " + AppTheme.PRIMARY_HOVER + "; -fx-text-fill: white; " +
                         "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
                         "-fx-padding: 10 20; -fx-cursor: hand;");
             }
@@ -503,22 +503,22 @@ public class WizardDialog {
 
     private Button createDangerSecondaryButton(String text) {
         Button btn = new Button(text);
-        btn.setStyle("-fx-background-color: white; -fx-text-fill: #DE350B; " +
+        btn.setStyle("-fx-background-color: white; -fx-text-fill: " + AppTheme.DANGER + "; " +
                 "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
-                "-fx-border-color: #FFBDAD; -fx-border-radius: 4; " +
+                "-fx-border-color: " + AppTheme.DANGER_BG + "; -fx-border-radius: 4; " +
                 "-fx-padding: 10 20; -fx-cursor: hand;");
         btn.setOnMouseEntered(e -> {
             if (!btn.isDisabled()) {
-                btn.setStyle("-fx-background-color: " + AppTheme.DANGER_BG + "; -fx-text-fill: #BF2600; " +
+                btn.setStyle("-fx-background-color: " + AppTheme.DANGER_BG + "; -fx-text-fill: " + AppTheme.DANGER_DARK + "; " +
                         "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
-                        "-fx-border-color: #FF8F73; -fx-border-radius: 4; " +
+                        "-fx-border-color: " + AppTheme.DANGER_HOVER + "; -fx-border-radius: 4; " +
                         "-fx-padding: 10 20; -fx-cursor: hand;");
             }
         });
         btn.setOnMouseExited(e -> btn.setStyle(
-                "-fx-background-color: white; -fx-text-fill: #DE350B; " +
+                "-fx-background-color: white; -fx-text-fill: " + AppTheme.DANGER + "; " +
                 "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
-                "-fx-border-color: #FFBDAD; -fx-border-radius: 4; " +
+                "-fx-border-color: " + AppTheme.DANGER_BG + "; -fx-border-radius: 4; " +
                 "-fx-padding: 10 20; -fx-cursor: hand;"));
         return btn;
     }

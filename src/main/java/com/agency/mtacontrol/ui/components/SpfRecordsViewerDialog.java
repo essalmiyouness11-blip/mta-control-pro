@@ -46,6 +46,8 @@ public class SpfRecordsViewerDialog extends Dialog<Void> {
     private final VaultService vaultService;
     private final List<Server> servers;
     private final ObservableList<SpfGroupRow> groupRows = FXCollections.observableArrayList();
+    private final ObservableList<SpfGroupRow> filteredRows = FXCollections.observableArrayList();
+    private String activeFilter = "All";
     private TableView<SpfGroupRow> table;
     private Label statusLabel;
     private ProgressIndicator loadingIndicator;
@@ -106,6 +108,42 @@ public class SpfRecordsViewerDialog extends Dialog<Void> {
         statusLabel = new Label("Loading SPF groups...");
         statusLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + COLOR_MUTED + ";");
 
+        // Filter buttons
+        ToggleButton allFilter = new ToggleButton("All");
+        ToggleButton matchFilter = new ToggleButton("Match");
+        ToggleButton mismatchFilter = new ToggleButton("Mismatch");
+        ToggleButton notSetFilter = new ToggleButton("Not Set");
+
+        ToggleGroup filterGroup = new ToggleGroup();
+        allFilter.setToggleGroup(filterGroup);
+        matchFilter.setToggleGroup(filterGroup);
+        mismatchFilter.setToggleGroup(filterGroup);
+        notSetFilter.setToggleGroup(filterGroup);
+        allFilter.setSelected(true);
+
+        String filterBtnStyle = "-fx-background-color: " + AppTheme.SURFACE + "; -fx-border-color: " + AppTheme.BORDER +
+            "; -fx-border-radius: 4; -fx-background-radius: 4; -fx-padding: 4 12; -fx-font-size: 12px; -fx-cursor: hand;";
+        String filterBtnSelectedStyle = "-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; " +
+            "-fx-border-color: " + AppTheme.PRIMARY + "; -fx-border-radius: 4; -fx-background-radius: 4; -fx-padding: 4 12; -fx-font-size: 12px;";
+
+        for (ToggleButton btn : new ToggleButton[]{allFilter, matchFilter, mismatchFilter, notSetFilter}) {
+            btn.setStyle(filterBtnStyle);
+            btn.selectedProperty().addListener((obs, old, sel) -> btn.setStyle(sel ? filterBtnSelectedStyle : filterBtnStyle));
+        }
+
+        allFilter.setOnAction(e -> applyFilter("All"));
+        matchFilter.setOnAction(e -> applyFilter("Match"));
+        mismatchFilter.setOnAction(e -> applyFilter("Mismatch"));
+        notSetFilter.setOnAction(e -> applyFilter("Not Set"));
+
+        // Prevent deselecting all buttons
+        filterGroup.selectedToggleProperty().addListener((obs, oldToggle, newToggle) -> {
+            if (newToggle == null) oldToggle.setSelected(true);
+        });
+
+        HBox filterBar = new HBox(4, allFilter, matchFilter, mismatchFilter, notSetFilter);
+        filterBar.setAlignment(Pos.CENTER_LEFT);
+
         // Main table
         table = createTable();
         VBox.setVgrow(table, Priority.ALWAYS);
@@ -113,12 +151,12 @@ public class SpfRecordsViewerDialog extends Dialog<Void> {
         // Legend
         HBox legend = createLegend();
 
-        content.getChildren().addAll(header, statusLabel, table, legend);
+        content.getChildren().addAll(header, statusLabel, filterBar, table, legend);
         return content;
     }
 
     private TableView<SpfGroupRow> createTable() {
-        TableView<SpfGroupRow> tableView = new TableView<>(groupRows);
+        TableView<SpfGroupRow> tableView = new TableView<>(filteredRows);
         tableView.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
         tableView.setPlaceholder(new Label("No SPF groups configured. Use the IP Renewal Wizard to create groups."));
 
@@ -340,6 +378,7 @@ public class SpfRecordsViewerDialog extends Dialog<Void> {
 
     private void loadSpfGroups() {
         groupRows.clear();
+        filteredRows.clear();
         loadingIndicator.setVisible(true);
         statusLabel.setText("Loading SPF groups from vault...");
 
@@ -384,6 +423,7 @@ public class SpfRecordsViewerDialog extends Dialog<Void> {
                     }
 
                     statusLabel.setText(groups.size() + " SPF group(s) loaded. Fetching DNS records...");
+                    applyFilter(activeFilter);
                     refreshDnsRecords();
                 });
 
@@ -470,7 +510,7 @@ public class SpfRecordsViewerDialog extends Dialog<Void> {
                 long notSet = groupRows.stream().filter(r -> "Not Set".equals(r.matchStatus.get())).count();
                 statusLabel.setText(String.format("%d groups — %d matching, %d not set in DNS",
                         groupRows.size(), matching, notSet));
-                table.refresh();
+                applyFilter(activeFilter);
             });
         });
     }
@@ -576,70 +616,89 @@ public class SpfRecordsViewerDialog extends Dialog<Void> {
                 .collect(Collectors.toList());
     }
 
-    private void showGroupDetails(SpfGroupRow row) {
-        Alert details = new Alert(Alert.AlertType.INFORMATION);
-        details.setTitle("SPF Group Details");
-        details.setHeaderText(row.groupName.get());
-
-        StringBuilder sb = new StringBuilder();
-        sb.append("GROUP: ").append(row.groupName.get()).append("\n");
-        sb.append("Domain: ").append(row.domain.get()).append("\n");
-        if (row.config != null && row.config.subdomain != null) {
-            sb.append("Subdomain: ").append(row.config.subdomain).append("\n");
-        }
-        sb.append("\n");
-
-        sb.append("═══ CONFIGURED IPs ═══\n");
-        if (row.ips != null && !row.ips.isEmpty()) {
-            for (String ip : row.ips) {
-                sb.append("  • ").append(ip).append("\n");
-            }
+    private void applyFilter(String filter) {
+        activeFilter = filter;
+        filteredRows.clear();
+        if ("All".equals(filter)) {
+            filteredRows.addAll(groupRows);
         } else {
-            sb.append("  (No IPs configured)\n");
-        }
-        sb.append("\n");
-
-        sb.append("═══ EXPECTED SPF RECORD ═══\n");
-        sb.append(row.expectedSpf.get()).append("\n\n");
-
-        sb.append("═══ ACTUAL DNS RECORD ═══\n");
-        sb.append(row.actualSpf.get()).append("\n\n");
-
-        sb.append("Status: ").append(row.matchStatus.get()).append("\n\n");
-
-        sb.append("═══ INSTANCES (").append(row.instanceNames.size()).append(") ═══\n");
-        for (String name : row.instanceNames) {
-            sb.append("  • ").append(name).append("\n");
-        }
-
-        if (row.config != null) {
-            sb.append("\n═══ CONFIGURATION ═══\n");
-            sb.append("SPF Policy: ").append(row.config.spfPolicy).append("\n");
-            sb.append("DMARC Policy: ").append(row.config.dmarcPolicy).append("\n");
-            if (row.config.dmarcEmail != null && !row.config.dmarcEmail.isEmpty()) {
-                sb.append("DMARC Email: ").append(row.config.dmarcEmail).append("\n");
+            for (SpfGroupRow row : groupRows) {
+                if (filter.equals(row.matchStatus.get())) {
+                    filteredRows.add(row);
+                }
             }
-            sb.append("DNS Provider: ").append(row.config.dnsProvider).append("\n");
         }
+        table.refresh();
+    }
 
-        TextArea textArea = new TextArea(sb.toString());
-        textArea.setEditable(false);
-        textArea.setWrapText(true);
-        textArea.setPrefWidth(550);
-        textArea.setPrefHeight(450);
-        textArea.setStyle("-fx-font-family: monospace; -fx-font-size: 12px;");
+    private void showGroupDetails(SpfGroupRow row) {
+        Dialog<Void> detailDialog = new Dialog<>();
+        detailDialog.setTitle("SPF Record Details");
+        detailDialog.initOwner(getDialogPane().getScene().getWindow());
 
-        details.getDialogPane().setContent(textArea);
-        details.getDialogPane().setPrefWidth(600);
+        VBox content = new VBox(12);
+        content.setPadding(new Insets(20));
+        content.setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + ";");
 
-        ButtonType copyBtn = new ButtonType("Copy All", ButtonBar.ButtonData.LEFT);
-        details.getButtonTypes().add(copyBtn);
-        details.showAndWait().ifPresent(result -> {
-            if (result == copyBtn) {
-                copyToClipboard(sb.toString());
-                ToastNotification.success("Details copied to clipboard");
-            }
-        });
+        // Header with group name and status badge
+        HBox header = new HBox(12);
+        header.setAlignment(Pos.CENTER_LEFT);
+        Label titleLabel = new Label(row.groupName.get());
+        titleLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+
+        Label statusBadge = new Label(row.matchStatus.get());
+        String badgeColor = switch (row.matchStatus.get()) {
+            case "Match" -> AppTheme.SUCCESS;
+            case "Mismatch" -> AppTheme.WARNING;
+            default -> AppTheme.DANGER;
+        };
+        statusBadge.setStyle("-fx-background-color: " + badgeColor + "; -fx-text-fill: white; " +
+            "-fx-padding: 2 8; -fx-background-radius: 10; -fx-font-size: 11px; -fx-font-weight: bold;");
+        header.getChildren().addAll(titleLabel, statusBadge);
+
+        // Info rows
+        VBox details = new VBox(8);
+        details.getChildren().addAll(
+            createDetailRow("Domain", row.domain.get()),
+            createDetailRow("Configured IPs", row.configuredIps.get()),
+            createDetailRow("Instances", row.instances.get())
+        );
+
+        // Expected vs Actual comparison
+        Label expectedLabel = new Label("Expected SPF Record:");
+        expectedLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        TextArea expectedText = new TextArea(row.expectedSpf.get());
+        expectedText.setEditable(false);
+        expectedText.setWrapText(true);
+        expectedText.setPrefRowCount(3);
+        expectedText.setStyle("-fx-font-family: 'Monospace'; -fx-font-size: 12px; -fx-background-color: " + AppTheme.BG_SECONDARY + ";");
+
+        Label actualLabel = new Label("Actual DNS Record:");
+        actualLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        TextArea actualText = new TextArea(row.actualSpf.get() != null ? row.actualSpf.get() : "No record found");
+        actualText.setEditable(false);
+        actualText.setWrapText(true);
+        actualText.setPrefRowCount(3);
+        actualText.setStyle("-fx-font-family: 'Monospace'; -fx-font-size: 12px; -fx-background-color: " + AppTheme.BG_SECONDARY + ";");
+
+        content.getChildren().addAll(header, new Separator(), details,
+            expectedLabel, expectedText, actualLabel, actualText);
+
+        detailDialog.getDialogPane().setContent(content);
+        detailDialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+        detailDialog.getDialogPane().setPrefWidth(600);
+        detailDialog.showAndWait();
+    }
+
+    private HBox createDetailRow(String label, String value) {
+        HBox row = new HBox(8);
+        row.setAlignment(Pos.CENTER_LEFT);
+        Label l = new Label(label + ":");
+        l.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-min-width: 120;");
+        Label v = new Label(value);
+        v.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        row.getChildren().addAll(l, v);
+        return row;
     }
 
     private void copyToClipboard(String text) {

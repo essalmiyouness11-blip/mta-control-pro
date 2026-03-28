@@ -72,13 +72,14 @@ public class ElasticIPAssociateDialog extends Dialog<Void> {
         initOwner(owner);
         initModality(Modality.APPLICATION_MODAL);
         setTitle("Associate Elastic IP");
-        setResizable(false);
+        setResizable(true);
 
         buildUI();
     }
 
     private void buildUI() {
         DialogPane dialogPane = getDialogPane();
+        dialogPane.setMinWidth(480);
         dialogPane.setPrefWidth(480);
         dialogPane.setStyle("-fx-background-color: " + COLOR_BG_DARK + ";");
 
@@ -161,17 +162,35 @@ public class ElasticIPAssociateDialog extends Dialog<Void> {
         Label sectionLabel = new Label("Target Instance");
         sectionLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_TEXT + ";");
 
-        // Instance dropdown
+        // Instance dropdown (searchable)
+        javafx.collections.ObservableList<Server> instanceItems = javafx.collections.FXCollections.observableArrayList(availableInstances);
         instanceComboBox = new ComboBox<>();
-        instanceComboBox.getItems().addAll(availableInstances);
         instanceComboBox.setMaxWidth(Double.MAX_VALUE);
         instanceComboBox.setPromptText("Select an instance...");
+        instanceComboBox.setEditable(true);
         instanceComboBox.setStyle(
                 "-fx-background-color: " + AppTheme.BG_SECONDARY + "; " +
                 "-fx-border-color: " + COLOR_BORDER + "; " +
                 "-fx-border-radius: 4; " +
                 "-fx-background-radius: 4;"
         );
+
+        // Add filtering
+        javafx.collections.transformation.FilteredList<Server> filteredInstances =
+            new javafx.collections.transformation.FilteredList<>(instanceItems, p -> true);
+        instanceComboBox.setItems(filteredInstances);
+
+        instanceComboBox.getEditor().textProperty().addListener((obs, oldVal, newVal) -> {
+            final Object selected = instanceComboBox.getSelectionModel().getSelectedItem();
+            Platform.runLater(() -> {
+                if (selected == null || !selected.toString().equals(newVal)) {
+                    filteredInstances.setPredicate(item -> {
+                        if (newVal == null || newVal.isEmpty()) return true;
+                        return item.toString().toLowerCase().contains(newVal.toLowerCase());
+                    });
+                }
+            });
+        });
 
         // Custom cell factory for dropdown items
         instanceComboBox.setCellFactory(lv -> new ListCell<>() {
