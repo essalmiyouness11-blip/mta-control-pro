@@ -97,9 +97,6 @@ public class PmtaDkimPane extends VBox {
         setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + ";");
 
         buildUI();
-
-        // Immediately scan all servers on construction
-        scanAllServers();
     }
 
     // ==================== UI Construction ====================
