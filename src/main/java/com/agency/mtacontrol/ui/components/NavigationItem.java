@@ -7,6 +7,8 @@ import javafx.scene.Cursor;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.paint.Color;
 import com.agency.mtacontrol.ui.theme.AppTheme;
 import org.kordamp.ikonli.Ikon;
@@ -20,6 +22,7 @@ public class NavigationItem extends HBox {
 
     private final Label label;
     private final FontIcon icon;
+    private final Label badgeLabel;
     private boolean selected = false;
     private EventHandler<ActionEvent> onAction;
 
@@ -45,7 +48,16 @@ public class NavigationItem extends HBox {
         tooltip.setStyle("-fx-font-size: 12px;");
         Tooltip.install(this, tooltip);
 
-        getChildren().addAll(icon, label);
+        badgeLabel = new Label();
+        badgeLabel.setStyle("-fx-background-color: " + AppTheme.DANGER + "; -fx-text-fill: white; -fx-font-size: 10px; " +
+            "-fx-padding: 1 6; -fx-background-radius: 10; -fx-font-weight: bold;");
+        badgeLabel.setVisible(false);
+        badgeLabel.setManaged(false);
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        getChildren().addAll(icon, label, spacer, badgeLabel);
 
         // Click handler — hover effects handled by CSS (.side-nav .nav-item:hover)
         setOnMouseClicked(e -> {
@@ -83,6 +95,44 @@ public class NavigationItem extends HBox {
 
     public void setOnAction(EventHandler<ActionEvent> handler) {
         this.onAction = handler;
+    }
+
+    /**
+     * Set badge count. Hidden when count <= 0.
+     */
+    public void setBadge(int count) {
+        if (count <= 0) {
+            badgeLabel.setVisible(false);
+            badgeLabel.setManaged(false);
+        } else {
+            badgeLabel.setText(String.valueOf(count));
+            badgeLabel.setVisible(true);
+            badgeLabel.setManaged(true);
+        }
+    }
+
+    /**
+     * Set badge with custom text and color.
+     */
+    public void setBadge(String text, String color) {
+        if (text == null || text.isEmpty()) {
+            badgeLabel.setVisible(false);
+            badgeLabel.setManaged(false);
+        } else {
+            badgeLabel.setText(text);
+            badgeLabel.setStyle("-fx-background-color: " + color + "; -fx-text-fill: white; -fx-font-size: 10px; " +
+                "-fx-padding: 1 6; -fx-background-radius: 10; -fx-font-weight: bold;");
+            badgeLabel.setVisible(true);
+            badgeLabel.setManaged(true);
+        }
+    }
+
+    /**
+     * Clear the badge.
+     */
+    public void clearBadge() {
+        badgeLabel.setVisible(false);
+        badgeLabel.setManaged(false);
     }
 
     /**

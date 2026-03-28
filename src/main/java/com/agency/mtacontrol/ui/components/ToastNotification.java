@@ -57,6 +57,9 @@ public class ToastNotification {
     private static final int MAX_VISIBLE_TOASTS = 5;
     private static int visibleCount = 0;
 
+    // Unread count as observable property
+    private static final javafx.beans.property.IntegerProperty unreadCount = new javafx.beans.property.SimpleIntegerProperty(0);
+
     // Notification history
     private static final List<NotificationRecord> history = Collections.synchronizedList(new ArrayList<>());
     private static final int MAX_HISTORY = 100;
@@ -85,8 +88,16 @@ public class ToastNotification {
         history.clear();
     }
 
+    public static javafx.beans.property.ReadOnlyIntegerProperty unreadCountProperty() {
+        return unreadCount;
+    }
+
     public static int getUnreadCount() {
-        return history.size();
+        return unreadCount.get();
+    }
+
+    public static void markAllRead() {
+        unreadCount.set(0);
     }
 
     private static void recordNotification(String message, Type type) {
@@ -243,6 +254,7 @@ public class ToastNotification {
      */
     public static void show(String message, Type type, int durationMs, Runnable onClick) {
         recordNotification(message, type);
+        unreadCount.set(unreadCount.get() + 1);
 
         if (toastContainer == null || toastStack == null) {
             System.err.println("ToastNotification not initialized. Call initialize() first.");

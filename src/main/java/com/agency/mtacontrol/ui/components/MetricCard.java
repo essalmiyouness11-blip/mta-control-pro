@@ -41,6 +41,7 @@ public class MetricCard extends VBox {
     private Status currentStatus = Status.NEUTRAL;
     private String currentValue = "-";
     private String accentColor = AppTheme.NEUTRAL;
+    private Runnable onAction;
 
     public MetricCard(String title, Ikon icon) {
         this(title, icon, "-", null);
@@ -113,6 +114,11 @@ public class MetricCard extends VBox {
         subtitleLabel.setManaged(subtitle != null && !subtitle.isEmpty());
 
         getChildren().addAll(topRow, titleLabel, valueLabel, subtitleLabel);
+
+        // Click support
+        setOnMouseClicked(e -> {
+            if (onAction != null) onAction.run();
+        });
 
         // Hover effect — elevated shadow + subtle scale
         ScaleTransition scaleUp = new ScaleTransition(Duration.millis(AppTheme.ANIM_FAST), this);
@@ -230,6 +236,22 @@ public class MetricCard extends VBox {
         Tooltip tooltip = new Tooltip(text);
         tooltip.setStyle("-fx-font-size: 12px;");
         Tooltip.install(this, tooltip);
+    }
+
+    /**
+     * Set click action for the card.
+     */
+    public void setOnAction(Runnable action) {
+        this.onAction = action;
+        setCursor(javafx.scene.Cursor.HAND);
+    }
+
+    /**
+     * Fluent API for setting click action.
+     */
+    public MetricCard clickable(Runnable action) {
+        setOnAction(action);
+        return this;
     }
 
     /**

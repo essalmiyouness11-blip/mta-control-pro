@@ -29,6 +29,7 @@ public class CollapsibleNavSection extends VBox {
     private final FontIcon sectionIcon;
     private final Label titleLabel;
     private final Label badgeLabel;
+    private final String title;
 
     private boolean expanded = true;
     private boolean collapsible = true;
@@ -46,6 +47,7 @@ public class CollapsibleNavSection extends VBox {
     public CollapsibleNavSection(String title, Ikon icon, boolean collapsible) {
         super(0);
         this.collapsible = collapsible;
+        this.title = title;
         setFillWidth(true);
 
         // Header
@@ -225,7 +227,25 @@ public class CollapsibleNavSection extends VBox {
         if (collapsed) {
             header.setPadding(new Insets(10, 0, 10, 0));
             header.setAlignment(Pos.CENTER);
+
+            // Add tooltip showing section name
+            javafx.scene.control.Tooltip sectionTooltip = new javafx.scene.control.Tooltip(title);
+            sectionTooltip.setStyle("-fx-font-size: 12px;");
+            javafx.scene.control.Tooltip.install(this, sectionTooltip);
+
+            // Add thin separator at bottom
+            if (lookup(".collapsed-separator") == null) {
+                Region sep = new Region();
+                sep.setMaxHeight(1);
+                sep.setStyle("-fx-background-color: " + AppTheme.BORDER + "; -fx-max-height: 1;");
+                sep.getStyleClass().add("collapsed-separator");
+                getChildren().add(sep);
+            }
         } else {
+            javafx.scene.control.Tooltip.uninstall(this, getTooltip());
+            // Remove separator
+            getChildren().removeIf(node -> node.getStyleClass().contains("collapsed-separator"));
+
             header.setPadding(new Insets(10, 12, 10, 12));
             header.setAlignment(Pos.CENTER_LEFT);
         }

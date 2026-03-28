@@ -970,6 +970,24 @@ public class MainController {
             }
         });
 
+        // === Header Search Bar ===
+        TextField headerSearch = new TextField();
+        headerSearch.setPromptText("\uD83D\uDD0D  Search or press Ctrl+K...");
+        headerSearch.setPrefWidth(280);
+        headerSearch.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-background-radius: 8; " +
+            "-fx-border-radius: 8; -fx-border-color: transparent; -fx-padding: 6 12; -fx-font-size: 12px; " +
+            "-fx-prompt-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+        headerSearch.setFocusTraversable(false);
+        headerSearch.setOnMouseClicked(e -> {
+            if (commandPalette == null) initCommandPalette();
+            commandPalette.showCentered(contentArea.getScene().getWindow());
+        });
+        headerSearch.setOnKeyPressed(e -> {
+            if (commandPalette == null) initCommandPalette();
+            commandPalette.showCentered(contentArea.getScene().getWindow());
+            e.consume();
+        });
+
         // === Spacer ===
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -1017,6 +1035,7 @@ public class MainController {
                 logoSection,
                 divider1Wrap,
                 cloudAccountSelector,
+                headerSearch,
                 spacer
         );
         if (syncStatusIndicator != null) {
@@ -1036,9 +1055,35 @@ public class MainController {
         bellBtn.setOnMouseEntered(e -> bellBtn.setStyle("-fx-cursor: hand; -fx-background-radius: 4; -fx-background-color: rgba(255,255,255,0.1);"));
         bellBtn.setOnMouseExited(e -> bellBtn.setStyle("-fx-cursor: hand; -fx-background-radius: 4;"));
         Tooltip.install(bellBtn, new Tooltip("Notification History"));
-        bellBtn.setOnMouseClicked(e -> showNotificationHistory());
+        bellBtn.setOnMouseClicked(e -> {
+            ToastNotification.markAllRead();
+            showNotificationHistory();
+        });
 
-        HBox bellWrap = new HBox(bellBtn);
+        // Unread badge
+        Label bellBadge = new Label();
+        bellBadge.setStyle("-fx-background-color: " + AppTheme.DANGER + "; -fx-text-fill: white; -fx-font-size: 9px; " +
+            "-fx-min-width: 16; -fx-min-height: 16; -fx-max-width: 20; -fx-max-height: 16; " +
+            "-fx-background-radius: 8; -fx-alignment: center; -fx-padding: 0 4; -fx-font-weight: bold;");
+        bellBadge.setVisible(false);
+        bellBadge.setManaged(false);
+
+        StackPane bellContainer = new StackPane(bellBtn, bellBadge);
+        StackPane.setAlignment(bellBadge, javafx.geometry.Pos.TOP_RIGHT);
+
+        ToastNotification.unreadCountProperty().addListener((obs, old, val) -> {
+            int count = val.intValue();
+            if (count > 0) {
+                bellBadge.setText(count > 99 ? "99+" : String.valueOf(count));
+                bellBadge.setVisible(true);
+                bellBadge.setManaged(true);
+            } else {
+                bellBadge.setVisible(false);
+                bellBadge.setManaged(false);
+            }
+        });
+
+        HBox bellWrap = new HBox(bellContainer);
         bellWrap.setAlignment(Pos.CENTER);
         bellWrap.setPadding(new Insets(0, 4, 0, 0));
         topNav.getChildren().add(bellWrap);
@@ -1106,9 +1151,11 @@ public class MainController {
 
         MenuItem profileItem = new MenuItem("My Profile");
         profileItem.setGraphic(createMenuIcon(FontAwesomeSolid.USER));
+        profileItem.setOnAction(e -> showProfileDialog());
 
         MenuItem securityItem = new MenuItem("Security Settings");
         securityItem.setGraphic(createMenuIcon(FontAwesomeSolid.LOCK));
+        securityItem.setOnAction(e -> showSecurityDialog());
 
         MenuItem signOutItem = new MenuItem("Sign Out");
         signOutItem.setGraphic(createMenuIcon(FontAwesomeSolid.SIGN_OUT_ALT));
@@ -3221,19 +3268,23 @@ public class MainController {
         deliveryRateCard.setStatus(MetricCard.Status.NORMAL);
         deliveryRateCard.setTrend(MetricCard.TrendDirection.UP, "+0.3%");
         deliveryRateCard.setCardTooltip("Percentage of emails successfully delivered");
+        deliveryRateCard.setOnAction(() -> showPmtaStatus());
 
         bounceRateCard = new MetricCard("Bounce Rate", FontAwesomeSolid.EXCLAMATION_TRIANGLE, "\u2014", "Last 24 hours");
         bounceRateCard.setStatus(MetricCard.Status.WARNING);
         bounceRateCard.setTrend(MetricCard.TrendDirection.DOWN, "-0.1%");
         bounceRateCard.setCardTooltip("Percentage of bounced emails");
+        bounceRateCard.setOnAction(() -> showPmtaStatus());
 
         queueSizeCard = new MetricCard("Queue Size", FontAwesomeSolid.STREAM, "\u2014", "Pending emails");
         queueSizeCard.setStatus(MetricCard.Status.INFO);
         queueSizeCard.setCardTooltip("Total emails waiting in queue");
+        queueSizeCard.setOnAction(() -> showPmtaStatus());
 
         rblStatusCard = new MetricCard("RBL Status", FontAwesomeSolid.SHIELD_ALT, "\u2014", "All IPs checked");
         rblStatusCard.setStatus(MetricCard.Status.NORMAL);
         rblStatusCard.setCardTooltip("Real-time Blacklist monitoring status");
+        rblStatusCard.setOnAction(() -> showEmailHealth());
 
         emailStatsRow.getChildren().addAll(deliveryRateCard, bounceRateCard, queueSizeCard, rblStatusCard);
 
@@ -3259,18 +3310,22 @@ public class MainController {
         instancesCard = new MetricCard("Active Servers", FontAwesomeSolid.SERVER, instancesCount, "EC2 instances");
         instancesCard.setStatus(MetricCard.Status.NEUTRAL);
         instancesCard.setCardTooltip("Number of running EC2 instances");
+        instancesCard.setOnAction(() -> showAwsInstances());
 
         ipsCard = new MetricCard("Sending IPs", FontAwesomeSolid.NETWORK_WIRED, ipsCount, "Elastic IPs allocated");
         ipsCard.setStatus(MetricCard.Status.NEUTRAL);
         ipsCard.setCardTooltip("Total Elastic IP addresses in use");
+        ipsCard.setOnAction(() -> showAwsElasticIps());
 
         MetricCard pmtaCard = new MetricCard("PMTA Status", FontAwesomeSolid.ENVELOPE, "\u2014", "All servers");
         pmtaCard.setStatus(MetricCard.Status.NORMAL);
         pmtaCard.setCardTooltip("PowerMTA service status across all servers");
+        pmtaCard.setOnAction(() -> showPmtaStatus());
 
         MetricCard dnsCard = new MetricCard("DNS Status", FontAwesomeSolid.GLOBE, "\u2014", "PTR/SPF/DKIM");
         dnsCard.setStatus(MetricCard.Status.NORMAL);
         dnsCard.setCardTooltip("DNS record synchronization status");
+        dnsCard.setOnAction(() -> showEmailHealth());
 
         infraStatsRow.getChildren().addAll(instancesCard, ipsCard, pmtaCard, dnsCard);
 
@@ -12607,5 +12662,46 @@ public class MainController {
         ClipboardContent content = new ClipboardContent();
         content.putString(text);
         clipboard.setContent(content);
+    }
+
+    private void showProfileDialog() {
+        Dialog<Void> dlg = new Dialog<>();
+        dlg.setTitle("My Profile");
+        dlg.initOwner(contentArea.getScene().getWindow());
+
+        User user = sessionManager.getCurrentUser();
+        VBox profileContent = new VBox(12);
+        profileContent.setPadding(new Insets(20));
+        profileContent.setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + ";");
+
+        Label header = new Label("User Profile");
+        header.setStyle("-fx-font-size: 18px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+
+        profileContent.getChildren().addAll(header,
+            createProfileRow("Username", user != null ? user.getUsername() : "N/A"),
+            createProfileRow("Email", user != null ? user.getEmail() : "N/A"),
+            createProfileRow("Role", user != null ? user.getRole().name() : "N/A"),
+            createProfileRow("Status", "Active")
+        );
+
+        dlg.getDialogPane().setContent(profileContent);
+        dlg.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+        dlg.getDialogPane().setPrefWidth(400);
+        dlg.showAndWait();
+    }
+
+    private HBox createProfileRow(String label, String value) {
+        HBox row = new HBox(8);
+        row.setAlignment(Pos.CENTER_LEFT);
+        Label l = new Label(label + ":");
+        l.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-min-width: 100;");
+        Label v = new Label(value);
+        v.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        row.getChildren().addAll(l, v);
+        return row;
+    }
+
+    private void showSecurityDialog() {
+        ToastNotification.info("Security settings are managed by your administrator");
     }
 }

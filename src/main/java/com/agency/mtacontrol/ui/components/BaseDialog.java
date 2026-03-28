@@ -257,6 +257,35 @@ public abstract class BaseDialog<R> extends Dialog<R> {
     }
 
     /**
+     * Create a combo box with search/filter capability.
+     */
+    protected <T> ComboBox<T> createSearchableComboBox(javafx.collections.ObservableList<T> items) {
+        ComboBox<T> combo = new ComboBox<>();
+        combo.setEditable(true);
+        combo.setMaxWidth(Double.MAX_VALUE);
+
+        javafx.collections.transformation.FilteredList<T> filteredItems = new javafx.collections.transformation.FilteredList<>(items, p -> true);
+        combo.setItems(filteredItems);
+
+        combo.getEditor().textProperty().addListener((obs, oldVal, newVal) -> {
+            final T selected = combo.getSelectionModel().getSelectedItem();
+
+            javafx.application.Platform.runLater(() -> {
+                if (selected == null || !selected.toString().equals(newVal)) {
+                    filteredItems.setPredicate(item -> {
+                        if (newVal == null || newVal.isEmpty()) return true;
+                        return item.toString().toLowerCase().contains(newVal.toLowerCase());
+                    });
+                }
+            });
+        });
+
+        // Style matching other combo boxes
+        combo.setStyle("-fx-font-size: 13px;");
+        return combo;
+    }
+
+    /**
      * Create a styled text area.
      */
     protected TextArea createStyledTextArea(String promptText, int rows) {
@@ -311,6 +340,30 @@ public abstract class BaseDialog<R> extends Dialog<R> {
 
         row.getChildren().addAll(label, control, actionBtn);
         return row;
+    }
+
+    /**
+     * Create a form row with a helper text description below the control.
+     */
+    protected VBox createFormRowWithHelp(String labelText, javafx.scene.Node field, String helpText) {
+        VBox container = new VBox(2);
+
+        HBox row = new HBox(8);
+        row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+
+        Label label = new Label(labelText);
+        label.setStyle("-fx-font-size: 13px; -fx-font-weight: 500; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        label.setMinWidth(120);
+
+        row.getChildren().addAll(label, field);
+        HBox.setHgrow(field, javafx.scene.layout.Priority.ALWAYS);
+
+        Label help = new Label(helpText);
+        help.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-padding: 0 0 0 128;");
+        help.setWrapText(true);
+
+        container.getChildren().addAll(row, help);
+        return container;
     }
 
     /**
