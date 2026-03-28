@@ -137,6 +137,12 @@ public class KeyboardShortcutManager {
                 new KeyCodeCombination(KeyCode.F1),
                 ACTION_HELP
         );
+
+        // F5 - Refresh current view (alternative to Ctrl+R)
+        addShortcut(
+                new KeyCodeCombination(KeyCode.F5),
+                ACTION_REFRESH
+        );
     }
 
     /**
@@ -310,7 +316,7 @@ public class KeyboardShortcutManager {
      */
     public static String getShortcutText(String actionKey) {
         return switch (actionKey) {
-            case ACTION_REFRESH -> "Ctrl+R";
+            case ACTION_REFRESH -> "Ctrl+R / F5";
             case ACTION_RELEASE_SELECTED -> "Delete";
             case ACTION_COPY -> "Ctrl+C";
             case ACTION_SEARCH -> "Ctrl+F";
@@ -331,7 +337,7 @@ public class KeyboardShortcutManager {
      */
     public static String getShortcutDescription(String actionKey) {
         return switch (actionKey) {
-            case ACTION_REFRESH -> "Refresh current view (Ctrl+R)";
+            case ACTION_REFRESH -> "Refresh current view (Ctrl+R / F5)";
             case ACTION_RELEASE_SELECTED -> "Release selected IPs (Delete)";
             case ACTION_COPY -> "Copy selected items (Ctrl+C)";
             case ACTION_SEARCH -> "Focus search box (Ctrl+F)";

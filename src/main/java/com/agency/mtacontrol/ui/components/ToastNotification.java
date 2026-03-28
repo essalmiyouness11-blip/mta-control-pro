@@ -105,6 +105,7 @@ public class ToastNotification {
 
         // Create toast stack positioned at top-right
         toastStack = new VBox(8);
+        toastStack.getStyleClass().add("toast-stack");
         toastStack.setAlignment(Pos.TOP_RIGHT);
         toastStack.setPadding(new Insets(16));
         toastStack.setPickOnBounds(false);

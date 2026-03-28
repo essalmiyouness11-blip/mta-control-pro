@@ -277,6 +277,8 @@ public class MainController {
     private PmtaConfigManagerPane cachedPmtaConfigPane;
     private DnsRecordsManagerPane cachedDnsRecordsPane;
     private AuditTrailPane cachedAuditTrailPane;
+    private Pane cachedAwsInstancesView;
+    private Pane cachedAwsElasticIpsView;
 
     // Shared background executor (replaces raw new Thread() calls)
     private final java.util.concurrent.ExecutorService backgroundExecutor =
@@ -2105,11 +2107,16 @@ public class MainController {
     }
 
     private void setContent(Pane content) {
-        // If content area is empty, just add and animate in
-        if (contentArea.getChildren().isEmpty()) {
+        // Check if there is existing content (ignoring toast overlay)
+        Node existingContent = contentArea.getChildren().stream()
+                .filter(node -> !node.getStyleClass().contains("toast-stack"))
+                .findFirst().orElse(null);
+
+        // If content area has no real content, just add and animate in
+        if (existingContent == null) {
             content.setOpacity(0);
             content.setTranslateY(12);
-            contentArea.getChildren().add(content);
+            contentArea.getChildren().add(0, content);
 
             FadeTransition fadeIn = new FadeTransition(Duration.millis(AppTheme.ANIM_NORMAL), content);
             fadeIn.setFromValue(0);
@@ -2125,12 +2132,13 @@ public class MainController {
         }
 
         // Fade out old content, then swap and fade in new
-        Node oldContent = contentArea.getChildren().get(0);
-        FadeTransition fadeOut = new FadeTransition(Duration.millis(100), oldContent);
+        FadeTransition fadeOut = new FadeTransition(Duration.millis(100), existingContent);
         fadeOut.setFromValue(1.0);
         fadeOut.setToValue(0.0);
         fadeOut.setOnFinished(e -> {
-            contentArea.getChildren().setAll(content);
+            // Remove all children except toast overlay, then add new content
+            contentArea.getChildren().removeIf(node -> !node.getStyleClass().contains("toast-stack"));
+            contentArea.getChildren().add(0, content);
             content.setOpacity(0);
             content.setTranslateY(12);
 
@@ -2167,8 +2175,9 @@ public class MainController {
         };
         skeleton.setPadding(new Insets(24));
 
-        contentArea.getChildren().clear();
-        contentArea.getChildren().add(skeleton);
+        // Remove all children except toast overlay
+        contentArea.getChildren().removeIf(node -> !node.getStyleClass().contains("toast-stack"));
+        contentArea.getChildren().add(0, skeleton);
 
         // Brief pause to let skeleton render, then build actual content on FX thread
         PauseTransition delay = new PauseTransition(Duration.millis(150));
@@ -2176,8 +2185,9 @@ public class MainController {
             Pane actual = contentBuilder.get();
             actual.setOpacity(0);
             actual.setTranslateY(12);
-            contentArea.getChildren().clear();
-            contentArea.getChildren().add(actual);
+            // Remove all children except toast overlay
+            contentArea.getChildren().removeIf(node -> !node.getStyleClass().contains("toast-stack"));
+            contentArea.getChildren().add(0, actual);
 
             FadeTransition fadeIn = new FadeTransition(Duration.millis(AppTheme.ANIM_NORMAL), actual);
             fadeIn.setFromValue(0);
@@ -2267,13 +2277,27 @@ public class MainController {
     private void showAwsInstances() {
         selectNavItem(awsInstancesNav);
         breadcrumbNav.setPath("AWS Cloud", "EC2 Instances");
-        setContentWithSkeleton(SkeletonType.TABLE, this::buildAwsInstancesView);
+        if (cachedAwsInstancesView == null) {
+            setContentWithSkeleton(SkeletonType.TABLE, () -> {
+                cachedAwsInstancesView = buildAwsInstancesView();
+                return cachedAwsInstancesView;
+            });
+        } else {
+            setContent(cachedAwsInstancesView);
+        }
     }
 
     private void showAwsElasticIps() {
         selectNavItem(awsElasticIpsNav);
         breadcrumbNav.setPath("AWS Cloud", "Elastic IPs");
-        setContentWithSkeleton(SkeletonType.TABLE, this::buildAwsElasticIpsView);
+        if (cachedAwsElasticIpsView == null) {
+            setContentWithSkeleton(SkeletonType.TABLE, () -> {
+                cachedAwsElasticIpsView = buildAwsElasticIpsView();
+                return cachedAwsElasticIpsView;
+            });
+        } else {
+            setContent(cachedAwsElasticIpsView);
+        }
     }
 
     private void showAwsSpotInstances() {
@@ -3503,28 +3527,22 @@ public class MainController {
     }
 
     /**
-     * Creates a toolbar dropdown button using Button + ContextMenu for reliable popup behavior.
+     * Creates a toolbar dropdown button using MenuButton for native dropdown behavior.
      */
-    private Button createToolbarDropdownButton(String text, FontAwesomeSolid icon, ContextMenu contextMenu, String... styleClasses) {
-        Button btn = new Button(text + " \u25BE");
-        btn.getStyleClass().addAll("button", "button-toolbar");
+    private MenuButton createToolbarDropdownButton(String text, FontAwesomeSolid icon, ContextMenu contextMenu, String... styleClasses) {
+        MenuButton menuBtn = new MenuButton(text);
+        menuBtn.getStyleClass().addAll("button", "button-toolbar");
         if (styleClasses.length > 0) {
-            btn.getStyleClass().addAll(styleClasses);
+            menuBtn.getStyleClass().addAll(styleClasses);
         }
 
         FontIcon btnIcon = new FontIcon(icon);
         btnIcon.setIconSize(13);
-        btn.setGraphic(btnIcon);
+        menuBtn.setGraphic(btnIcon);
 
-        btn.setOnAction(e -> {
-            if (contextMenu.isShowing()) {
-                contextMenu.hide();
-            } else {
-                contextMenu.show(btn, javafx.geometry.Side.BOTTOM, 0, 2);
-            }
-        });
+        menuBtn.getItems().addAll(contextMenu.getItems());
 
-        return btn;
+        return menuBtn;
     }
 
     private MenuItem createToolbarMenuItem(String text, FontAwesomeSolid icon, javafx.event.EventHandler<javafx.event.ActionEvent> handler) {
@@ -4084,7 +4102,7 @@ public class MainController {
                 createToolbarMenuItem("Copy IPs & rDNS", FontAwesomeSolid.CLIPBOARD_LIST,
                         e -> copySelectedInstanceIpsWithRdns(table))
         );
-        Button ipManagementMenu = createToolbarDropdownButton("IP Management", FontAwesomeSolid.NETWORK_WIRED, ipContextMenu);
+        MenuButton ipManagementMenu = createToolbarDropdownButton("IP Management", FontAwesomeSolid.NETWORK_WIRED, ipContextMenu);
 
         // DNS & Email dropdown
         ContextMenu dnsContextMenu = new ContextMenu();
@@ -4102,7 +4120,7 @@ public class MainController {
                 createToolbarMenuItem("Set PTR", FontAwesomeSolid.EXCHANGE_ALT,
                         e -> showSetPtrForInstances(table))
         );
-        Button dnsEmailMenu = createToolbarDropdownButton("DNS & Email", FontAwesomeSolid.MAIL_BULK, dnsContextMenu);
+        MenuButton dnsEmailMenu = createToolbarDropdownButton("DNS & Email", FontAwesomeSolid.MAIL_BULK, dnsContextMenu);
 
         // Spacer to push launch to the right
         Region spacer = new Region();
@@ -4354,10 +4372,34 @@ public class MainController {
         terminateMenuItem.setGraphic(terminateMenuIcon);
         terminateMenuItem.setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
 
+        SeparatorMenuItem sep4 = new SeparatorMenuItem();
+
+        MenuItem ctxSpfDmarc = new MenuItem("SPF & DMARC Setup");
+        FontIcon spfDmarcIcon = new FontIcon(FontAwesomeSolid.SHIELD_ALT);
+        spfDmarcIcon.setIconSize(14);
+        spfDmarcIcon.setIconColor(Color.web(AppTheme.PRIMARY));
+        ctxSpfDmarc.setGraphic(spfDmarcIcon);
+        ctxSpfDmarc.setOnAction(e -> showSpfDmarcDialog(table));
+
+        MenuItem ctxSetPtr = new MenuItem("Set PTR Records");
+        FontIcon setPtrIcon = new FontIcon(FontAwesomeSolid.EXCHANGE_ALT);
+        setPtrIcon.setIconSize(14);
+        setPtrIcon.setIconColor(Color.web(AppTheme.PRIMARY));
+        ctxSetPtr.setGraphic(setPtrIcon);
+        ctxSetPtr.setOnAction(e -> showSetPtrForInstances(table));
+
+        MenuItem ctxDkimConfig = new MenuItem("DKIM Configuration");
+        FontIcon dkimIcon = new FontIcon(FontAwesomeSolid.KEY);
+        dkimIcon.setIconSize(14);
+        dkimIcon.setIconColor(Color.web(AppTheme.PRIMARY));
+        ctxDkimConfig.setGraphic(dkimIcon);
+        ctxDkimConfig.setOnAction(e -> showDkimConfigDialog(table));
+
         contextMenu.getItems().addAll(
             copyPublicIpMenuItem, copyPrivateIpMenuItem, copyInstanceIdMenuItem, sep3,
             startMenuItem, stopMenuItem, rebootMenuItem, sep1,
-            renewIpsMenuItem, sep2, terminateMenuItem
+            renewIpsMenuItem, sep2, terminateMenuItem,
+            sep4, ctxSpfDmarc, ctxSetPtr, ctxDkimConfig
         );
         table.setContextMenu(contextMenu);
 
@@ -5678,7 +5720,9 @@ public class MainController {
 
         // Table
         TableView<com.agency.mtacontrol.model.SpotInstance> table = new TableView<>();
-        table.setPlaceholder(new Label("No spot instance requests found"));
+        table.setPlaceholder(EmptyState.create("No Spot Instance Requests",
+            "No spot instance requests found in this region.",
+            FontAwesomeSolid.BOLT).compact());
         table.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
         VBox.setVgrow(table, Priority.ALWAYS);
 
