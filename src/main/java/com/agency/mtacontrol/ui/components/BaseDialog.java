@@ -75,7 +75,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
         }
 
         Label titleLabel = new Label(title);
-        titleLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_TEXT + ";");
+        titleLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: 600; -fx-text-fill: " + COLOR_TEXT + ";");
         titleRow.getChildren().add(titleLabel);
 
         headerContainer.getChildren().add(titleRow);
@@ -218,7 +218,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
      */
     protected Label createSectionHeader(String text) {
         Label label = new Label(text);
-        label.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_TEXT + ";");
+        label.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + COLOR_TEXT + ";");
         return label;
     }
 
@@ -237,10 +237,10 @@ public abstract class BaseDialog<R> extends Dialog<R> {
     protected TextField createStyledTextField(String promptText) {
         TextField field = new TextField();
         field.setPromptText(promptText);
-        field.setStyle("-fx-font-size: 13px; -fx-padding: 8 12; " +
+        field.setStyle("-fx-font-size: 14px; -fx-padding: 8 12; " +
                 "-fx-background-color: " + AppTheme.SURFACE + "; -fx-border-color: " + COLOR_BORDER + "; " +
-                "-fx-border-radius: 4; -fx-background-radius: 4;");
-        field.setPrefHeight(36);
+                "-fx-border-radius: 8; -fx-background-radius: 8;");
+        field.setPrefHeight(40);
         return field;
     }
 
@@ -249,9 +249,9 @@ public abstract class BaseDialog<R> extends Dialog<R> {
      */
     protected <T> ComboBox<T> createStyledComboBox() {
         ComboBox<T> combo = new ComboBox<>();
-        combo.setStyle("-fx-font-size: 13px; -fx-background-color: " + AppTheme.SURFACE + "; " +
-                "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 4; -fx-background-radius: 4;");
-        combo.setPrefHeight(36);
+        combo.setStyle("-fx-font-size: 14px; -fx-background-color: " + AppTheme.SURFACE + "; " +
+                "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 8; -fx-background-radius: 8;");
+        combo.setPrefHeight(40);
         combo.setMaxWidth(Double.MAX_VALUE);
         return combo;
     }
@@ -293,7 +293,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
         area.setPromptText(promptText);
         area.setStyle("-fx-font-size: 13px; -fx-font-family: monospace; " +
                 "-fx-background-color: " + AppTheme.SURFACE + "; -fx-border-color: " + COLOR_BORDER + "; " +
-                "-fx-border-radius: 4; -fx-background-radius: 4;");
+                "-fx-border-radius: 8; -fx-background-radius: 8;");
         area.setPrefRowCount(rows);
         area.setWrapText(true);
         return area;
@@ -486,8 +486,8 @@ public abstract class BaseDialog<R> extends Dialog<R> {
     protected VBox createCard(String title, Node... content) {
         VBox card = new VBox(12);
         card.setPadding(new Insets(16));
-        card.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-background-radius: 8; " +
-                "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 8;");
+        card.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-background-radius: 12; " +
+                "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 12;");
 
         if (title != null && !title.isEmpty()) {
             Label titleLabel = createSectionHeader(title);

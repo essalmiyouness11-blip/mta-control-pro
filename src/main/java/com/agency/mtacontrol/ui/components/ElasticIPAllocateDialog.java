@@ -117,17 +117,17 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
         HBox header = new HBox(14);
         header.setPadding(new Insets(20, 24, 20, 24));
         header.setAlignment(Pos.CENTER_LEFT);
-        header.setStyle("-fx-background-color: linear-gradient(to right, " + AppTheme.PRIMARY_HOVER + ", " + COLOR_PRIMARY + ");");
+        header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0; -fx-background-radius: 12 12 0 0;");
 
         FontIcon headerIcon = new FontIcon(FontAwesomeSolid.PLUS_CIRCLE);
         headerIcon.setIconSize(22);
-        headerIcon.setIconColor(Color.WHITE);
+        headerIcon.setIconColor(Color.web(AppTheme.PRIMARY));
 
         VBox headerText = new VBox(3);
         Label titleLabel = new Label("Allocate Elastic IP");
-        titleLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: white;");
+        titleLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
         Label subtitleLabel = new Label("Request new static IP addresses");
-        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: rgba(255,255,255,0.85);");
+        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
         headerText.getChildren().addAll(titleLabel, subtitleLabel);
 
         header.getChildren().addAll(headerIcon, headerText);

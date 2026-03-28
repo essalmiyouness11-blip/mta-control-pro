@@ -166,18 +166,18 @@ public class SpfDmarcDialog extends Dialog<Void> {
         HBox header = new HBox(12);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(20, 24, 20, 24));
-        header.setStyle("-fx-background-color: linear-gradient(to right, " + AppTheme.BG_DARK + ", " + AppTheme.NEUTRAL_DARK + ");");
+        header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0; -fx-background-radius: 12 12 0 0;");
 
         FontIcon icon = new FontIcon(FontAwesomeSolid.SHIELD_ALT);
         icon.setIconSize(28);
-        icon.setIconColor(Color.WHITE);
+        icon.setIconColor(Color.web(AppTheme.PRIMARY));
 
         VBox titleBox = new VBox(2);
         Label title = new Label("SPF & DMARC Configuration");
-        title.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: white;");
+        title.setStyle("-fx-font-size: 18px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
 
         Label subtitle = new Label("Configure email authentication records for " + publicIps.size() + " IP address(es)");
-        subtitle.setStyle("-fx-font-size: 12px; -fx-text-fill: #aab7b8;");
+        subtitle.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
 
         titleBox.getChildren().addAll(title, subtitle);
 

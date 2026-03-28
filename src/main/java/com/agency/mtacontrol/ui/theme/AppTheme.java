@@ -5,21 +5,21 @@ import javafx.scene.paint.Color;
 /**
  * Centralized design tokens for MTA Control Center.
  * Single source of truth for all colors, spacing, sizing, and animation timing.
- * Based on Atlassian Design System with professional IT theme.
+ * Based on Tailwind/Linear Design System with professional IT theme.
  */
 public final class AppTheme {
 
     private AppTheme() {} // Prevent instantiation
 
     // ==================== Primary Colors ====================
-    public static final String PRIMARY = "#0052CC";
-    public static final String PRIMARY_HOVER = "#0747A6";
-    public static final String PRIMARY_PRESSED = "#003D99";
-    public static final String PRIMARY_LIGHT = "#0065FF";
-    public static final String PRIMARY_SUBTLE = "#DEEBFF";
+    public static final String PRIMARY = "#3B82F6";
+    public static final String PRIMARY_HOVER = "#2563EB";
+    public static final String PRIMARY_PRESSED = "#1D4ED8";
+    public static final String PRIMARY_LIGHT = "#60A5FA";
+    public static final String PRIMARY_SUBTLE = "#EFF6FF";
 
     // ==================== Accent Colors ====================
-    public static final String ACCENT = "#6554C0";
+    public static final String ACCENT = "#8B5CF6";
     public static final String ACCENT_HOVER = "#8777D9";
     public static final String ACCENT_LIGHT = "#EAE6FF";
 
@@ -27,45 +27,45 @@ public final class AppTheme {
     public static final String TEAL_LIGHT = "#E6FCFF";
 
     // ==================== Status Colors ====================
-    public static final String SUCCESS = "#36B37E";
+    public static final String SUCCESS = "#22C55E";
     public static final String SUCCESS_HOVER = "#57D9A3";
-    public static final String SUCCESS_DARK = "#006644";
+    public static final String SUCCESS_DARK = "#16A34A";
     public static final String SUCCESS_BG = "#E3FCEF";
 
-    public static final String WARNING = "#FFAB00";
+    public static final String WARNING = "#F59E0B";
     public static final String WARNING_HOVER = "#FFC400";
     public static final String WARNING_DARK = "#FF8B00";
     public static final String WARNING_BG = "#FFFAE6";
 
-    public static final String DANGER = "#DE350B";
-    public static final String DANGER_HOVER = "#FF5630";
+    public static final String DANGER = "#EF4444";
+    public static final String DANGER_HOVER = "#DC2626";
     public static final String DANGER_DARK = "#BF2600";
-    public static final String DANGER_BG = "#FFEBE6";
+    public static final String DANGER_BG = "#FEF2F2";
 
     public static final String INFO = "#0065FF";
     public static final String INFO_LIGHT = "#4C9AFF";
     public static final String INFO_BG = "#DEEBFF";
 
     // ==================== Neutral Colors ====================
-    public static final String NEUTRAL = "#6B778C";
+    public static final String NEUTRAL = "#64748B";
     public static final String NEUTRAL_LIGHT = "#97A0AF";
-    public static final String NEUTRAL_DARK = "#42526E";
-    public static final String NEUTRAL_BG = "#F4F5F7";
+    public static final String NEUTRAL_DARK = "#475569";
+    public static final String NEUTRAL_BG = "#F1F5F9";
 
     // ==================== Text Colors ====================
-    public static final String TEXT_PRIMARY = "#172B4D";
-    public static final String TEXT_SECONDARY = "#6B778C";
-    public static final String TEXT_TERTIARY = "#6B778C";
-    public static final String TEXT_MUTED = "#8993A4";
+    public static final String TEXT_PRIMARY = "#1E293B";
+    public static final String TEXT_SECONDARY = "#64748B";
+    public static final String TEXT_TERTIARY = "#94A3B8";
+    public static final String TEXT_MUTED = "#CBD5E1";
     public static final String TEXT_INVERSE = "#FFFFFF";
     public static final String TEXT_LINK = "#0052CC";
     public static final String TEXT_PLACEHOLDER = "#7A869A";
     public static final String DARK_TEXT_PLACEHOLDER = "#8B949E";
 
     // ==================== Background Colors ====================
-    public static final String BG_PRIMARY = "#FAFBFC";
-    public static final String BG_SECONDARY = "#F4F5F7";
-    public static final String BG_TERTIARY = "#EBECF0";
+    public static final String BG_PRIMARY = "#F8FAFC";
+    public static final String BG_SECONDARY = "#F1F5F9";
+    public static final String BG_TERTIARY = "#E2E8F0";
     public static final String BG_DARK = "#172B4D";
 
     // ==================== Surface Colors ====================
@@ -75,10 +75,10 @@ public final class AppTheme {
     public static final String SURFACE_ACTIVE = "#EBECF0";
 
     // ==================== Border Colors ====================
-    public static final String BORDER = "#DFE1E6";
-    public static final String BORDER_LIGHT = "#EBECF0";
-    public static final String BORDER_MEDIUM = "#C1C7D0";
-    public static final String BORDER_FOCUS = "#4C9AFF";
+    public static final String BORDER = "#E2E8F0";
+    public static final String BORDER_LIGHT = "#F1F5F9";
+    public static final String BORDER_MEDIUM = "#CBD5E1";
+    public static final String BORDER_FOCUS = "#93C5FD";
 
     // ==================== Dark Mode Colors ====================
     public static final String DARK_BG = "#0D1117";
@@ -109,10 +109,10 @@ public final class AppTheme {
     // ==================== Border Radius ====================
     public static final double RADIUS_NONE = 0;
     public static final double RADIUS_SM = 6;
-    public static final double RADIUS_MD = 4;
-    public static final double RADIUS_LG = 6;
-    public static final double RADIUS_XL = 8;
-    public static final double RADIUS_XXL = 12;
+    public static final double RADIUS_MD = 8;
+    public static final double RADIUS_LG = 10;
+    public static final double RADIUS_XL = 12;
+    public static final double RADIUS_XXL = 16;
     public static final double RADIUS_FULL = 9999;
 
     // ==================== Animation Timing ====================
@@ -159,11 +159,11 @@ public final class AppTheme {
     public static final String FONT_WEIGHT_BOLD = "700";
 
     // ==================== Shadows ====================
-    public static final String SHADOW_XS = "dropshadow(gaussian, rgba(9,30,66,0.08), 1, 0, 0, 1)";
-    public static final String SHADOW_SM = "dropshadow(gaussian, rgba(9,30,66,0.13), 3, 0, 0, 1)";
-    public static final String SHADOW_MD = "dropshadow(gaussian, rgba(9,30,66,0.16), 6, 0, 0, 2)";
-    public static final String SHADOW_LG = "dropshadow(gaussian, rgba(9,30,66,0.20), 12, 0, 0, 4)";
-    public static final String SHADOW_XL = "dropshadow(gaussian, rgba(9,30,66,0.25), 20, 0, 0, 8)";
+    public static final String SHADOW_XS = "dropshadow(gaussian, rgba(0,0,0,0.04), 2, 0, 0, 1)";
+    public static final String SHADOW_SM = "dropshadow(gaussian, rgba(0,0,0,0.05), 6, 0, 0, 2)";
+    public static final String SHADOW_MD = "dropshadow(gaussian, rgba(0,0,0,0.07), 12, 0, 0, 4)";
+    public static final String SHADOW_LG = "dropshadow(gaussian, rgba(0,0,0,0.08), 24, 0, 0, 8)";
+    public static final String SHADOW_XL = "dropshadow(gaussian, rgba(0,0,0,0.10), 32, 0, 0, 12)";
 
     public static final String SHADOW_PRIMARY = "dropshadow(gaussian, rgba(0,82,204,0.25), 6, 0, 0, 2)";
     public static final String SHADOW_SUCCESS = "dropshadow(gaussian, rgba(54,179,126,0.25), 6, 0, 0, 2)";
@@ -217,7 +217,7 @@ public final class AppTheme {
             "-fx-background-color: %s; -fx-text-fill: %s; " +
             "-fx-font-size: %.0fpx; -fx-font-weight: %s; " +
             "-fx-background-radius: %.0fpx; -fx-padding: 8 16; -fx-cursor: hand;",
-            bgColor, textColor, FONT_MD, FONT_WEIGHT_SEMIBOLD, RADIUS_SM
+            bgColor, textColor, FONT_MD, FONT_WEIGHT_SEMIBOLD, RADIUS_MD
         );
     }
 
@@ -230,7 +230,7 @@ public final class AppTheme {
             "-fx-font-size: %.0fpx; -fx-font-weight: %s; " +
             "-fx-background-radius: %.0fpx; -fx-border-color: %s; " +
             "-fx-border-radius: %.0fpx; -fx-padding: 8 16; -fx-cursor: hand;",
-            SURFACE, textColor, FONT_MD, FONT_WEIGHT_SEMIBOLD, RADIUS_SM, borderColor, RADIUS_SM
+            SURFACE, textColor, FONT_MD, FONT_WEIGHT_SEMIBOLD, RADIUS_MD, borderColor, RADIUS_MD
         );
     }
 
@@ -264,7 +264,7 @@ public final class AppTheme {
             "-fx-background-color: %s; -fx-border-color: %s; " +
             "-fx-border-radius: %.0fpx; -fx-background-radius: %.0fpx; " +
             "-fx-padding: 8 12; -fx-font-size: %.0fpx;",
-            BG_PRIMARY, BORDER, RADIUS_SM, RADIUS_SM, FONT_MD
+            BG_PRIMARY, BORDER, RADIUS_MD, RADIUS_MD, FONT_MD
         );
     }
 
@@ -276,7 +276,7 @@ public final class AppTheme {
             "-fx-background-color: %s; -fx-border-color: %s; " +
             "-fx-border-radius: %.0fpx; -fx-background-radius: %.0fpx; " +
             "-fx-border-width: 2; -fx-padding: 7 11; -fx-font-size: %.0fpx;",
-            SURFACE, BORDER_FOCUS, RADIUS_SM, RADIUS_SM, FONT_MD
+            SURFACE, BORDER_FOCUS, RADIUS_MD, RADIUS_MD, FONT_MD
         );
     }
 

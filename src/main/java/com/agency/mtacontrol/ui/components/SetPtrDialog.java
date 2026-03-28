@@ -212,21 +212,21 @@ public class SetPtrDialog extends Dialog<Void> {
     private VBox createHeader() {
         VBox header = new VBox(4);
         header.setPadding(new Insets(20, 24, 16, 24));
-        header.setStyle("-fx-background-color: linear-gradient(to right, " + COLOR_PRIMARY + ", " + AppTheme.INFO + ");");
+        header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0; -fx-background-radius: 12 12 0 0;");
 
         HBox titleRow = new HBox(12);
         titleRow.setAlignment(Pos.CENTER_LEFT);
 
         FontIcon icon = new FontIcon(FontAwesomeSolid.NETWORK_WIRED);
         icon.setIconSize(28);
-        icon.setIconColor(Color.WHITE);
+        icon.setIconColor(Color.web(AppTheme.PRIMARY));
 
         VBox titleBox = new VBox(2);
         Label titleLabel = new Label("Configure Reverse DNS (PTR)");
-        titleLabel.setStyle("-fx-text-fill: white; -fx-font-size: 18px; -fx-font-weight: bold;");
+        titleLabel.setStyle("-fx-text-fill: " + AppTheme.TEXT_PRIMARY + "; -fx-font-size: 18px; -fx-font-weight: 600;");
 
         Label subtitleLabel = new Label(selectedIps.size() + " Elastic IP(s) selected");
-        subtitleLabel.setStyle("-fx-text-fill: rgba(255,255,255,0.85); -fx-font-size: 13px;");
+        subtitleLabel.setStyle("-fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-font-size: 13px;");
 
         titleBox.getChildren().addAll(titleLabel, subtitleLabel);
         titleRow.getChildren().addAll(icon, titleBox);

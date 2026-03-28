@@ -51,9 +51,9 @@ public class CommandPalette extends Popup {
         setAutoHide(true);
 
         VBox container = new VBox();
-        container.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-background-radius: 12; " +
-            "-fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 12; " +
-            "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.3), 20, 0, 0, 5);");
+        container.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-background-radius: 16; " +
+            "-fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 16; " +
+            "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.12), 30, 0, 0, 5);");
         container.setPrefWidth(500);
         container.setMaxHeight(400);
 
