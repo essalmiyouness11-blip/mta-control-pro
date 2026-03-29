@@ -6,6 +6,7 @@ import com.agency.mtacontrol.model.IpAllocation;
 import com.agency.mtacontrol.model.Server;
 import com.agency.mtacontrol.model.User;
 import com.agency.mtacontrol.model.Vault;
+import com.agency.mtacontrol.ui.components.InstanceDetailsDialog;
 import com.agency.mtacontrol.security.SessionManager;
 import com.agency.mtacontrol.security.UserService;
 import com.agency.mtacontrol.security.VaultService;
@@ -4767,6 +4768,11 @@ public class MainController {
      * Shows a dialog with comprehensive details for a single EC2 instance.
      */
     private void showInstanceDetailsDialog(Server server) {
+        new InstanceDetailsDialog(contentArea.getScene().getWindow(), server).showAndWait();
+    }
+
+    @SuppressWarnings("unused")
+    private void showInstanceDetailsDialogLegacy(Server server) {
         Dialog<Void> dialog = new Dialog<>();
         dialog.setTitle("Instance Details");
         dialog.setHeaderText("Details for: " + server.getDisplayName());

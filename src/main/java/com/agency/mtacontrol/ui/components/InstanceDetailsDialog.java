@@ -1,0 +1,533 @@
+package com.agency.mtacontrol.ui.components;
+
+import com.agency.mtacontrol.model.IpAllocation;
+import com.agency.mtacontrol.model.Server;
+import com.agency.mtacontrol.service.db.*;
+import com.agency.mtacontrol.service.dns.EmailDeliverabilityService;
+import com.agency.mtacontrol.ui.theme.AppTheme;
+import javafx.application.Platform;
+import javafx.geometry.*;
+import javafx.scene.Node;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Circle;
+import javafx.stage.Window;
+import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
+import org.kordamp.ikonli.javafx.FontIcon;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.concurrent.CompletableFuture;
+
+public class InstanceDetailsDialog extends Dialog<Void> {
+    private static final Logger log = LoggerFactory.getLogger(InstanceDetailsDialog.class);
+    private final Server server;
+    private final DateTimeFormatter timeFmt = DateTimeFormatter.ofPattern("HH:mm:ss dd/MM/yyyy");
+
+    public InstanceDetailsDialog(Window owner, Server server) {
+        this.server = server;
+        initOwner(owner);
+        setTitle("Instance Details");
+        setResizable(true);
+
+        DialogPane pane = getDialogPane();
+        pane.setPrefWidth(820);
+        pane.setPrefHeight(620);
+        pane.setMinWidth(700);
+        pane.setMinHeight(500);
+        pane.setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + ";");
+
+        pane.setHeader(buildHeader());
+
+        TabPane tabPane = new TabPane();
+        tabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        tabPane.getTabs().addAll(buildOverviewTab(), buildEmailAuthTab(), buildHistoryTab());
+        pane.setContent(tabPane);
+
+        pane.getButtonTypes().add(ButtonType.CLOSE);
+        Node closeBtn = pane.lookupButton(ButtonType.CLOSE);
+        if (closeBtn != null) closeBtn.getStyleClass().add("button-ghost");
+    }
+
+    private String getServerState() {
+        if (server.getInstanceState() != null) return server.getInstanceState().name();
+        return "UNKNOWN";
+    }
+
+    private String getStateColor() {
+        String state = getServerState().toUpperCase();
+        return switch (state) {
+            case "RUNNING", "ACTIVE" -> AppTheme.SUCCESS;
+            case "STOPPED", "TERMINATED" -> AppTheme.DANGER;
+            default -> AppTheme.WARNING;
+        };
+    }
+
+    // ==================== HEADER ====================
+    private HBox buildHeader() {
+        HBox header = new HBox(16);
+        header.setAlignment(Pos.CENTER_LEFT);
+        header.setPadding(new Insets(20, 24, 16, 24));
+        header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
+
+        String stateColor = getStateColor();
+        StackPane iconCircle = new StackPane();
+        iconCircle.setMinSize(44, 44);
+        iconCircle.setMaxSize(44, 44);
+        iconCircle.setStyle("-fx-background-color: " + stateColor + "20; -fx-background-radius: 22;");
+        FontIcon icon = new FontIcon(FontAwesomeSolid.SERVER);
+        icon.setIconSize(20);
+        icon.setIconColor(Color.web(stateColor));
+        iconCircle.getChildren().add(icon);
+
+        VBox titleBox = new VBox(4);
+        Label title = new Label(server.getDisplayName());
+        title.setStyle("-fx-font-size: 18px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+
+        String subtitle = server.getId();
+        if (server.getRegion() != null) subtitle += " | " + server.getRegion();
+        if (server.getInstanceType() != null) subtitle += " | " + server.getInstanceType();
+        Label subLabel = new Label(subtitle);
+        subLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        subLabel.getStyleClass().add("mono");
+        titleBox.getChildren().addAll(title, subLabel);
+        HBox.setHgrow(titleBox, Priority.ALWAYS);
+
+        Label stateBadge = new Label(getServerState());
+        stateBadge.setStyle("-fx-background-color: " + stateColor + "; -fx-text-fill: white; " +
+            "-fx-padding: 3 10; -fx-background-radius: 10; -fx-font-size: 11px; -fx-font-weight: 600;");
+
+        String provider = server.getProvider() != null ? server.getProvider().name() : "MANUAL";
+        Label provBadge = new Label(provider);
+        provBadge.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "20; -fx-text-fill: " + AppTheme.PRIMARY + "; " +
+            "-fx-padding: 3 10; -fx-background-radius: 10; -fx-font-size: 11px; -fx-font-weight: 600;");
+
+        header.getChildren().addAll(iconCircle, titleBox, stateBadge, provBadge);
+        return header;
+    }
+
+    // ==================== TAB 1: OVERVIEW ====================
+    private Tab buildOverviewTab() {
+        Tab tab = new Tab("Overview");
+        tab.setGraphic(createTabIcon(FontAwesomeSolid.INFO_CIRCLE));
+
+        ScrollPane scroll = new ScrollPane();
+        scroll.setFitToWidth(true);
+        scroll.setStyle("-fx-background-color: transparent;");
+
+        VBox content = new VBox(16);
+        content.setPadding(new Insets(20));
+
+        VBox identity = createSection("Identity", null,
+            createInfoRow("Name", server.getDisplayName()),
+            createInfoRow("Instance ID", server.getId()),
+            createInfoRow("Provider", server.getProvider() != null ? server.getProvider().name() : "Manual"),
+            createInfoRow("State", getServerState())
+        );
+
+        VBox network = createSection("Network", null,
+            createInfoRow("Public IP", server.getPrimaryPublicIp() != null ? server.getPrimaryPublicIp() : "None"),
+            createInfoRow("Private IP", server.getPrimaryPrivateIp() != null ? server.getPrimaryPrivateIp() : "None"),
+            createInfoRow("Region", server.getRegion() != null ? server.getRegion() : "N/A"),
+            createInfoRow("Instance Type", server.getInstanceType() != null ? server.getInstanceType() : "N/A")
+        );
+
+        VBox ipsSection = createSection("IP Addresses", "Primary and secondary IP allocation status");
+        VBox ipList = new VBox(4);
+        if (server.getPrimaryPublicIp() != null) {
+            ipList.getChildren().add(createIpRow(server.getPrimaryPublicIp(), "Primary", true));
+        }
+        List<IpAllocation> secondaryIps = server.getSecondaryIps();
+        if (secondaryIps != null) {
+            for (IpAllocation alloc : secondaryIps) {
+                if (alloc.getPublicIp() != null) {
+                    ipList.getChildren().add(createIpRow(alloc.getPublicIp(), "Secondary", false));
+                }
+            }
+        }
+        if (ipList.getChildren().isEmpty()) {
+            Label noIps = new Label("No public IPs assigned");
+            noIps.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-style: italic;");
+            ipList.getChildren().add(noIps);
+        }
+        ipsSection.getChildren().add(ipList);
+
+        content.getChildren().addAll(identity, network, ipsSection);
+        scroll.setContent(content);
+        tab.setContent(scroll);
+        return tab;
+    }
+
+    // ==================== TAB 2: EMAIL AUTH ====================
+    private Tab buildEmailAuthTab() {
+        Tab tab = new Tab("Email Authentication");
+        tab.setGraphic(createTabIcon(FontAwesomeSolid.SHIELD_ALT));
+
+        ScrollPane scroll = new ScrollPane();
+        scroll.setFitToWidth(true);
+        scroll.setStyle("-fx-background-color: transparent;");
+
+        VBox content = new VBox(16);
+        content.setPadding(new Insets(20));
+
+        ProgressIndicator spinner = new ProgressIndicator();
+        spinner.setMaxSize(40, 40);
+        Label loadingLabel = new Label("Checking email authentication...");
+        loadingLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        VBox loadingBox = new VBox(12, spinner, loadingLabel);
+        loadingBox.setAlignment(Pos.CENTER);
+        loadingBox.setPadding(new Insets(40));
+        content.getChildren().add(loadingBox);
+
+        scroll.setContent(content);
+        tab.setContent(scroll);
+
+        CompletableFuture.runAsync(() -> {
+            try {
+                EmailDeliverabilityService svc = new EmailDeliverabilityService();
+                List<String> ips = new ArrayList<>();
+                if (server.getPrimaryPublicIp() != null) ips.add(server.getPrimaryPublicIp());
+                List<IpAllocation> secondary = server.getSecondaryIps();
+                if (secondary != null) {
+                    for (IpAllocation a : secondary) {
+                        if (a.getPublicIp() != null) ips.add(a.getPublicIp());
+                    }
+                }
+
+                if (ips.isEmpty()) {
+                    Platform.runLater(() -> {
+                        content.getChildren().clear();
+                        content.getChildren().add(createSection("No IPs", "No public IPs to check email authentication for."));
+                    });
+                    return;
+                }
+
+                List<EmailDeliverabilityService.FCrDNSResult> fcrResults = svc.checkFCrDNSBatch(ips);
+
+                String domain = null;
+                for (EmailDeliverabilityService.FCrDNSResult r : fcrResults) {
+                    if (r.ptrHostname != null) {
+                        String[] parts = r.ptrHostname.split("\\.", 2);
+                        if (parts.length > 1) { domain = parts[1]; break; }
+                    }
+                }
+
+                final String finalDomain = domain;
+                EmailDeliverabilityService.SpfCoverageResult spfResult = domain != null ?
+                    svc.checkSpfCoverage(domain, ips) : null;
+
+                Platform.runLater(() -> {
+                    content.getChildren().clear();
+
+                    // PTR section
+                    VBox ptrSection = createSection("PTR / Reverse DNS", "Forward-Confirmed Reverse DNS status per IP");
+                    for (EmailDeliverabilityService.FCrDNSResult r : fcrResults) {
+                        ptrSection.getChildren().add(createAuthRow(r.ip,
+                            r.ptrHostname != null ? r.ptrHostname : "Not set",
+                            r.getStatus(),
+                            "CONFIRMED".equals(r.getStatus()) ? AppTheme.SUCCESS :
+                            "NO_PTR".equals(r.getStatus()) ? AppTheme.DANGER : AppTheme.WARNING));
+                    }
+                    content.getChildren().add(ptrSection);
+
+                    // SPF section
+                    VBox spfSection = createSection("SPF Record",
+                        finalDomain != null ? "Domain: " + finalDomain : "No domain detected from PTR");
+                    if (spfResult != null && spfResult.spfFound) {
+                        spfSection.getChildren().addAll(
+                            createStatusRow("Status", "Found", AppTheme.SUCCESS),
+                            createInfoRow("Record", spfResult.spfRecord),
+                            createStatusRow("Coverage", spfResult.coveredIps.size() + "/" + spfResult.totalIps + " IPs covered",
+                                spfResult.coveredIps.size() == spfResult.totalIps ? AppTheme.SUCCESS : AppTheme.WARNING)
+                        );
+                        if (!spfResult.uncoveredIps.isEmpty()) {
+                            Label uncovered = new Label("Uncovered: " + String.join(", ", spfResult.uncoveredIps));
+                            uncovered.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-size: 12px;");
+                            uncovered.setWrapText(true);
+                            spfSection.getChildren().add(uncovered);
+                        }
+                    } else {
+                        spfSection.getChildren().add(createStatusRow("Status",
+                            finalDomain != null ? "Not found" : "Cannot check (no PTR domain)", AppTheme.DANGER));
+                    }
+                    content.getChildren().add(spfSection);
+
+                    // DMARC section
+                    VBox dmarcSection = createSection("DMARC Record", null);
+                    if (finalDomain != null) {
+                        String dmarcRecord = queryDnsTxt("_dmarc." + finalDomain);
+                        if (dmarcRecord != null) {
+                            String policy = "none";
+                            for (String part : dmarcRecord.split(";")) {
+                                if (part.trim().startsWith("p=")) policy = part.trim().substring(2);
+                            }
+                            dmarcSection.getChildren().addAll(
+                                createStatusRow("Status", "Found", AppTheme.SUCCESS),
+                                createInfoRow("Policy", policy),
+                                createInfoRow("Record", dmarcRecord)
+                            );
+                        } else {
+                            dmarcSection.getChildren().add(createStatusRow("Status", "Not found", AppTheme.DANGER));
+                        }
+                    } else {
+                        dmarcSection.getChildren().add(createStatusRow("Status", "Cannot check (no domain)", AppTheme.TEXT_TERTIARY));
+                    }
+                    content.getChildren().add(dmarcSection);
+                });
+            } catch (Exception e) {
+                log.warn("Email auth check failed: {}", e.getMessage());
+                Platform.runLater(() -> {
+                    content.getChildren().clear();
+                    Label error = new Label("Failed to check: " + e.getMessage());
+                    error.setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
+                    content.getChildren().add(error);
+                });
+            }
+        });
+
+        return tab;
+    }
+
+    // ==================== TAB 3: HISTORY ====================
+    private Tab buildHistoryTab() {
+        Tab tab = new Tab("History");
+        tab.setGraphic(createTabIcon(FontAwesomeSolid.HISTORY));
+
+        ScrollPane scroll = new ScrollPane();
+        scroll.setFitToWidth(true);
+        scroll.setStyle("-fx-background-color: transparent;");
+
+        VBox content = new VBox(0);
+        content.setPadding(new Insets(20));
+
+        if (DatabaseService.getInstance().isInitialized()) {
+            List<IpEventRepository.IpEvent> ipEvents = DatabaseService.getInstance().ipEvents()
+                .findByInstance(server.getId(), 50);
+
+            if (ipEvents.isEmpty()) {
+                VBox emptyBox = new VBox();
+                emptyBox.setAlignment(Pos.CENTER);
+                emptyBox.setPadding(new Insets(40));
+                Label empty = new Label("No configuration history found for this instance.");
+                empty.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-size: 14px;");
+                emptyBox.getChildren().add(empty);
+                content.getChildren().add(emptyBox);
+            } else {
+                Label historyTitle = new Label("Configuration Timeline");
+                historyTitle.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + "; -fx-padding: 0 0 12 0;");
+                content.getChildren().add(historyTitle);
+
+                for (int i = 0; i < ipEvents.size(); i++) {
+                    content.getChildren().add(createTimelineEntry(ipEvents.get(i), i == ipEvents.size() - 1));
+                }
+            }
+        } else {
+            Label noDb = new Label("Database not available.");
+            noDb.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+            content.getChildren().add(noDb);
+        }
+
+        scroll.setContent(content);
+        tab.setContent(scroll);
+        return tab;
+    }
+
+    // ==================== HELPERS ====================
+
+    private VBox createSection(String title, String description, Node... children) {
+        VBox section = new VBox(10);
+        section.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-border-color: " + AppTheme.BORDER +
+            "; -fx-border-radius: 12; -fx-background-radius: 12; -fx-padding: 16; -fx-effect: " + AppTheme.SHADOW_XS + ";");
+        Label titleLabel = new Label(title);
+        titleLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        section.getChildren().add(titleLabel);
+        if (description != null) {
+            Label desc = new Label(description);
+            desc.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+            desc.setWrapText(true);
+            section.getChildren().add(desc);
+        }
+        section.getChildren().add(new Separator());
+        section.getChildren().addAll(children);
+        return section;
+    }
+
+    private HBox createInfoRow(String label, String value) {
+        HBox row = new HBox(8);
+        row.setAlignment(Pos.CENTER_LEFT);
+        Label l = new Label(label);
+        l.setStyle("-fx-font-size: 13px; -fx-font-weight: 500; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-min-width: 120;");
+        Label v = new Label(value != null ? value : "N/A");
+        v.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        v.setWrapText(true);
+        if (value != null && (value.matches(".*\\d+\\.\\d+\\.\\d+\\.\\d+.*") || value.startsWith("i-") || value.startsWith("eipalloc"))) {
+            v.getStyleClass().add("mono");
+        }
+        row.getChildren().addAll(l, v);
+        return row;
+    }
+
+    private HBox createStatusRow(String label, String value, String color) {
+        HBox row = new HBox(8);
+        row.setAlignment(Pos.CENTER_LEFT);
+        Circle dot = new Circle(4);
+        dot.setFill(Color.web(color));
+        Label l = new Label(label);
+        l.setStyle("-fx-font-size: 13px; -fx-font-weight: 500; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-min-width: 100;");
+        Label v = new Label(value);
+        v.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + color + ";");
+        row.getChildren().addAll(dot, l, v);
+        return row;
+    }
+
+    private HBox createAuthRow(String ip, String hostname, String status, String color) {
+        HBox row = new HBox(12);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setPadding(new Insets(6, 8, 6, 8));
+        row.setStyle("-fx-background-color: " + color + "10; -fx-background-radius: 8;");
+        Circle dot = new Circle(4);
+        dot.setFill(Color.web(color));
+        Label ipLabel = new Label(ip);
+        ipLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        ipLabel.getStyleClass().add("mono");
+        ipLabel.setMinWidth(130);
+        Label hostLabel = new Label(hostname);
+        hostLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        HBox.setHgrow(hostLabel, Priority.ALWAYS);
+        Label statusLabel = new Label(status);
+        statusLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: " + color + "; " +
+            "-fx-background-color: " + color + "20; -fx-padding: 2 8; -fx-background-radius: 8;");
+        row.getChildren().addAll(dot, ipLabel, hostLabel, statusLabel);
+        return row;
+    }
+
+    private HBox createIpRow(String ip, String type, boolean isPrimary) {
+        HBox row = new HBox(8);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setPadding(new Insets(4, 8, 4, 8));
+        Circle dot = new Circle(4);
+        dot.setFill(Color.web(isPrimary ? AppTheme.PRIMARY : AppTheme.TEXT_TERTIARY));
+        Label ipLabel = new Label(ip);
+        ipLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        ipLabel.getStyleClass().add("mono");
+        Label typeLabel = new Label(type);
+        typeLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; " +
+            "-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-padding: 1 6; -fx-background-radius: 6;");
+        row.getChildren().addAll(dot, ipLabel, typeLabel);
+        return row;
+    }
+
+    private HBox createTimelineEntry(IpEventRepository.IpEvent event, boolean isLast) {
+        HBox entry = new HBox(12);
+        entry.setPadding(new Insets(0, 0, isLast ? 0 : 4, 0));
+
+        VBox dotColumn = new VBox();
+        dotColumn.setAlignment(Pos.TOP_CENTER);
+        dotColumn.setMinWidth(24);
+
+        String eventColor = getEventColor(event.eventType);
+        Circle dot = new Circle(5);
+        dot.setFill(Color.web(eventColor));
+        dot.setStroke(Color.web(eventColor + "40"));
+        dot.setStrokeWidth(3);
+        dotColumn.getChildren().add(dot);
+
+        if (!isLast) {
+            Region line = new Region();
+            line.setMinWidth(2);
+            line.setMaxWidth(2);
+            line.setMinHeight(30);
+            line.setStyle("-fx-background-color: " + AppTheme.BORDER + ";");
+            VBox.setVgrow(line, Priority.ALWAYS);
+            dotColumn.getChildren().add(line);
+        }
+
+        VBox card = new VBox(4);
+        card.setPadding(new Insets(8, 12, 12, 12));
+        card.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-border-color: " + AppTheme.BORDER +
+            "; -fx-border-radius: 8; -fx-background-radius: 8;");
+        HBox.setHgrow(card, Priority.ALWAYS);
+
+        HBox titleRow = new HBox(8);
+        titleRow.setAlignment(Pos.CENTER_LEFT);
+        FontIcon eventIcon = new FontIcon(getEventIcon(event.eventType));
+        eventIcon.setIconSize(12);
+        eventIcon.setIconColor(Color.web(eventColor));
+        Label eventLabel = new Label(event.eventType != null ? event.eventType.replace("_", " ") : "Event");
+        eventLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        Label timeLabel = new Label(event.timestamp != null ? event.timestamp.format(timeFmt) : "");
+        timeLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+        titleRow.getChildren().addAll(eventIcon, eventLabel, spacer, timeLabel);
+        card.getChildren().add(titleRow);
+
+        if (event.details != null && !event.details.isEmpty()) {
+            Label detail = new Label(event.details);
+            detail.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+            detail.setWrapText(true);
+            card.getChildren().add(detail);
+        }
+        if (event.publicIp != null) {
+            Label ipDetail = new Label("IP: " + event.publicIp);
+            ipDetail.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+            ipDetail.getStyleClass().add("mono");
+            card.getChildren().add(ipDetail);
+        }
+
+        entry.getChildren().addAll(dotColumn, card);
+        return entry;
+    }
+
+    private String getEventColor(String type) {
+        if (type == null) return AppTheme.NEUTRAL;
+        return switch (type.toUpperCase()) {
+            case "ALLOCATED", "ASSOCIATED", "CREATED" -> AppTheme.SUCCESS;
+            case "RELEASED", "DISASSOCIATED", "DELETED", "BLACKLISTED" -> AppTheme.DANGER;
+            case "PTR_SET", "PTR_RESET", "UPDATED" -> AppTheme.PRIMARY;
+            case "RENEWED" -> AppTheme.ACCENT;
+            default -> AppTheme.NEUTRAL;
+        };
+    }
+
+    private FontAwesomeSolid getEventIcon(String type) {
+        if (type == null) return FontAwesomeSolid.CIRCLE;
+        return switch (type.toUpperCase()) {
+            case "ALLOCATED" -> FontAwesomeSolid.PLUS_CIRCLE;
+            case "RELEASED" -> FontAwesomeSolid.MINUS_CIRCLE;
+            case "ASSOCIATED" -> FontAwesomeSolid.LINK;
+            case "DISASSOCIATED" -> FontAwesomeSolid.UNLINK;
+            case "PTR_SET" -> FontAwesomeSolid.EXCHANGE_ALT;
+            case "PTR_RESET" -> FontAwesomeSolid.UNDO;
+            case "BLACKLISTED" -> FontAwesomeSolid.BAN;
+            case "RENEWED" -> FontAwesomeSolid.SYNC;
+            default -> FontAwesomeSolid.CIRCLE;
+        };
+    }
+
+    private FontIcon createTabIcon(FontAwesomeSolid icon) {
+        FontIcon fi = new FontIcon(icon);
+        fi.setIconSize(14);
+        fi.setIconColor(Color.web(AppTheme.TEXT_SECONDARY));
+        return fi;
+    }
+
+    private String queryDnsTxt(String hostname) {
+        try {
+            java.util.Hashtable<String, String> env = new java.util.Hashtable<>();
+            env.put("java.naming.factory.initial", "com.sun.jndi.dns.DnsContextFactory");
+            env.put("java.naming.provider.url", "dns://8.8.8.8");
+            env.put("com.sun.jndi.dns.timeout.initial", "3000");
+            env.put("com.sun.jndi.dns.timeout.retries", "1");
+            javax.naming.directory.DirContext ctx = new javax.naming.directory.InitialDirContext(env);
+            javax.naming.directory.Attributes attrs = ctx.getAttributes(hostname, new String[]{"TXT"});
+            javax.naming.directory.Attribute txtAttr = attrs.get("TXT");
+            ctx.close();
+            if (txtAttr != null && txtAttr.size() > 0) return txtAttr.get(0).toString().replace("\"", "");
+        } catch (Exception e) { /* not found */ }
+        return null;
+    }
+}
