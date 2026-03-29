@@ -499,6 +499,52 @@ public abstract class BaseDialog<R> extends Dialog<R> {
     }
 
     /**
+     * Create a form section with title, optional description, and content.
+     * Renders as a card with a header, separator, and content area.
+     */
+    protected VBox createFormSection(String title, String description, Node... content) {
+        VBox section = new VBox(12);
+        section.setStyle(
+            "-fx-background-color: " + AppTheme.SURFACE + ";" +
+            "-fx-border-color: " + AppTheme.BORDER + ";" +
+            "-fx-border-radius: 12;" +
+            "-fx-background-radius: 12;" +
+            "-fx-padding: 20;" +
+            "-fx-effect: " + AppTheme.SHADOW_XS + ";"
+        );
+
+        VBox headerBox = new VBox(4);
+        Label titleLabel = new Label(title);
+        titleLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        headerBox.getChildren().add(titleLabel);
+
+        if (description != null && !description.isEmpty()) {
+            Label descLabel = new Label(description);
+            descLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+            descLabel.setWrapText(true);
+            headerBox.getChildren().add(descLabel);
+        }
+
+        section.getChildren().add(headerBox);
+
+        Separator sep = new Separator();
+        section.getChildren().add(sep);
+
+        for (Node node : content) {
+            section.getChildren().add(node);
+        }
+
+        return section;
+    }
+
+    /**
+     * Create a form section with title and content (no description).
+     */
+    protected VBox createFormSection(String title, Node... content) {
+        return createFormSection(title, null, content);
+    }
+
+    /**
      * Create a compact icon button.
      */
     protected Button createIconButton(Ikon icon, String tooltip) {

@@ -872,13 +872,13 @@ public class SpfDmarcDialog extends Dialog<Void> {
 
         // Confirm if wipe is enabled (destructive)
         if (wipeExistingRecordsCheckbox.isSelected()) {
-            boolean confirmed = DialogUtils.showDangerConfirmation(
+            boolean wipeConfirmed = DialogUtils.showDangerConfirmation(
                     "Wipe DNS Records",
                     "Delete ALL existing A and TXT records?",
                     "This will permanently delete all existing A records and TXT records for " + domain +
                             " before creating new ones. This action cannot be undone.",
                     "Wipe & Apply");
-            if (!confirmed) return;
+            if (!wipeConfirmed) return;
         }
 
         // Show progress section

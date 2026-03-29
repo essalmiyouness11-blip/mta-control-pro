@@ -33,6 +33,7 @@ public class CollapsibleNavSection extends VBox {
 
     private boolean expanded = true;
     private boolean collapsible = true;
+    private javafx.scene.control.Tooltip collapsedTooltip;
 
     // Colors (from AppTheme)
     private static final String COLOR_ICON = AppTheme.TEXT_TERTIARY;
@@ -229,9 +230,9 @@ public class CollapsibleNavSection extends VBox {
             header.setAlignment(Pos.CENTER);
 
             // Add tooltip showing section name
-            javafx.scene.control.Tooltip sectionTooltip = new javafx.scene.control.Tooltip(title);
-            sectionTooltip.setStyle("-fx-font-size: 12px;");
-            javafx.scene.control.Tooltip.install(this, sectionTooltip);
+            collapsedTooltip = new javafx.scene.control.Tooltip(title);
+            collapsedTooltip.setStyle("-fx-font-size: 12px;");
+            javafx.scene.control.Tooltip.install(this, collapsedTooltip);
 
             // Add thin separator at bottom
             if (lookup(".collapsed-separator") == null) {
@@ -242,7 +243,10 @@ public class CollapsibleNavSection extends VBox {
                 getChildren().add(sep);
             }
         } else {
-            javafx.scene.control.Tooltip.uninstall(this, getTooltip());
+            if (collapsedTooltip != null) {
+                javafx.scene.control.Tooltip.uninstall(this, collapsedTooltip);
+                collapsedTooltip = null;
+            }
             // Remove separator
             getChildren().removeIf(node -> node.getStyleClass().contains("collapsed-separator"));
 

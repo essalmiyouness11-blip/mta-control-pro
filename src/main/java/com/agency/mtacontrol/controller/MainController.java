@@ -5801,7 +5801,7 @@ public class MainController {
 
         // Table
         TableView<com.agency.mtacontrol.model.SpotInstance> table = new TableView<>();
-        table.setPlaceholder(EmptyState.create("No Spot Instance Requests",
+        table.setPlaceholder(new EmptyState("No Spot Instance Requests",
             "No spot instance requests found in this region.",
             FontAwesomeSolid.BOLT).compact());
         table.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
