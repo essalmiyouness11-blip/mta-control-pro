@@ -221,10 +221,10 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
 
         FontIcon icon = new FontIcon(FontAwesomeSolid.TRASH_ALT);
         icon.setIconSize(18);
-        icon.setIconColor(javafx.scene.paint.Color.WHITE);
+        icon.setIconColor(javafx.scene.paint.Color.web(AppTheme.DANGER));
 
         Label titleLabel = new Label(title);
-        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: white;");
+        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
 
         int maxConcurrent = (settings != null) ? settings.getGlobalMaxConcurrentAwsCalls() : 15;
         StringBuilder subtitleText = new StringBuilder(
@@ -233,14 +233,14 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
         if (withPtr > 0) subtitleText.append(" | ").append(withPtr).append(" with PTR");
 
         Label subtitleLabel = new Label(subtitleText.toString());
-        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: rgba(255,255,255,0.9);");
+        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
 
         VBox titleBox = new VBox(2, titleLabel, subtitleLabel);
 
         HBox header = new HBox(12, icon, titleBox);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(14, 20, 14, 20));
-        header.setStyle("-fx-background-color: linear-gradient(to right, " + AppTheme.DANGER + ", " + AppTheme.DANGER_HOVER + ");");
+        header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
 
         return header;
     }

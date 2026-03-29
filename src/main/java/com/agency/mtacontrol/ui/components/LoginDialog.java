@@ -10,10 +10,6 @@ import javafx.scene.control.*;
 import javafx.scene.effect.DropShadow;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
-import javafx.scene.paint.CycleMethod;
-import javafx.scene.paint.LinearGradient;
-import javafx.scene.paint.Stop;
-import javafx.scene.shape.Rectangle;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
@@ -140,13 +136,7 @@ public class LoginDialog extends Dialog<UserSession> {
         header.setPrefHeight(140);
         header.setMinHeight(140);
 
-        // Gradient background
-        Rectangle bg = new Rectangle();
-        bg.widthProperty().bind(header.widthProperty());
-        bg.heightProperty().bind(header.heightProperty());
-        bg.setFill(new LinearGradient(0, 0, 1, 1, true, CycleMethod.NO_CYCLE,
-                new Stop(0, Color.web(AppTheme.BG_DARK)),
-                new Stop(1, Color.web(AppTheme.NEUTRAL_DARK))));
+        header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
 
         // Content
         VBox headerContent = new VBox(8);
@@ -156,15 +146,15 @@ public class LoginDialog extends Dialog<UserSession> {
         // Logo icon
         FontIcon logo = new FontIcon(FontAwesomeSolid.ENVELOPE_OPEN_TEXT);
         logo.setIconSize(40);
-        logo.setIconColor(Color.WHITE);
+        logo.setIconColor(Color.web(AppTheme.PRIMARY));
 
         // Title
         Label title = new Label("MTA Control Center");
-        title.setStyle("-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: white;");
+        title.setStyle("-fx-font-size: 24px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
 
         // Subtitle
         Label subtitle = new Label("Sign in with your license file");
-        subtitle.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_MUTED + ";");
+        subtitle.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
 
         headerContent.getChildren().addAll(logo, title, subtitle);
 
@@ -175,7 +165,7 @@ public class LoginDialog extends Dialog<UserSession> {
         closeIcon.setIconColor(Color.web(AppTheme.TEXT_MUTED));
         closeBtn.setGraphic(closeIcon);
         closeBtn.setStyle("-fx-background-color: transparent; -fx-cursor: hand;");
-        closeBtn.setOnMouseEntered(e -> closeIcon.setIconColor(Color.WHITE));
+        closeBtn.setOnMouseEntered(e -> closeIcon.setIconColor(Color.web(AppTheme.TEXT_PRIMARY)));
         closeBtn.setOnMouseExited(e -> closeIcon.setIconColor(Color.web(AppTheme.TEXT_MUTED)));
         closeBtn.setOnAction(e -> {
             setResult(null);
@@ -185,7 +175,7 @@ public class LoginDialog extends Dialog<UserSession> {
         StackPane.setAlignment(closeBtn, Pos.TOP_RIGHT);
         StackPane.setMargin(closeBtn, new Insets(10));
 
-        header.getChildren().addAll(bg, headerContent, closeBtn);
+        header.getChildren().addAll(headerContent, closeBtn);
         return header;
     }
 

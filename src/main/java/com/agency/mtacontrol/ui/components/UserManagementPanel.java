@@ -92,17 +92,17 @@ public class UserManagementPanel extends Dialog<Void> {
         HBox header = new HBox(16);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(20, 24, 20, 24));
-        header.setStyle("-fx-background-color: linear-gradient(to right, #232f3e, #37475a);");
+        header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
 
         FontIcon icon = new FontIcon(FontAwesomeSolid.USER_SHIELD);
         icon.setIconSize(28);
-        icon.setIconColor(Color.WHITE);
+        icon.setIconColor(Color.web(AppTheme.PRIMARY));
 
         VBox headerText = new VBox(4);
         Label title = new Label("User & Security Management");
-        title.setStyle("-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: white;");
+        title.setStyle("-fx-font-size: 20px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
         Label subtitle = new Label("Manage users, licenses, and security settings");
-        subtitle.setStyle("-fx-font-size: 12px; -fx-text-fill: #aab7b8;");
+        subtitle.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
         headerText.getChildren().addAll(title, subtitle);
 
         Region spacer = new Region();
@@ -115,10 +115,10 @@ public class UserManagementPanel extends Dialog<Void> {
             userBadge.setAlignment(Pos.CENTER_RIGHT);
 
             Label userLabel = new Label(session.getDisplayName());
-            userLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: white;");
+            userLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
 
             Label roleLabel = new Label(session.getRole().getDisplayName());
-            roleLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: #aab7b8;");
+            roleLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
 
             userBadge.getChildren().addAll(userLabel, roleLabel);
             header.getChildren().addAll(icon, headerText, spacer, userBadge);

@@ -2287,3 +2287,31 @@
     -fx-background-color: #EBECF0;
     -fx-background-radius: 4;
 }
+
+/* === Ghost Button (for Cancel/Close) === */
+.button-ghost {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: #64748B;
+    -fx-font-size: 13px;
+    -fx-padding: 8 16;
+    -fx-cursor: hand;
+}
+
+.button-ghost:hover {
+    -fx-background-color: #F1F5F9;
+    -fx-background-radius: 8;
+}
+
+.button-ghost:pressed {
+    -fx-background-color: #E2E8F0;
+}
+
+/* === Dialog Header Badge === */
+.dialog-header-badge {
+    -fx-background-radius: 10;
+    -fx-padding: 2 10;
+    -fx-font-size: 11px;
+    -fx-font-weight: 600;
+    -fx-text-fill: white;
+}

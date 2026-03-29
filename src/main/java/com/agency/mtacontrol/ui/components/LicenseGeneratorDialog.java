@@ -108,17 +108,17 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
         HBox header = new HBox(16);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(20, 24, 20, 24));
-        header.setStyle("-fx-background-color: linear-gradient(to right, #232f3e, #37475a);");
+        header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
 
         FontIcon icon = new FontIcon(FontAwesomeSolid.ID_CARD);
         icon.setIconSize(32);
-        icon.setIconColor(Color.WHITE);
+        icon.setIconColor(Color.web(AppTheme.PRIMARY));
 
         VBox headerText = new VBox(4);
         Label title = new Label("Generate User License");
-        title.setStyle("-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: white;");
+        title.setStyle("-fx-font-size: 20px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
         Label subtitle = new Label("Create a signed license file for a new user");
-        subtitle.setStyle("-fx-font-size: 12px; -fx-text-fill: #aab7b8;");
+        subtitle.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
         headerText.getChildren().addAll(title, subtitle);
 
         Region spacer = new Region();
@@ -128,9 +128,9 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
         VBox machineInfo = new VBox(2);
         machineInfo.setAlignment(Pos.CENTER_RIGHT);
         Label machineLabel = new Label("This Machine ID:");
-        machineLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: #aab7b8;");
+        machineLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
         Label machineValue = new Label(LicenseManager.getMachineId());
-        machineValue.setStyle("-fx-font-size: 11px; -fx-text-fill: white; -fx-font-family: monospace;");
+        machineValue.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + "; -fx-font-family: monospace;");
         machineInfo.getChildren().addAll(machineLabel, machineValue);
 
         header.getChildren().addAll(icon, headerText, spacer, machineInfo);

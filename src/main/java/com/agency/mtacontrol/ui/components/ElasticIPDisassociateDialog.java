@@ -110,17 +110,17 @@ public class ElasticIPDisassociateDialog extends Dialog<Void> {
         HBox header = new HBox(14);
         header.setPadding(new Insets(20, 24, 20, 24));
         header.setAlignment(Pos.CENTER_LEFT);
-        header.setStyle("-fx-background-color: linear-gradient(to right, " + AppTheme.WARNING_DARK + ", " + COLOR_WARNING + ");");
+        header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
 
         FontIcon headerIcon = new FontIcon(FontAwesomeSolid.UNLINK);
         headerIcon.setIconSize(22);
-        headerIcon.setIconColor(Color.WHITE);
+        headerIcon.setIconColor(Color.web(AppTheme.WARNING));
 
         VBox headerText = new VBox(3);
         Label titleLabel = new Label("Disassociate Elastic IP");
-        titleLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: white;");
+        titleLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
         Label subtitleLabel = new Label("Remove IP from instance");
-        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: rgba(255,255,255,0.85);");
+        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
         headerText.getChildren().addAll(titleLabel, subtitleLabel);
 
         header.getChildren().addAll(headerIcon, headerText);

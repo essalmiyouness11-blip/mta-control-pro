@@ -1723,17 +1723,17 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         HBox headerBox = new HBox(10);
         headerBox.setAlignment(Pos.CENTER_LEFT);
         headerBox.setPadding(new Insets(10));
-        headerBox.setStyle("-fx-background-color: linear-gradient(to right, #6554C0, #8777D9);");
+        headerBox.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
 
         FontIcon headerIcon = new FontIcon(FontAwesomeSolid.SHIELD_ALT);
         headerIcon.setIconSize(24);
-        headerIcon.setIconColor(Color.WHITE);
+        headerIcon.setIconColor(Color.web(AppTheme.PRIMARY));
 
         VBox headerText = new VBox(2);
         Label titleLabel = new Label("SPF & DMARC Configuration");
-        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: white;");
+        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
         Label subtitleLabel = new Label("Configure email authentication records for your instances");
-        subtitleLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: #E6E6FF;");
+        subtitleLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
         headerText.getChildren().addAll(titleLabel, subtitleLabel);
 
         headerBox.getChildren().addAll(headerIcon, headerText);
@@ -3038,17 +3038,17 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         HBox headerBox = new HBox(10);
         headerBox.setAlignment(Pos.CENTER_LEFT);
         headerBox.setPadding(new Insets(12));
-        headerBox.setStyle("-fx-background-color: linear-gradient(to right, #36B37E, #57D9A3);");
+        headerBox.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
 
         FontIcon headerIcon = new FontIcon(FontAwesomeSolid.CHECK_CIRCLE);
         headerIcon.setIconSize(24);
-        headerIcon.setIconColor(Color.WHITE);
+        headerIcon.setIconColor(Color.web(AppTheme.SUCCESS));
 
         VBox headerText = new VBox(2);
         Label titleLabel = new Label("SPF & DMARC Records Created Successfully");
-        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: white;");
+        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
         Label subtitleLabel = new Label(String.format("%d records created, %d failed", successCount, failCount));
-        subtitleLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: #E6FFF0;");
+        subtitleLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
         headerText.getChildren().addAll(titleLabel, subtitleLabel);
         headerBox.getChildren().addAll(headerIcon, headerText);
 

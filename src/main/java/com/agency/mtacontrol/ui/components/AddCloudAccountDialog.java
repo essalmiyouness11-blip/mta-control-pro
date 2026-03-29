@@ -23,12 +23,12 @@ import java.util.List;
 public class AddCloudAccountDialog extends Dialog<CloudAccount> {
 
     // AWS Colors
-    private static final String COLOR_AWS_HEADER = "#232F3E";
-    private static final String COLOR_AWS_ACCENT = "#FF9900";
+    private static final String COLOR_AWS_HEADER = AppTheme.BG_SECONDARY;
+    private static final String COLOR_AWS_ACCENT = AppTheme.WARNING;
 
     // Azure Colors
-    private static final String COLOR_AZURE_HEADER = "#0078D4";
-    private static final String COLOR_AZURE_ACCENT = "#50E6FF";
+    private static final String COLOR_AZURE_HEADER = AppTheme.BG_SECONDARY;
+    private static final String COLOR_AZURE_ACCENT = AppTheme.INFO;
 
     private final CloudAccount account;
     private final boolean isEditMode;
@@ -114,8 +114,8 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
         // Style buttons
         Button okButton = (Button) dialogPane.lookupButton(ButtonType.OK);
         okButton.setText(isEditMode ? "Save" : "Add Account");
-        okButton.setStyle("-fx-background-color: " + COLOR_AWS_ACCENT + "; -fx-text-fill: " + COLOR_AWS_HEADER + "; " +
-                "-fx-font-weight: bold; -fx-padding: 8 24; -fx-background-radius: 4;");
+        okButton.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; " +
+                "-fx-font-weight: 600; -fx-padding: 8 24; -fx-background-radius: 4;");
 
         // Main container
         VBox container = new VBox(0);
@@ -143,26 +143,26 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
         HBox headerBox = new HBox(12);
         headerBox.setAlignment(Pos.CENTER_LEFT);
         headerBox.setPadding(new Insets(16, 20, 16, 20));
-        headerBox.setStyle("-fx-background-color: " + COLOR_AWS_HEADER + ";");
+        headerBox.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
 
         // Icon
         iconBox = new StackPane();
-        iconBox.setStyle("-fx-background-color: " + COLOR_AWS_ACCENT + "; -fx-background-radius: 6;");
+        iconBox.setStyle("-fx-background-color: " + AppTheme.PRIMARY_LIGHT + "; -fx-background-radius: 6;");
         iconBox.setMinSize(36, 36);
         iconBox.setMaxSize(36, 36);
 
         FontIcon cloudIcon = new FontIcon(FontAwesomeSolid.CLOUD);
         cloudIcon.setIconSize(18);
-        cloudIcon.setIconColor(Color.WHITE);
+        cloudIcon.setIconColor(Color.web(AppTheme.PRIMARY));
         iconBox.getChildren().add(cloudIcon);
 
         // Title
         VBox titleBox = new VBox(2);
         titleLabel = new Label(isEditMode ? "Edit Cloud Account" : "Add Cloud Account");
-        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: white;");
+        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
 
         Label subtitle = new Label("Configure account credentials and region");
-        subtitle.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+        subtitle.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
 
         titleBox.getChildren().addAll(titleLabel, subtitle);
         headerBox.getChildren().addAll(iconBox, titleBox);
@@ -471,21 +471,21 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
 
             // Update header styling
             if (isAws) {
-                header.setStyle("-fx-background-color: " + COLOR_AWS_HEADER + ";");
-                iconBox.setStyle("-fx-background-color: " + COLOR_AWS_ACCENT + "; -fx-background-radius: 6;");
+                header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
+                iconBox.setStyle("-fx-background-color: " + AppTheme.WARNING_BG + "; -fx-background-radius: 6;");
                 titleLabel.setText(isEditMode ? "Edit AWS Account" : "Add AWS Account");
 
                 Button okButton = (Button) getDialogPane().lookupButton(ButtonType.OK);
-                okButton.setStyle("-fx-background-color: " + COLOR_AWS_ACCENT + "; -fx-text-fill: " + COLOR_AWS_HEADER + "; " +
-                        "-fx-font-weight: bold; -fx-padding: 8 24; -fx-background-radius: 4;");
+                okButton.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; " +
+                        "-fx-font-weight: 600; -fx-padding: 8 24; -fx-background-radius: 4;");
             } else if (isAzure) {
-                header.setStyle("-fx-background-color: " + COLOR_AZURE_HEADER + ";");
-                iconBox.setStyle("-fx-background-color: " + COLOR_AZURE_ACCENT + "; -fx-background-radius: 6;");
+                header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
+                iconBox.setStyle("-fx-background-color: " + AppTheme.INFO_BG + "; -fx-background-radius: 6;");
                 titleLabel.setText(isEditMode ? "Edit Azure Account" : "Add Azure Account");
 
                 Button okButton = (Button) getDialogPane().lookupButton(ButtonType.OK);
-                okButton.setStyle("-fx-background-color: " + COLOR_AZURE_ACCENT + "; -fx-text-fill: " + COLOR_AZURE_HEADER + "; " +
-                        "-fx-font-weight: bold; -fx-padding: 8 24; -fx-background-radius: 4;");
+                okButton.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; " +
+                        "-fx-font-weight: 600; -fx-padding: 8 24; -fx-background-radius: 4;");
             }
 
             // Update account provider

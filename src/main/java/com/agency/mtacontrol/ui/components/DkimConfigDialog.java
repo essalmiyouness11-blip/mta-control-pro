@@ -109,12 +109,22 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
         this.sshConnectionService = new SshConnectionService();
 
         setTitle("DKIM Configuration for PowerMTA");
-        setHeaderText("Configure DKIM signing for " + this.servers.size() + " server(s)");
+        setHeaderText(null);
         initModality(Modality.NONE);
         setResizable(true);
 
         DialogPane dialogPane = getDialogPane();
         dialogPane.setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + ";");
+
+        // Custom flat header
+        VBox headerBox = new VBox(4);
+        headerBox.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-padding: 20 24 16 24; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
+        Label headerTitleLabel = new Label("DKIM Configuration for PowerMTA");
+        headerTitleLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        Label headerSubtitleLabel = new Label("Configure DKIM signing for " + this.servers.size() + " server(s)");
+        headerSubtitleLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        headerBox.getChildren().addAll(headerTitleLabel, headerSubtitleLabel);
+        dialogPane.setHeader(headerBox);
 
         ScrollPane scrollPane = new ScrollPane(buildContent());
         scrollPane.setFitToWidth(true);

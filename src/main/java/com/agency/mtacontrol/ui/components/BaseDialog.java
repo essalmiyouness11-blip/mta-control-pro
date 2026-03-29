@@ -29,6 +29,8 @@ public abstract class BaseDialog<R> extends Dialog<R> {
     protected final VBox headerContainer;
     protected final HBox footerContainer;
     protected final DialogPane dialogPane;
+    private Label headerBadge;
+    private HBox titleRow;
 
     // Standard colors (from centralized AppTheme)
     protected static final String COLOR_PRIMARY = AppTheme.PRIMARY;
@@ -64,7 +66,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
                 "-fx-border-color: " + COLOR_BORDER + "; -fx-border-width: 0 0 1 0;");
 
         // Build header with icon and title
-        HBox titleRow = new HBox(12);
+        titleRow = new HBox(12);
         titleRow.setAlignment(Pos.CENTER_LEFT);
 
         if (icon != null) {
@@ -115,11 +117,35 @@ public abstract class BaseDialog<R> extends Dialog<R> {
         // Apply standard dialog styling
         applyStandardStyling();
 
-        // Enter to submit — activate default button
+        // Apply ghost style to CANCEL and CLOSE buttons
+        Node cancelBtn = dialogPane.lookupButton(ButtonType.CANCEL);
+        if (cancelBtn != null) {
+            cancelBtn.getStyleClass().add("button-ghost");
+        }
+        Node closeBtnNode = dialogPane.lookupButton(ButtonType.CLOSE);
+        if (closeBtnNode != null) {
+            closeBtnNode.getStyleClass().add("button-ghost");
+        }
+
+        // Fade-in animation on show
+        dialogPane.setOpacity(0);
+        setOnShowing(e -> {
+            javafx.animation.FadeTransition ft = new javafx.animation.FadeTransition(
+                javafx.util.Duration.millis(150), dialogPane);
+            ft.setFromValue(0);
+            ft.setToValue(1);
+            ft.play();
+        });
+
+        // Enter / Ctrl+Enter to submit — activate default button
         dialogPane.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
-            if (event.getCode() == KeyCode.ENTER && !event.isShiftDown()) {
-                // Don't consume if focus is on TextArea (allow newlines)
-                if (dialogPane.getScene() != null && dialogPane.getScene().getFocusOwner() instanceof TextArea) {
+            boolean isEnter = event.getCode() == KeyCode.ENTER && !event.isShiftDown();
+            boolean isCtrlEnter = event.isControlDown() && event.getCode() == KeyCode.ENTER;
+            if (isEnter || isCtrlEnter) {
+                // Don't consume plain Enter if focus is on TextArea (allow newlines)
+                // Ctrl+Enter always submits, even from TextArea
+                if (!isCtrlEnter && dialogPane.getScene() != null &&
+                        dialogPane.getScene().getFocusOwner() instanceof TextArea) {
                     return;
                 }
                 // Find and fire the default/primary button
@@ -211,6 +237,24 @@ public abstract class BaseDialog<R> extends Dialog<R> {
         descLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + COLOR_TEXT_SUBTLE + ";");
         descLabel.setWrapText(true);
         headerContainer.getChildren().add(descLabel);
+    }
+
+    /**
+     * Set a status badge in the dialog header (e.g., "12 IPs", "Connected").
+     */
+    protected void setHeaderBadge(String text, String bgColor) {
+        if (headerBadge == null) {
+            headerBadge = new Label();
+            headerBadge.getStyleClass().add("dialog-header-badge");
+            Region spacer = new Region();
+            HBox.setHgrow(spacer, Priority.ALWAYS);
+            titleRow.getChildren().addAll(spacer, headerBadge);
+        }
+        headerBadge.setText(text);
+        headerBadge.setStyle("-fx-background-color: " + bgColor + "; -fx-text-fill: white; " +
+            "-fx-background-radius: 10; -fx-padding: 2 10; -fx-font-size: 11px; -fx-font-weight: 600;");
+        headerBadge.setVisible(true);
+        headerBadge.setManaged(true);
     }
 
     /**

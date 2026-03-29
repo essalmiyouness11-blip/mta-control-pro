@@ -99,7 +99,7 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
         HBox header = new HBox(16);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(20, 24, 20, 24));
-        header.setStyle("-fx-background-color: linear-gradient(to right, " + AppTheme.BG_DARK + ", #37475a);");
+        header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
 
         // User avatar
         StackPane avatar = new StackPane();
@@ -108,7 +108,7 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
 
         Label initials = new Label(getInitials(user.getDisplayName() != null ?
                 user.getDisplayName() : user.getUsername()));
-        initials.setStyle("-fx-text-fill: white; -fx-font-size: 18px; -fx-font-weight: bold;");
+        initials.setStyle("-fx-text-fill: white; -fx-font-size: 18px; -fx-font-weight: 600;");
         avatar.getChildren().add(initials);
 
         VBox headerText = new VBox(4);
@@ -117,7 +117,7 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
         titleRow.setAlignment(Pos.CENTER_LEFT);
 
         Label title = new Label(user.getDisplayName() != null ? user.getDisplayName() : user.getUsername());
-        title.setStyle("-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: white;");
+        title.setStyle("-fx-font-size: 20px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
 
         // Status badge
         Label statusBadge = new Label(user.isActive() ? "ACTIVE" : "INACTIVE");
@@ -135,7 +135,7 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
                 (user.getCreatedAt() != null ?
                         DateTimeFormatter.ofPattern("MMM dd, yyyy").format(
                                 user.getCreatedAt().atZone(java.time.ZoneId.systemDefault())) : "Unknown"));
-        subtitle.setStyle("-fx-font-size: 12px; -fx-text-fill: #aab7b8;");
+        subtitle.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
 
         headerText.getChildren().addAll(titleRow, subtitle);
 

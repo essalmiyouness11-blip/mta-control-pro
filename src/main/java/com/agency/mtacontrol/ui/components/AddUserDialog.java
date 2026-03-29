@@ -113,17 +113,17 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
         HBox header = new HBox(16);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(20, 24, 20, 24));
-        header.setStyle("-fx-background-color: linear-gradient(to right, " + AppTheme.BG_DARK + ", #37475a);");
+        header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
 
         FontIcon icon = new FontIcon(FontAwesomeSolid.USER_PLUS);
         icon.setIconSize(28);
-        icon.setIconColor(Color.WHITE);
+        icon.setIconColor(Color.web(AppTheme.PRIMARY));
 
         VBox headerText = new VBox(4);
         Label title = new Label("Add New User");
-        title.setStyle("-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: white;");
+        title.setStyle("-fx-font-size: 20px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
         Label subtitle = new Label("Create a new user account with permissions");
-        subtitle.setStyle("-fx-font-size: 12px; -fx-text-fill: #aab7b8;");
+        subtitle.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
         headerText.getChildren().addAll(title, subtitle);
 
         header.getChildren().addAll(icon, headerText);
