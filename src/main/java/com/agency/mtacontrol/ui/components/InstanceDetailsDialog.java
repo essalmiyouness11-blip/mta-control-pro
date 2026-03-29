@@ -134,16 +134,37 @@ public class InstanceDetailsDialog extends Dialog<Void> {
         VBox content = new VBox(16);
         content.setPadding(new Insets(20));
 
+        // === IP Summary Cards ===
+        long withPtr = instanceIps.stream().filter(ip -> ip.getReverseDnsRecord() != null && !ip.getReverseDnsRecord().isEmpty()).count();
+        long withoutPtr = instanceIps.size() - withPtr;
+
+        FlowPane summaryCards = new FlowPane(12, 12);
+        summaryCards.getChildren().addAll(
+            createMiniCard(String.valueOf(instanceIps.size()), "Total IPs", AppTheme.PRIMARY, FontAwesomeSolid.NETWORK_WIRED),
+            createMiniCard(String.valueOf(withPtr), "With PTR", AppTheme.SUCCESS, FontAwesomeSolid.CHECK_CIRCLE),
+            createMiniCard(String.valueOf(withoutPtr), "Missing PTR", withoutPtr > 0 ? AppTheme.DANGER : AppTheme.SUCCESS, FontAwesomeSolid.EXCLAMATION_CIRCLE)
+        );
+
+        // === Quick Actions ===
+        HBox quickActions = new HBox(8);
+        quickActions.setAlignment(Pos.CENTER_LEFT);
+        quickActions.setPadding(new Insets(0, 0, 4, 0));
+
+        Button copyIdBtn = createQuickAction("Copy ID", FontAwesomeSolid.COPY, () -> copyToClipboard(server.getId()));
+        Button copyIpBtn = createQuickAction("Copy IP", FontAwesomeSolid.COPY,
+            () -> copyToClipboard(server.getPrimaryPublicIp() != null ? server.getPrimaryPublicIp() : ""));
+        quickActions.getChildren().addAll(copyIdBtn, copyIpBtn);
+
         VBox identity = createSection("Identity", null,
-            createInfoRow("Name", server.getDisplayName()),
-            createInfoRow("Instance ID", server.getId()),
+            createCopyableRow("Name", server.getDisplayName()),
+            createCopyableRow("Instance ID", server.getId()),
             createInfoRow("Provider", server.getProvider() != null ? server.getProvider().name() : "Manual"),
             createInfoRow("State", getServerState())
         );
 
         VBox network = createSection("Network", null,
-            createInfoRow("Public IP", server.getPrimaryPublicIp() != null ? server.getPrimaryPublicIp() : "None"),
-            createInfoRow("Private IP", server.getPrimaryPrivateIp() != null ? server.getPrimaryPrivateIp() : "None"),
+            createCopyableRow("Public IP", server.getPrimaryPublicIp() != null ? server.getPrimaryPublicIp() : "None"),
+            createCopyableRow("Private IP", server.getPrimaryPrivateIp() != null ? server.getPrimaryPrivateIp() : "None"),
             createInfoRow("Region", server.getRegion() != null ? server.getRegion() : "N/A"),
             createInfoRow("Instance Type", server.getInstanceType() != null ? server.getInstanceType() : "N/A")
         );
@@ -174,9 +195,12 @@ public class InstanceDetailsDialog extends Dialog<Void> {
             VBox ipRows = new VBox(1);
             ipRows.setStyle("-fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 1 1 1; -fx-border-radius: 0 0 8 8;");
             for (IpAllocation alloc : instanceIps) {
+                String ptrCheck = alloc.getReverseDnsRecord();
+                boolean rowHasPtr = ptrCheck != null && !ptrCheck.isEmpty();
                 HBox row = new HBox(0);
                 row.setPadding(new Insets(8, 12, 8, 12));
-                row.setStyle("-fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
+                row.setStyle("-fx-background-color: " + (rowHasPtr ? AppTheme.SUCCESS + "08" : AppTheme.DANGER + "06") +
+                    "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
                 row.setAlignment(Pos.CENTER_LEFT);
 
                 Label privateIp = new Label(alloc.getPrivateIp() != null ? alloc.getPrivateIp() : "—");
@@ -214,7 +238,7 @@ public class InstanceDetailsDialog extends Dialog<Void> {
             ipsSection.getChildren().add(noIps);
         }
 
-        content.getChildren().addAll(identity, network, ipsSection);
+        content.getChildren().addAll(summaryCards, quickActions, identity, network, ipsSection);
         scroll.setContent(content);
         tab.setContent(scroll);
         return tab;
@@ -600,5 +624,78 @@ public class InstanceDetailsDialog extends Dialog<Void> {
             if (txtAttr != null && txtAttr.size() > 0) return txtAttr.get(0).toString().replace("\"", "");
         } catch (Exception e) { /* not found */ }
         return null;
+    }
+
+    private VBox createMiniCard(String value, String label, String color, FontAwesomeSolid iconType) {
+        VBox card = new VBox(4);
+        card.setAlignment(Pos.CENTER);
+        card.setPadding(new Insets(12, 20, 12, 20));
+        card.setStyle("-fx-background-color: " + color + "10; -fx-background-radius: 10; " +
+            "-fx-border-color: " + color + "30; -fx-border-radius: 10;");
+        card.setMinWidth(120);
+
+        FontIcon ic = new FontIcon(iconType);
+        ic.setIconSize(16);
+        ic.setIconColor(Color.web(color));
+
+        Label val = new Label(value);
+        val.setStyle("-fx-font-size: 22px; -fx-font-weight: 700; -fx-text-fill: " + color + ";");
+
+        Label lbl = new Label(label);
+        lbl.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+
+        card.getChildren().addAll(ic, val, lbl);
+        return card;
+    }
+
+    private Button createQuickAction(String text, FontAwesomeSolid iconType, Runnable action) {
+        Button btn = new Button(text);
+        FontIcon ic = new FontIcon(iconType);
+        ic.setIconSize(12);
+        ic.setIconColor(Color.web(AppTheme.TEXT_SECONDARY));
+        btn.setGraphic(ic);
+        btn.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; " +
+            "-fx-background-radius: 8; -fx-padding: 4 12; -fx-font-size: 11px; -fx-cursor: hand;");
+        btn.setOnAction(e -> action.run());
+        return btn;
+    }
+
+    private HBox createCopyableRow(String label, String value) {
+        HBox row = new HBox(8);
+        row.setAlignment(Pos.CENTER_LEFT);
+        Label l = new Label(label);
+        l.setStyle("-fx-font-size: 13px; -fx-font-weight: 500; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-min-width: 120;");
+        Label v = new Label(value != null ? value : "N/A");
+        v.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        v.setWrapText(true);
+        if (value != null && (value.matches(".*\\d+\\.\\d+\\.\\d+\\.\\d+.*") || value.startsWith("i-") || value.startsWith("eipalloc"))) {
+            v.getStyleClass().add("mono");
+        }
+        HBox.setHgrow(v, Priority.ALWAYS);
+
+        Button copyBtn = new Button();
+        FontIcon copyIcon = new FontIcon(FontAwesomeSolid.COPY);
+        copyIcon.setIconSize(11);
+        copyIcon.setIconColor(Color.web(AppTheme.TEXT_TERTIARY));
+        copyBtn.setGraphic(copyIcon);
+        copyBtn.setStyle("-fx-background-color: transparent; -fx-padding: 2 6; -fx-cursor: hand;");
+        copyBtn.setVisible(false);
+        copyBtn.setOnAction(e -> copyToClipboard(value));
+
+        row.setOnMouseEntered(e -> copyBtn.setVisible(true));
+        row.setOnMouseExited(e -> copyBtn.setVisible(false));
+
+        row.getChildren().addAll(l, v, copyBtn);
+        return row;
+    }
+
+    private void copyToClipboard(String text) {
+        if (text != null && !text.isEmpty()) {
+            javafx.scene.input.Clipboard clipboard = javafx.scene.input.Clipboard.getSystemClipboard();
+            javafx.scene.input.ClipboardContent cc = new javafx.scene.input.ClipboardContent();
+            cc.putString(text);
+            clipboard.setContent(cc);
+            ToastNotification.info("Copied: " + text);
+        }
     }
 }
