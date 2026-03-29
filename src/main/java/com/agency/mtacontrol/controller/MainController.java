@@ -5714,33 +5714,39 @@ public class MainController {
             resetPtrForSelectedIps(selectedIps, statusLabel, refreshAction);
         });
 
-        // === Multi-Select Summary Bar ===
+        // === Multi-Select Summary Bar (floating pill style) ===
         HBox selectionBar = new HBox(12);
-        selectionBar.getStyleClass().add("selection-bar");
         selectionBar.setAlignment(Pos.CENTER_LEFT);
+        selectionBar.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-background-radius: 12; " +
+            "-fx-padding: 8 20; -fx-effect: " + AppTheme.SHADOW_MD + ";");
         selectionBar.setVisible(false);
         selectionBar.setManaged(false);
 
         Label selCountLabel = new Label();
+        selCountLabel.setStyle("-fx-text-fill: white; -fx-font-size: 13px; -fx-font-weight: 600;");
         Region selSpacer = new Region();
         HBox.setHgrow(selSpacer, Priority.ALWAYS);
 
+        String ghostBtnStyle = "-fx-background-color: rgba(255,255,255,0.2); -fx-text-fill: white; " +
+            "-fx-background-radius: 8; -fx-padding: 4 12; -fx-font-size: 12px; -fx-cursor: hand;";
+
         Button selPtrBtn = new Button("Set PTR");
-        selPtrBtn.setStyle(AppTheme.buttonStyle(AppTheme.PRIMARY, "white"));
+        selPtrBtn.setStyle(ghostBtnStyle);
         selPtrBtn.setOnAction(ev -> {
             List<IpAllocation> sel = new ArrayList<>(table.getSelectionModel().getSelectedItems());
             if (!sel.isEmpty()) showSetPtrDialog(sel, refreshAction);
         });
 
         Button selCopyBtn = new Button("Copy IPs");
-        selCopyBtn.setStyle(AppTheme.buttonOutlineStyle(AppTheme.PRIMARY, AppTheme.PRIMARY));
+        selCopyBtn.setStyle(ghostBtnStyle);
         selCopyBtn.setOnAction(ev -> {
             List<IpAllocation> sel = new ArrayList<>(table.getSelectionModel().getSelectedItems());
             if (!sel.isEmpty()) copyElasticIpsWithPtr(sel);
         });
 
         Button selClearBtn = new Button("Clear");
-        selClearBtn.setStyle(AppTheme.buttonOutlineStyle(AppTheme.BORDER, AppTheme.TEXT_SECONDARY));
+        selClearBtn.setStyle("-fx-background-color: rgba(255,255,255,0.1); -fx-text-fill: rgba(255,255,255,0.8); " +
+            "-fx-background-radius: 8; -fx-padding: 4 12; -fx-font-size: 12px; -fx-cursor: hand;");
         selClearBtn.setOnAction(ev -> table.getSelectionModel().clearSelection());
 
         selectionBar.getChildren().addAll(selCountLabel, selSpacer, selPtrBtn, selCopyBtn, selClearBtn);
