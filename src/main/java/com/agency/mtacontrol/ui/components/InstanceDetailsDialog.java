@@ -148,25 +148,71 @@ public class InstanceDetailsDialog extends Dialog<Void> {
             createInfoRow("Instance Type", server.getInstanceType() != null ? server.getInstanceType() : "N/A")
         );
 
-        VBox ipsSection = createSection("IP Addresses", "Primary and secondary IP allocation status");
-        VBox ipList = new VBox(4);
-        if (server.getPrimaryPublicIp() != null) {
-            ipList.getChildren().add(createIpRow(server.getPrimaryPublicIp(), "Primary", true));
-        }
-        List<IpAllocation> secondaryIps = server.getSecondaryIps();
-        if (secondaryIps != null) {
-            for (IpAllocation alloc : secondaryIps) {
-                if (alloc.getPublicIp() != null) {
-                    ipList.getChildren().add(createIpRow(alloc.getPublicIp(), "Secondary", false));
-                }
+        VBox ipsSection = createSection("IP Addresses",
+            instanceIps.size() + " Elastic IP(s) associated — Primary + Secondary allocations");
+
+        if (!instanceIps.isEmpty()) {
+            // Table header
+            HBox headerRow = new HBox(0);
+            headerRow.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-background-radius: 8 8 0 0; -fx-padding: 8 12;");
+            Label hPrivate = new Label("Private IP");
+            hPrivate.setMinWidth(130);
+            hPrivate.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+            Label hPublic = new Label("Public IP");
+            hPublic.setMinWidth(140);
+            hPublic.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+            Label hPtr = new Label("PTR Record");
+            hPtr.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+            HBox.setHgrow(hPtr, Priority.ALWAYS);
+            Label hStatus = new Label("Status");
+            hStatus.setMinWidth(80);
+            hStatus.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+            headerRow.getChildren().addAll(hPrivate, hPublic, hPtr, hStatus);
+            ipsSection.getChildren().add(headerRow);
+
+            // IP rows
+            VBox ipRows = new VBox(1);
+            ipRows.setStyle("-fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 1 1 1; -fx-border-radius: 0 0 8 8;");
+            for (IpAllocation alloc : instanceIps) {
+                HBox row = new HBox(0);
+                row.setPadding(new Insets(8, 12, 8, 12));
+                row.setStyle("-fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
+                row.setAlignment(Pos.CENTER_LEFT);
+
+                Label privateIp = new Label(alloc.getPrivateIp() != null ? alloc.getPrivateIp() : "—");
+                privateIp.setMinWidth(130);
+                privateIp.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+                privateIp.getStyleClass().add("mono");
+
+                Label publicIp = new Label(alloc.getPublicIp() != null ? alloc.getPublicIp() : "—");
+                publicIp.setMinWidth(140);
+                publicIp.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + "; -fx-font-weight: 500;");
+                publicIp.getStyleClass().add("mono");
+
+                String ptr = alloc.getReverseDnsRecord();
+                boolean hasPtr = ptr != null && !ptr.isEmpty();
+                Label ptrLabel = new Label(hasPtr ? ptr : "Not configured");
+                ptrLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + (hasPtr ? AppTheme.TEXT_PRIMARY : AppTheme.TEXT_TERTIARY) + ";" +
+                    (hasPtr ? "" : " -fx-font-style: italic;"));
+                HBox.setHgrow(ptrLabel, Priority.ALWAYS);
+
+                Circle statusDot = new Circle(4);
+                statusDot.setFill(Color.web(hasPtr ? AppTheme.SUCCESS : AppTheme.DANGER));
+                Label statusLabel = new Label(hasPtr ? "Set" : "Missing");
+                statusLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + (hasPtr ? AppTheme.SUCCESS : AppTheme.DANGER) + "; -fx-font-weight: 600;");
+                HBox statusBox = new HBox(4, statusDot, statusLabel);
+                statusBox.setAlignment(Pos.CENTER_LEFT);
+                statusBox.setMinWidth(80);
+
+                row.getChildren().addAll(privateIp, publicIp, ptrLabel, statusBox);
+                ipRows.getChildren().add(row);
             }
+            ipsSection.getChildren().add(ipRows);
+        } else {
+            Label noIps = new Label("No Elastic IPs associated with this instance");
+            noIps.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-style: italic; -fx-padding: 8 0;");
+            ipsSection.getChildren().add(noIps);
         }
-        if (ipList.getChildren().isEmpty()) {
-            Label noIps = new Label("No public IPs assigned");
-            noIps.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-style: italic;");
-            ipList.getChildren().add(noIps);
-        }
-        ipsSection.getChildren().add(ipList);
 
         content.getChildren().addAll(identity, network, ipsSection);
         scroll.setContent(content);
