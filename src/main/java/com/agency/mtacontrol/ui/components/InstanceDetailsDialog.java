@@ -25,10 +25,23 @@ import java.util.concurrent.CompletableFuture;
 public class InstanceDetailsDialog extends Dialog<Void> {
     private static final Logger log = LoggerFactory.getLogger(InstanceDetailsDialog.class);
     private final Server server;
+    private final List<IpAllocation> instanceIps;
     private final DateTimeFormatter timeFmt = DateTimeFormatter.ofPattern("HH:mm:ss dd/MM/yyyy");
 
     public InstanceDetailsDialog(Window owner, Server server) {
+        this(owner, server, null);
+    }
+
+    public InstanceDetailsDialog(Window owner, Server server, List<IpAllocation> allElasticIps) {
         this.server = server;
+        // Filter elastic IPs belonging to this instance
+        if (allElasticIps != null) {
+            this.instanceIps = allElasticIps.stream()
+                .filter(ip -> server.getId() != null && server.getId().equals(ip.getInstanceId()))
+                .toList();
+        } else {
+            this.instanceIps = List.of();
+        }
         initOwner(owner);
         setTitle("Instance Details");
         setResizable(true);
@@ -188,48 +201,60 @@ public class InstanceDetailsDialog extends Dialog<Void> {
         CompletableFuture.runAsync(() -> {
             try {
                 EmailDeliverabilityService svc = new EmailDeliverabilityService();
-                List<String> ips = new ArrayList<>();
-                if (server.getPrimaryPublicIp() != null) ips.add(server.getPrimaryPublicIp());
-                List<IpAllocation> secondary = server.getSecondaryIps();
-                if (secondary != null) {
-                    for (IpAllocation a : secondary) {
-                        if (a.getPublicIp() != null) ips.add(a.getPublicIp());
-                    }
-                }
 
-                if (ips.isEmpty()) {
+                // Use user-configured IPs from cached Elastic IPs (not server model)
+                List<IpAllocation> ipsForInstance = new ArrayList<>(instanceIps);
+                List<String> ipAddresses = ipsForInstance.stream()
+                    .map(IpAllocation::getPublicIp)
+                    .filter(ip -> ip != null && !ip.isEmpty())
+                    .toList();
+
+                if (ipAddresses.isEmpty()) {
                     Platform.runLater(() -> {
                         content.getChildren().clear();
-                        content.getChildren().add(createSection("No IPs", "No public IPs to check email authentication for."));
+                        content.getChildren().add(createSection("No Elastic IPs",
+                            "No Elastic IPs associated with this instance. Allocate and associate IPs first."));
                     });
                     return;
                 }
 
-                List<EmailDeliverabilityService.FCrDNSResult> fcrResults = svc.checkFCrDNSBatch(ips);
-
-                String domain = null;
-                for (EmailDeliverabilityService.FCrDNSResult r : fcrResults) {
-                    if (r.ptrHostname != null) {
-                        String[] parts = r.ptrHostname.split("\\.", 2);
-                        if (parts.length > 1) { domain = parts[1]; break; }
+                // Get user-configured PTR domains from IpAllocation.getReverseDnsRecord()
+                // This is what the user SET via Set PTR dialog, not what DNS resolves to
+                String userDomain = null;
+                Map<String, String> userPtrMap = new LinkedHashMap<>();
+                for (IpAllocation alloc : ipsForInstance) {
+                    String ptr = alloc.getReverseDnsRecord();
+                    userPtrMap.put(alloc.getPublicIp(), ptr != null ? ptr : "");
+                    if (ptr != null && !ptr.isEmpty() && userDomain == null) {
+                        // Extract domain from user-configured PTR hostname
+                        String[] parts = ptr.split("\\.", 2);
+                        if (parts.length > 1) userDomain = parts[1];
                     }
                 }
 
-                final String finalDomain = domain;
-                EmailDeliverabilityService.SpfCoverageResult spfResult = domain != null ?
-                    svc.checkSpfCoverage(domain, ips) : null;
+                // Also verify via live DNS (FCrDNS check)
+                List<EmailDeliverabilityService.FCrDNSResult> fcrResults = svc.checkFCrDNSBatch(ipAddresses);
+
+                final String finalDomain = userDomain;
+                EmailDeliverabilityService.SpfCoverageResult spfResult = userDomain != null ?
+                    svc.checkSpfCoverage(userDomain, ipAddresses) : null;
 
                 Platform.runLater(() -> {
                     content.getChildren().clear();
 
-                    // PTR section
-                    VBox ptrSection = createSection("PTR / Reverse DNS", "Forward-Confirmed Reverse DNS status per IP");
+                    // PTR section — show user-configured PTR + live DNS verification
+                    VBox ptrSection = createSection("PTR / Reverse DNS",
+                        "User-configured PTR records" + (finalDomain != null ? " (Domain: " + finalDomain + ")" : ""));
                     for (EmailDeliverabilityService.FCrDNSResult r : fcrResults) {
-                        ptrSection.getChildren().add(createAuthRow(r.ip,
-                            r.ptrHostname != null ? r.ptrHostname : "Not set",
-                            r.getStatus(),
-                            "CONFIRMED".equals(r.getStatus()) ? AppTheme.SUCCESS :
-                            "NO_PTR".equals(r.getStatus()) ? AppTheme.DANGER : AppTheme.WARNING));
+                        String userPtr = userPtrMap.getOrDefault(r.ip, "");
+                        String displayHostname = !userPtr.isEmpty() ? userPtr :
+                            (r.ptrHostname != null ? r.ptrHostname : "Not configured");
+                        String status = !userPtr.isEmpty() ?
+                            ("CONFIRMED".equals(r.getStatus()) ? "VERIFIED" : "PENDING") :
+                            "NOT SET";
+                        String color = "VERIFIED".equals(status) ? AppTheme.SUCCESS :
+                            "PENDING".equals(status) ? AppTheme.WARNING : AppTheme.DANGER;
+                        ptrSection.getChildren().add(createAuthRow(r.ip, displayHostname, status, color));
                     }
                     content.getChildren().add(ptrSection);
 

@@ -4768,7 +4768,8 @@ public class MainController {
      * Shows a dialog with comprehensive details for a single EC2 instance.
      */
     private void showInstanceDetailsDialog(Server server) {
-        new InstanceDetailsDialog(contentArea.getScene().getWindow(), server).showAndWait();
+        new InstanceDetailsDialog(contentArea.getScene().getWindow(), server,
+            new java.util.ArrayList<>(cachedElasticIps)).showAndWait();
     }
 
     @SuppressWarnings("unused")
