@@ -96,15 +96,23 @@ public class CloudAccountSelector extends HBox {
         mainCard.setOnMouseExited(e ->
                 mainCard.setStyle("-fx-background-color: transparent; -fx-background-radius: 6; -fx-padding: 8 14;"));
 
-        mainCard.setOnMouseClicked(e -> showAccountMenu(mainCard));
+        // Use MenuButton for reliable dropdown
+        MenuButton menuButton = new MenuButton();
+        menuButton.setGraphic(mainCard);
+        menuButton.setStyle("-fx-background-color: transparent; -fx-padding: 0; -fx-border-color: transparent;");
+        menuButton.setPopupSide(javafx.geometry.Side.BOTTOM);
+        menuButton.showingProperty().addListener((obs, old, showing) -> {
+            if (showing) {
+                menuButton.getItems().clear();
+                populateMenu(menuButton);
+            }
+        });
 
-        getChildren().add(mainCard);
+        getChildren().add(menuButton);
         updateUI();
     }
 
-    private void showAccountMenu(HBox anchor) {
-        ContextMenu menu = new ContextMenu();
-        menu.setStyle("-fx-background-color: white; -fx-background-radius: 8; -fx-padding: 8;");
+    private void populateMenu(MenuButton menu) {
 
         // Header
         MenuItem headerItem = new MenuItem();
@@ -205,7 +213,7 @@ public class CloudAccountSelector extends HBox {
         });
         menu.getItems().add(addItem);
 
-        menu.show(anchor, javafx.geometry.Side.BOTTOM, 0, 5);
+        // Menu items populated — MenuButton handles display
     }
 
     private MenuItem createAccountMenuItem(CloudAccount account) {
