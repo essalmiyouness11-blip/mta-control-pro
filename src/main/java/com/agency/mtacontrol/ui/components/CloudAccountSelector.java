@@ -181,7 +181,7 @@ public class CloudAccountSelector extends HBox {
             editIcon.setIconColor(Color.web(AppTheme.PRIMARY));
             editItem.setGraphic(editIcon);
             CloudAccount editTarget = active;
-            PermissionGuard.guard(editItem, Permission.CREDENTIALS_MANAGE, "edit cloud accounts", () -> {
+            editItem.setOnAction(e -> {
                 if (onEditAccountRequest != null) onEditAccountRequest.accept(editTarget);
             });
             menu.getItems().add(editItem);
@@ -192,7 +192,7 @@ public class CloudAccountSelector extends HBox {
             deleteIcon.setIconColor(Color.web(AppTheme.DANGER));
             deleteItem.setGraphic(deleteIcon);
             CloudAccount deleteTarget = active;
-            PermissionGuard.guard(deleteItem, Permission.CREDENTIALS_MANAGE, "remove cloud accounts", () -> {
+            deleteItem.setOnAction(e -> {
                 if (onDeleteAccountRequest != null) onDeleteAccountRequest.accept(deleteTarget);
             });
             menu.getItems().add(deleteItem);
@@ -206,10 +206,8 @@ public class CloudAccountSelector extends HBox {
         addIcon.setIconSize(14);
         addIcon.setIconColor(Color.web(AppTheme.PRIMARY));
         addItem.setGraphic(addIcon);
-        PermissionGuard.guard(addItem, Permission.CREDENTIALS_MANAGE, "add cloud accounts", () -> {
-            if (onAddAccountRequest != null) {
-                onAddAccountRequest.run();
-            }
+        addItem.setOnAction(e -> {
+            if (onAddAccountRequest != null) onAddAccountRequest.run();
         });
         menu.getItems().add(addItem);
 
