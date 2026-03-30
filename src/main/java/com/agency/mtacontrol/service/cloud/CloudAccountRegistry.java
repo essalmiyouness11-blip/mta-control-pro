@@ -102,12 +102,19 @@ public class CloudAccountRegistry {
         // Create session manager for AWS accounts
         if (account.getProvider() == CloudAccount.Provider.AWS) {
             AWSSessionManager sessionManager = new AWSSessionManager();
-            sessionManager.configure(
+            // Use multi-role if available, fallback to legacy fields
+            account.migrateToMultiRole();
+            com.agency.mtacontrol.model.RoleConfig defaultRole = account.getDefaultRole();
+            if (defaultRole != null) {
+                sessionManager.configureFromRole(defaultRole, account.getRegion());
+            } else {
+                sessionManager.configure(
                     account.getRoleArn(),
                     account.getMfaSerialNumber(),
                     account.getExternalId(),
                     account.getRegion()
-            );
+                );
+            }
 
             // Set credentials based on mode
             if (account.isVaultCredentialMode()
@@ -199,12 +206,19 @@ public class CloudAccountRegistry {
         if (account.getProvider() == CloudAccount.Provider.AWS) {
             AWSSessionManager sessionManager = sessionManagers.get(account.getId());
             if (sessionManager != null) {
-                sessionManager.configure(
+                // Use multi-role if available, fallback to legacy
+                account.migrateToMultiRole();
+                com.agency.mtacontrol.model.RoleConfig defaultRole = account.getDefaultRole();
+                if (defaultRole != null) {
+                    sessionManager.configureFromRole(defaultRole, account.getRegion());
+                } else {
+                    sessionManager.configure(
                         account.getRoleArn(),
                         account.getMfaSerialNumber(),
                         account.getExternalId(),
                         account.getRegion()
-                );
+                    );
+                }
 
                 // Set credentials based on mode
                 if (account.isVaultCredentialMode()
