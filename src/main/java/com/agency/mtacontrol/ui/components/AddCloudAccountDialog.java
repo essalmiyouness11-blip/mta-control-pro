@@ -359,7 +359,7 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
                     Label arnLabel = new Label(arnShort);
                     arnLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
 
-                    Region spacer = new Region();
+                    javafx.scene.layout.Region spacer = new javafx.scene.layout.Region();
                     HBox.setHgrow(spacer, javafx.scene.layout.Priority.ALWAYS);
 
                     row.getChildren().addAll(roleIcon, nameLabel, arnLabel, spacer);
