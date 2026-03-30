@@ -1504,10 +1504,6 @@ public class MainController {
      * Opens dialog to add a new cloud account.
      */
     private void openAddAccountDialog() {
-        if (!PermissionBridge.hasPermission(Permission.CREDENTIALS_MANAGE)) {
-            PermissionGuard.executeIfPermitted(Permission.CREDENTIALS_MANAGE, "add cloud accounts", () -> {});
-            return;
-        }
         List<String> profiles = getAwsProfiles();
         AddCloudAccountDialog dialog = new AddCloudAccountDialog(profiles);
 
@@ -1528,10 +1524,6 @@ public class MainController {
      * Opens dialog to edit an existing cloud account.
      */
     private void openEditAccountDialog(CloudAccount account) {
-        if (!PermissionBridge.hasPermission(Permission.CREDENTIALS_MANAGE)) {
-            PermissionGuard.executeIfPermitted(Permission.CREDENTIALS_MANAGE, "edit cloud accounts", () -> {});
-            return;
-        }
         List<String> profiles = getAwsProfiles();
         AddCloudAccountDialog dialog = new AddCloudAccountDialog(account, profiles);
 
@@ -1550,10 +1542,6 @@ public class MainController {
      * Deletes a cloud account after confirmation.
      */
     private void deleteAccountWithConfirmation(CloudAccount account) {
-        if (!PermissionBridge.hasPermission(Permission.CREDENTIALS_MANAGE)) {
-            PermissionGuard.executeIfPermitted(Permission.CREDENTIALS_MANAGE, "remove cloud accounts", () -> {});
-            return;
-        }
         if (ConfirmationDialog.showDanger("Remove Account",
                 "Remove '" + account.getAlias() + "'?\n\n" +
                 "This will:\n" +
