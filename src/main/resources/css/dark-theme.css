@@ -1365,3 +1365,20 @@
 .dark-mode .command-palette .category-label {
     -fx-text-fill: #8B949E;
 }
+
+/* === MetricCard Dark Mode === */
+.dark-mode .metric-title {
+    -fx-text-fill: #8B949E;
+}
+.dark-mode .metric-value {
+    -fx-text-fill: #C9D1D9;
+}
+.dark-mode .metric-subtitle {
+    -fx-text-fill: #8B949E;
+}
+
+/* === Global Status Bar Dark Mode === */
+.dark-mode .global-status-bar {
+    -fx-background-color: #161B22;
+    -fx-border-color: #30363D;
+}

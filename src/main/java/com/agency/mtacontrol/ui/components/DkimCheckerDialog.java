@@ -57,6 +57,12 @@ public class DkimCheckerDialog extends BaseDialog<Void> {
     // Output
     private TextArea outputArea;
     private Button checkButton;
+    private volatile boolean stopRequested = false;
+    private Button stopBtn;
+    private Button copyLogBtn;
+    private Label elapsedLabel;
+    private javafx.animation.Timeline elapsedTimer;
+    private java.time.LocalDateTime startTime;
 
     public DkimCheckerDialog(VaultService vaultService, List<Server> servers) {
         super("DKIM Status Checker", FontAwesomeSolid.SHIELD_ALT, DialogType.INFO);
@@ -74,11 +80,28 @@ public class DkimCheckerDialog extends BaseDialog<Void> {
         stylePrimaryButton(checkButton);
         checkButton.setOnAction(e -> runCheck());
 
+        stopBtn = new Button("Stop");
+        stopBtn.setStyle("-fx-background-color: " + AppTheme.DANGER + "; -fx-text-fill: white; -fx-background-radius: 8; -fx-padding: 6 16; -fx-cursor: hand;");
+        stopBtn.setVisible(false);
+        stopBtn.setManaged(false);
+        stopBtn.setOnAction(e -> { stopRequested = true; stopBtn.setDisable(true); stopBtn.setText("Stopping..."); });
+
+        copyLogBtn = new Button("Copy Log");
+        copyLogBtn.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-text-fill: " + AppTheme.TEXT_SECONDARY +
+            "; -fx-background-radius: 8; -fx-padding: 6 16; -fx-cursor: hand;");
+        copyLogBtn.setOnAction(e -> {
+            javafx.scene.input.Clipboard clipboard = javafx.scene.input.Clipboard.getSystemClipboard();
+            javafx.scene.input.ClipboardContent cc = new javafx.scene.input.ClipboardContent();
+            cc.putString(outputArea.getText());
+            clipboard.setContent(cc);
+            ToastNotification.info("Log copied to clipboard");
+        });
+
         Button closeButton = new Button("Close");
         styleSecondaryButton(closeButton);
         closeButton.setOnAction(e -> close());
 
-        setFooterButtons(closeButton, checkButton);
+        setFooterButtons(closeButton, copyLogBtn, stopBtn, checkButton);
 
         // Responsive sizing
         setResponsiveSize(0.55, 0.80, 700, 950, 550, 800);
@@ -208,7 +231,11 @@ public class DkimCheckerDialog extends BaseDialog<Void> {
                 "-fx-text-fill: " + AppTheme.DARK_TEXT + ";");
         VBox.setVgrow(outputArea, Priority.ALWAYS);
 
-        VBox outputCard = createCard("Check Results", outputArea);
+        elapsedLabel = new Label();
+        elapsedLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+        elapsedLabel.setVisible(false);
+
+        VBox outputCard = createCard("Check Results", outputArea, elapsedLabel);
         VBox.setVgrow(outputCard, Priority.ALWAYS);
 
         addContent(dkimCard, sshCard, serverCard, outputCard);
@@ -242,75 +269,97 @@ public class DkimCheckerDialog extends BaseDialog<Void> {
             selectedServers.add(servers.get(idx));
         }
 
+        stopRequested = false;
         checkButton.setDisable(true);
+        stopBtn.setVisible(true);
+        stopBtn.setManaged(true);
+        stopBtn.setDisable(false);
+        stopBtn.setText("Stop");
         outputArea.clear();
+
+        // Start elapsed timer
+        startTime = java.time.LocalDateTime.now();
+        elapsedLabel.setVisible(true);
+        elapsedTimer = new javafx.animation.Timeline(
+            new javafx.animation.KeyFrame(javafx.util.Duration.seconds(1), ev -> {
+                long secs = java.time.Duration.between(startTime, java.time.LocalDateTime.now()).getSeconds();
+                elapsedLabel.setText("Elapsed: " + secs + "s");
+            }));
+        elapsedTimer.setCycleCount(javafx.animation.Animation.INDEFINITE);
+        elapsedTimer.play();
 
         appendOutput("╔══════════════════════════════════════════════════════════╗");
         appendOutput("║                  DKIM STATUS CHECK                        ║");
         appendOutput("╚══════════════════════════════════════════════════════════╝");
         appendOutput("Domain: " + domain + "  |  Selector: " + finalSelector);
-        appendOutput("Servers: " + selectedServers.size());
+        appendOutput("Servers: " + selectedServers.size() + " (parallel execution)");
         appendOutput("");
 
-        CompletableFuture.runAsync(() -> {
-            AtomicInteger passCount = new AtomicInteger(0);
-            AtomicInteger failCount = new AtomicInteger(0);
+        // Parallel execution
+        java.util.concurrent.ExecutorService executor = java.util.concurrent.Executors.newFixedThreadPool(
+            Math.min(5, selectedServers.size()), r -> { Thread t = new Thread(r); t.setDaemon(true); return t; });
 
-            for (int i = 0; i < selectedServers.size(); i++) {
-                Server server = selectedServers.get(i);
+        AtomicInteger passCount = new AtomicInteger(0);
+        AtomicInteger failCount = new AtomicInteger(0);
+        AtomicInteger completed = new AtomicInteger(0);
+
+        List<CompletableFuture<Void>> futures = new ArrayList<>();
+        for (int i = 0; i < selectedServers.size(); i++) {
+            final int idx = i;
+            final Server server = selectedServers.get(i);
+            futures.add(CompletableFuture.runAsync(() -> {
+                if (stopRequested) return;
                 String serverIp = server.getPrimaryPublicIp();
                 String serverName = server.getDisplayName();
                 Credentials.SshCredentials serverCreds = createServerSshCredentials(sshCreds, serverIp);
 
-                appendOutput("━━━ [" + (i + 1) + "/" + selectedServers.size() + "] "
-                        + serverName + " (" + serverIp + ") ━━━");
+                appendOutput("━━━ [" + (idx + 1) + "/" + selectedServers.size() + "] " + serverName + " (" + serverIp + ") ━━━");
+
+                if (stopRequested) return;
 
                 try {
                     DkimService.DkimStatusResult status = dkimService.checkDkimStatus(
                             serverCreds, domain, finalSelector,
                             new DkimService.DkimProgressCallback() {
-                                @Override
-                                public void onProgress(String message, boolean success) {
-                                    appendOutput(message);
-                                }
-                                @Override
-                                public void onError(String message, Exception e) {
-                                    appendOutput("ERROR: " + message);
-                                }
-                                @Override
-                                public void onComplete(DkimService.DkimResult r) { }
+                                @Override public void onProgress(String message, boolean success) { appendOutput(message); }
+                                @Override public void onError(String message, Exception e) { appendOutput("ERROR: " + message); }
+                                @Override public void onComplete(DkimService.DkimResult r) { }
                             });
 
-                    if (status.isFullyConfigured()) {
-                        passCount.incrementAndGet();
-                    } else {
-                        failCount.incrementAndGet();
-                    }
+                    if (status.isFullyConfigured()) passCount.incrementAndGet();
+                    else failCount.incrementAndGet();
                 } catch (Exception e) {
-                    appendOutput("  Connection failed: " + e.getMessage() + " ✗");
+                    appendOutput("  Connection failed: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e) + " ✗");
                     failCount.incrementAndGet();
                 }
+                int done = completed.incrementAndGet();
+                appendOutput("[" + done + "/" + selectedServers.size() + " completed]");
                 appendOutput("");
-            }
+            }, executor));
+        }
 
-            // Summary
-            appendOutput("╔══════════════════════════════════════════════════════════╗");
-            appendOutput("║                    RESULTS SUMMARY                        ║");
-            appendOutput("╠══════════════════════════════════════════════════════════╣");
-            appendOutput("║  Total Servers:  " + String.format("%-39d", selectedServers.size()) + "║");
-            appendOutput("║  PASS:           " + String.format("%-39d", passCount.get()) + "║");
-            appendOutput("║  FAIL:           " + String.format("%-39d", failCount.get()) + "║");
-            appendOutput("╚══════════════════════════════════════════════════════════╝");
+        CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).whenComplete((v, ex) -> {
+            executor.shutdown();
+            long elapsed = java.time.Duration.between(startTime, java.time.LocalDateTime.now()).getSeconds();
+            Platform.runLater(() -> {
+                if (elapsedTimer != null) elapsedTimer.stop();
+                elapsedLabel.setText("Completed in " + elapsed + "s");
 
-            if (failCount.get() > 0) {
-                appendOutput("");
-                appendOutput("Use 'Configure DKIM' to fix failing servers.");
-            } else if (passCount.get() > 0) {
-                appendOutput("");
-                appendOutput("All servers have DKIM properly configured!");
-            }
+                if (stopRequested) appendOutput("--- Check stopped by user ---");
 
-            Platform.runLater(() -> checkButton.setDisable(false));
+                appendOutput("╔══════════════════════════════════════════════════════════╗");
+                appendOutput("║                    RESULTS SUMMARY                        ║");
+                appendOutput("╠══════════════════════════════════════════════════════════╣");
+                appendOutput("║  Servers checked: " + String.format("%-38d", completed.get()) + "║");
+                appendOutput("║  PASS:            " + String.format("%-38d", passCount.get()) + "║");
+                appendOutput("║  FAIL:            " + String.format("%-38d", failCount.get()) + "║");
+                appendOutput("║  Elapsed:         " + String.format("%-38s", elapsed + "s") + "║");
+                appendOutput("╚══════════════════════════════════════════════════════════╝");
+
+                checkButton.setDisable(false);
+                stopBtn.setVisible(false);
+                stopBtn.setManaged(false);
+            });
         });
     }
 

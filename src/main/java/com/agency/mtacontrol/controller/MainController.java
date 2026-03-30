@@ -4765,7 +4765,7 @@ public class MainController {
     }
 
     /**
-     * Shows a dialog with comprehensive details for a single EC2 instance.
+     * Shows a dialog with comprehensive details for a server (EC2, Azure, or Manual VPS).
      */
     private void showInstanceDetailsDialog(Server server) {
         new InstanceDetailsDialog(contentArea.getScene().getWindow(), server,
@@ -6352,11 +6352,66 @@ public class MainController {
         table.getColumns().addAll(nameCol, stateCol, sizeCol, regionCol, ipCol);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
+        // Double-click to open details
+        table.setRowFactory(tv -> {
+            TableRow<Server> row = new TableRow<>();
+            row.setOnMouseClicked(event -> {
+                if (event.getClickCount() == 2 && !row.isEmpty()) {
+                    showInstanceDetailsDialog(row.getItem());
+                }
+            });
+            return row;
+        });
+
+        // Context menu
+        ContextMenu azureContextMenu = new ContextMenu();
+
+        MenuItem azureViewDetailsItem = new MenuItem("View Details");
+        FontIcon azureViewDetailsIcon = new FontIcon(FontAwesomeSolid.INFO_CIRCLE);
+        azureViewDetailsIcon.setIconSize(14);
+        azureViewDetailsIcon.setIconColor(Color.web(AppTheme.PRIMARY));
+        azureViewDetailsItem.setGraphic(azureViewDetailsIcon);
+        azureViewDetailsItem.setOnAction(e -> {
+            Server selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null) showInstanceDetailsDialog(selected);
+        });
+
+        MenuItem azureCopyIp = new MenuItem("Copy Public IP");
+        FontIcon azureCopyIpIcon = new FontIcon(FontAwesomeSolid.COPY);
+        azureCopyIpIcon.setIconSize(14);
+        azureCopyIpIcon.setIconColor(Color.web(AppTheme.PRIMARY));
+        azureCopyIp.setGraphic(azureCopyIpIcon);
+        azureCopyIp.setOnAction(e -> {
+            Server selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null && selected.getPrimaryPublicIp() != null) {
+                copyToClipboard(selected.getPrimaryPublicIp());
+                ToastNotification.success("Public IP copied: " + selected.getPrimaryPublicIp());
+            }
+        });
+
+        MenuItem azureCopyId = new MenuItem("Copy VM ID");
+        FontIcon azureCopyIdIcon = new FontIcon(FontAwesomeSolid.HASHTAG);
+        azureCopyIdIcon.setIconSize(14);
+        azureCopyIdIcon.setIconColor(Color.web(AppTheme.NEUTRAL));
+        azureCopyId.setGraphic(azureCopyIdIcon);
+        azureCopyId.setOnAction(e -> {
+            Server selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null && selected.getId() != null) {
+                copyToClipboard(selected.getId());
+                ToastNotification.success("VM ID copied: " + selected.getId());
+            }
+        });
+
+        azureContextMenu.getItems().addAll(azureViewDetailsItem, new SeparatorMenuItem(), azureCopyIp, azureCopyId);
+        table.setContextMenu(azureContextMenu);
+
         // Action toolbar
         HBox actionBar = createProfessionalToolbar();
 
         Button refreshBtn = createToolbarButton("Refresh", FontAwesomeSolid.SYNC);
         Region tbSep1 = createToolbarSeparator();
+        Button azureDetailsBtn = createToolbarButton("Details", FontAwesomeSolid.INFO_CIRCLE);
+        azureDetailsBtn.setDisable(true);
         Button startBtn = createToolbarButton("Start", FontAwesomeSolid.PLAY, "button-success");
         startBtn.setDisable(true);
         Button stopBtn = createToolbarButton("Stop", FontAwesomeSolid.STOP, "button-danger");
@@ -6373,11 +6428,18 @@ public class MainController {
 
         Button createVmBtn = createToolbarButton("Create VM", FontAwesomeSolid.PLUS, "button-accent");
 
-        actionBar.getChildren().addAll(refreshBtn, tbSep1, startBtn, stopBtn, restartBtn, tbSep2, deleteVmBtn, azureSpacer, createVmBtn);
+        actionBar.getChildren().addAll(refreshBtn, tbSep1, azureDetailsBtn, startBtn, stopBtn, restartBtn, tbSep2, deleteVmBtn, azureSpacer, createVmBtn);
+
+        // Details button action
+        azureDetailsBtn.setOnAction(e -> {
+            Server selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null) showInstanceDetailsDialog(selected);
+        });
 
         // Enable/disable buttons based on selection
         table.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
             boolean hasSelection = !table.getSelectionModel().isEmpty();
+            azureDetailsBtn.setDisable(!hasSelection);
             deleteVmBtn.setDisable(!hasSelection);
             if (hasSelection && newVal != null) {
                 Server.Status state = newVal.getInstanceState();
@@ -6874,11 +6936,66 @@ public class MainController {
         table.getColumns().addAll(labelCol, hostCol, portCol, userCol, authCol, statusCol);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
+        // Double-click to open details
+        table.setRowFactory(tv -> {
+            TableRow<Server> row = new TableRow<>();
+            row.setOnMouseClicked(event -> {
+                if (event.getClickCount() == 2 && !row.isEmpty()) {
+                    showInstanceDetailsDialog(row.getItem());
+                }
+            });
+            return row;
+        });
+
+        // Context menu
+        ContextMenu vpsContextMenu = new ContextMenu();
+
+        MenuItem vpsViewDetailsItem = new MenuItem("View Details");
+        FontIcon vpsViewDetailsIcon = new FontIcon(FontAwesomeSolid.INFO_CIRCLE);
+        vpsViewDetailsIcon.setIconSize(14);
+        vpsViewDetailsIcon.setIconColor(Color.web(AppTheme.PRIMARY));
+        vpsViewDetailsItem.setGraphic(vpsViewDetailsIcon);
+        vpsViewDetailsItem.setOnAction(e -> {
+            Server selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null) showInstanceDetailsDialog(selected);
+        });
+
+        MenuItem vpsCopyHost = new MenuItem("Copy SSH Host");
+        FontIcon vpsCopyHostIcon = new FontIcon(FontAwesomeSolid.COPY);
+        vpsCopyHostIcon.setIconSize(14);
+        vpsCopyHostIcon.setIconColor(Color.web(AppTheme.PRIMARY));
+        vpsCopyHost.setGraphic(vpsCopyHostIcon);
+        vpsCopyHost.setOnAction(e -> {
+            Server selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null && selected.getSshHost() != null) {
+                copyToClipboard(selected.getSshHost());
+                ToastNotification.success("SSH Host copied: " + selected.getSshHost());
+            }
+        });
+
+        MenuItem vpsCopyIp = new MenuItem("Copy Public IP");
+        FontIcon vpsCopyIpIcon = new FontIcon(FontAwesomeSolid.COPY);
+        vpsCopyIpIcon.setIconSize(14);
+        vpsCopyIpIcon.setIconColor(Color.web(AppTheme.NEUTRAL));
+        vpsCopyIp.setGraphic(vpsCopyIpIcon);
+        vpsCopyIp.setOnAction(e -> {
+            Server selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null && selected.getPrimaryPublicIp() != null) {
+                copyToClipboard(selected.getPrimaryPublicIp());
+                ToastNotification.success("Public IP copied: " + selected.getPrimaryPublicIp());
+            }
+        });
+
+        vpsContextMenu.getItems().addAll(vpsViewDetailsItem, new SeparatorMenuItem(), vpsCopyHost, vpsCopyIp);
+        table.setContextMenu(vpsContextMenu);
+
         // Action toolbar
         HBox actionBar = createProfessionalToolbar();
 
         Button refreshBtn = createToolbarButton("Refresh", FontAwesomeSolid.SYNC);
         Region tbSep1 = createToolbarSeparator();
+        Button vpsDetailsBtn = createToolbarButton("Details", FontAwesomeSolid.INFO_CIRCLE);
+        vpsDetailsBtn.setDisable(true);
         Button addBtn = createToolbarButton("Add Server", FontAwesomeSolid.PLUS, "button-primary");
         Button editBtn = createToolbarButton("Edit", FontAwesomeSolid.EDIT);
         editBtn.setDisable(true);
@@ -6888,11 +7005,18 @@ public class MainController {
         Button testBtn = createToolbarButton("Test Connection", FontAwesomeSolid.PLUG, "button-success");
         testBtn.setDisable(true);
 
-        actionBar.getChildren().addAll(refreshBtn, tbSep1, addBtn, editBtn, deleteBtn, tbSep2, testBtn);
+        actionBar.getChildren().addAll(refreshBtn, tbSep1, vpsDetailsBtn, addBtn, editBtn, deleteBtn, tbSep2, testBtn);
+
+        // Details button action
+        vpsDetailsBtn.setOnAction(e -> {
+            Server selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null) showInstanceDetailsDialog(selected);
+        });
 
         // Enable/disable based on selection
         table.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
             boolean hasSelection = newVal != null;
+            vpsDetailsBtn.setDisable(!hasSelection);
             editBtn.setDisable(!hasSelection);
             deleteBtn.setDisable(!hasSelection);
             testBtn.setDisable(!hasSelection);

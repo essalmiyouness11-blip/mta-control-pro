@@ -95,21 +95,20 @@ public class MetricCard extends VBox {
 
         // Title
         titleLabel = new Label(title.toUpperCase());
-        titleLabel.getStyleClass().add("title");
-        titleLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY +
-                "; -fx-font-weight: 600; -fx-letter-spacing: 0.5;");
+        titleLabel.getStyleClass().addAll("title", "metric-title");
+        titleLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-letter-spacing: 0.5;");
 
         // Value
         String displayValue = (initialValue == null || initialValue.equals("-")) ? "--" : initialValue;
         valueLabel = new Label(displayValue);
-        valueLabel.getStyleClass().add("value");
-        String valueColor = displayValue.equals("--") ? AppTheme.TEXT_TERTIARY : AppTheme.TEXT_PRIMARY;
-        valueLabel.setStyle("-fx-font-size: 32px; -fx-font-weight: bold; -fx-text-fill: " + valueColor + ";");
+        valueLabel.getStyleClass().addAll("value", "metric-value");
+        valueLabel.setStyle("-fx-font-size: 32px; -fx-font-weight: bold;");
         this.currentValue = initialValue != null ? initialValue : "-";
 
         // Subtitle
         subtitleLabel = new Label(subtitle != null ? subtitle : "");
-        subtitleLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+        subtitleLabel.getStyleClass().add("metric-subtitle");
+        subtitleLabel.setStyle("-fx-font-size: 11px;");
         subtitleLabel.setVisible(subtitle != null && !subtitle.isEmpty());
         subtitleLabel.setManaged(subtitle != null && !subtitle.isEmpty());
 

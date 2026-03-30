@@ -2198,10 +2198,17 @@
     -fx-font-size: 28px;
     -fx-font-weight: 700;
 }
-.metric-card .title {
+.metric-card .title,
+.metric-card .metric-title {
     -fx-font-size: 12px;
     -fx-font-weight: 600;
-    -fx-text-fill: #6B778C;
+    -fx-text-fill: #94A3B8;
+}
+.metric-card .metric-value {
+    -fx-text-fill: #1E293B;
+}
+.metric-card .metric-subtitle {
+    -fx-text-fill: #94A3B8;
 }
 
 /* === Command Palette === */
