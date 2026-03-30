@@ -38,6 +38,7 @@ public class MFASessionDialog extends Dialog<SessionResult> {
     private static final String COLOR_CARD_BG = AppTheme.BG_SECONDARY;
 
     private final AWSSessionManager sessionManager;
+    private final String accountName;
 
     // UI Components
     private VBox mainContent;
@@ -50,7 +51,12 @@ public class MFASessionDialog extends Dialog<SessionResult> {
     private SessionResult lastSuccessfulResult;
 
     public MFASessionDialog(AWSSessionManager sessionManager) {
+        this(sessionManager, null);
+    }
+
+    public MFASessionDialog(AWSSessionManager sessionManager, String accountName) {
         this.sessionManager = sessionManager;
+        this.accountName = accountName;
 
         setTitle("AWS Session");
         initModality(Modality.APPLICATION_MODAL);
@@ -196,9 +202,10 @@ public class MFASessionDialog extends Dialog<SessionResult> {
         connectionGrid.setHgap(12);
         connectionGrid.setVgap(8);
 
-        addInfoRow(connectionGrid, 0, "Region", sessionManager.getRegion().id(), FontAwesomeSolid.GLOBE);
-        addInfoRow(connectionGrid, 1, "Role", maskArn(sessionManager.getRoleArn()), FontAwesomeSolid.USER_SHIELD);
-        addInfoRow(connectionGrid, 2, "MFA", "Required", FontAwesomeSolid.LOCK);
+        addInfoRow(connectionGrid, 0, "Account", accountName != null ? accountName : "Default", FontAwesomeSolid.USER_CIRCLE);
+        addInfoRow(connectionGrid, 1, "Region", sessionManager.getRegion().id(), FontAwesomeSolid.GLOBE);
+        addInfoRow(connectionGrid, 2, "Role", maskArn(sessionManager.getRoleArn()), FontAwesomeSolid.USER_SHIELD);
+        addInfoRow(connectionGrid, 3, "MFA", "Required", FontAwesomeSolid.LOCK);
 
         connectionCard.getChildren().addAll(connectionTitle, connectionGrid);
 
@@ -251,6 +258,23 @@ public class MFASessionDialog extends Dialog<SessionResult> {
             }
             if (actionButton != null) {
                 actionButton.setDisable(newVal.length() != 6);
+                if (newVal.length() == 6) {
+                    // Auto-submit after 300ms
+                    javafx.animation.PauseTransition autoSubmit = new javafx.animation.PauseTransition(Duration.millis(300));
+                    autoSubmit.setOnFinished(ev -> {
+                        if (mfaCodeField.getText().length() == 6 && !actionButton.isDisabled()) {
+                            actionButton.fire();
+                        }
+                    });
+                    autoSubmit.play();
+                }
+            }
+        });
+
+        // Enter key submits
+        mfaCodeField.setOnAction(e -> {
+            if (!actionButton.isDisabled()) {
+                actionButton.fire();
             }
         });
 
@@ -342,8 +366,9 @@ public class MFASessionDialog extends Dialog<SessionResult> {
         detailsGrid.setHgap(12);
         detailsGrid.setVgap(8);
 
-        addInfoRow(detailsGrid, 0, "Region", sessionManager.getRegion().id(), FontAwesomeSolid.GLOBE);
-        addInfoRow(detailsGrid, 1, "Role", maskArn(sessionManager.getRoleArn()), FontAwesomeSolid.USER_SHIELD);
+        addInfoRow(detailsGrid, 0, "Account", accountName != null ? accountName : "Default", FontAwesomeSolid.USER_CIRCLE);
+        addInfoRow(detailsGrid, 1, "Region", sessionManager.getRegion().id(), FontAwesomeSolid.GLOBE);
+        addInfoRow(detailsGrid, 2, "Role", maskArn(sessionManager.getRoleArn()), FontAwesomeSolid.USER_SHIELD);
 
         detailsCard.getChildren().addAll(detailsTitle, detailsGrid);
 

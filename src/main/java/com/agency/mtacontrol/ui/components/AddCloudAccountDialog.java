@@ -4,6 +4,8 @@ import com.agency.mtacontrol.service.cloud.CloudAccount;
 import com.agency.mtacontrol.service.cloud.azure.AzureCredentialsManager;
 import com.agency.mtacontrol.ui.theme.AppTheme;
 import com.agency.mtacontrol.ui.components.DialogStyler;
+import com.agency.mtacontrol.service.ErrorSuggestionEngine;
+import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
@@ -13,8 +15,14 @@ import javafx.stage.Modality;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
 import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.sts.StsClient;
+import software.amazon.awssdk.services.sts.model.GetCallerIdentityResponse;
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.auth.credentials.ProfileCredentialsProvider;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Dialog for adding or editing a cloud account.
@@ -75,6 +83,9 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
     private TextField aliasField;
     private CheckBox defaultCheck;
 
+    // Test connection button (instance field so testConnection() can reference it)
+    private Button testBtn;
+
     public AddCloudAccountDialog(List<String> awsProfiles) {
         this(null, awsProfiles);
     }
@@ -116,6 +127,18 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
         okButton.setText(isEditMode ? "Save" : "Add Account");
         okButton.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; " +
                 "-fx-font-weight: 600; -fx-padding: 8 24; -fx-background-radius: 4;");
+
+        // Prevent dialog from closing on validation failure
+        okButton.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+            if (!validateForm()) {
+                event.consume();
+            }
+        });
+
+        // Test Connection button
+        testBtn = new Button("Test Connection");
+        testBtn.setStyle(AppTheme.buttonOutlineStyle(AppTheme.PRIMARY, AppTheme.PRIMARY));
+        testBtn.setOnAction(e -> testConnection());
 
         // Main container
         VBox container = new VBox(0);
@@ -184,6 +207,9 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
         providerCombo.setCellFactory(lv -> new ProviderListCell());
         providerCombo.setButtonCell(new ProviderListCell());
         styleComboBox(providerCombo);
+        if (isEditMode) {
+            providerCombo.setDisable(true);
+        }
         providerSection.getChildren().add(providerCombo);
 
         // Account alias (common)
@@ -205,12 +231,18 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
         defaultCheck = new CheckBox("Set as default account");
         defaultCheck.setStyle("-fx-font-size: 12px; -fx-text-fill: #333333;");
 
+        // Test Connection row
+        HBox testRow = new HBox(testBtn);
+        testRow.setAlignment(Pos.CENTER_LEFT);
+        testRow.setPadding(new Insets(4, 0, 0, 0));
+
         form.getChildren().addAll(
                 providerSection,
                 aliasSection,
                 awsFieldsContainer,
                 azureFieldsContainer,
-                defaultCheck
+                defaultCheck,
+                testRow
         );
 
         return form;
@@ -565,7 +597,10 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
             if (account.isVaultCredentialMode()) {
                 vaultModeRadio.setSelected(true);
                 if (account.getVaultAccessKeyId() != null) accessKeyField.setText(account.getVaultAccessKeyId());
-                if (account.getVaultSecretAccessKey() != null) secretKeyField.setText(account.getVaultSecretAccessKey());
+                // Don't populate the secret key in edit mode — show masked placeholder instead
+                if (account.getVaultSecretAccessKey() != null) {
+                    secretKeyField.setPromptText("\u2022\u2022\u2022\u2022\u2022\u2022\u2022 (unchanged)");
+                }
             }
         }
 
@@ -590,62 +625,9 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
     private void setupResultConverter() {
         setResultConverter(buttonType -> {
             if (buttonType == ButtonType.OK) {
+                // Validation is handled by the event filter on the OK button,
+                // so if we reach here, the form is valid.
                 CloudAccount.Provider provider = providerCombo.getValue();
-
-                // Validate common fields
-                if (aliasField.getText().trim().isEmpty()) {
-                    showError("Account name is required");
-                    return null;
-                }
-
-                // Validate provider-specific fields
-                if (provider == CloudAccount.Provider.AWS) {
-                    if (roleArnField.getText().trim().isEmpty()) {
-                        showError("IAM Role ARN is required for AWS accounts");
-                        return null;
-                    }
-                    // Validate vault mode credentials
-                    if (vaultModeRadio.isSelected()) {
-                        String ak = accessKeyField.getText().trim();
-                        if (ak.isEmpty() || (!ak.startsWith("AKIA") && !ak.startsWith("ASIA"))) {
-                            showError("Access Key ID must start with AKIA or ASIA");
-                            return null;
-                        }
-                        if (secretKeyField.getText().isEmpty()) {
-                            showError("Secret Access Key is required for vault mode");
-                            return null;
-                        }
-                    }
-                } else if (provider == CloudAccount.Provider.AZURE) {
-                    // Subscription ID is always required
-                    if (subscriptionIdField.getText().trim().isEmpty()) {
-                        showError("Subscription ID is required for Azure accounts");
-                        return null;
-                    }
-
-                    AzureCredentialsManager.AuthMethod authMethod = azureAuthMethodCombo.getValue();
-
-                    // Tenant ID is required for all methods except Azure CLI
-                    if (authMethod != AzureCredentialsManager.AuthMethod.AZURE_CLI &&
-                            authMethod != AzureCredentialsManager.AuthMethod.DEFAULT_CREDENTIAL) {
-                        if (tenantIdField.getText().trim().isEmpty()) {
-                            showError("Tenant ID is required for " + authMethod.getDisplayName());
-                            return null;
-                        }
-                    }
-
-                    // Client ID and Secret are only required for Service Principal
-                    if (authMethod == AzureCredentialsManager.AuthMethod.SERVICE_PRINCIPAL) {
-                        if (clientIdField.getText().trim().isEmpty()) {
-                            showError("Client ID is required for Service Principal authentication");
-                            return null;
-                        }
-                        if (clientSecretField.getText().trim().isEmpty()) {
-                            showError("Client Secret is required for Service Principal authentication");
-                            return null;
-                        }
-                    }
-                }
 
                 // Update common fields
                 account.setProvider(provider);
@@ -676,7 +658,11 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
                     if (vaultModeRadio.isSelected()) {
                         account.setCredentialMode("vault");
                         account.setVaultAccessKeyId(accessKeyField.getText().trim());
-                        account.setVaultSecretAccessKey(secretKeyField.getText());
+                        // In edit mode, keep existing secret if field is empty
+                        String newSecret = secretKeyField.getText();
+                        if (!newSecret.isEmpty()) {
+                            account.setVaultSecretAccessKey(newSecret);
+                        }
                         account.setAwsProfile(null);
                     } else {
                         account.setCredentialMode("profile");
@@ -710,6 +696,142 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
                 return account;
             }
             return null;
+        });
+    }
+
+    private boolean validateForm() {
+        boolean valid = true;
+        CloudAccount.Provider provider = providerCombo.getValue();
+
+        // Reset border styles
+        resetFieldStyle(aliasField);
+
+        // Account name required
+        if (aliasField.getText().trim().isEmpty()) {
+            aliasField.setStyle(aliasField.getStyle() + "; -fx-border-color: " + AppTheme.DANGER + ";");
+            valid = false;
+        }
+
+        // AWS-specific validation
+        if (provider == CloudAccount.Provider.AWS) {
+            resetFieldStyle(roleArnField);
+            if (roleArnField.getText().trim().isEmpty()) {
+                roleArnField.setStyle(roleArnField.getStyle() + "; -fx-border-color: " + AppTheme.DANGER + ";");
+                valid = false;
+            } else if (!roleArnField.getText().trim().startsWith("arn:aws:iam::")) {
+                roleArnField.setStyle(roleArnField.getStyle() + "; -fx-border-color: " + AppTheme.DANGER + ";");
+                valid = false;
+            }
+
+            // Vault mode: check keys (secret key only required for new accounts or if user is changing it)
+            if (vaultModeRadio.isSelected()) {
+                resetFieldStyle(accessKeyField);
+                String ak = accessKeyField.getText().trim();
+                if (ak.isEmpty()) {
+                    accessKeyField.setStyle(accessKeyField.getStyle() + "; -fx-border-color: " + AppTheme.DANGER + ";");
+                    valid = false;
+                }
+                if (!isEditMode && secretKeyField.getText().isEmpty()) {
+                    secretKeyField.setStyle(secretKeyField.getStyle() + "; -fx-border-color: " + AppTheme.DANGER + ";");
+                    valid = false;
+                }
+            }
+        } else if (provider == CloudAccount.Provider.AZURE) {
+            resetFieldStyle(subscriptionIdField);
+            if (subscriptionIdField.getText().trim().isEmpty()) {
+                subscriptionIdField.setStyle(subscriptionIdField.getStyle() + "; -fx-border-color: " + AppTheme.DANGER + ";");
+                valid = false;
+            }
+
+            AzureCredentialsManager.AuthMethod authMethod = azureAuthMethodCombo.getValue();
+
+            if (authMethod != AzureCredentialsManager.AuthMethod.AZURE_CLI &&
+                    authMethod != AzureCredentialsManager.AuthMethod.DEFAULT_CREDENTIAL) {
+                resetFieldStyle(tenantIdField);
+                if (tenantIdField.getText().trim().isEmpty()) {
+                    tenantIdField.setStyle(tenantIdField.getStyle() + "; -fx-border-color: " + AppTheme.DANGER + ";");
+                    valid = false;
+                }
+            }
+
+            if (authMethod == AzureCredentialsManager.AuthMethod.SERVICE_PRINCIPAL) {
+                resetFieldStyle(clientIdField);
+                resetFieldStyle(clientSecretField);
+                if (clientIdField.getText().trim().isEmpty()) {
+                    clientIdField.setStyle(clientIdField.getStyle() + "; -fx-border-color: " + AppTheme.DANGER + ";");
+                    valid = false;
+                }
+                if (clientSecretField.getText().trim().isEmpty()) {
+                    clientSecretField.setStyle(clientSecretField.getStyle() + "; -fx-border-color: " + AppTheme.DANGER + ";");
+                    valid = false;
+                }
+            }
+        }
+
+        if (!valid) {
+            ToastNotification.warning("Please fill in all required fields");
+        }
+
+        return valid;
+    }
+
+    private void resetFieldStyle(TextField field) {
+        field.setStyle("-fx-background-color: white; -fx-border-color: #DDDDDD; " +
+                "-fx-border-radius: 4; -fx-background-radius: 4; -fx-padding: 10; " +
+                "-fx-prompt-text-fill: " + AppTheme.TEXT_PLACEHOLDER + ";");
+    }
+
+    private boolean isAwsSelected() {
+        return providerCombo.getValue() == CloudAccount.Provider.AWS;
+    }
+
+    private void testConnection() {
+        testBtn.setDisable(true);
+        testBtn.setText("Testing...");
+
+        CompletableFuture.runAsync(() -> {
+            try {
+                if (isAwsSelected()) {
+                    // Build STS client based on credential mode and call GetCallerIdentity
+                    StsClient.Builder stsBuilder = StsClient.builder()
+                            .region(Region.of(awsRegionCombo.getValue()));
+
+                    if (vaultModeRadio.isSelected()) {
+                        String ak = accessKeyField.getText().trim();
+                        String sk = secretKeyField.getText();
+                        if (sk.isEmpty() && isEditMode && account.getVaultSecretAccessKey() != null) {
+                            sk = account.getVaultSecretAccessKey();
+                        }
+                        stsBuilder.credentialsProvider(StaticCredentialsProvider.create(
+                                AwsBasicCredentials.create(ak, sk)));
+                    } else {
+                        String profile = awsProfileCombo.getValue();
+                        stsBuilder.credentialsProvider(ProfileCredentialsProvider.create(profile));
+                    }
+
+                    try (StsClient sts = stsBuilder.build()) {
+                        GetCallerIdentityResponse identity = sts.getCallerIdentity();
+                        Platform.runLater(() -> {
+                            ToastNotification.success("Connection successful! Account: " + identity.account());
+                            testBtn.setText("Test Connection");
+                            testBtn.setDisable(false);
+                        });
+                    }
+                } else {
+                    // Azure: basic validation only for now
+                    Platform.runLater(() -> {
+                        ToastNotification.warning("Azure connection test not yet implemented");
+                        testBtn.setText("Test Connection");
+                        testBtn.setDisable(false);
+                    });
+                }
+            } catch (Exception ex) {
+                Platform.runLater(() -> {
+                    ToastNotification.error("Connection failed: " + ErrorSuggestionEngine.friendly(ex));
+                    testBtn.setText("Test Connection");
+                    testBtn.setDisable(false);
+                });
+            }
         });
     }
 

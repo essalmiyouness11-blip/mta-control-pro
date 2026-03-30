@@ -1440,7 +1440,7 @@ public class MainController {
             return;
         }
 
-        MFASessionDialog dialog = new MFASessionDialog(sessionManager);
+        MFASessionDialog dialog = new MFASessionDialog(sessionManager, account.getAlias());
         dialog.showAndWait().ifPresent(result -> {
             if (result != null && result.isSuccess()) {
                 log.info("AWS session started for account: {}", account.getAlias());
@@ -1554,8 +1554,13 @@ public class MainController {
             PermissionGuard.executeIfPermitted(Permission.CREDENTIALS_MANAGE, "remove cloud accounts", () -> {});
             return;
         }
-        if (ConfirmationDialog.showWarning("Remove Account",
-                "Remove '" + account.getAlias() + "'?\nThis will end any active session and remove stored credentials.")) {
+        if (ConfirmationDialog.showDanger("Remove Account",
+                "Remove '" + account.getAlias() + "'?\n\n" +
+                "This will:\n" +
+                "\u2022 End any active AWS session\n" +
+                "\u2022 Remove stored credentials from vault\n" +
+                "\u2022 De-register workflow executors\n\n" +
+                "This action cannot be undone.")) {
             AWSSessionManager sm = cloudAccountRegistry.getSessionManager(account);
             if (sm != null && sm.hasActiveSession()) {
                 sm.endSession();

@@ -3,6 +3,9 @@ package com.agency.mtacontrol.model;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import software.amazon.awssdk.regions.Region;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * AWS IAM Configuration stored in encrypted vault.
  * Contains Role ARN, MFA serial, and session settings.
@@ -22,6 +25,9 @@ public class AWSConfig {
     // Encrypted in vault — only present when credentialMode is "vault"
     private String accessKeyId;
     private String secretAccessKey;
+
+    // Multi-role support: list of role configurations per account
+    private List<RoleConfig> roles = new ArrayList<>();
 
     public AWSConfig() {
         this.region = "eu-west-1";
@@ -105,6 +111,37 @@ public class AWSConfig {
 
     public void setSecretAccessKey(String secretAccessKey) {
         this.secretAccessKey = secretAccessKey;
+    }
+
+    public List<RoleConfig> getRoles() { return roles; }
+    public void setRoles(List<RoleConfig> roles) { this.roles = roles != null ? roles : new ArrayList<>(); }
+
+    /**
+     * Migrate from single-role format to multi-role format.
+     * Called after vault deserialization to ensure backward compatibility.
+     */
+    public void migrateToMultiRole() {
+        if (roles.isEmpty() && roleArn != null && !roleArn.trim().isEmpty()) {
+            RoleConfig defaultRole = new RoleConfig();
+            defaultRole.setName("Default");
+            defaultRole.setRoleArn(roleArn);
+            defaultRole.setMfaSerialNumber(mfaSerialNumber);
+            defaultRole.setExternalId(externalId);
+            defaultRole.setSessionDurationMinutes(sessionDurationMinutes);
+            defaultRole.setDefault(true);
+            roles.add(defaultRole);
+        }
+    }
+
+    /**
+     * Get the default role config, or the first one, or null.
+     */
+    public RoleConfig getDefaultRole() {
+        if (roles.isEmpty()) return null;
+        return roles.stream()
+            .filter(RoleConfig::isDefault)
+            .findFirst()
+            .orElse(roles.get(0));
     }
 
     public boolean isVaultCredentialMode() {
