@@ -55,6 +55,7 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
     private ComboBox<String> awsRegionCombo;
     private ComboBox<String> awsProfileCombo;
     private TextField roleArnField;
+    private javafx.collections.ObservableList<com.agency.mtacontrol.model.RoleConfig> rolesList;
     private TextField mfaSerialField;
     private TextField externalIdField;
     private ComboBox<String> sessionDurationCombo;
@@ -326,37 +327,122 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
             vaultKeySection.setManaged(!isProfile);
         });
 
-        // Role ARN
-        VBox roleSection = createFormSection("IAM Role ARN", "The IAM role to assume (arn:aws:iam::ACCOUNT:role/ROLE)");
+        // === IAM Roles Section ===
+        VBox rolesSection = createFormSection("IAM Roles", "Configure one or more IAM roles for this account. Each role can have its own MFA device.");
+
+        rolesList = javafx.collections.FXCollections.observableArrayList();
+
+        ListView<com.agency.mtacontrol.model.RoleConfig> rolesListView = new ListView<>(rolesList);
+        rolesListView.setPrefHeight(120);
+        rolesListView.setMaxHeight(160);
+        rolesListView.setStyle("-fx-background-radius: 8; -fx-border-radius: 8; -fx-border-color: " + AppTheme.BORDER + ";");
+        rolesListView.setCellFactory(lv -> new ListCell<>() {
+            @Override
+            protected void updateItem(com.agency.mtacontrol.model.RoleConfig item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                    setGraphic(null);
+                } else {
+                    HBox row = new HBox(8);
+                    row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+
+                    org.kordamp.ikonli.javafx.FontIcon roleIcon = new org.kordamp.ikonli.javafx.FontIcon(org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.USER_SHIELD);
+                    roleIcon.setIconSize(14);
+                    roleIcon.setIconColor(javafx.scene.paint.Color.web(AppTheme.PRIMARY));
+
+                    Label nameLabel = new Label(item.getDisplayName());
+                    nameLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+
+                    String arnShort = item.getRoleArn() != null && item.getRoleArn().length() > 30 ?
+                        "..." + item.getRoleArn().substring(item.getRoleArn().length() - 25) : (item.getRoleArn() != null ? item.getRoleArn() : "");
+                    Label arnLabel = new Label(arnShort);
+                    arnLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+
+                    Region spacer = new Region();
+                    HBox.setHgrow(spacer, javafx.scene.layout.Priority.ALWAYS);
+
+                    row.getChildren().addAll(roleIcon, nameLabel, arnLabel, spacer);
+
+                    if (item.hasMfa()) {
+                        Label mfaBadge = new Label("MFA");
+                        mfaBadge.setStyle("-fx-background-color: " + AppTheme.WARNING + "20; -fx-text-fill: " + AppTheme.WARNING_DARK +
+                            "; -fx-padding: 1 6; -fx-background-radius: 6; -fx-font-size: 10px; -fx-font-weight: 600;");
+                        row.getChildren().add(mfaBadge);
+                    }
+                    if (item.isDefault()) {
+                        Label defBadge = new Label("Default");
+                        defBadge.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "20; -fx-text-fill: " + AppTheme.PRIMARY +
+                            "; -fx-padding: 1 6; -fx-background-radius: 6; -fx-font-size: 10px; -fx-font-weight: 600;");
+                        row.getChildren().add(defBadge);
+                    }
+
+                    setGraphic(row);
+                    setText(null);
+                }
+            }
+        });
+
+        // Role action buttons
+        Button addRoleBtn = new Button("Add Role");
+        addRoleBtn.setStyle(AppTheme.buttonStyle(AppTheme.PRIMARY, "white"));
+        addRoleBtn.setOnAction(e -> {
+            RoleEditDialog dlg = new RoleEditDialog(null);
+            dlg.initOwner(getDialogPane().getScene().getWindow());
+            dlg.showAndWait().ifPresent(role -> {
+                if (role != null) {
+                    if (rolesList.isEmpty()) role.setDefault(true);
+                    rolesList.add(role);
+                }
+            });
+        });
+
+        Button editRoleBtn = new Button("Edit");
+        editRoleBtn.setStyle(AppTheme.buttonOutlineStyle(AppTheme.PRIMARY, AppTheme.PRIMARY));
+        editRoleBtn.setDisable(true);
+        editRoleBtn.setOnAction(e -> {
+            com.agency.mtacontrol.model.RoleConfig selected = rolesListView.getSelectionModel().getSelectedItem();
+            if (selected != null) {
+                RoleEditDialog dlg = new RoleEditDialog(selected);
+                dlg.initOwner(getDialogPane().getScene().getWindow());
+                dlg.showAndWait().ifPresent(updated -> {
+                    int idx = rolesList.indexOf(selected);
+                    if (idx >= 0) rolesList.set(idx, updated);
+                });
+            }
+        });
+
+        Button removeRoleBtn = new Button("Remove");
+        removeRoleBtn.setStyle(AppTheme.buttonOutlineStyle(AppTheme.DANGER, AppTheme.DANGER));
+        removeRoleBtn.setDisable(true);
+        removeRoleBtn.setOnAction(e -> {
+            com.agency.mtacontrol.model.RoleConfig selected = rolesListView.getSelectionModel().getSelectedItem();
+            if (selected != null && rolesList.size() > 1) {
+                rolesList.remove(selected);
+            } else if (rolesList.size() <= 1) {
+                ToastNotification.warning("At least one role is required");
+            }
+        });
+
+        rolesListView.getSelectionModel().selectedItemProperty().addListener((obs, old, sel) -> {
+            editRoleBtn.setDisable(sel == null);
+            removeRoleBtn.setDisable(sel == null || rolesList.size() <= 1);
+        });
+
+        HBox roleButtons = new HBox(8, addRoleBtn, editRoleBtn, removeRoleBtn);
+        roleButtons.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+
+        rolesSection.getChildren().addAll(rolesListView, roleButtons);
+
+        // Keep legacy fields for backward compat (hidden)
         roleArnField = new TextField();
-        roleArnField.setPromptText("arn:aws:iam::123456789012:role/MyRole");
-        styleTextField(roleArnField);
-        roleSection.getChildren().add(roleArnField);
-
-        // MFA Serial
-        VBox mfaSection = createFormSection("MFA Serial Number", "MFA device ARN (optional but recommended)");
         mfaSerialField = new TextField();
-        mfaSerialField.setPromptText("arn:aws:iam::123456789012:mfa/username");
-        styleTextField(mfaSerialField);
-        mfaSection.getChildren().add(mfaSerialField);
-
-        // External ID (optional)
-        VBox externalIdSection = createFormSection("External ID (Optional)", "External ID for additional security");
         externalIdField = new TextField();
-        externalIdField.setPromptText("Optional external ID");
-        styleTextField(externalIdField);
-        externalIdSection.getChildren().add(externalIdField);
-
-        // Session Duration
-        VBox durationSection = createFormSection("Session Duration", "How long AWS STS credentials remain valid (requires matching IAM Role MaxSessionDuration)");
         sessionDurationCombo = new ComboBox<>();
         sessionDurationCombo.getItems().addAll("1 hour", "2 hours", "4 hours", "8 hours", "12 hours");
         sessionDurationCombo.setValue("1 hour");
-        sessionDurationCombo.setMaxWidth(Double.MAX_VALUE);
-        styleComboBox(sessionDurationCombo);
-        durationSection.getChildren().add(sessionDurationCombo);
 
-        container.getChildren().addAll(regionSection, credSection, roleSection, mfaSection, externalIdSection, durationSection);
+        container.getChildren().addAll(regionSection, credSection, rolesSection);
         return container;
     }
 
@@ -579,6 +665,13 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
         if (account.getProvider() == CloudAccount.Provider.AWS) {
             if (account.getRegion() != null) awsRegionCombo.setValue(account.getRegion().id());
             if (account.getAwsProfile() != null) awsProfileCombo.setValue(account.getAwsProfile());
+            // Load roles (multi-role support)
+            account.migrateToMultiRole();
+            if (rolesList != null) {
+                rolesList.setAll(account.getRoles());
+            }
+
+            // Legacy fields (for backward compat)
             if (account.getRoleArn() != null) roleArnField.setText(account.getRoleArn());
             if (account.getMfaSerialNumber() != null) mfaSerialField.setText(account.getMfaSerialNumber());
             if (account.getExternalId() != null) externalIdField.setText(account.getExternalId());
@@ -637,22 +730,32 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
                 // Update provider-specific fields
                 if (provider == CloudAccount.Provider.AWS) {
                     account.setRegion(Region.of(awsRegionCombo.getValue()));
-                    account.setRoleArn(roleArnField.getText().trim());
-
-                    String mfa = mfaSerialField.getText().trim();
-                    account.setMfaSerialNumber(mfa.isEmpty() ? null : mfa);
-
-                    String extId = externalIdField.getText().trim();
-                    account.setExternalId(extId.isEmpty() ? null : extId);
-
-                    // Save session duration
-                    account.setSessionDurationMinutes(switch (sessionDurationCombo.getValue()) {
-                        case "2 hours" -> 120;
-                        case "4 hours" -> 240;
-                        case "8 hours" -> 480;
-                        case "12 hours" -> 720;
-                        default -> 60;
-                    });
+                    // Save roles (multi-role)
+                    if (rolesList != null && !rolesList.isEmpty()) {
+                        account.setRoles(new java.util.ArrayList<>(rolesList));
+                        // Sync legacy fields from default role
+                        com.agency.mtacontrol.model.RoleConfig defRole = account.getDefaultRole();
+                        if (defRole != null) {
+                            account.setRoleArn(defRole.getRoleArn());
+                            account.setMfaSerialNumber(defRole.getMfaSerialNumber());
+                            account.setExternalId(defRole.getExternalId());
+                            account.setSessionDurationMinutes(defRole.getSessionDurationMinutes());
+                        }
+                    } else {
+                        // Fallback to legacy fields
+                        account.setRoleArn(roleArnField.getText().trim());
+                        String mfa = mfaSerialField.getText().trim();
+                        account.setMfaSerialNumber(mfa.isEmpty() ? null : mfa);
+                        String extId = externalIdField.getText().trim();
+                        account.setExternalId(extId.isEmpty() ? null : extId);
+                        account.setSessionDurationMinutes(switch (sessionDurationCombo.getValue()) {
+                            case "2 hours" -> 120;
+                            case "4 hours" -> 240;
+                            case "8 hours" -> 480;
+                            case "12 hours" -> 720;
+                            default -> 60;
+                        });
+                    }
 
                     // Save credential mode
                     if (vaultModeRadio.isSelected()) {
@@ -714,12 +817,9 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
 
         // AWS-specific validation
         if (provider == CloudAccount.Provider.AWS) {
-            resetFieldStyle(roleArnField);
-            if (roleArnField.getText().trim().isEmpty()) {
-                roleArnField.setStyle(roleArnField.getStyle() + "; -fx-border-color: " + AppTheme.DANGER + ";");
-                valid = false;
-            } else if (!roleArnField.getText().trim().startsWith("arn:aws:iam::")) {
-                roleArnField.setStyle(roleArnField.getStyle() + "; -fx-border-color: " + AppTheme.DANGER + ";");
+            // Validate roles list (multi-role)
+            if (rolesList != null && rolesList.isEmpty()) {
+                ToastNotification.warning("Please add at least one IAM role");
                 valid = false;
             }
 
