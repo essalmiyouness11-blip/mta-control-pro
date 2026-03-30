@@ -169,27 +169,28 @@ public class CloudAccountSelector extends HBox {
 
         menu.getItems().add(new SeparatorMenuItem());
 
-        // Edit active account
-        if (active != null) {
-            MenuItem editItem = new MenuItem("Edit Account...");
+        // Account management — always available
+        CloudAccount editTarget = active != null ? active : (!visibleAccounts.isEmpty() ? visibleAccounts.get(0) : null);
+        if (editTarget != null) {
+            MenuItem editItem = new MenuItem("Edit: " + editTarget.getDisplayName());
             FontIcon editIcon = new FontIcon(FontAwesomeSolid.PEN);
             editIcon.setIconSize(14);
             editIcon.setIconColor(Color.web(AppTheme.PRIMARY));
             editItem.setGraphic(editIcon);
-            CloudAccount editTarget = active;
+            final CloudAccount editRef = editTarget;
             editItem.setOnAction(e -> {
-                if (onEditAccountRequest != null) onEditAccountRequest.accept(editTarget);
+                if (onEditAccountRequest != null) onEditAccountRequest.accept(editRef);
             });
             menu.getItems().add(editItem);
 
-            MenuItem deleteItem = new MenuItem("Remove Account");
+            MenuItem deleteItem = new MenuItem("Remove: " + editTarget.getDisplayName());
             FontIcon deleteIcon = new FontIcon(FontAwesomeSolid.TRASH_ALT);
             deleteIcon.setIconSize(14);
             deleteIcon.setIconColor(Color.web(AppTheme.DANGER));
             deleteItem.setGraphic(deleteIcon);
-            CloudAccount deleteTarget = active;
+            final CloudAccount deleteRef = editTarget;
             deleteItem.setOnAction(e -> {
-                if (onDeleteAccountRequest != null) onDeleteAccountRequest.accept(deleteTarget);
+                if (onDeleteAccountRequest != null) onDeleteAccountRequest.accept(deleteRef);
             });
             menu.getItems().add(deleteItem);
 
