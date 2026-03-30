@@ -1,5 +1,6 @@
 package com.agency.mtacontrol.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,6 +27,7 @@ public class RoleConfig {
     /**
      * Represents an MFA device that can authenticate this role.
      */
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class MfaDevice {
         private String label;         // e.g., "Youness Phone", "Ahmed Yubikey"
         private String serialNumber;  // arn:aws:iam::123456789:mfa/username
@@ -41,6 +43,7 @@ public class RoleConfig {
         public String getSerialNumber() { return serialNumber; }
         public void setSerialNumber(String serialNumber) { this.serialNumber = serialNumber; }
 
+        @JsonIgnore
         public String getDisplayName() {
             if (label != null && !label.isEmpty()) return label;
             if (serialNumber != null) {
@@ -93,6 +96,7 @@ public class RoleConfig {
     /**
      * Get all available MFA serial numbers (combines legacy single + multi-device list).
      */
+    @JsonIgnore
     public List<MfaDevice> getAllMfaDevices() {
         List<MfaDevice> all = new ArrayList<>(mfaDevices);
         // Include legacy single MFA if not already in the list
@@ -105,6 +109,7 @@ public class RoleConfig {
         return all;
     }
 
+    @JsonIgnore
     public boolean hasMultipleMfa() { return getAllMfaDevices().size() > 1; }
 
     public String getExternalId() { return externalId; }
@@ -116,10 +121,12 @@ public class RoleConfig {
     public boolean isDefault() { return isDefault; }
     public void setDefault(boolean isDefault) { this.isDefault = isDefault; }
 
+    @JsonIgnore
     public boolean hasMfa() {
         return !getAllMfaDevices().isEmpty();
     }
 
+    @JsonIgnore
     public String getDisplayName() {
         if (name != null && !name.isEmpty()) return name;
         if (roleArn != null) {

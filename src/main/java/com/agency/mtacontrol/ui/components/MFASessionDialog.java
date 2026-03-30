@@ -468,9 +468,16 @@ public class MFASessionDialog extends Dialog<SessionResult> {
         // Remove previous MFA selector if exists
         roleSection.getChildren().removeIf(n -> n.getUserData() != null && "mfa-section".equals(n.getUserData()));
 
-        if (selectedRole == null) return;
+        if (selectedRole == null) {
+            log.debug("MFA selector: selectedRole is null");
+            return;
+        }
 
         java.util.List<RoleConfig.MfaDevice> devices = selectedRole.getAllMfaDevices();
+        log.info("MFA selector: role={}, mfaSerial={}, mfaDevices={}, allDevices={}",
+            selectedRole.getDisplayName(), selectedRole.getMfaSerialNumber(),
+            selectedRole.getMfaDevices() != null ? selectedRole.getMfaDevices().size() : "null",
+            devices.size());
 
         VBox mfaSection = new VBox(6);
         mfaSection.setUserData("mfa-section");
