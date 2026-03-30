@@ -3,6 +3,7 @@ package com.agency.mtacontrol.ui.components;
 import com.agency.mtacontrol.service.cloud.AWSSessionManager;
 import com.agency.mtacontrol.service.cloud.CloudAccount;
 import com.agency.mtacontrol.service.cloud.CloudAccountRegistry;
+import com.agency.mtacontrol.model.RoleConfig;
 import com.agency.mtacontrol.ui.theme.AppTheme;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -214,7 +215,12 @@ public class CloudAccountSelector extends HBox {
         boolean isActive = sessionManager != null && sessionManager.hasActiveSession();
         boolean isSelected = account.equals(registry.getActiveAccount());
 
-        String label = account.getDisplayName() + "  (" + account.getRegion().id() +
+        String label = account.getDisplayName();
+        if (account.hasMultipleRoles()) {
+            RoleConfig role = account.getActiveRole();
+            if (role != null) label += " [" + role.getDisplayName() + "]";
+        }
+        label += "  (" + account.getRegion().id() +
             (isActive ? " - Connected" : " - Disconnected") + ")" +
             (isSelected ? " ✓" : "");
 
@@ -252,7 +258,14 @@ public class CloudAccountSelector extends HBox {
             return;
         }
 
-        accountNameLabel.setText(active.getDisplayName());
+        String displayName = active.getDisplayName();
+        if (active.hasMultipleRoles()) {
+            RoleConfig activeRole = active.getActiveRole();
+            if (activeRole != null) {
+                displayName += " (" + activeRole.getDisplayName() + ")";
+            }
+        }
+        accountNameLabel.setText(displayName);
 
         boolean isConnected = sessionManager != null && sessionManager.hasActiveSession();
         if (isConnected) {

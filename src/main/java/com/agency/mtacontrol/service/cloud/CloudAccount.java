@@ -1,8 +1,11 @@
 package com.agency.mtacontrol.service.cloud;
 
+import com.agency.mtacontrol.model.RoleConfig;
 import software.amazon.awssdk.regions.Region;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -45,6 +48,10 @@ public class CloudAccount {
     private String awsProfile;
     private int sessionDurationMinutes = 60;
     private boolean isDefault;
+
+    // Multi-role support
+    private List<RoleConfig> roles = new ArrayList<>();
+    private String activeRoleId;
 
     // Credential mode: "profile" or "vault"
     private String credentialMode = "profile";
@@ -248,6 +255,40 @@ public class CloudAccount {
 
     public void setAzureAuthMethod(String azureAuthMethod) {
         this.azureAuthMethod = azureAuthMethod;
+    }
+
+    // Multi-role getters and setters
+
+    public List<RoleConfig> getRoles() { return roles; }
+    public void setRoles(List<RoleConfig> roles) { this.roles = roles != null ? roles : new ArrayList<>(); }
+
+    public String getActiveRoleId() { return activeRoleId; }
+    public void setActiveRoleId(String activeRoleId) { this.activeRoleId = activeRoleId; }
+
+    public RoleConfig getDefaultRole() {
+        if (roles.isEmpty()) return null;
+        return roles.stream().filter(RoleConfig::isDefault).findFirst().orElse(roles.get(0));
+    }
+
+    public RoleConfig getRoleById(String id) {
+        if (id == null) return getDefaultRole();
+        return roles.stream().filter(r -> id.equals(r.getId())).findFirst().orElse(getDefaultRole());
+    }
+
+    public RoleConfig getActiveRole() {
+        return getRoleById(activeRoleId);
+    }
+
+    public boolean hasMultipleRoles() { return roles.size() > 1; }
+
+    public void migrateToMultiRole() {
+        if (roles.isEmpty() && roleArn != null && !roleArn.trim().isEmpty()) {
+            RoleConfig defaultRole = new RoleConfig("Default", roleArn, mfaSerialNumber);
+            defaultRole.setExternalId(externalId);
+            defaultRole.setSessionDurationMinutes(sessionDurationMinutes);
+            defaultRole.setDefault(true);
+            roles.add(defaultRole);
+        }
     }
 
     public boolean isConfigured() {

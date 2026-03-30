@@ -19,7 +19,10 @@ import javafx.util.Duration;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
 
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
+
+import com.agency.mtacontrol.model.RoleConfig;
 
 /**
  * Professional AWS Session Authentication Dialog.
@@ -40,8 +43,14 @@ public class MFASessionDialog extends Dialog<SessionResult> {
     private final AWSSessionManager sessionManager;
     private final String accountName;
 
+    // Role selection
+    private List<RoleConfig> availableRoles;
+    private RoleConfig selectedRole;
+    private ComboBox<RoleConfig> roleCombo;
+
     // UI Components
     private VBox mainContent;
+    private VBox connectionCard;
     private TextField mfaCodeField;
     private Button actionButton;
     private ProgressIndicator progressIndicator;
@@ -69,6 +78,14 @@ public class MFASessionDialog extends Dialog<SessionResult> {
         setResultConverter(buttonType -> lastSuccessfulResult);
 
         DialogStyler.applyStandardStyling(this);
+    }
+
+    public MFASessionDialog(AWSSessionManager sessionManager, String accountName, List<RoleConfig> roles) {
+        this(sessionManager, accountName);
+        this.availableRoles = roles;
+        if (roles != null && !roles.isEmpty()) {
+            this.selectedRole = roles.stream().filter(RoleConfig::isDefault).findFirst().orElse(roles.get(0));
+        }
     }
 
     private void buildUI() {
@@ -190,24 +207,37 @@ public class MFASessionDialog extends Dialog<SessionResult> {
         content.setPadding(new Insets(24));
         content.setAlignment(Pos.CENTER);
 
+        // Role selector (if multiple roles available)
+        if (availableRoles != null && availableRoles.size() > 1) {
+            Label roleLabel = new Label("Select Role");
+            roleLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+
+            roleCombo = new ComboBox<>();
+            roleCombo.getItems().addAll(availableRoles);
+            roleCombo.setValue(selectedRole);
+            roleCombo.setMaxWidth(Double.MAX_VALUE);
+            roleCombo.setPrefHeight(36);
+            roleCombo.setConverter(new javafx.util.StringConverter<RoleConfig>() {
+                @Override public String toString(RoleConfig r) { return r != null ? r.getDisplayName() + (r.hasMfa() ? " (MFA)" : "") : ""; }
+                @Override public RoleConfig fromString(String s) { return null; }
+            });
+            roleCombo.setOnAction(e -> {
+                selectedRole = roleCombo.getValue();
+                if (selectedRole != null) {
+                    sessionManager.configureFromRole(selectedRole, sessionManager.getRegion());
+                    updateConnectionDetails();
+                }
+            });
+
+            content.getChildren().addAll(roleLabel, roleCombo);
+        }
+
         // Connection info card
-        VBox connectionCard = new VBox(12);
+        connectionCard = new VBox(12);
         connectionCard.setStyle("-fx-background-color: " + COLOR_CARD_BG + "; -fx-background-radius: 8; -fx-padding: 16;");
         connectionCard.setMaxWidth(Double.MAX_VALUE);
 
-        Label connectionTitle = new Label("Connection Details");
-        connectionTitle.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
-
-        GridPane connectionGrid = new GridPane();
-        connectionGrid.setHgap(12);
-        connectionGrid.setVgap(8);
-
-        addInfoRow(connectionGrid, 0, "Account", accountName != null ? accountName : "Default", FontAwesomeSolid.USER_CIRCLE);
-        addInfoRow(connectionGrid, 1, "Region", sessionManager.getRegion().id(), FontAwesomeSolid.GLOBE);
-        addInfoRow(connectionGrid, 2, "Role", maskArn(sessionManager.getRoleArn()), FontAwesomeSolid.USER_SHIELD);
-        addInfoRow(connectionGrid, 3, "MFA", "Required", FontAwesomeSolid.LOCK);
-
-        connectionCard.getChildren().addAll(connectionTitle, connectionGrid);
+        buildConnectionCardContent();
 
         // MFA input section - card style
         VBox mfaCard = new VBox(16);
@@ -420,6 +450,32 @@ public class MFASessionDialog extends Dialog<SessionResult> {
 
         content.getChildren().addAll(sessionCard, detailsCard, buttonBox);
         return content;
+    }
+
+    private void buildConnectionCardContent() {
+        connectionCard.getChildren().clear();
+
+        Label connectionTitle = new Label("Connection Details");
+        connectionTitle.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+
+        GridPane connectionGrid = new GridPane();
+        connectionGrid.setHgap(12);
+        connectionGrid.setVgap(8);
+
+        String roleDisplay = selectedRole != null ? selectedRole.getDisplayName() : maskArn(sessionManager.getRoleArn());
+
+        addInfoRow(connectionGrid, 0, "Account", accountName != null ? accountName : "Default", FontAwesomeSolid.USER_CIRCLE);
+        addInfoRow(connectionGrid, 1, "Region", sessionManager.getRegion().id(), FontAwesomeSolid.GLOBE);
+        addInfoRow(connectionGrid, 2, "Role", roleDisplay, FontAwesomeSolid.USER_SHIELD);
+        addInfoRow(connectionGrid, 3, "MFA", "Required", FontAwesomeSolid.LOCK);
+
+        connectionCard.getChildren().addAll(connectionTitle, connectionGrid);
+    }
+
+    private void updateConnectionDetails() {
+        if (connectionCard != null) {
+            buildConnectionCardContent();
+        }
     }
 
     private void addInfoRow(GridPane grid, int row, String label, String value, FontAwesomeSolid icon) {

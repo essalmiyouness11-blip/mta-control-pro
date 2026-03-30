@@ -1,5 +1,6 @@
 package com.agency.mtacontrol.service.cloud;
 
+import com.agency.mtacontrol.model.RoleConfig;
 import com.agency.mtacontrol.security.SecureMemory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,6 +46,10 @@ public class AWSSessionManager {
     private Region region = Region.EU_WEST_1;
     private Duration sessionDuration = DEFAULT_SESSION_DURATION;
     private String awsProfile = "default";
+
+    // Active role tracking (multi-role support)
+    private String activeRoleId;
+    private String activeRoleName;
 
     // Base credentials for assuming role (can be profile or explicit)
     private AwsCredentialsProvider baseCredentialsProvider;
@@ -109,6 +114,23 @@ public class AWSSessionManager {
         log.info("AWS Session Manager configured: role={}, mfa={}, region={}",
                 roleArn, mfaSerialNumber, region);
     }
+
+    /**
+     * Configures the session manager from a RoleConfig object (multi-role support).
+     * Delegates to configure() for the core IAM settings, then applies role-specific overrides.
+     */
+    public void configureFromRole(RoleConfig role, Region region) {
+        if (role == null) return;
+        this.activeRoleId = role.getId();
+        this.activeRoleName = role.getDisplayName();
+        configure(role.getRoleArn(), role.getMfaSerialNumber(), role.getExternalId(), region);
+        if (role.getSessionDurationMinutes() > 0) {
+            this.sessionDuration = Duration.ofMinutes(role.getSessionDurationMinutes());
+        }
+    }
+
+    public String getActiveRoleId() { return activeRoleId; }
+    public String getActiveRoleName() { return activeRoleName; }
 
     /**
      * Sets the base credentials provider for assuming the role.

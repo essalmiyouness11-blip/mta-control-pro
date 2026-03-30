@@ -5,6 +5,8 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import software.amazon.awssdk.regions.Region;
 
+import java.util.List;
+
 /**
  * Serializable DTO for persisting cloud account configuration in the encrypted vault.
  * Converts to/from the runtime CloudAccount object.
@@ -29,6 +31,9 @@ public class CloudAccountData {
     private String credentialMode = "profile";
     private String vaultAccessKeyId;
     private String vaultSecretAccessKey;
+
+    // Multi-role support
+    private List<RoleConfig> roles;
 
     // Azure-specific
     private String azureTenantId;
@@ -66,6 +71,7 @@ public class CloudAccountData {
         data.credentialMode = account.getCredentialMode();
         data.vaultAccessKeyId = account.getVaultAccessKeyId();
         data.vaultSecretAccessKey = account.getVaultSecretAccessKey();
+        data.roles = account.getRoles();
         return data;
     }
 
@@ -98,6 +104,8 @@ public class CloudAccountData {
         account.setCredentialMode(credentialMode);
         account.setVaultAccessKeyId(vaultAccessKeyId);
         account.setVaultSecretAccessKey(vaultSecretAccessKey);
+        if (roles != null) account.setRoles(roles);
+        account.migrateToMultiRole();
         return account;
     }
 
@@ -164,4 +172,7 @@ public class CloudAccountData {
 
     public String getVaultSecretAccessKey() { return vaultSecretAccessKey; }
     public void setVaultSecretAccessKey(String vaultSecretAccessKey) { this.vaultSecretAccessKey = vaultSecretAccessKey; }
+
+    public List<RoleConfig> getRoles() { return roles; }
+    public void setRoles(List<RoleConfig> roles) { this.roles = roles; }
 }

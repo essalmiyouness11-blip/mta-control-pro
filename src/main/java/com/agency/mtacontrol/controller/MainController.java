@@ -1440,7 +1440,7 @@ public class MainController {
             return;
         }
 
-        MFASessionDialog dialog = new MFASessionDialog(sessionManager, account.getAlias());
+        MFASessionDialog dialog = new MFASessionDialog(sessionManager, account.getAlias(), account.getRoles());
         dialog.showAndWait().ifPresent(result -> {
             if (result != null && result.isSuccess()) {
                 log.info("AWS session started for account: {}", account.getAlias());
