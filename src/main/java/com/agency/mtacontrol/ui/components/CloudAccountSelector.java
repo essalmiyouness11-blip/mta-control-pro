@@ -210,41 +210,20 @@ public class CloudAccountSelector extends HBox {
     }
 
     private MenuItem createAccountMenuItem(CloudAccount account) {
-        MenuItem item = new MenuItem();
-
-        HBox content = new HBox(10);
-        content.setAlignment(Pos.CENTER_LEFT);
-        content.setPadding(new Insets(4, 0, 4, 0));
-
-        // Status dot
-        Circle indicator = new Circle(4);
         AWSSessionManager sessionManager = registry.getSessionManager(account);
         boolean isActive = sessionManager != null && sessionManager.hasActiveSession();
-        indicator.setFill(isActive ? Color.web(COLOR_SUCCESS) : Color.web(AppTheme.TEXT_TERTIARY));
-
-        // Account info
-        VBox infoBox = new VBox(2);
-
-        Label nameLabel = new Label(account.getDisplayName());
-        nameLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
-
-        Label detailLabel = new Label(account.getRegion().id() + (isActive ? " • Connected" : " • Disconnected"));
-        detailLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
-
-        infoBox.getChildren().addAll(nameLabel, detailLabel);
-
         boolean isSelected = account.equals(registry.getActiveAccount());
-        if (isSelected) {
-            FontIcon checkIcon = new FontIcon(FontAwesomeSolid.CHECK);
-            checkIcon.setIconSize(12);
-            checkIcon.setIconColor(Color.web(AppTheme.PRIMARY));
-            content.getChildren().addAll(indicator, infoBox, new Region(), checkIcon);
-            HBox.setHgrow(content.getChildren().get(2), Priority.ALWAYS);
-        } else {
-            content.getChildren().addAll(indicator, infoBox);
-        }
 
-        item.setGraphic(content);
+        String label = account.getDisplayName() + "  (" + account.getRegion().id() +
+            (isActive ? " - Connected" : " - Disconnected") + ")" +
+            (isSelected ? " ✓" : "");
+
+        MenuItem item = new MenuItem(label);
+        FontIcon icon = new FontIcon(FontAwesomeSolid.CLOUD);
+        icon.setIconSize(14);
+        icon.setIconColor(isActive ? Color.web(COLOR_SUCCESS) : Color.web(AppTheme.TEXT_TERTIARY));
+        item.setGraphic(icon);
+
         item.setOnAction(e -> {
             if (!account.equals(registry.getActiveAccount())) {
                 registry.setActiveAccount(account);
