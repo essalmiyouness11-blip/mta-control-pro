@@ -207,13 +207,13 @@ public class MFASessionDialog extends Dialog<SessionResult> {
         content.setPadding(new Insets(24));
         content.setAlignment(Pos.CENTER);
 
-        // Role section — always visible
-        VBox roleSection = new VBox(8);
+        // === Role & MFA Selection Section ===
+        VBox roleSection = new VBox(12);
         roleSection.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-background-radius: 8; -fx-padding: 12 16;");
 
+        // Role selector (if multiple roles)
         if (availableRoles != null && availableRoles.size() > 1) {
-            // Multiple roles — show ComboBox
-            Label roleLabel = new Label("Select Role & MFA");
+            Label roleLabel = new Label("Select Role");
             roleLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
 
             roleCombo = new ComboBox<>();
@@ -222,40 +222,25 @@ public class MFASessionDialog extends Dialog<SessionResult> {
             roleCombo.setMaxWidth(Double.MAX_VALUE);
             roleCombo.setPrefHeight(36);
             roleCombo.setConverter(new javafx.util.StringConverter<RoleConfig>() {
-                @Override public String toString(RoleConfig r) {
-                    if (r == null) return "";
-                    String display = r.getDisplayName();
-                    if (r.hasMfa()) display += "  \uD83D\uDD12 MFA: " + maskArn(r.getMfaSerialNumber());
-                    return display;
-                }
+                @Override public String toString(RoleConfig r) { return r != null ? r.getDisplayName() : ""; }
                 @Override public RoleConfig fromString(String s) { return null; }
             });
             roleCombo.setOnAction(e -> {
                 selectedRole = roleCombo.getValue();
                 if (selectedRole != null) {
-                    sessionManager.configureFromRole(selectedRole, sessionManager.getRegion());
+                    rebuildMfaSelector(roleSection);
                     updateConnectionDetails();
                 }
             });
-
             roleSection.getChildren().addAll(roleLabel, roleCombo);
         } else {
-            // Single role — show info + prompt to add more
-            Label roleLabel = new Label("Active Role");
+            Label roleLabel = new Label("Role: " + (selectedRole != null ? selectedRole.getDisplayName() : "Default"));
             roleLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
-
-            String roleName = selectedRole != null ? selectedRole.getDisplayName() : "Default";
-            String mfaInfo = selectedRole != null && selectedRole.hasMfa() ?
-                "  \uD83D\uDD12 MFA: " + maskArn(selectedRole.getMfaSerialNumber()) : "  (No MFA)";
-            Label roleInfo = new Label(roleName + mfaInfo);
-            roleInfo.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
-
-            Label addMoreLabel = new Label("To add more roles or MFA devices, use Edit Account in the dropdown menu.");
-            addMoreLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-style: italic;");
-            addMoreLabel.setWrapText(true);
-
-            roleSection.getChildren().addAll(roleLabel, roleInfo, addMoreLabel);
+            roleSection.getChildren().add(roleLabel);
         }
+
+        // MFA device selector
+        rebuildMfaSelector(roleSection);
 
         content.getChildren().add(roleSection);
 
@@ -477,6 +462,61 @@ public class MFASessionDialog extends Dialog<SessionResult> {
 
         content.getChildren().addAll(sessionCard, detailsCard, buttonBox);
         return content;
+    }
+
+    private void rebuildMfaSelector(VBox roleSection) {
+        // Remove previous MFA selector if exists
+        roleSection.getChildren().removeIf(n -> n.getUserData() != null && "mfa-section".equals(n.getUserData()));
+
+        if (selectedRole == null) return;
+
+        java.util.List<RoleConfig.MfaDevice> devices = selectedRole.getAllMfaDevices();
+
+        VBox mfaSection = new VBox(6);
+        mfaSection.setUserData("mfa-section");
+
+        if (devices.isEmpty()) {
+            Label noMfa = new Label("No MFA devices configured for this role");
+            noMfa.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-style: italic;");
+            mfaSection.getChildren().add(noMfa);
+        } else if (devices.size() == 1) {
+            // Single MFA — show info
+            RoleConfig.MfaDevice device = devices.get(0);
+            Label mfaLabel = new Label("\uD83D\uDD12 MFA: " + device.getDisplayName() + " (" + maskArn(device.getSerialNumber()) + ")");
+            mfaLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+            mfaSection.getChildren().add(mfaLabel);
+        } else {
+            // Multiple MFA devices — show selector
+            Label mfaLabel = new Label("Select MFA Device");
+            mfaLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+
+            ComboBox<RoleConfig.MfaDevice> mfaCombo = new ComboBox<>();
+            mfaCombo.getItems().addAll(devices);
+            mfaCombo.setValue(devices.get(0));
+            mfaCombo.setMaxWidth(Double.MAX_VALUE);
+            mfaCombo.setPrefHeight(34);
+            mfaCombo.setConverter(new javafx.util.StringConverter<RoleConfig.MfaDevice>() {
+                @Override public String toString(RoleConfig.MfaDevice d) {
+                    return d != null ? "\uD83D\uDD12 " + d.getDisplayName() + "  (" + maskArn(d.getSerialNumber()) + ")" : "";
+                }
+                @Override public RoleConfig.MfaDevice fromString(String s) { return null; }
+            });
+            mfaCombo.setOnAction(e -> {
+                RoleConfig.MfaDevice selected = mfaCombo.getValue();
+                if (selected != null) {
+                    // Update session manager with selected MFA serial
+                    sessionManager.setMfaSerialNumber(selected.getSerialNumber());
+                    updateConnectionDetails();
+                }
+            });
+
+            mfaSection.getChildren().addAll(mfaLabel, mfaCombo);
+
+            // Apply the first device's MFA serial
+            sessionManager.setMfaSerialNumber(devices.get(0).getSerialNumber());
+        }
+
+        roleSection.getChildren().add(mfaSection);
     }
 
     private void buildConnectionCardContent() {

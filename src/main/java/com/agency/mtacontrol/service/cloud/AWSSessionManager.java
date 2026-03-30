@@ -430,6 +430,10 @@ public class AWSSessionManager {
         return mfaSerialNumber;
     }
 
+    public void setMfaSerialNumber(String mfaSerialNumber) {
+        this.mfaSerialNumber = mfaSerialNumber;
+    }
+
     public Region getRegion() {
         return region;
     }

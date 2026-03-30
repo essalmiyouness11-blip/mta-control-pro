@@ -17,6 +17,7 @@ public class RoleEditDialog extends Dialog<RoleConfig> {
     private final TextField nameField;
     private final TextField roleArnField;
     private final TextField mfaSerialField;
+    private final javafx.collections.ObservableList<RoleConfig.MfaDevice> mfaDevicesList;
     private final TextField externalIdField;
     private final ComboBox<String> sessionDurationCombo;
     private final CheckBox defaultCheckBox;
@@ -69,6 +70,52 @@ public class RoleEditDialog extends Dialog<RoleConfig> {
         mfaSerialField.setPrefHeight(40);
         mfaSerialField.setStyle("-fx-font-size: 14px; -fx-background-radius: 8; -fx-border-radius: 8; -fx-border-color: " + AppTheme.BORDER + "; -fx-padding: 8 12;");
 
+        // Multi-MFA devices list
+        mfaDevicesList = javafx.collections.FXCollections.observableArrayList();
+        ListView<RoleConfig.MfaDevice> mfaListView = new ListView<>(mfaDevicesList);
+        mfaListView.setPrefHeight(80);
+        mfaListView.setMaxHeight(100);
+        mfaListView.setStyle("-fx-background-radius: 8; -fx-border-radius: 8; -fx-border-color: " + AppTheme.BORDER + ";");
+        mfaListView.setCellFactory(lv -> new javafx.scene.control.ListCell<>() {
+            @Override
+            protected void updateItem(RoleConfig.MfaDevice item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null : "\uD83D\uDD12 " + item.getDisplayName() + " — " + item.getSerialNumber());
+            }
+        });
+
+        HBox mfaAddRow = new HBox(8);
+        mfaAddRow.setAlignment(Pos.CENTER_LEFT);
+        TextField mfaLabelInput = new TextField();
+        mfaLabelInput.setPromptText("Label (e.g., Youness Phone)");
+        mfaLabelInput.setPrefHeight(34);
+        mfaLabelInput.setPrefWidth(160);
+        TextField mfaArnInput = new TextField();
+        mfaArnInput.setPromptText("arn:aws:iam::...:mfa/user");
+        mfaArnInput.setPrefHeight(34);
+        HBox.setHgrow(mfaArnInput, javafx.scene.layout.Priority.ALWAYS);
+        Button mfaAddBtn = new Button("+");
+        mfaAddBtn.setStyle(AppTheme.buttonStyle(AppTheme.PRIMARY, "white") + "; -fx-min-width: 36;");
+        mfaAddBtn.setOnAction(e -> {
+            String arn = mfaArnInput.getText().trim();
+            String label = mfaLabelInput.getText().trim();
+            if (!arn.isEmpty()) {
+                mfaDevicesList.add(new RoleConfig.MfaDevice(label.isEmpty() ? null : label, arn));
+                mfaArnInput.clear();
+                mfaLabelInput.clear();
+            }
+        });
+        Button mfaRemoveBtn = new Button("-");
+        mfaRemoveBtn.setStyle(AppTheme.buttonOutlineStyle(AppTheme.DANGER, AppTheme.DANGER) + "; -fx-min-width: 36;");
+        mfaRemoveBtn.setOnAction(e -> {
+            RoleConfig.MfaDevice sel = mfaListView.getSelectionModel().getSelectedItem();
+            if (sel != null) mfaDevicesList.remove(sel);
+        });
+        mfaAddRow.getChildren().addAll(mfaLabelInput, mfaArnInput, mfaAddBtn, mfaRemoveBtn);
+
+        VBox mfaMultiSection = new VBox(6, mfaListView, mfaAddRow);
+        mfaMultiSection.setStyle("-fx-padding: 4 0 0 0;");
+
         externalIdField = new TextField();
         externalIdField.setPromptText("Optional external ID");
         externalIdField.setPrefHeight(40);
@@ -86,7 +133,8 @@ public class RoleEditDialog extends Dialog<RoleConfig> {
         content.getChildren().addAll(
             createFieldGroup("Role Name *", "A friendly name to identify this role", nameField),
             createFieldGroup("IAM Role ARN *", "The ARN of the IAM role to assume", roleArnField),
-            createFieldGroup("MFA Serial Number", "MFA device ARN (required if role needs MFA)", mfaSerialField),
+            createFieldGroup("Primary MFA Serial", "Legacy single MFA device ARN (optional)", mfaSerialField),
+            createFieldGroup("MFA Devices", "Add multiple MFA devices for different users authenticating this role", mfaMultiSection),
             createFieldGroup("External ID", "External ID for additional security", externalIdField),
             createFieldGroup("Session Duration", "How long credentials remain valid", sessionDurationCombo),
             defaultCheckBox
@@ -124,6 +172,9 @@ public class RoleEditDialog extends Dialog<RoleConfig> {
             nameField.setText(existingRole.getName() != null ? existingRole.getName() : "");
             roleArnField.setText(existingRole.getRoleArn() != null ? existingRole.getRoleArn() : "");
             mfaSerialField.setText(existingRole.getMfaSerialNumber() != null ? existingRole.getMfaSerialNumber() : "");
+            if (existingRole.getMfaDevices() != null) {
+                mfaDevicesList.addAll(existingRole.getMfaDevices());
+            }
             externalIdField.setText(existingRole.getExternalId() != null ? existingRole.getExternalId() : "");
             defaultCheckBox.setSelected(existingRole.isDefault());
             int mins = existingRole.getSessionDurationMinutes();
@@ -137,6 +188,7 @@ public class RoleEditDialog extends Dialog<RoleConfig> {
                 role.setName(nameField.getText().trim());
                 role.setRoleArn(roleArnField.getText().trim());
                 role.setMfaSerialNumber(mfaSerialField.getText().trim().isEmpty() ? null : mfaSerialField.getText().trim());
+                role.setMfaDevices(new java.util.ArrayList<>(mfaDevicesList));
                 role.setExternalId(externalIdField.getText().trim().isEmpty() ? null : externalIdField.getText().trim());
                 role.setDefault(defaultCheckBox.isSelected());
                 String dur = sessionDurationCombo.getValue();
