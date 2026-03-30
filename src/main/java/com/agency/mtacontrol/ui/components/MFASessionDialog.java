@@ -207,9 +207,13 @@ public class MFASessionDialog extends Dialog<SessionResult> {
         content.setPadding(new Insets(24));
         content.setAlignment(Pos.CENTER);
 
-        // Role selector (if multiple roles available)
+        // Role section — always visible
+        VBox roleSection = new VBox(8);
+        roleSection.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-background-radius: 8; -fx-padding: 12 16;");
+
         if (availableRoles != null && availableRoles.size() > 1) {
-            Label roleLabel = new Label("Select Role");
+            // Multiple roles — show ComboBox
+            Label roleLabel = new Label("Select Role & MFA");
             roleLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
 
             roleCombo = new ComboBox<>();
@@ -218,7 +222,12 @@ public class MFASessionDialog extends Dialog<SessionResult> {
             roleCombo.setMaxWidth(Double.MAX_VALUE);
             roleCombo.setPrefHeight(36);
             roleCombo.setConverter(new javafx.util.StringConverter<RoleConfig>() {
-                @Override public String toString(RoleConfig r) { return r != null ? r.getDisplayName() + (r.hasMfa() ? " (MFA)" : "") : ""; }
+                @Override public String toString(RoleConfig r) {
+                    if (r == null) return "";
+                    String display = r.getDisplayName();
+                    if (r.hasMfa()) display += "  \uD83D\uDD12 MFA: " + maskArn(r.getMfaSerialNumber());
+                    return display;
+                }
                 @Override public RoleConfig fromString(String s) { return null; }
             });
             roleCombo.setOnAction(e -> {
@@ -229,8 +238,26 @@ public class MFASessionDialog extends Dialog<SessionResult> {
                 }
             });
 
-            content.getChildren().addAll(roleLabel, roleCombo);
+            roleSection.getChildren().addAll(roleLabel, roleCombo);
+        } else {
+            // Single role — show info + prompt to add more
+            Label roleLabel = new Label("Active Role");
+            roleLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+
+            String roleName = selectedRole != null ? selectedRole.getDisplayName() : "Default";
+            String mfaInfo = selectedRole != null && selectedRole.hasMfa() ?
+                "  \uD83D\uDD12 MFA: " + maskArn(selectedRole.getMfaSerialNumber()) : "  (No MFA)";
+            Label roleInfo = new Label(roleName + mfaInfo);
+            roleInfo.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+
+            Label addMoreLabel = new Label("To add more roles or MFA devices, use Edit Account in the dropdown menu.");
+            addMoreLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-style: italic;");
+            addMoreLabel.setWrapText(true);
+
+            roleSection.getChildren().addAll(roleLabel, roleInfo, addMoreLabel);
         }
+
+        content.getChildren().add(roleSection);
 
         // Connection info card
         connectionCard = new VBox(12);
