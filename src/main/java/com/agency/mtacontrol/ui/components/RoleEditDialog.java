@@ -201,11 +201,25 @@ public class RoleEditDialog extends Dialog<RoleConfig> {
 
     private VBox createFieldGroup(String label, String help, javafx.scene.Node field) {
         VBox group = new VBox(4);
-        Label l = new Label(label);
-        l.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
-        Label h = new Label(help);
-        h.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
-        group.getChildren().addAll(l, h, field);
+        if (label.contains("*")) {
+            String baseLabel = label.replace(" *", "").replace("*", "");
+            HBox labelRow = new HBox(2);
+            labelRow.setAlignment(Pos.CENTER_LEFT);
+            Label l = new Label(baseLabel);
+            l.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+            Label asterisk = new Label(" *");
+            asterisk.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.DANGER + ";");
+            labelRow.getChildren().addAll(l, asterisk);
+            Label h = new Label(help);
+            h.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+            group.getChildren().addAll(labelRow, h, field);
+        } else {
+            Label l = new Label(label);
+            l.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+            Label h = new Label(help);
+            h.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+            group.getChildren().addAll(l, h, field);
+        }
         return group;
     }
 }

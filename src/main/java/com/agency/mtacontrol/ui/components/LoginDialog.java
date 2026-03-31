@@ -183,7 +183,7 @@ public class LoginDialog extends Dialog<UserSession> {
         VBox section = new VBox(12);
 
         Label label = new Label("License File");
-        label.setStyle("-fx-font-weight: bold; -fx-font-size: 13px;");
+        label.setStyle("-fx-font-weight: 600; -fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
 
         HBox fileBox = new HBox(10);
         fileBox.setAlignment(Pos.CENTER_LEFT);
@@ -192,19 +192,20 @@ public class LoginDialog extends Dialog<UserSession> {
         licensePathField.setPromptText("Select your .mtakey license file");
         licensePathField.setPrefWidth(320);
         licensePathField.setEditable(false);
+        licensePathField.setPrefHeight(40);
         licensePathField.setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + "; -fx-border-color: " + AppTheme.BORDER + "; " +
-                "-fx-border-radius: 6; -fx-background-radius: 6; -fx-padding: 10;");
+                "-fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 10;");
 
         Button browseBtn = new Button("Browse");
         FontIcon browseIcon = new FontIcon(FontAwesomeSolid.FOLDER_OPEN);
         browseIcon.setIconSize(14);
         browseBtn.setGraphic(browseIcon);
         browseBtn.setStyle("-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: white; " +
-                "-fx-background-radius: 6; -fx-padding: 10 20; -fx-cursor: hand;");
+                "-fx-background-radius: 8; -fx-padding: 10 20; -fx-cursor: hand;");
         browseBtn.setOnMouseEntered(e -> browseBtn.setStyle("-fx-background-color: " + AppTheme.PRIMARY_HOVER + "; -fx-text-fill: white; " +
-                "-fx-background-radius: 6; -fx-padding: 10 20; -fx-cursor: hand;"));
+                "-fx-background-radius: 8; -fx-padding: 10 20; -fx-cursor: hand;"));
         browseBtn.setOnMouseExited(e -> browseBtn.setStyle("-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: white; " +
-                "-fx-background-radius: 6; -fx-padding: 10 20; -fx-cursor: hand;"));
+                "-fx-background-radius: 8; -fx-padding: 10 20; -fx-cursor: hand;"));
         browseBtn.setOnAction(e -> browseLicenseFile());
 
         fileBox.getChildren().addAll(licensePathField, browseBtn);

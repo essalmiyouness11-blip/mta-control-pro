@@ -31,13 +31,13 @@ import com.agency.mtacontrol.model.RoleConfig;
 public class MFASessionDialog extends Dialog<SessionResult> {
 
     // AWS Console Colors - using AppTheme constants
-    private static final String COLOR_HEADER = AppTheme.BG_DARK;
+    private static final String COLOR_HEADER = AppTheme.BG_SECONDARY;
     private static final String COLOR_ORANGE = AppTheme.WARNING;
     private static final String COLOR_ORANGE_HOVER = AppTheme.WARNING_DARK;
     private static final String COLOR_SUCCESS = AppTheme.SUCCESS;
     private static final String COLOR_DANGER = AppTheme.DANGER;
-    private static final String COLOR_TEXT_PRIMARY = AppTheme.TEXT_INVERSE;
-    private static final String COLOR_TEXT_SECONDARY = AppTheme.TEXT_TERTIARY;
+    private static final String COLOR_TEXT_PRIMARY = AppTheme.TEXT_PRIMARY;
+    private static final String COLOR_TEXT_SECONDARY = AppTheme.TEXT_SECONDARY;
     private static final String COLOR_CARD_BG = AppTheme.BG_SECONDARY;
 
     private final AWSSessionManager sessionManager;
@@ -126,7 +126,7 @@ public class MFASessionDialog extends Dialog<SessionResult> {
 
     private VBox buildHeader() {
         VBox header = new VBox(0);
-        header.setStyle("-fx-background-color: " + COLOR_HEADER + ";");
+        header.setStyle("-fx-background-color: " + COLOR_HEADER + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
 
         // Top section with logo and title
         HBox topSection = new HBox(12);
@@ -172,7 +172,7 @@ public class MFASessionDialog extends Dialog<SessionResult> {
         closeIcon.setIconColor(Color.web(COLOR_TEXT_SECONDARY));
         closeButton.setGraphic(closeIcon);
         closeButton.setOnAction(e -> close());
-        closeButton.setOnMouseEntered(e -> closeIcon.setIconColor(Color.WHITE));
+        closeButton.setOnMouseEntered(e -> closeIcon.setIconColor(Color.web(AppTheme.TEXT_PRIMARY)));
         closeButton.setOnMouseExited(e -> closeIcon.setIconColor(Color.web(COLOR_TEXT_SECONDARY)));
 
         topSection.getChildren().addAll(iconBox, titleSection, spacer, closeButton);
@@ -274,22 +274,23 @@ public class MFASessionDialog extends Dialog<SessionResult> {
         mfaCodeField.setPrefWidth(200);
         mfaCodeField.setMaxWidth(200);
         mfaCodeField.setAlignment(Pos.CENTER);
+        mfaCodeField.setPrefHeight(40);
         mfaCodeField.setStyle("-fx-font-size: 24px; -fx-font-family: 'Consolas', monospace; " +
-                "-fx-background-color: " + AppTheme.SURFACE + "; -fx-background-radius: 6; " +
-                "-fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 6; -fx-border-width: 1; " +
+                "-fx-background-color: " + AppTheme.SURFACE + "; -fx-background-radius: 8; " +
+                "-fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 8; -fx-border-width: 1; " +
                 "-fx-padding: 12; -fx-alignment: center;");
 
         // Focus style
         mfaCodeField.focusedProperty().addListener((obs, wasFocused, isFocused) -> {
             if (isFocused) {
                 mfaCodeField.setStyle("-fx-font-size: 24px; -fx-font-family: 'Consolas', monospace; " +
-                        "-fx-background-color: " + AppTheme.SURFACE + "; -fx-background-radius: 6; " +
-                        "-fx-border-color: " + COLOR_ORANGE + "; -fx-border-radius: 6; -fx-border-width: 2; " +
+                        "-fx-background-color: " + AppTheme.SURFACE + "; -fx-background-radius: 8; " +
+                        "-fx-border-color: " + COLOR_ORANGE + "; -fx-border-radius: 8; -fx-border-width: 2; " +
                         "-fx-padding: 12; -fx-alignment: center;");
             } else {
                 mfaCodeField.setStyle("-fx-font-size: 24px; -fx-font-family: 'Consolas', monospace; " +
-                        "-fx-background-color: " + AppTheme.SURFACE + "; -fx-background-radius: 6; " +
-                        "-fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 6; -fx-border-width: 1; " +
+                        "-fx-background-color: " + AppTheme.SURFACE + "; -fx-background-radius: 8; " +
+                        "-fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 8; -fx-border-width: 1; " +
                         "-fx-padding: 12; -fx-alignment: center;");
             }
         });
@@ -330,25 +331,25 @@ public class MFASessionDialog extends Dialog<SessionResult> {
         actionButton.setPrefWidth(200);
         actionButton.setMaxWidth(200);
         actionButton.setPrefHeight(44);
-        actionButton.setStyle("-fx-background-color: " + COLOR_ORANGE + "; -fx-text-fill: " + COLOR_HEADER + "; " +
-                "-fx-font-size: 13px; -fx-font-weight: bold; -fx-background-radius: 6; -fx-cursor: hand;");
+        actionButton.setStyle("-fx-background-color: " + COLOR_ORANGE + "; -fx-text-fill: " + AppTheme.TEXT_INVERSE + "; " +
+                "-fx-font-size: 13px; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;");
 
         FontIcon lockIcon = new FontIcon(FontAwesomeSolid.LOCK);
         lockIcon.setIconSize(12);
-        lockIcon.setIconColor(Color.web(COLOR_HEADER));
+        lockIcon.setIconColor(Color.WHITE);
         actionButton.setGraphic(lockIcon);
         actionButton.setGraphicTextGap(8);
 
         actionButton.setOnMouseEntered(e -> {
             if (!actionButton.isDisabled()) {
                 actionButton.setStyle("-fx-background-color: " + COLOR_ORANGE_HOVER + "; -fx-text-fill: " + AppTheme.TEXT_INVERSE + "; " +
-                        "-fx-font-size: 13px; -fx-font-weight: bold; -fx-background-radius: 6; -fx-cursor: hand;");
+                        "-fx-font-size: 13px; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;");
             }
         });
         actionButton.setOnMouseExited(e -> {
             if (!actionButton.isDisabled()) {
-                actionButton.setStyle("-fx-background-color: " + COLOR_ORANGE + "; -fx-text-fill: " + COLOR_HEADER + "; " +
-                        "-fx-font-size: 13px; -fx-font-weight: bold; -fx-background-radius: 6; -fx-cursor: hand;");
+                actionButton.setStyle("-fx-background-color: " + COLOR_ORANGE + "; -fx-text-fill: " + AppTheme.TEXT_INVERSE + "; " +
+                        "-fx-font-size: 13px; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;");
             }
         });
         actionButton.setOnAction(e -> startSession());
@@ -441,16 +442,16 @@ public class MFASessionDialog extends Dialog<SessionResult> {
         });
 
         Button continueBtn = new Button("Continue");
-        continueBtn.setStyle("-fx-background-color: " + COLOR_ORANGE + "; -fx-text-fill: " + COLOR_HEADER + "; " +
+        continueBtn.setStyle("-fx-background-color: " + COLOR_ORANGE + "; -fx-text-fill: " + AppTheme.TEXT_INVERSE + "; " +
                 "-fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 10 24; " +
-                "-fx-background-radius: 6; -fx-cursor: hand;");
+                "-fx-background-radius: 8; -fx-cursor: hand;");
 
         continueBtn.setOnMouseEntered(e -> continueBtn.setStyle("-fx-background-color: " + COLOR_ORANGE_HOVER + "; " +
                 "-fx-text-fill: " + AppTheme.TEXT_INVERSE + "; -fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 10 24; " +
-                "-fx-background-radius: 6; -fx-cursor: hand;"));
+                "-fx-background-radius: 8; -fx-cursor: hand;"));
         continueBtn.setOnMouseExited(e -> continueBtn.setStyle("-fx-background-color: " + COLOR_ORANGE + "; " +
-                "-fx-text-fill: " + COLOR_HEADER + "; -fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 10 24; " +
-                "-fx-background-radius: 6; -fx-cursor: hand;"));
+                "-fx-text-fill: " + AppTheme.TEXT_INVERSE + "; -fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 10 24; " +
+                "-fx-background-radius: 8; -fx-cursor: hand;"));
 
         continueBtn.setOnAction(e -> {
             if (sessionTimer != null) sessionTimer.stop();
@@ -623,7 +624,7 @@ public class MFASessionDialog extends Dialog<SessionResult> {
         statusLabel.setText(message);
         statusLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + (success ? COLOR_SUCCESS : COLOR_DANGER) + "; " +
                 "-fx-padding: 8; -fx-background-color: " + (success ? AppTheme.SUCCESS_BG : AppTheme.DANGER_BG) + "; " +
-                "-fx-background-radius: 4;");
+                "-fx-background-radius: 8;");
         statusLabel.setVisible(true);
         statusLabel.setManaged(true);
     }
@@ -637,13 +638,13 @@ public class MFASessionDialog extends Dialog<SessionResult> {
             actionButton.setText("Authenticating...");
             FontIcon spinner = new FontIcon(FontAwesomeSolid.SPINNER);
             spinner.setIconSize(12);
-            spinner.setIconColor(Color.web(COLOR_HEADER));
+            spinner.setIconColor(Color.WHITE);
             actionButton.setGraphic(spinner);
         } else {
             actionButton.setText("Authenticate");
             FontIcon lockIcon = new FontIcon(FontAwesomeSolid.LOCK);
             lockIcon.setIconSize(12);
-            lockIcon.setIconColor(Color.web(COLOR_HEADER));
+            lockIcon.setIconColor(Color.WHITE);
             actionButton.setGraphic(lockIcon);
         }
     }

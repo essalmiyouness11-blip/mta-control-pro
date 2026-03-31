@@ -29,7 +29,7 @@ import java.util.UUID;
  */
 public class AddManualServerDialog extends Dialog<Server> {
 
-    private static final String COLOR_HEADER = AppTheme.BG_DARK;
+    private static final String COLOR_HEADER = AppTheme.BG_SECONDARY;
     private static final String COLOR_ACCENT = AppTheme.PRIMARY;
 
     private final VaultService vaultService;
@@ -84,7 +84,7 @@ public class AddManualServerDialog extends Dialog<Server> {
         Button okButton = (Button) dialogPane.lookupButton(ButtonType.OK);
         okButton.setText(isEditMode ? "Save" : "Add Server");
         okButton.setStyle("-fx-background-color: " + COLOR_ACCENT + "; -fx-text-fill: " + AppTheme.TEXT_INVERSE + "; " +
-                "-fx-font-weight: bold; -fx-padding: 8 24; -fx-background-radius: 4;");
+                "-fx-font-weight: bold; -fx-padding: 8 24; -fx-background-radius: 8;");
 
         // Main container
         VBox container = new VBox(0);
@@ -103,7 +103,7 @@ public class AddManualServerDialog extends Dialog<Server> {
         HBox headerBox = new HBox(12);
         headerBox.setAlignment(Pos.CENTER_LEFT);
         headerBox.setPadding(new Insets(16, 20, 16, 20));
-        headerBox.setStyle("-fx-background-color: " + COLOR_HEADER + ";");
+        headerBox.setStyle("-fx-background-color: " + COLOR_HEADER + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
 
         // Icon
         StackPane iconBox = new StackPane();
@@ -117,10 +117,10 @@ public class AddManualServerDialog extends Dialog<Server> {
 
         // Title
         Label titleLabel = new Label(isEditMode ? "Edit VPS Server" : "Add VPS Server");
-        titleLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.TEXT_INVERSE + ";");
+        titleLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
 
         Label subtitleLabel = new Label("Configure SSH connection to your server");
-        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_MUTED + ";");
+        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
 
         VBox titleBox = new VBox(2, titleLabel, subtitleLabel);
 
@@ -136,13 +136,13 @@ public class AddManualServerDialog extends Dialog<Server> {
         // Server Label
         labelField = new TextField();
         labelField.setPromptText("My Production Server");
-        form.getChildren().add(createFormField("Server Label", labelField,
+        form.getChildren().add(createFormField("Server Label *", labelField,
                 "A friendly name to identify this server"));
 
         // SSH Host
         hostField = new TextField();
         hostField.setPromptText("192.168.1.100 or example.com");
-        form.getChildren().add(createFormField("SSH Host", hostField,
+        form.getChildren().add(createFormField("SSH Host *", hostField,
                 "IP address or hostname"));
 
         // SSH Port
@@ -209,7 +209,7 @@ public class AddManualServerDialog extends Dialog<Server> {
 
         testConnectionBtn = new Button("Test Connection");
         testConnectionBtn.setStyle("-fx-background-color: " + AppTheme.SUCCESS + "; -fx-text-fill: " + AppTheme.TEXT_INVERSE + "; " +
-                "-fx-padding: 8 16; -fx-background-radius: 4;");
+                "-fx-padding: 8 16; -fx-background-radius: 8;");
         FontIcon testIcon = new FontIcon(FontAwesomeSolid.PLUG);
         testIcon.setIconSize(14);
         testIcon.setIconColor(Color.WHITE);
@@ -231,7 +231,7 @@ public class AddManualServerDialog extends Dialog<Server> {
         VBox container = new VBox(4);
 
         Label lbl = new Label(label);
-        lbl.setStyle("-fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        lbl.setStyle("-fx-font-weight: 600; -fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
 
         container.getChildren().add(lbl);
         container.getChildren().add(field);
@@ -243,11 +243,12 @@ public class AddManualServerDialog extends Dialog<Server> {
         }
 
         if (field instanceof TextField) {
-            ((TextField) field).setStyle("-fx-padding: 8; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 4; -fx-background-radius: 4;");
+            ((TextField) field).setStyle("-fx-padding: 8; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 8; -fx-background-radius: 8;");
+            ((TextField) field).setPrefHeight(40);
         } else if (field instanceof TextArea) {
-            ((TextArea) field).setStyle("-fx-padding: 8; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 4; -fx-background-radius: 4;");
+            ((TextArea) field).setStyle("-fx-padding: 8; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 8; -fx-background-radius: 8;");
         } else if (field instanceof ComboBox) {
-            ((ComboBox<?>) field).setStyle("-fx-padding: 4; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 4; -fx-background-radius: 4;");
+            ((ComboBox<?>) field).setStyle("-fx-padding: 4; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 8; -fx-background-radius: 8;");
         }
 
         return container;

@@ -215,8 +215,8 @@ public class ElasticIPDisassociateDialog extends Dialog<Void> {
 
         Button cancelBtn = new Button("Cancel");
         cancelBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + COLOR_TEXT_MUTED + "; " +
-                "-fx-padding: 8 18; -fx-background-radius: 4; -fx-cursor: hand; " +
-                "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 4;");
+                "-fx-padding: 8 18; -fx-background-radius: 8; -fx-cursor: hand; " +
+                "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 8;");
         cancelBtn.setOnAction(e -> close());
 
         disassociateBtn = new Button("Disassociate");
@@ -225,7 +225,7 @@ public class ElasticIPDisassociateDialog extends Dialog<Void> {
         unlinkIcon.setIconColor(Color.WHITE);
         disassociateBtn.setGraphic(unlinkIcon);
         disassociateBtn.setStyle("-fx-background-color: " + COLOR_WARNING + "; -fx-text-fill: white; " +
-                "-fx-padding: 8 18; -fx-background-radius: 4; -fx-font-weight: bold; -fx-cursor: hand;");
+                "-fx-padding: 8 18; -fx-background-radius: 8; -fx-font-weight: bold; -fx-cursor: hand;");
         disassociateBtn.setOnAction(e -> startExecution());
 
         actionRow.getChildren().addAll(spacer, cancelBtn, disassociateBtn);
@@ -280,12 +280,12 @@ public class ElasticIPDisassociateDialog extends Dialog<Void> {
         bgIcon.setIconColor(Color.WHITE);
         moveToBackgroundBtn.setGraphic(bgIcon);
         moveToBackgroundBtn.setStyle("-fx-background-color: " + AppTheme.NEUTRAL_DARK + "; -fx-text-fill: white; " +
-                "-fx-padding: 8 16; -fx-background-radius: 4; -fx-cursor: hand;");
+                "-fx-padding: 8 16; -fx-background-radius: 8; -fx-cursor: hand;");
         moveToBackgroundBtn.setOnAction(e -> moveToBackground());
 
         closeBtn = new Button("Done");
         closeBtn.setStyle("-fx-background-color: " + COLOR_SUCCESS + "; -fx-text-fill: white; " +
-                "-fx-padding: 8 18; -fx-background-radius: 4; -fx-font-weight: bold; -fx-cursor: hand;");
+                "-fx-padding: 8 18; -fx-background-radius: 8; -fx-font-weight: bold; -fx-cursor: hand;");
         closeBtn.setOnAction(e -> close());
         closeBtn.setVisible(false);
         closeBtn.setManaged(false);
@@ -407,7 +407,7 @@ public class ElasticIPDisassociateDialog extends Dialog<Void> {
 
         if (!success) {
             closeBtn.setStyle("-fx-background-color: " + COLOR_DANGER + "; -fx-text-fill: white; " +
-                    "-fx-padding: 8 18; -fx-background-radius: 4; -fx-font-weight: bold; -fx-cursor: hand;");
+                    "-fx-padding: 8 18; -fx-background-radius: 8; -fx-font-weight: bold; -fx-cursor: hand;");
             closeBtn.setText("Close");
         }
     }
