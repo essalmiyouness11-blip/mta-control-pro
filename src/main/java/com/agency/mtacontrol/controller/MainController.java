@@ -2318,7 +2318,7 @@ public class MainController {
         ToastNotification.info("Switched to: " + (newAccount != null ? newAccount.getDisplayName() : "None"));
 
         // Navigate to dashboard — the views will reload data when visited
-        if (contentArea.getScene() != null) {
+        if (contentArea != null && contentArea.getScene() != null) {
             showDashboard();
         }
     }
