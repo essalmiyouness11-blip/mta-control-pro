@@ -51,8 +51,8 @@ public class PhaseProgressBar extends HBox {
         setStyle(
             "-fx-background-color: " + AppTheme.SURFACE + ";" +
             "-fx-border-color: " + AppTheme.BORDER + ";" +
-            "-fx-border-radius: 6;" +
-            "-fx-background-radius: 6;" +
+            "-fx-border-radius: 8;" +
+            "-fx-background-radius: 8;" +
             "-fx-border-width: 1;"
         );
 

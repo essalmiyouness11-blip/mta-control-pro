@@ -180,11 +180,11 @@ public class ExecutionStatsBar extends HBox {
             setStyle(
                 "-fx-background-color: " + AppTheme.SURFACE + ";" +
                 "-fx-border-color: " + AppTheme.BORDER + ";" +
-                "-fx-border-radius: 6;" +
-                "-fx-background-radius: 6;" +
+                "-fx-border-radius: 8;" +
+                "-fx-background-radius: 8;" +
                 "-fx-border-width: 1;" +
                 "-fx-border-style: solid none solid solid;" + // left border accent
-                "-fx-effect: dropshadow(gaussian, rgba(9,30,66,0.08), 2, 0, 0, 1);"
+                "-fx-effect: " + AppTheme.SHADOW_SM + ";"
             );
 
             // Left accent border
@@ -194,7 +194,7 @@ public class ExecutionStatsBar extends HBox {
             valueLabel = new Label(initialValue);
             valueLabel.setStyle(
                 "-fx-font-size: 18px;" +
-                "-fx-font-weight: bold;" +
+                "-fx-font-weight: 600;" +
                 "-fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";"
             );
 

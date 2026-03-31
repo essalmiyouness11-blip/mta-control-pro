@@ -355,21 +355,20 @@ public class SetPtrExecutionDialog extends Stage {
 
         FontIcon icon = new FontIcon(FontAwesomeSolid.NETWORK_WIRED);
         icon.setIconSize(18);
-        icon.setIconColor(javafx.scene.paint.Color.WHITE);
+        icon.setIconColor(javafx.scene.paint.Color.web(AppTheme.PRIMARY));
 
         Label titleLabel = new Label(title);
-        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: white;");
+        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
 
         int maxConcurrent = (settings != null) ? settings.getGlobalMaxConcurrentAwsCalls() : 15;
         Label subtitleLabel = new Label("Parallel groups | Max " + maxConcurrent + " concurrent AWS calls");
-        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: rgba(255,255,255,0.7);");
+        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
 
         VBox titleBox = new VBox(2, titleLabel, subtitleLabel);
 
         HBox header = new HBox(12, icon, titleBox);
         header.setAlignment(Pos.CENTER_LEFT);
-        header.setPadding(new Insets(14, 20, 14, 20));
-        header.setStyle("-fx-background-color: " + AppTheme.ACCENT + ";");
+        header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0; -fx-padding: 16 24;");
 
         return header;
     }
@@ -1565,17 +1564,32 @@ public class SetPtrExecutionDialog extends Stage {
         } else {
             statusText = "Completed with " + (failed + failedGroups) + " error(s)";
         }
-        String statusColor = allSuccess ? AppTheme.SUCCESS : AppTheme.DANGER;
 
-        Label summaryHeader = new Label(statusText);
-        summaryHeader.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: " + statusColor + ";");
+        String cardColor = allSuccess ? AppTheme.SUCCESS : AppTheme.DANGER;
+        String titleColor = allSuccess ? AppTheme.SUCCESS_DARK : AppTheme.DANGER_DARK;
+
+        VBox summaryCard = new VBox(8);
+        summaryCard.setStyle("-fx-background-color: " + cardColor + "15; -fx-background-radius: 12; " +
+                "-fx-border-color: " + cardColor + "30; -fx-border-radius: 12; -fx-padding: 16 20;");
+
+        FontIcon statusIcon = new FontIcon(allSuccess ? FontAwesomeSolid.CHECK_CIRCLE : FontAwesomeSolid.EXCLAMATION_CIRCLE);
+        statusIcon.setIconSize(24);
+        statusIcon.setIconColor(javafx.scene.paint.Color.web(cardColor));
+
+        Label summaryTitle = new Label(statusText);
+        summaryTitle.setStyle("-fx-font-size: 16px; -fx-font-weight: 600; -fx-text-fill: " + titleColor + ";");
+
+        HBox titleRow = new HBox(12, statusIcon, summaryTitle);
+        titleRow.setAlignment(Pos.CENTER_LEFT);
 
         Label statsLabel = new Label(String.format(
                 "Total IPs: %d | Success: %d | Failed: %d | Duration: %s",
                 total, completed - failed, failed, formatDuration(elapsed)));
-        statsLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        statsLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
 
-        completionSummary.getChildren().addAll(summaryHeader, statsLabel);
+        summaryCard.getChildren().addAll(titleRow, statsLabel);
+
+        completionSummary.getChildren().add(summaryCard);
         completionSummary.setPadding(new Insets(8, 16, 0, 16));
         completionSummary.setVisible(true);
         completionSummary.setManaged(true);

@@ -38,8 +38,8 @@ public class ExecutionConsole extends VBox {
     private static final String COLOR_PHASE = "#ce93d8";
     private static final String COLOR_DEBUG = "#9e9e9e";
     private static final String COLOR_TIMESTAMP = "#6a737d";
-    private static final String COLOR_BG = "#1e1e1e";
-    private static final String COLOR_BG_TOOLBAR = "#252526";
+    private static final String COLOR_BG = AppTheme.DARK_BG;
+    private static final String COLOR_BG_TOOLBAR = AppTheme.DARK_SURFACE_ELEVATED;
 
     private TextFlow textFlow;
     private ScrollPane scrollPane;
@@ -86,7 +86,7 @@ public class ExecutionConsole extends VBox {
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
 
         getChildren().addAll(toolbar, scrollPane);
-        setStyle("-fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 6; -fx-background-radius: 6;");
+        setStyle("-fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 8; -fx-background-radius: 8;");
     }
 
     private HBox buildToolbar() {
@@ -97,7 +97,7 @@ public class ExecutionConsole extends VBox {
             "-fx-background-color: " + COLOR_BG_TOOLBAR + ";" +
             "-fx-border-color: " + AppTheme.BORDER + ";" +
             "-fx-border-width: 0 0 1 0;" +
-            "-fx-background-radius: 6 6 0 0;"
+            "-fx-background-radius: 8 8 0 0;"
         );
 
         // Terminal icon + title
@@ -105,7 +105,7 @@ public class ExecutionConsole extends VBox {
         termIcon.setIconSize(12);
         termIcon.setIconColor(javafx.scene.paint.Color.web(COLOR_INFO));
         Label title = new Label("Execution Console");
-        title.setStyle("-fx-text-fill: #cccccc; -fx-font-size: 11px; -fx-font-weight: bold;");
+        title.setStyle("-fx-text-fill: " + AppTheme.DARK_TEXT + "; -fx-font-size: 11px; -fx-font-weight: bold;");
 
         // Line count
         lineCountLabel = new Label("0 lines");
@@ -119,7 +119,7 @@ public class ExecutionConsole extends VBox {
         filterCombo.getItems().addAll("All", "Errors", "Warnings+", "Info+");
         filterCombo.setValue("All");
         filterCombo.setStyle(
-            "-fx-background-color: #333; -fx-text-fill: #ccc; -fx-font-size: 10px;" +
+            "-fx-background-color: " + AppTheme.DARK_SURFACE_ELEVATED + "; -fx-text-fill: " + AppTheme.DARK_TEXT + "; -fx-font-size: 10px;" +
             "-fx-pref-height: 22; -fx-background-radius: 3;"
         );
         filterCombo.setPrefWidth(90);
@@ -134,8 +134,8 @@ public class ExecutionConsole extends VBox {
         searchField.setPrefWidth(120);
         searchField.setPrefHeight(22);
         searchField.setStyle(
-            "-fx-background-color: #333; -fx-text-fill: #ccc; -fx-font-size: 10px;" +
-            "-fx-prompt-text-fill: #666; -fx-background-radius: 3;"
+            "-fx-background-color: " + AppTheme.DARK_SURFACE_ELEVATED + "; -fx-text-fill: " + AppTheme.DARK_TEXT + "; -fx-font-size: 10px;" +
+            "-fx-prompt-text-fill: " + AppTheme.DARK_TEXT_SECONDARY + "; -fx-background-radius: 3;"
         );
         searchField.textProperty().addListener((obs, old, val) -> {
             currentSearch = val != null ? val.toLowerCase() : "";
@@ -151,7 +151,7 @@ public class ExecutionConsole extends VBox {
         autoScrollBtn.setGraphic(scrollIcon);
         autoScrollBtn.setTooltip(new Tooltip("Auto-scroll"));
         autoScrollBtn.setPrefSize(22, 22);
-        autoScrollBtn.setStyle("-fx-background-color: #333; -fx-background-radius: 3; -fx-cursor: hand;");
+        autoScrollBtn.setStyle("-fx-background-color: " + AppTheme.DARK_SURFACE_ELEVATED + "; -fx-background-radius: 3; -fx-cursor: hand;");
         autoScrollBtn.selectedProperty().addListener((obs, old, val) -> {
             autoScroll = val;
             ((FontIcon) autoScrollBtn.getGraphic()).setIconColor(
@@ -162,22 +162,22 @@ public class ExecutionConsole extends VBox {
         Button copyBtn = new Button();
         FontIcon copyIcon = new FontIcon(FontAwesomeSolid.COPY);
         copyIcon.setIconSize(10);
-        copyIcon.setIconColor(javafx.scene.paint.Color.web("#ccc"));
+        copyIcon.setIconColor(javafx.scene.paint.Color.web(AppTheme.DARK_TEXT));
         copyBtn.setGraphic(copyIcon);
         copyBtn.setTooltip(new Tooltip("Copy to clipboard"));
         copyBtn.setPrefSize(22, 22);
-        copyBtn.setStyle("-fx-background-color: #333; -fx-background-radius: 3; -fx-cursor: hand;");
+        copyBtn.setStyle("-fx-background-color: " + AppTheme.DARK_SURFACE_ELEVATED + "; -fx-background-radius: 3; -fx-cursor: hand;");
         copyBtn.setOnAction(e -> copyToClipboard());
 
         // Clear button
         Button clearBtn = new Button();
         FontIcon clearIcon = new FontIcon(FontAwesomeSolid.TRASH_ALT);
         clearIcon.setIconSize(10);
-        clearIcon.setIconColor(javafx.scene.paint.Color.web("#ccc"));
+        clearIcon.setIconColor(javafx.scene.paint.Color.web(AppTheme.DARK_TEXT));
         clearBtn.setGraphic(clearIcon);
         clearBtn.setTooltip(new Tooltip("Clear console"));
         clearBtn.setPrefSize(22, 22);
-        clearBtn.setStyle("-fx-background-color: #333; -fx-background-radius: 3; -fx-cursor: hand;");
+        clearBtn.setStyle("-fx-background-color: " + AppTheme.DARK_SURFACE_ELEVATED + "; -fx-background-radius: 3; -fx-cursor: hand;");
         clearBtn.setOnAction(e -> clear());
 
         toolbar.getChildren().addAll(

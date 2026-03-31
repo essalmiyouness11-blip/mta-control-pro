@@ -2322,3 +2322,13 @@
     -fx-font-weight: 600;
     -fx-text-fill: white;
 }
+
+/* === Execution Dialog Progress Bars === */
+.execution-progress .progress-bar .bar {
+    -fx-background-color: linear-gradient(to right, #3B82F6, #60A5FA);
+    -fx-background-radius: 6;
+}
+.execution-progress .progress-bar .track {
+    -fx-background-color: #E2E8F0;
+    -fx-background-radius: 6;
+}
