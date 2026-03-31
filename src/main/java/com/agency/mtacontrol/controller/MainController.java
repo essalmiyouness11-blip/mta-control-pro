@@ -2342,6 +2342,7 @@ public class MainController {
     }
 
     private void updateAccountContextBar() {
+        if (accountContextBar == null) return;
         CloudAccount active = cloudAccountRegistry.getActiveAccount();
         if (active != null) {
             AWSSessionManager sm = cloudAccountRegistry.getSessionManager(active);
