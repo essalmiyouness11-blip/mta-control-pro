@@ -287,6 +287,10 @@ public class CloudAccount {
             defaultRole.setExternalId(externalId);
             defaultRole.setSessionDurationMinutes(sessionDurationMinutes);
             defaultRole.setDefault(true);
+            // Also add the legacy MFA serial to the mfaDevices list
+            if (mfaSerialNumber != null && !mfaSerialNumber.trim().isEmpty()) {
+                defaultRole.addMfaDevice("Default", mfaSerialNumber);
+            }
             roles.add(defaultRole);
         }
     }

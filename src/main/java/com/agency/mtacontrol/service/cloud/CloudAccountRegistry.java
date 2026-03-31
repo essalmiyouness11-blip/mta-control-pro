@@ -127,7 +127,9 @@ public class CloudAccountRegistry {
                 sessionManager.setBaseCredentialsFromProfile(account.getAwsProfile());
             }
 
-            if (account.getSessionDurationMinutes() > 0) {
+            // Session duration is set by configureFromRole() from the role's config
+            // Only override if no roles exist (legacy mode)
+            if (defaultRole == null && account.getSessionDurationMinutes() > 0) {
                 sessionManager.setSessionDuration(
                         java.time.Duration.ofMinutes(account.getSessionDurationMinutes()));
             }
@@ -231,7 +233,8 @@ public class CloudAccountRegistry {
                     sessionManager.setBaseCredentialsFromProfile(account.getAwsProfile());
                 }
 
-                if (account.getSessionDurationMinutes() > 0) {
+                // Session duration is set by configureFromRole() from the role's config
+                if (defaultRole == null && account.getSessionDurationMinutes() > 0) {
                     sessionManager.setSessionDuration(
                             java.time.Duration.ofMinutes(account.getSessionDurationMinutes()));
                 }

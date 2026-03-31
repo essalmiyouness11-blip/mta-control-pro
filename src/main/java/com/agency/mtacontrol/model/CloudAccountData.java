@@ -34,6 +34,7 @@ public class CloudAccountData {
 
     // Multi-role support
     private List<RoleConfig> roles;
+    private String activeRoleId;
 
     // Azure-specific
     private String azureTenantId;
@@ -72,6 +73,7 @@ public class CloudAccountData {
         data.vaultAccessKeyId = account.getVaultAccessKeyId();
         data.vaultSecretAccessKey = account.getVaultSecretAccessKey();
         data.roles = account.getRoles();
+        data.activeRoleId = account.getActiveRoleId();
         return data;
     }
 
@@ -105,6 +107,7 @@ public class CloudAccountData {
         account.setVaultAccessKeyId(vaultAccessKeyId);
         account.setVaultSecretAccessKey(vaultSecretAccessKey);
         if (roles != null) account.setRoles(roles);
+        if (activeRoleId != null) account.setActiveRoleId(activeRoleId);
         account.migrateToMultiRole();
         return account;
     }
@@ -175,4 +178,7 @@ public class CloudAccountData {
 
     public List<RoleConfig> getRoles() { return roles; }
     public void setRoles(List<RoleConfig> roles) { this.roles = roles; }
+
+    public String getActiveRoleId() { return activeRoleId; }
+    public void setActiveRoleId(String activeRoleId) { this.activeRoleId = activeRoleId; }
 }

@@ -123,7 +123,10 @@ public class AWSSessionManager {
         if (role == null) return;
         this.activeRoleId = role.getId();
         this.activeRoleName = role.getDisplayName();
-        configure(role.getRoleArn(), role.getMfaSerialNumber(), role.getExternalId(), region);
+        // Use first available MFA device from the full list (legacy + multi-device)
+        java.util.List<RoleConfig.MfaDevice> allDevices = role.getAllMfaDevices();
+        String mfaSerial = allDevices.isEmpty() ? null : allDevices.get(0).getSerialNumber();
+        configure(role.getRoleArn(), mfaSerial, role.getExternalId(), region);
         if (role.getSessionDurationMinutes() > 0) {
             this.sessionDuration = Duration.ofMinutes(role.getSessionDurationMinutes());
         }

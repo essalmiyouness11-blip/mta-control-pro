@@ -60,12 +60,24 @@ public class MFASessionDialog extends Dialog<SessionResult> {
     private SessionResult lastSuccessfulResult;
 
     public MFASessionDialog(AWSSessionManager sessionManager) {
-        this(sessionManager, null);
+        this(sessionManager, null, null);
     }
 
     public MFASessionDialog(AWSSessionManager sessionManager, String accountName) {
+        this(sessionManager, accountName, null);
+    }
+
+    public MFASessionDialog(AWSSessionManager sessionManager, String accountName, List<RoleConfig> roles) {
         this.sessionManager = sessionManager;
         this.accountName = accountName;
+
+        // Set roles BEFORE buildUI() so the role/MFA selectors are created
+        this.availableRoles = roles;
+        if (roles != null && !roles.isEmpty()) {
+            this.selectedRole = roles.stream().filter(RoleConfig::isDefault).findFirst().orElse(roles.get(0));
+            // Configure session manager with the selected role
+            sessionManager.configureFromRole(this.selectedRole, sessionManager.getRegion());
+        }
 
         setTitle("AWS Session");
         initModality(Modality.APPLICATION_MODAL);
@@ -78,14 +90,6 @@ public class MFASessionDialog extends Dialog<SessionResult> {
         setResultConverter(buttonType -> lastSuccessfulResult);
 
         DialogStyler.applyStandardStyling(this);
-    }
-
-    public MFASessionDialog(AWSSessionManager sessionManager, String accountName, List<RoleConfig> roles) {
-        this(sessionManager, accountName);
-        this.availableRoles = roles;
-        if (roles != null && !roles.isEmpty()) {
-            this.selectedRole = roles.stream().filter(RoleConfig::isDefault).findFirst().orElse(roles.get(0));
-        }
     }
 
     private void buildUI() {
