@@ -222,6 +222,10 @@ public class MainController {
     private final ObservableList<Server> cachedServers = FXCollections.observableArrayList();
     private final ObservableList<IpAllocation> cachedElasticIps = FXCollections.observableArrayList();
 
+    // Per-account data cache for instant switching between accounts
+    private final java.util.Map<String, java.util.List<Server>> perAccountServers = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.Map<String, java.util.List<IpAllocation>> perAccountElasticIps = new java.util.concurrent.ConcurrentHashMap<>();
+
     // Provider-specific cached data
     private final ObservableList<Server> cachedAwsServers = FXCollections.observableArrayList();
     private final ObservableList<Server> cachedAzureVms = FXCollections.observableArrayList();
@@ -2296,11 +2300,27 @@ public class MainController {
     // ===== Account Context =====
 
     private void onAccountSwitched(CloudAccount oldAccount, CloudAccount newAccount) {
-        // Invalidate cached views so they rebuild with new account data
-        // Do NOT clear cachedServers/cachedElasticIps here — the view rebuild
-        // triggers fresh discovery which populates them asynchronously.
-        // Clearing them causes a race: view rebuilds with empty data before
-        // discovery completes, showing "No results found".
+        // Save current account's data to per-account cache
+        if (oldAccount != null && !cachedServers.isEmpty()) {
+            perAccountServers.put(oldAccount.getId(), new java.util.ArrayList<>(cachedServers));
+        }
+        if (oldAccount != null && !cachedElasticIps.isEmpty()) {
+            perAccountElasticIps.put(oldAccount.getId(), new java.util.ArrayList<>(cachedElasticIps));
+        }
+
+        // Restore new account's data from cache (instant switch)
+        if (newAccount != null && perAccountServers.containsKey(newAccount.getId())) {
+            cachedServers.setAll(perAccountServers.get(newAccount.getId()));
+        } else {
+            cachedServers.clear();
+        }
+        if (newAccount != null && perAccountElasticIps.containsKey(newAccount.getId())) {
+            cachedElasticIps.setAll(perAccountElasticIps.get(newAccount.getId()));
+        } else {
+            cachedElasticIps.clear();
+        }
+
+        // Invalidate cached views so they rebuild with the new account's data
         cachedAwsInstancesView = null;
         cachedAwsElasticIpsView = null;
         cachedPmtaStatusPane = null;
@@ -2317,7 +2337,7 @@ public class MainController {
         // Show which account is now active
         ToastNotification.info("Switched to: " + (newAccount != null ? newAccount.getDisplayName() : "None"));
 
-        // Navigate to dashboard — the views will reload data when visited
+        // Navigate to dashboard — views will use restored cached data or trigger fresh discovery
         if (contentArea != null && contentArea.getScene() != null) {
             showDashboard();
         }
@@ -4617,6 +4637,9 @@ public class MainController {
             discoveryTask.setOnSucceeded(event -> {
                 List<Server> servers = discoveryTask.getValue();
                 cachedServers.setAll(servers);
+                // Save to per-account cache for instant switching
+                CloudAccount activeAcc = cloudAccountRegistry.getActiveAccount();
+                if (activeAcc != null) perAccountServers.put(activeAcc.getId(), new java.util.ArrayList<>(servers));
                 countLabel.setText("(" + servers.size() + ")");
                 ec2RefreshLabel.setText("Last refreshed: " + java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")));
 
@@ -5428,6 +5451,9 @@ public class MainController {
             discoveryTask.setOnSucceeded(event -> {
                 List<IpAllocation> ips = discoveryTask.getValue();
                 cachedElasticIps.setAll(ips);
+                // Save to per-account cache for instant switching
+                CloudAccount activeAcc = cloudAccountRegistry.getActiveAccount();
+                if (activeAcc != null) perAccountElasticIps.put(activeAcc.getId(), new java.util.ArrayList<>(ips));
                 countLabel.setText("(" + ips.size() + ")");
                 eipRefreshLabel.setText("Last refreshed: " + java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")));
 
