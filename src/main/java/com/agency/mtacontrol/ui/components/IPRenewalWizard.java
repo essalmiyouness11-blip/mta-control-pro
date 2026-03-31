@@ -16,6 +16,7 @@ import com.agency.mtacontrol.service.dns.DnsProvider;
 import com.agency.mtacontrol.service.dns.GodaddyDnsService;
 import com.agency.mtacontrol.service.dns.NamecheapDnsService;
 import com.agency.mtacontrol.service.dns.SpfDmarcService;
+import com.agency.mtacontrol.service.GroupingUtils;
 import com.agency.mtacontrol.util.RandomNameGenerator;
 import javafx.application.Platform;
 import javafx.beans.property.*;
@@ -447,10 +448,17 @@ public class IPRenewalWizard extends WizardDialog {
                     "All RDNS group configurations have been saved to vault.");
         });
 
+        Button autoGroupRdnsBtn = new Button("Auto-group");
+        autoGroupRdnsBtn.setGraphic(createIcon(FontAwesomeSolid.MAGIC, 12, "white"));
+        autoGroupRdnsBtn.setStyle("-fx-background-color: " + COLOR_WARNING + "; -fx-text-fill: white; " +
+                "-fx-font-weight: bold; -fx-padding: 8 16; -fx-background-radius: 4;");
+        autoGroupRdnsBtn.setTooltip(new Tooltip("Auto-create groups by instance name pattern"));
+        autoGroupRdnsBtn.setOnAction(e -> autoGroupRdns());
+
         Region btnSpacer = new Region();
         HBox.setHgrow(btnSpacer, Priority.ALWAYS);
 
-        HBox addGroupRow = new HBox(8, addGroupBtn, btnSpacer, saveAllBtn);
+        HBox addGroupRow = new HBox(8, addGroupBtn, autoGroupRdnsBtn, btnSpacer, saveAllBtn);
         addGroupRow.setAlignment(Pos.CENTER_LEFT);
 
         rdnsSettings.getChildren().addAll(rdnsGroupsContainer, addGroupRow);
@@ -769,10 +777,17 @@ public class IPRenewalWizard extends WizardDialog {
                     "All SPF group configurations have been saved to vault.");
         });
 
+        Button autoGroupSpfBtn = new Button("Auto-group");
+        autoGroupSpfBtn.setGraphic(createIcon(FontAwesomeSolid.MAGIC, 12, "white"));
+        autoGroupSpfBtn.setStyle("-fx-background-color: " + COLOR_WARNING + "; -fx-text-fill: white; " +
+                "-fx-font-weight: bold; -fx-padding: 8 16; -fx-background-radius: 4;");
+        autoGroupSpfBtn.setTooltip(new Tooltip("Auto-create groups by instance name pattern"));
+        autoGroupSpfBtn.setOnAction(e -> autoGroupSpf());
+
         Region btnSpacer = new Region();
         HBox.setHgrow(btnSpacer, Priority.ALWAYS);
 
-        HBox addGroupRow = new HBox(8, addGroupBtn, btnSpacer, saveAllBtn);
+        HBox addGroupRow = new HBox(8, addGroupBtn, autoGroupSpfBtn, btnSpacer, saveAllBtn);
         addGroupRow.setAlignment(Pos.CENTER_LEFT);
 
         spfSettings.getChildren().addAll(spfGroupsContainer, addGroupRow);
@@ -869,6 +884,111 @@ public class IPRenewalWizard extends WizardDialog {
 
         rdnsGroupPanels.add(panel);
         rdnsGroupsContainer.getChildren().add(panel);
+    }
+
+    private void autoGroupRdns() {
+        // Collect selected instances from step 1
+        List<InstanceRowData> selected = new ArrayList<>();
+        for (InstanceRowData row : instancesData) {
+            if (row.isSelected()) selected.add(row);
+        }
+        if (selected.isEmpty()) {
+            DialogUtils.showInfo("No Instances", "No instances selected",
+                    "Please select instances in Step 1 first.");
+            return;
+        }
+
+        // Group by name pattern using GroupingUtils
+        Map<String, List<InstanceRowData>> detectedGroups = new LinkedHashMap<>();
+        for (InstanceRowData inst : selected) {
+            String baseName = GroupingUtils.extractBaseName(inst.getInstanceName());
+            detectedGroups.computeIfAbsent(baseName, k -> new ArrayList<>()).add(inst);
+        }
+        String summary = GroupingUtils.generateGroupSummary(detectedGroups);
+
+        boolean confirmed = DialogUtils.showConfirmation(
+                "Smart Auto-Group",
+                "Auto-group RDNS by instance name pattern",
+                summary + "\n\nThis will replace existing RDNS groups. Continue?"
+        );
+        if (!confirmed) return;
+
+        rdnsGroupPanels.clear();
+        rdnsGroupsContainer.getChildren().clear();
+
+        for (Map.Entry<String, List<InstanceRowData>> entry : detectedGroups.entrySet()) {
+            String groupName = entry.getKey();
+            List<InstanceRowData> groupInstances = entry.getValue();
+
+            RdnsGroupPanel panel = new RdnsGroupPanel(groupName, instancesData);
+            panel.setOnRemove(() -> {
+                rdnsGroupPanels.remove(panel);
+                rdnsGroupsContainer.getChildren().remove(panel);
+            });
+
+            // Pre-select instances in this group
+            List<String> instanceIds = new ArrayList<>();
+            for (InstanceRowData inst : groupInstances) {
+                instanceIds.add(inst.getInstanceId());
+            }
+            panel.addInstanceIds(instanceIds);
+
+            rdnsGroupPanels.add(panel);
+            rdnsGroupsContainer.getChildren().add(panel);
+        }
+    }
+
+    private void autoGroupSpf() {
+        // Collect selected instances from step 1
+        List<InstanceRowData> selected = new ArrayList<>();
+        for (InstanceRowData row : instancesData) {
+            if (row.isSelected()) selected.add(row);
+        }
+        if (selected.isEmpty()) {
+            DialogUtils.showInfo("No Instances", "No instances selected",
+                    "Please select instances in Step 1 first.");
+            return;
+        }
+
+        // Group by name pattern using GroupingUtils
+        Map<String, List<InstanceRowData>> detectedGroups = new LinkedHashMap<>();
+        for (InstanceRowData inst : selected) {
+            String baseName = GroupingUtils.extractBaseName(inst.getInstanceName());
+            detectedGroups.computeIfAbsent(baseName, k -> new ArrayList<>()).add(inst);
+        }
+        String summary = GroupingUtils.generateGroupSummary(detectedGroups);
+
+        boolean confirmed = DialogUtils.showConfirmation(
+                "Smart Auto-Group",
+                "Auto-group SPF by instance name pattern",
+                summary + "\n\nThis will replace existing SPF groups. Continue?"
+        );
+        if (!confirmed) return;
+
+        spfGroupPanels.clear();
+        spfGroupsContainer.getChildren().clear();
+
+        for (Map.Entry<String, List<InstanceRowData>> entry : detectedGroups.entrySet()) {
+            String groupName = entry.getKey();
+            List<InstanceRowData> groupInstances = entry.getValue();
+            String subdomain = generateRandomWord();
+
+            SpfGroupPanel panel = new SpfGroupPanel(groupName, subdomain, instancesData);
+            panel.setOnRemove(() -> {
+                spfGroupPanels.remove(panel);
+                spfGroupsContainer.getChildren().remove(panel);
+            });
+
+            // Pre-select instances in this group
+            List<String> instanceIds = new ArrayList<>();
+            for (InstanceRowData inst : groupInstances) {
+                instanceIds.add(inst.getInstanceId());
+            }
+            panel.addInstanceIds(instanceIds);
+
+            spfGroupPanels.add(panel);
+            spfGroupsContainer.getChildren().add(panel);
+        }
     }
 
     private List<RdnsGroupConfig> collectRdnsGroupConfigs() {
@@ -4704,6 +4824,14 @@ public class IPRenewalWizard extends WizardDialog {
             return new ArrayList<>(selectedInstanceIds);
         }
 
+        public void addInstanceIds(List<String> ids) {
+            for (String id : ids) {
+                if (!selectedInstanceIds.contains(id)) {
+                    selectedInstanceIds.add(id);
+                }
+            }
+        }
+
         public String getGroupName() {
             return groupNameField.getText();
         }
@@ -5301,6 +5429,14 @@ public class IPRenewalWizard extends WizardDialog {
 
         public List<String> getSelectedInstanceIds() {
             return new ArrayList<>(selectedInstanceIds);
+        }
+
+        public void addInstanceIds(List<String> ids) {
+            for (String id : ids) {
+                if (!selectedInstanceIds.contains(id)) {
+                    selectedInstanceIds.add(id);
+                }
+            }
         }
 
         public String getGroupName() {

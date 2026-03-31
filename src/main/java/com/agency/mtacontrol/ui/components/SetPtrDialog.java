@@ -15,6 +15,7 @@ import com.agency.mtacontrol.service.dns.DesecAccountManager;
 import com.agency.mtacontrol.service.dns.DesecDnsService;
 import com.agency.mtacontrol.service.dns.GodaddyDnsService;
 import com.agency.mtacontrol.service.dns.NamecheapDnsService;
+import com.agency.mtacontrol.service.GroupingUtils;
 import com.agency.mtacontrol.util.RandomNameGenerator;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
@@ -337,20 +338,24 @@ public class SetPtrDialog extends Dialog<Void> {
     }
 
     private void createGroupsByInstance() {
+        // Smart auto-group by instance name pattern
+        Map<String, List<IpAllocation>> detectedGroups = GroupingUtils.groupIpsByInstanceName(selectedIps);
+        String summary = GroupingUtils.generateGroupSummary(detectedGroups);
+
+        boolean confirmed = DialogUtils.showConfirmation(
+                "Smart Auto-Group",
+                "Auto-group by instance name pattern",
+                summary + "\n\nThis will replace existing groups. Continue?"
+        );
+        if (!confirmed) return;
+
         ptrGroupPanels.clear();
 
-        // Group IPs by instance ID
-        Map<String, List<IpAllocation>> byInstance = new LinkedHashMap<>();
-        for (IpAllocation ip : selectedIps) {
-            String instId = (ip.getInstanceId() != null && !ip.getInstanceId().isBlank()) ? ip.getInstanceId() : "unattached";
-            byInstance.computeIfAbsent(instId, k -> new ArrayList<>()).add(ip);
-        }
+        for (Map.Entry<String, List<IpAllocation>> entry : detectedGroups.entrySet()) {
+            String groupName = entry.getKey();
+            List<IpAllocation> groupIps = entry.getValue();
 
-        for (Map.Entry<String, List<IpAllocation>> entry : byInstance.entrySet()) {
-            String displayName = entry.getValue().get(0).getInstanceName();
-            if (displayName == null || displayName.isEmpty()) displayName = entry.getKey();
-
-            PtrGroupPanel panel = new PtrGroupPanel(displayName, selectedIps);
+            PtrGroupPanel panel = new PtrGroupPanel(groupName, selectedIps);
             panel.setOnRemove(() -> {
                 ptrGroupPanels.remove(panel);
                 rebuildGroupsContainer();
@@ -360,7 +365,15 @@ public class SetPtrDialog extends Dialog<Void> {
                 updatePreview();
                 validateForm();
             });
-            panel.addInstanceId(entry.getKey());
+            // Add instance IDs for all IPs in this group
+            Set<String> instanceIds = new LinkedHashSet<>();
+            for (IpAllocation ip : groupIps) {
+                String instId = (ip.getInstanceId() != null && !ip.getInstanceId().isBlank()) ? ip.getInstanceId() : "unattached";
+                instanceIds.add(instId);
+            }
+            for (String instId : instanceIds) {
+                panel.addInstanceId(instId);
+            }
             ptrGroupPanels.add(panel);
         }
 
