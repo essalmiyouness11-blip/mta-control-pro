@@ -2296,7 +2296,11 @@ public class MainController {
     // ===== Account Context =====
 
     private void onAccountSwitched(CloudAccount oldAccount, CloudAccount newAccount) {
-        // Clear cached views so they reload with new account data
+        // Invalidate cached views so they rebuild with new account data
+        // Do NOT clear cachedServers/cachedElasticIps here — the view rebuild
+        // triggers fresh discovery which populates them asynchronously.
+        // Clearing them causes a race: view rebuilds with empty data before
+        // discovery completes, showing "No results found".
         cachedAwsInstancesView = null;
         cachedAwsElasticIpsView = null;
         cachedPmtaStatusPane = null;
@@ -2304,10 +2308,8 @@ public class MainController {
         cachedPmtaQueuePane = null;
         cachedPmtaConfigPane = null;
         cachedDnsRecordsPane = null;
-
-        // Clear cached data lists
-        cachedServers.clear();
-        cachedElasticIps.clear();
+        cachedDomainHealthDashboard = null;
+        cachedAuditTrailPane = null;
 
         // Update the account context bar
         updateAccountContextBar();
@@ -2315,7 +2317,7 @@ public class MainController {
         // Show which account is now active
         ToastNotification.info("Switched to: " + (newAccount != null ? newAccount.getDisplayName() : "None"));
 
-        // Refresh the current view
+        // Navigate to dashboard — the views will reload data when visited
         if (contentArea.getScene() != null) {
             showDashboard();
         }
