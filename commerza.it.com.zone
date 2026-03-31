@@ -1,0 +1,71 @@
+; Zone file for commerza.it.com
+; Exported by MTA Control Center
+;
+$ORIGIN commerza.it.com.
+$TTL 3600
+;
+ratyjomolhaririver      3600    IN  A       54.195.170.206
+ratyjomolhaririver      3600    IN  A       176.34.200.225
+ratyjomolhaririver      3600    IN  A       54.155.7.241
+ratyjomolhaririver      3600    IN  A       54.220.253.157
+ratyjomolhaririver      3600    IN  A       52.208.200.146
+ratyjomolhaririver      3600    IN  A       52.16.238.72
+ratyjomolhaririver      3600    IN  A       52.208.44.64
+ratyjomolhaririver      3600    IN  A       34.242.18.119
+ratyjomolhaririver      3600    IN  A       52.210.165.128
+ratyjomolhaririver      3600    IN  A       34.243.118.142
+ratyjomolhaririver      3600    IN  A       108.128.218.52
+ratyjomolhaririver      3600    IN  A       108.132.28.141
+ratyjomolhaririver      3600    IN  A       34.252.209.97
+ratyjomolhaririver      3600    IN  A       34.254.12.162
+ratyjomolhaririver      3600    IN  A       54.171.232.3
+ratyjomolhaririver      3600    IN  A       54.229.169.131
+ratyjomolhaririver      3600    IN  A       52.50.93.26
+ratyjomolhaririver      3600    IN  A       18.203.196.160
+ratyjomolhaririver      3600    IN  A       34.249.164.4
+ratyjomolhaririver      3600    IN  A       52.212.99.157
+ratypasoulharp          3600    IN  A       34.255.40.72
+ratypasoulharp          3600    IN  A       18.203.77.61
+ratypasoulharp          3600    IN  A       34.241.186.232
+ratypasoulharp          3600    IN  A       52.208.101.182
+ratypasoulharp          3600    IN  A       54.74.74.183
+ratypasoulharp          3600    IN  A       63.34.52.234
+ratypasoulharp          3600    IN  A       52.208.21.83
+ratypasoulharp          3600    IN  A       34.248.55.239
+ratypasoulharp          3600    IN  A       34.246.23.77
+ratypasoulharp          3600    IN  A       52.211.233.159
+ratypasoulharp          3600    IN  A       52.212.119.47
+ratypasoulharp          3600    IN  A       18.202.116.24
+ratypasoulharp          3600    IN  A       34.253.33.225
+ratypasoulharp          3600    IN  A       52.17.193.253
+ratypasoulharp          3600    IN  A       108.132.22.175
+ratypasoulharp          3600    IN  A       52.49.22.101
+ratypasoulharp          3600    IN  A       99.80.4.78
+ratypasoulharp          3600    IN  A       52.210.125.123
+ratypasoulharp          3600    IN  A       54.228.68.143
+ratypasoulharp          3600    IN  A       52.30.199.10
+ratyyellowotter         3600    IN  A       34.254.167.116
+ratyyellowotter         3600    IN  A       52.16.96.9
+ratyyellowotter         3600    IN  A       99.80.181.243
+ratyyellowotter         3600    IN  A       52.51.198.178
+ratyyellowotter         3600    IN  A       52.212.195.114
+ratyyellowotter         3600    IN  A       54.246.171.216
+ratyyellowotter         3600    IN  A       34.255.21.69
+ratyyellowotter         3600    IN  A       34.242.3.171
+ratyyellowotter         3600    IN  A       52.215.63.229
+ratyyellowotter         3600    IN  A       52.30.158.170
+ratyyellowotter         3600    IN  A       99.80.16.115
+ratyyellowotter         3600    IN  A       52.51.70.73
+ratyyellowotter         3600    IN  A       52.209.112.168
+ratyyellowotter         3600    IN  A       52.31.243.245
+ratyyellowotter         3600    IN  A       52.30.198.105
+ratyyellowotter         3600    IN  A       34.247.78.128
+ratyyellowotter         3600    IN  A       54.77.104.204
+ratyyellowotter         3600    IN  A       54.170.254.67
+ratyyellowotter         3600    IN  A       176.34.197.255
+ratyyellowotter         3600    IN  A       34.255.166.63
+_dmarc.ratyjomolhaririver 3600    IN  TXT     "v=DMARC1; p=quarantine"
+_dmarc.ratypasoulharp   3600    IN  TXT     "v=DMARC1; p=quarantine"
+ratyjomolhaririver      3600    IN  TXT     "v=spf1 ip4:52.212.99.157 ip4:34.249.164.4 ip4:18.203.196.160 ip4:52.50.93.26 ip4:54.229.169.131 ip4:54.171.232.3 ip4:34.254.12.162 ip4:34.252.209.97 ip4:108.132.28.141 ip4:108.128.218.52 ip4:34.243.118.142 ip4:52.210.165.128 ip4:34.242.18.119 ip4:52.208.4" "4.64 ip4:52.16.238.72 ip4:52.208.200.146 ip4:54.220.253.157 ip4:54.155.7.241 ip4:176.34.200.225 ip4:54.195.170.206 -all"
+ratypasoulharp          3600    IN  TXT     "v=spf1 ip4:52.30.199.10 ip4:54.228.68.143 ip4:52.210.125.123 ip4:99.80.4.78 ip4:52.49.22.101 ip4:108.132.22.175 ip4:52.17.193.253 ip4:34.253.33.225 ip4:18.202.116.24 ip4:52.212.119.47 ip4:52.211.233.159 ip4:34.246.23.77 ip4:34.248.55.239 ip4:52.208.21.83 " "ip4:63.34.52.234 ip4:54.74.74.183 ip4:52.208.101.182 ip4:34.241.186.232 ip4:18.203.77.61 ip4:34.255.40.72 -all"
+ratyyellowotter         3600    IN  TXT     "v=spf1 ip4:34.255.166.63 ip4:176.34.197.255 ip4:54.170.254.67 ip4:54.77.104.204 ip4:34.247.78.128 ip4:52.30.198.105 ip4:52.31.243.245 ip4:52.209.112.168 ip4:52.51.70.73 ip4:99.80.16.115 ip4:52.30.158.170 ip4:52.215.63.229 ip4:34.242.3.171 ip4:34.255.21.69" " ip4:54.246.171.216 ip4:52.212.195.114 ip4:52.51.198.178 ip4:99.80.181.243 ip4:52.16.96.9 ip4:34.254.167.116 -all"
