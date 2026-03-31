@@ -203,6 +203,11 @@ public class OperationHistoryService {
             record.itemCount = 0;
             record.successCount = 0;
             record.errorCount = operation.getErrorCount();
+            // Tag with account/role info for audit trail
+            if (operation.getAccountName() != null) {
+                record.username = operation.getAccountName()
+                    + (operation.getRoleName() != null ? " / " + operation.getRoleName() : "");
+            }
 
             repo.save(record);
 

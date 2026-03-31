@@ -72,6 +72,26 @@ public class OperationManager {
      */
     public Operation submit(String name, OperationType type, Callable<OperationResult> task) {
         Operation operation = new Operation(name, type);
+
+        // Tag operation with active account/role info for audit trail
+        try {
+            com.agency.mtacontrol.service.cloud.CloudAccountRegistry registry =
+                com.agency.mtacontrol.service.cloud.CloudAccountRegistry.getInstance();
+            if (registry != null) {
+                com.agency.mtacontrol.service.cloud.CloudAccount active = registry.getActiveAccount();
+                if (active != null) {
+                    operation.setAccountId(active.getId());
+                    operation.setAccountName(active.getDisplayName());
+                    com.agency.mtacontrol.service.cloud.AWSSessionManager sm = registry.getSessionManager(active);
+                    if (sm != null && sm.getActiveRoleName() != null) {
+                        operation.setRoleName(sm.getActiveRoleName());
+                    }
+                }
+            }
+        } catch (Exception e) {
+            // Non-critical, ignore
+        }
+
         Platform.runLater(() -> operations.add(operation));
 
         Future<?> future = CompletableFuture.supplyAsync(() -> {
@@ -141,6 +161,11 @@ public class OperationManager {
                             record.itemCount = operation.getTotalItems();
                             record.successCount = operation.getProcessedItems() - operation.getErrorCount();
                             record.errorCount = operation.getErrorCount();
+                            // Tag with account/role info for audit trail
+                            if (operation.getAccountName() != null) {
+                                record.username = operation.getAccountName()
+                                    + (operation.getRoleName() != null ? " / " + operation.getRoleName() : "");
+                            }
                             repo.save(record);
                         }
                     } catch (Exception dbEx) {
@@ -639,6 +664,9 @@ public class OperationManager {
         private final List<String> warnings = new java.util.concurrent.CopyOnWriteArrayList<>();
         private final List<String> logs = new java.util.concurrent.CopyOnWriteArrayList<>();
         private final List<LogEntry> structuredLogs = new java.util.concurrent.CopyOnWriteArrayList<>();
+        private String accountId;
+        private String accountName;
+        private String roleName;
         private volatile boolean cancellationRequested = false;
         private volatile boolean pauseRequested = false;
         private volatile Runnable onCancel;
@@ -698,6 +726,30 @@ public class OperationManager {
 
         public String getEndTimeFormatted() {
             return endTime != null ? endTime.format(TIME_FORMAT) : "";
+        }
+
+        public String getAccountId() {
+            return accountId;
+        }
+
+        public void setAccountId(String accountId) {
+            this.accountId = accountId;
+        }
+
+        public String getAccountName() {
+            return accountName;
+        }
+
+        public void setAccountName(String accountName) {
+            this.accountName = accountName;
+        }
+
+        public String getRoleName() {
+            return roleName;
+        }
+
+        public void setRoleName(String roleName) {
+            this.roleName = roleName;
         }
 
         public String getDuration() {

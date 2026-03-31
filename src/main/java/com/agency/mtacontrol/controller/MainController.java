@@ -260,6 +260,7 @@ public class MainController {
 
     // UX components
     private BreadcrumbNav breadcrumbNav;
+    private HBox accountContextBar;
     private KeyboardShortcutLegend shortcutLegend;
     private boolean sidebarCollapsed = false;
 
@@ -327,6 +328,7 @@ public class MainController {
                     }
                 }
             }
+            onAccountSwitched(oldAcc, newAcc);
         });
         this.userService = userService;
         this.sessionManager = sessionManager;
@@ -680,8 +682,10 @@ public class MainController {
         contentArea = new StackPane();
         contentArea.getStyleClass().add("content-area");
 
+        buildAccountContextBar();
+
         VBox centerContainer = new VBox(0);
-        centerContainer.getChildren().addAll(breadcrumbNav, contentArea);
+        centerContainer.getChildren().addAll(breadcrumbNav, accountContextBar, contentArea);
         VBox.setVgrow(contentArea, Priority.ALWAYS);
         root.setCenter(centerContainer);
 
@@ -805,7 +809,34 @@ public class MainController {
             }
         });
 
+        // Account switcher shortcut (Ctrl+Shift+A)
+        shortcuts.setAction(KeyboardShortcutManager.ACTION_SWITCH_ACCOUNT, this::showQuickAccountSwitcher);
+
         log.debug("Keyboard shortcuts actions registered in MainController");
+    }
+
+    /**
+     * Show a quick account switcher dialog triggered by Ctrl+Shift+A.
+     */
+    private void showQuickAccountSwitcher() {
+        List<CloudAccount> accounts = cloudAccountRegistry.getVisibleAccounts();
+        if (accounts.isEmpty()) {
+            ToastNotification.warning("No cloud accounts configured");
+            return;
+        }
+
+        ChoiceDialog<CloudAccount> dialog = new ChoiceDialog<>(
+                cloudAccountRegistry.getActiveAccount(), accounts);
+        dialog.setTitle("Switch Account");
+        dialog.setHeaderText("Select account to switch to");
+        dialog.setContentText("Account:");
+
+        dialog.showAndWait().ifPresent(selected -> {
+            if (!selected.equals(cloudAccountRegistry.getActiveAccount())) {
+                cloudAccountRegistry.setActiveAccount(selected);
+                openMFASessionDialogForAccount(selected);
+            }
+        });
     }
 
     /**
@@ -965,6 +996,7 @@ public class MainController {
                             "End session for " + account.getDisplayName() + "?\n\nYou will need to re-authenticate with MFA.")) {
                         sm.endSession();
                         cloudAccountSelector.refresh();
+                        updateAccountContextBar();
                         log.info("AWS session ended for account: {}", account.getAlias());
                     }
                 }
@@ -1381,6 +1413,7 @@ public class MainController {
                     awsSessionManager.endSession();
                 }
                 updateAwsSessionUI();
+                updateAccountContextBar();
                 log.info("AWS session ended by user");
             }
         } else {
@@ -1456,6 +1489,9 @@ public class MainController {
         if (sessionManager.hasActiveSession() && account.equals(cloudAccountRegistry.getActiveAccount())) {
             registerWorkflowNodeExecutorsForAccount(account);
         }
+
+        // Update account context bar to reflect session state
+        updateAccountContextBar();
     }
 
     /**
@@ -2256,6 +2292,80 @@ public class MainController {
     }
 
     private enum SkeletonType { TABLE, DASHBOARD }
+
+    // ===== Account Context =====
+
+    private void onAccountSwitched(CloudAccount oldAccount, CloudAccount newAccount) {
+        // Clear cached views so they reload with new account data
+        cachedAwsInstancesView = null;
+        cachedAwsElasticIpsView = null;
+        cachedPmtaStatusPane = null;
+        cachedPmtaDkimPane = null;
+        cachedPmtaQueuePane = null;
+        cachedPmtaConfigPane = null;
+        cachedDnsRecordsPane = null;
+
+        // Clear cached data lists
+        cachedServers.clear();
+        cachedElasticIps.clear();
+
+        // Update the account context bar
+        updateAccountContextBar();
+
+        // Show which account is now active
+        ToastNotification.info("Switched to: " + (newAccount != null ? newAccount.getDisplayName() : "None"));
+
+        // Refresh the current view
+        if (contentArea.getScene() != null) {
+            showDashboard();
+        }
+    }
+
+    private void buildAccountContextBar() {
+        accountContextBar = new HBox(12);
+        accountContextBar.setAlignment(Pos.CENTER_LEFT);
+        accountContextBar.setPadding(new Insets(6, 16, 6, 16));
+        accountContextBar.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "10; -fx-border-color: " + AppTheme.PRIMARY + "30; -fx-border-width: 0 0 1 0;");
+        accountContextBar.setVisible(false);
+        accountContextBar.setManaged(false);
+
+        FontIcon lockIcon = new FontIcon(FontAwesomeSolid.LOCK);
+        lockIcon.setIconSize(12);
+        lockIcon.setIconColor(Color.web(AppTheme.PRIMARY));
+
+        Label contextLabel = new Label();
+        contextLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.PRIMARY + "; -fx-font-weight: 500;");
+
+        accountContextBar.getChildren().addAll(lockIcon, contextLabel);
+    }
+
+    private void updateAccountContextBar() {
+        CloudAccount active = cloudAccountRegistry.getActiveAccount();
+        if (active != null) {
+            AWSSessionManager sm = cloudAccountRegistry.getSessionManager(active);
+            boolean hasSession = sm != null && sm.hasActiveSession();
+
+            String text = active.getDisplayName() + " (" + active.getRegion().id() + ")";
+            if (hasSession) {
+                text += " \u2022 Session Active";
+                if (sm.getActiveRoleName() != null) {
+                    text += " as " + sm.getActiveRoleName();
+                }
+            } else {
+                text += " \u2022 Disconnected";
+            }
+
+            // Update the label in the bar
+            if (accountContextBar.getChildren().size() > 1) {
+                ((Label) accountContextBar.getChildren().get(1)).setText(text);
+            }
+            accountContextBar.setVisible(true);
+            accountContextBar.setManaged(true);
+        } else {
+            accountContextBar.setVisible(false);
+            accountContextBar.setManaged(false);
+        }
+    }
 
     // ===== View Methods =====
 

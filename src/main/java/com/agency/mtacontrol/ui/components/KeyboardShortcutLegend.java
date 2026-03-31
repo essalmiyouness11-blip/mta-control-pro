@@ -65,7 +65,8 @@ public class KeyboardShortcutLegend extends StackPane {
                 createSection("Navigation",
                         shortcutRow("Ctrl + D", "Go to Dashboard"),
                         shortcutRow("Ctrl + R", "Refresh current view"),
-                        shortcutRow("Ctrl + F", "Focus search field")
+                        shortcutRow("Ctrl + F", "Focus search field"),
+                        shortcutRow("Ctrl + Shift + A", "Switch cloud account")
                 ),
                 createSection("Actions",
                         shortcutRow("Ctrl + N", "New item"),

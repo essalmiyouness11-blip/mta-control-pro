@@ -38,6 +38,7 @@ public class KeyboardShortcutManager {
     public static final String ACTION_UNDO = "undo";
     public static final String ACTION_REDO = "redo";
     public static final String ACTION_HELP = "help";
+    public static final String ACTION_SWITCH_ACCOUNT = "switch_account";
 
     private KeyboardShortcutManager() {
     }
@@ -142,6 +143,12 @@ public class KeyboardShortcutManager {
         addShortcut(
                 new KeyCodeCombination(KeyCode.F5),
                 ACTION_REFRESH
+        );
+
+        // Ctrl+Shift+A - Switch cloud account
+        addShortcut(
+                new KeyCodeCombination(KeyCode.A, KeyCombination.CONTROL_DOWN, KeyCombination.SHIFT_DOWN),
+                ACTION_SWITCH_ACCOUNT
         );
     }
 
@@ -328,6 +335,7 @@ public class KeyboardShortcutManager {
             case ACTION_UNDO -> "Ctrl+Z";
             case ACTION_REDO -> "Ctrl+Y";
             case ACTION_HELP -> "F1";
+            case ACTION_SWITCH_ACCOUNT -> "Ctrl+Shift+A";
             default -> "";
         };
     }
@@ -349,6 +357,7 @@ public class KeyboardShortcutManager {
             case ACTION_UNDO -> "Undo last action (Ctrl+Z)";
             case ACTION_REDO -> "Redo last action (Ctrl+Y)";
             case ACTION_HELP -> "Show help (F1)";
+            case ACTION_SWITCH_ACCOUNT -> "Switch cloud account (Ctrl+Shift+A)";
             default -> "";
         };
     }
