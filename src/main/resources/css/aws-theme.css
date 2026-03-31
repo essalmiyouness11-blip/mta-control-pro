@@ -2332,3 +2332,62 @@
     -fx-background-color: #E2E8F0;
     -fx-background-radius: 6;
 }
+
+/* === Modern Toggle Switch === */
+.toggle-switch {
+    -fx-background-color: #CBD5E1;
+    -fx-background-radius: 12;
+    -fx-min-width: 44;
+    -fx-max-width: 44;
+    -fx-min-height: 24;
+    -fx-max-height: 24;
+    -fx-cursor: hand;
+}
+
+.toggle-switch.active {
+    -fx-background-color: #3B82F6;
+}
+
+/* === Required Field Asterisk === */
+.required-asterisk {
+    -fx-fill: #EF4444;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+
+/* === Character Counter === */
+.char-counter {
+    -fx-font-size: 11px;
+    -fx-text-fill: #94A3B8;
+    -fx-alignment: center-right;
+}
+
+.char-counter.warning {
+    -fx-text-fill: #F59E0B;
+}
+
+.char-counter.error {
+    -fx-text-fill: #EF4444;
+    -fx-font-weight: 600;
+}
+
+/* === Modern Radio Button Card === */
+.radio-card {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: #E2E8F0;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-padding: 12 16;
+    -fx-cursor: hand;
+}
+
+.radio-card:hover {
+    -fx-border-color: #93C5FD;
+    -fx-background-color: #F8FAFC;
+}
+
+.radio-card.selected {
+    -fx-border-color: #3B82F6;
+    -fx-border-width: 2;
+    -fx-background-color: #EFF6FF;
+}

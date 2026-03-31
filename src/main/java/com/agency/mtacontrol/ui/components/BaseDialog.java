@@ -731,4 +731,117 @@ public abstract class BaseDialog<R> extends Dialog<R> {
     protected Label getErrorFromValidated(VBox validatedField) {
         return (Label) validatedField.getChildren().get(1);
     }
+
+    // ===== Modern Form Components =====
+
+    /**
+     * Create a modern toggle switch with label.
+     */
+    protected HBox createToggleSwitch(String labelText, javafx.beans.property.BooleanProperty bindTo) {
+        HBox row = new HBox(12);
+        row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+
+        Label label = new Label(labelText);
+        label.setStyle("-fx-font-size: 13px; -fx-font-weight: 500; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+
+        javafx.scene.layout.Region spacer = new javafx.scene.layout.Region();
+        HBox.setHgrow(spacer, javafx.scene.layout.Priority.ALWAYS);
+
+        // Toggle track
+        javafx.scene.layout.StackPane toggle = new javafx.scene.layout.StackPane();
+        toggle.setMinSize(44, 24);
+        toggle.setMaxSize(44, 24);
+        toggle.setCursor(javafx.scene.Cursor.HAND);
+
+        // Toggle thumb
+        javafx.scene.shape.Circle thumb = new javafx.scene.shape.Circle(10);
+        thumb.setFill(javafx.scene.paint.Color.WHITE);
+        thumb.setEffect(new javafx.scene.effect.DropShadow(3, 0, 1, javafx.scene.paint.Color.rgb(0, 0, 0, 0.2)));
+
+        javafx.scene.layout.StackPane.setAlignment(thumb, javafx.geometry.Pos.CENTER_LEFT);
+        toggle.getChildren().add(thumb);
+
+        // State management
+        Runnable updateToggle = () -> {
+            boolean on = bindTo.get();
+            toggle.setStyle("-fx-background-color: " + (on ? AppTheme.PRIMARY : AppTheme.BORDER_MEDIUM) +
+                "; -fx-background-radius: 12;");
+            thumb.setTranslateX(on ? 10 : -10);
+        };
+
+        updateToggle.run();
+        bindTo.addListener((obs, old, val) -> updateToggle.run());
+
+        toggle.setOnMouseClicked(e -> bindTo.set(!bindTo.get()));
+
+        row.getChildren().addAll(label, spacer, toggle);
+        return row;
+    }
+
+    /**
+     * Create a label with red required asterisk.
+     */
+    protected Label createRequiredLabel(String text) {
+        Label label = new Label(text + " ");
+        label.setStyle("-fx-font-size: 13px; -fx-font-weight: 500; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+
+        javafx.scene.text.Text asterisk = new javafx.scene.text.Text("*");
+        asterisk.setStyle("-fx-fill: " + AppTheme.DANGER + "; -fx-font-size: 14px; -fx-font-weight: bold;");
+
+        // Use TextFlow for inline asterisk
+        javafx.scene.text.TextFlow flow = new javafx.scene.text.TextFlow(
+            new javafx.scene.text.Text(text + " ") {{ setStyle("-fx-font-size: 13px; -fx-font-weight: 500;"); }},
+            asterisk
+        );
+
+        // Wrap in label for compatibility
+        Label result = new Label();
+        result.setGraphic(flow);
+        return result;
+    }
+
+    /**
+     * Create a form row with required field marker.
+     */
+    protected HBox createRequiredFormRow(String labelText, javafx.scene.Node field) {
+        HBox row = new HBox(8);
+        row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+
+        Label label = createRequiredLabel(labelText);
+        label.setMinWidth(120);
+
+        row.getChildren().addAll(label, field);
+        HBox.setHgrow(field, javafx.scene.layout.Priority.ALWAYS);
+        return row;
+    }
+
+    /**
+     * Create a text field with character counter.
+     */
+    protected VBox createCountedTextField(String prompt, int maxLength) {
+        VBox container = new VBox(4);
+
+        TextField field = createStyledTextField(prompt);
+
+        Label counter = new Label("0/" + maxLength);
+        counter.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+        counter.setAlignment(javafx.geometry.Pos.CENTER_RIGHT);
+        counter.setMaxWidth(Double.MAX_VALUE);
+
+        field.textProperty().addListener((obs, old, val) -> {
+            int len = val != null ? val.length() : 0;
+            counter.setText(len + "/" + maxLength);
+            if (len > maxLength) {
+                counter.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: 600;");
+                field.setStyle(field.getStyle() + "; -fx-border-color: " + AppTheme.DANGER + ";");
+            } else if (len > maxLength * 0.9) {
+                counter.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.WARNING + ";");
+            } else {
+                counter.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+            }
+        });
+
+        container.getChildren().addAll(field, counter);
+        return container;
+    }
 }

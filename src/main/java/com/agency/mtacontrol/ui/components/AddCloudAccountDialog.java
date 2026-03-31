@@ -127,7 +127,7 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
         Button okButton = (Button) dialogPane.lookupButton(ButtonType.OK);
         okButton.setText(isEditMode ? "Save" : "Add Account");
         okButton.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; " +
-                "-fx-font-weight: 600; -fx-padding: 8 24; -fx-background-radius: 4;");
+                "-fx-font-weight: 600; -fx-padding: 8 24; -fx-background-radius: 8;");
 
         // Prevent dialog from closing on validation failure
         okButton.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
@@ -214,7 +214,7 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
         providerSection.getChildren().add(providerCombo);
 
         // Account alias (common)
-        VBox aliasSection = createFormSection("Account Name", "A friendly name for this account (e.g., Production, Staging)");
+        VBox aliasSection = createFormSection("Account Name *", "A friendly name for this account (e.g., Production, Staging)");
         aliasField = new TextField();
         aliasField.setPromptText("e.g., Production");
         styleTextField(aliasField);
@@ -595,7 +595,7 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
 
                 Button okButton = (Button) getDialogPane().lookupButton(ButtonType.OK);
                 okButton.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; " +
-                        "-fx-font-weight: 600; -fx-padding: 8 24; -fx-background-radius: 4;");
+                        "-fx-font-weight: 600; -fx-padding: 8 24; -fx-background-radius: 8;");
             } else if (isAzure) {
                 header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
                 iconBox.setStyle("-fx-background-color: " + AppTheme.INFO_BG + "; -fx-background-radius: 6;");
@@ -603,7 +603,7 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
 
                 Button okButton = (Button) getDialogPane().lookupButton(ButtonType.OK);
                 okButton.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; " +
-                        "-fx-font-weight: 600; -fx-padding: 8 24; -fx-background-radius: 4;");
+                        "-fx-font-weight: 600; -fx-padding: 8 24; -fx-background-radius: 8;");
             }
 
             // Update account provider
@@ -618,37 +618,37 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
         VBox section = new VBox(6);
 
         Label labelNode = new Label(label);
-        labelNode.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #333333;");
+        labelNode.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
 
         Label hintNode = new Label(hint);
-        hintNode.setStyle("-fx-font-size: 10px; -fx-text-fill: #5E6C84;");
+        hintNode.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
 
         section.getChildren().addAll(labelNode, hintNode);
         return section;
     }
 
     private void styleTextField(TextField field) {
-        field.setStyle("-fx-background-color: white; -fx-border-color: #DDDDDD; " +
-                "-fx-border-radius: 4; -fx-background-radius: 4; -fx-padding: 10; " +
+        field.setStyle("-fx-background-color: white; -fx-border-color: " + AppTheme.BORDER + "; " +
+                "-fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 10; " +
                 "-fx-prompt-text-fill: " + AppTheme.TEXT_PLACEHOLDER + ";");
         field.focusedProperty().addListener((obs, wasFocused, isFocused) -> {
             String accentColor = providerCombo.getValue() == CloudAccount.Provider.AZURE ?
                     COLOR_AZURE_HEADER : COLOR_AWS_ACCENT;
             if (isFocused) {
                 field.setStyle("-fx-background-color: white; -fx-border-color: " + accentColor + "; " +
-                        "-fx-border-radius: 4; -fx-background-radius: 4; -fx-padding: 10; -fx-border-width: 2; " +
+                        "-fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 10; -fx-border-width: 2; " +
                         "-fx-prompt-text-fill: " + AppTheme.TEXT_PLACEHOLDER + ";");
             } else {
-                field.setStyle("-fx-background-color: white; -fx-border-color: #DDDDDD; " +
-                        "-fx-border-radius: 4; -fx-background-radius: 4; -fx-padding: 10; " +
+                field.setStyle("-fx-background-color: white; -fx-border-color: " + AppTheme.BORDER + "; " +
+                        "-fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 10; " +
                         "-fx-prompt-text-fill: " + AppTheme.TEXT_PLACEHOLDER + ";");
             }
         });
     }
 
     private void styleComboBox(ComboBox<?> combo) {
-        combo.setStyle("-fx-background-color: white; -fx-border-color: #DDDDDD; " +
-                "-fx-border-radius: 4; -fx-background-radius: 4;");
+        combo.setStyle("-fx-background-color: white; -fx-border-color: " + AppTheme.BORDER + "; " +
+                "-fx-border-radius: 8; -fx-background-radius: 8;");
     }
 
     private void populateFields() {
@@ -876,8 +876,8 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
     }
 
     private void resetFieldStyle(TextField field) {
-        field.setStyle("-fx-background-color: white; -fx-border-color: #DDDDDD; " +
-                "-fx-border-radius: 4; -fx-background-radius: 4; -fx-padding: 10; " +
+        field.setStyle("-fx-background-color: white; -fx-border-color: " + AppTheme.BORDER + "; " +
+                "-fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 10; " +
                 "-fx-prompt-text-fill: " + AppTheme.TEXT_PLACEHOLDER + ";");
     }
 

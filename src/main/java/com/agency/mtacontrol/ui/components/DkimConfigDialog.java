@@ -404,7 +404,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
         HBox row2 = new HBox(AppTheme.SPACING_LG);
         row2.setAlignment(Pos.CENTER_LEFT);
         useIpBasedSelectorsCheckbox = new CheckBox("Use unique selector per IP (recommended for multiple IPs)");
-        useIpBasedSelectorsCheckbox.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        useIpBasedSelectorsCheckbox.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
         useIpBasedSelectorsCheckbox.setOnAction(e -> {
             selectorPrefixField.setDisable(!useIpBasedSelectorsCheckbox.isSelected());
             selectorField.setDisable(useIpBasedSelectorsCheckbox.isSelected());
@@ -425,11 +425,11 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
         row3.setAlignment(Pos.CENTER_LEFT);
 
         backupConfigCheckbox = new CheckBox("Backup existing config");
-        backupConfigCheckbox.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        backupConfigCheckbox.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
         backupConfigCheckbox.setSelected(true);
 
         restartPmtaCheckbox = new CheckBox("Restart PowerMTA after configuration");
-        restartPmtaCheckbox.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        restartPmtaCheckbox.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
         restartPmtaCheckbox.setSelected(true);
 
         row3.getChildren().addAll(backupConfigCheckbox, restartPmtaCheckbox);
@@ -462,7 +462,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
         VBox section = new VBox(AppTheme.SPACING_SM);
 
         addToDnsCheckbox = new CheckBox("Automatically add DKIM DNS TXT records");
-        addToDnsCheckbox.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        addToDnsCheckbox.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
         addToDnsCheckbox.setOnAction(e -> {
             boolean enabled = addToDnsCheckbox.isSelected();
             dnsProviderCombo.setDisable(!enabled);

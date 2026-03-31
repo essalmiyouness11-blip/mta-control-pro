@@ -274,7 +274,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
         // Enable checkbox
         enableSpfCheckbox = new CheckBox("Enable SPF Record");
         enableSpfCheckbox.setSelected(true);
-        enableSpfCheckbox.setStyle("-fx-font-weight: bold;");
+        enableSpfCheckbox.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
         enableSpfCheckbox.setOnAction(e -> updatePreview());
 
         GridPane grid = new GridPane();
@@ -301,6 +301,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
         });
 
         useRootCheckbox = new CheckBox("Use @ (root)");
+        useRootCheckbox.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
         useRootCheckbox.setSelected(true);
         useRootCheckbox.setOnAction(e -> {
             if (useRootCheckbox.isSelected()) spfHostnameField.setText("");
@@ -350,9 +351,11 @@ public class SpfDmarcDialog extends Dialog<Void> {
         optionsBox.setAlignment(Pos.CENTER_LEFT);
 
         includeACheckbox = new CheckBox("a (domain A record)");
+        includeACheckbox.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
         includeACheckbox.setOnAction(e -> updatePreview());
 
         includeMxCheckbox = new CheckBox("mx (MX servers)");
+        includeMxCheckbox.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
         includeMxCheckbox.setOnAction(e -> updatePreview());
 
         optionsBox.getChildren().addAll(includeACheckbox, includeMxCheckbox);
@@ -401,7 +404,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
         // Enable checkbox
         enableDmarcCheckbox = new CheckBox("Enable DMARC Record");
         enableDmarcCheckbox.setSelected(true);
-        enableDmarcCheckbox.setStyle("-fx-font-weight: bold;");
+        enableDmarcCheckbox.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
         enableDmarcCheckbox.setOnAction(e -> updatePreview());
 
         GridPane grid = new GridPane();
@@ -501,7 +504,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
 
         for (String ip : publicIps) {
             Label ipBadge = new Label(ip);
-            ipBadge.setStyle("-fx-background-color: #e9ecef; -fx-text-fill: #495057; " +
+            ipBadge.setStyle("-fx-background-color: " + AppTheme.BG_TERTIARY + "; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + "; " +
                     "-fx-padding: 4 8; -fx-background-radius: 4; -fx-font-family: monospace; -fx-font-size: 11px;");
             ipFlow.getChildren().add(ipBadge);
         }
@@ -602,7 +605,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
     }
 
     private void styleCheckBox(CheckBox cb, String color) {
-        cb.setStyle("-fx-text-fill: " + color + ";");
+        cb.setStyle("-fx-font-size: 13px; -fx-text-fill: " + color + ";");
     }
 
     // Event handlers

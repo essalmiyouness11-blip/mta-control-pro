@@ -1382,3 +1382,23 @@
     -fx-background-color: #161B22;
     -fx-border-color: #30363D;
 }
+
+/* === Toggle Switch Dark Mode === */
+.dark-mode .toggle-switch {
+    -fx-background-color: #30363D;
+}
+
+.dark-mode .radio-card {
+    -fx-background-color: #161B22;
+    -fx-border-color: #30363D;
+}
+
+.dark-mode .radio-card:hover {
+    -fx-border-color: #58A6FF;
+    -fx-background-color: #1C2128;
+}
+
+.dark-mode .radio-card.selected {
+    -fx-border-color: #58A6FF;
+    -fx-background-color: #0D2244;
+}

@@ -288,7 +288,7 @@ public class SetPtrDialog extends Dialog<Void> {
         row.setPadding(new Insets(4, 0, 4, 0));
 
         groupModeCheck = new CheckBox("Use Groups");
-        groupModeCheck.setStyle("-fx-font-size: 13px; -fx-font-weight: bold;");
+        groupModeCheck.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
         groupModeCheck.setSelected(false);
 
         Label groupModeDesc = new Label("Create groups with different DNS configs — assign instances to each group");
@@ -609,7 +609,7 @@ public class SetPtrDialog extends Dialog<Void> {
 
         // Wildcard checkbox
         singleWildcardCheck = new CheckBox("Use wildcard A record (*.domain)");
-        singleWildcardCheck.setStyle("-fx-font-size: 11px; -fx-padding: 4 0 0 8;");
+        singleWildcardCheck.setStyle("-fx-font-size: 11px; -fx-padding: 4 0 0 8; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
         singleWildcardCheck.setSelected(false);
         singleWildcardCheck.setTooltip(new Tooltip("Batch all IPs into a single wildcard record"));
 
@@ -895,7 +895,7 @@ public class SetPtrDialog extends Dialog<Void> {
     }
 
     private void styleRadioButton(RadioButton rb) {
-        rb.setStyle("-fx-font-size: 13px;");
+        rb.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
     }
 
     private void styleSpinner(Spinner<?> spinner) {
