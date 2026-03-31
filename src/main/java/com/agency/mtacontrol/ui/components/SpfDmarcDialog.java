@@ -88,8 +88,10 @@ public class SpfDmarcDialog extends Dialog<Void> {
     // Action buttons and progress
     private Button applyButton;
     private Button backgroundButton;
+    private Button copyRecordsButton;
     private ExecutionPanel executionPanel;
     private VBox progressSection;
+    private VBox scrollContent;
 
     // Operation tracking
     private OperationManager.Operation currentOperation;
@@ -131,7 +133,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
         scrollPane.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
 
-        VBox scrollContent = new VBox(16);
+        scrollContent = new VBox(16);
         scrollContent.setPadding(new Insets(20));
         scrollContent.setStyle("-fx-background-color: " + AppTheme.SURFACE + ";");
 
@@ -526,6 +528,15 @@ public class SpfDmarcDialog extends Dialog<Void> {
         actionBar.setAlignment(Pos.CENTER_RIGHT);
         actionBar.setPadding(new Insets(16, 0, 0, 0));
 
+        // Copy Records button
+        copyRecordsButton = new Button("Copy Records");
+        FontIcon copyIcon = new FontIcon(FontAwesomeSolid.COPY);
+        copyIcon.setIconSize(14);
+        copyIcon.setIconColor(Color.web(AppTheme.TEXT_SECONDARY));
+        copyRecordsButton.setGraphic(copyIcon);
+        copyRecordsButton.setStyle(AppTheme.buttonOutlineStyle(AppTheme.PRIMARY, AppTheme.PRIMARY));
+        copyRecordsButton.setOnAction(e -> copyRecordsToClipboard());
+
         // Background button (only enabled during execution)
         backgroundButton = new Button("Move to Background");
         FontIcon bgIcon = new FontIcon(FontAwesomeSolid.WINDOW_MINIMIZE);
@@ -548,7 +559,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
                 "-fx-padding: 10 24; -fx-background-radius: 4; -fx-font-weight: bold; -fx-font-size: 13px;");
         applyButton.setOnAction(e -> applyRecordsAsync());
 
-        actionBar.getChildren().addAll(backgroundButton, applyButton);
+        actionBar.getChildren().addAll(copyRecordsButton, backgroundButton, applyButton);
         return actionBar;
     }
 
@@ -932,6 +943,12 @@ public class SpfDmarcDialog extends Dialog<Void> {
                         }
 
                         ToastNotification.success("SPF/DMARC configured for " + domain);
+
+                        // Show completion card with applied records
+                        showCompletionCard(result);
+
+                        // Persist to H2 audit trail
+                        persistDnsAudit(result);
                     } else {
                         executionPanel.logError("Configuration failed - check log for details");
 
@@ -1171,6 +1188,111 @@ public class SpfDmarcDialog extends Dialog<Void> {
             }
             default -> null;
         };
+    }
+
+    private void copyRecordsToClipboard() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("=== SPF & DMARC Configuration ===\n\n");
+
+        // SPF Record
+        if (enableSpfCheckbox != null && enableSpfCheckbox.isSelected()) {
+            sb.append("SPF Record:\n");
+            if (spfPreviewLabel != null) {
+                sb.append(spfPreviewLabel.getText()).append("\n\n");
+            }
+        }
+
+        // DMARC Record
+        if (enableDmarcCheckbox != null && enableDmarcCheckbox.isSelected()) {
+            sb.append("DMARC Record:\n");
+            if (dmarcPreviewLabel != null) {
+                sb.append(dmarcPreviewLabel.getText()).append("\n\n");
+            }
+        }
+
+        // IP list
+        sb.append("IP Addresses (").append(publicIps.size()).append("):\n");
+        for (String ip : publicIps) {
+            sb.append("  ").append(ip).append("\n");
+        }
+
+        javafx.scene.input.Clipboard clipboard = javafx.scene.input.Clipboard.getSystemClipboard();
+        javafx.scene.input.ClipboardContent cc = new javafx.scene.input.ClipboardContent();
+        cc.putString(sb.toString());
+        clipboard.setContent(cc);
+        ToastNotification.info("SPF & DMARC records copied to clipboard");
+    }
+
+    private void showCompletionCard(SpfDmarcResult result) {
+        VBox completionCard = new VBox(12);
+        completionCard.setStyle("-fx-background-color: " + AppTheme.SUCCESS + "15; -fx-background-radius: 12; " +
+                "-fx-padding: 16 20; -fx-border-color: " + AppTheme.SUCCESS + "30; -fx-border-radius: 12;");
+
+        Label successTitle = new Label("Records Applied Successfully");
+        successTitle.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+
+        completionCard.getChildren().add(successTitle);
+
+        if (result.spfSuccess && spfPreviewLabel != null) {
+            Label spfApplied = new Label("SPF: " + spfPreviewLabel.getText());
+            spfApplied.setWrapText(true);
+            spfApplied.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + "; -fx-font-family: 'Monospace';");
+            completionCard.getChildren().add(spfApplied);
+        }
+
+        if (result.dmarcSuccess && dmarcPreviewLabel != null) {
+            Label dmarcApplied = new Label("DMARC: " + dmarcPreviewLabel.getText());
+            dmarcApplied.setWrapText(true);
+            dmarcApplied.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + "; -fx-font-family: 'Monospace';");
+            completionCard.getChildren().add(dmarcApplied);
+        }
+
+        Button copyResultBtn = new Button("Copy Applied Records");
+        copyResultBtn.setStyle(AppTheme.buttonOutlineStyle(AppTheme.PRIMARY, AppTheme.PRIMARY));
+        copyResultBtn.setOnAction(ev -> copyRecordsToClipboard());
+        completionCard.getChildren().add(copyResultBtn);
+
+        scrollContent.getChildren().add(completionCard);
+    }
+
+    private void persistDnsAudit(SpfDmarcResult result) {
+        try {
+            com.agency.mtacontrol.service.db.DatabaseService dbService =
+                    com.agency.mtacontrol.service.db.DatabaseService.getInstance();
+            if (!dbService.isInitialized()) return;
+
+            com.agency.mtacontrol.service.db.AuditRepository repo = dbService.audit();
+
+            if (result.spfSuccess && result.spfRecord != null) {
+                com.agency.mtacontrol.service.db.AuditRepository.DnsAuditEntry spfEntry =
+                        new com.agency.mtacontrol.service.db.AuditRepository.DnsAuditEntry();
+                spfEntry.domain = result.domain;
+                spfEntry.recordType = "TXT";
+                spfEntry.recordName = "SPF";
+                spfEntry.operation = "CREATE";
+                spfEntry.newValue = result.spfRecord;
+                spfEntry.provider = result.provider;
+                spfEntry.success = true;
+                spfEntry.timestamp = java.time.LocalDateTime.now();
+                repo.saveDnsAudit(spfEntry);
+            }
+
+            if (result.dmarcSuccess && result.dmarcRecord != null) {
+                com.agency.mtacontrol.service.db.AuditRepository.DnsAuditEntry dmarcEntry =
+                        new com.agency.mtacontrol.service.db.AuditRepository.DnsAuditEntry();
+                dmarcEntry.domain = result.domain;
+                dmarcEntry.recordType = "TXT";
+                dmarcEntry.recordName = "_dmarc";
+                dmarcEntry.operation = "CREATE";
+                dmarcEntry.newValue = result.dmarcRecord;
+                dmarcEntry.provider = result.provider;
+                dmarcEntry.success = true;
+                dmarcEntry.timestamp = java.time.LocalDateTime.now();
+                repo.saveDnsAudit(dmarcEntry);
+            }
+        } catch (Exception e) {
+            log.warn("Failed to persist DNS audit for SPF/DMARC: {}", e.getMessage());
+        }
     }
 
     private void appendLog(String message) {
