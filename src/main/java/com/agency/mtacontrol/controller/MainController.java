@@ -4650,6 +4650,8 @@ public class MainController {
             discoveryTask.setOnSucceeded(event -> {
                 List<Server> servers = discoveryTask.getValue();
                 cachedServers.setAll(servers);
+                // Sync filtered list so table shows data
+                filteredServers.setAll(servers);
                 // Save to per-account cache for instant switching
                 CloudAccount activeAcc = cloudAccountRegistry.getActiveAccount();
                 if (activeAcc != null) perAccountServers.put(activeAcc.getId(), new java.util.ArrayList<>(servers));
@@ -5464,6 +5466,8 @@ public class MainController {
             discoveryTask.setOnSucceeded(event -> {
                 List<IpAllocation> ips = discoveryTask.getValue();
                 cachedElasticIps.setAll(ips);
+                // Sync filtered list so table shows data
+                filteredElasticIps.setAll(ips);
                 // Save to per-account cache for instant switching
                 CloudAccount activeAcc = cloudAccountRegistry.getActiveAccount();
                 if (activeAcc != null) perAccountElasticIps.put(activeAcc.getId(), new java.util.ArrayList<>(ips));
