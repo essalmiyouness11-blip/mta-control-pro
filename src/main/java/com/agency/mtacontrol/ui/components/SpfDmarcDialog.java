@@ -984,6 +984,8 @@ public class SpfDmarcDialog extends Dialog<Void> {
 
     private SpfDmarcResult applyRecordsInternal(String provider, String accountLabel, String domain) {
         SpfDmarcResult result = new SpfDmarcResult();
+        result.domain = domain;
+        result.provider = provider;
 
         try {
             Credentials credentials = getCredentials(provider, accountLabel);
@@ -995,6 +997,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
             // Build config
             SpfDmarcService.SpfDmarcConfig config = new SpfDmarcService.SpfDmarcConfig();
             config.spfHostname = getSpfHostname();
+            result.spfHostname = config.spfHostname;
             config.includeA = includeACheckbox.isSelected();
             config.includeMx = includeMxCheckbox.isSelected();
             config.spfPolicy = getSpfPolicyValue();
@@ -1268,7 +1271,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
                         new com.agency.mtacontrol.service.db.AuditRepository.DnsAuditEntry();
                 spfEntry.domain = result.domain;
                 spfEntry.recordType = "TXT";
-                spfEntry.recordName = "SPF";
+                spfEntry.recordName = result.spfHostname != null && !result.spfHostname.isEmpty() ? result.spfHostname : "@";
                 spfEntry.operation = "CREATE";
                 spfEntry.newValue = result.spfRecord;
                 spfEntry.provider = result.provider;
@@ -1321,6 +1324,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
     public static class SpfDmarcResult {
         public String provider;
         public String domain;
+        public String spfHostname;  // The subdomain/hostname used for SPF record
         public int ipsProcessed;
         public boolean spfSuccess;
         public boolean dmarcSuccess;
