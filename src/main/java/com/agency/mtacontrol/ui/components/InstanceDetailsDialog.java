@@ -419,12 +419,42 @@ public class InstanceDetailsDialog extends Dialog<Void> {
                     }
                     content.getChildren().add(ptrSection);
 
+                    // Check H2 audit for user-applied SPF/DMARC records
+                    String savedSpfRecord = null;
+                    String savedSpfDomain = null;
+                    String savedDmarcRecord = null;
+                    if (DatabaseService.getInstance().isInitialized()) {
+                        try {
+                            List<AuditRepository.DnsAuditEntry> recent = DatabaseService.getInstance().audit().findDnsAuditRecent(100);
+                            for (AuditRepository.DnsAuditEntry entry : recent) {
+                                if (entry.newValue != null && entry.domain != null) {
+                                    // Check if this record contains any of our IPs
+                                    boolean matchesOurIps = false;
+                                    for (String ip : ipAddresses) {
+                                        if (entry.newValue.contains(ip)) { matchesOurIps = true; break; }
+                                    }
+                                    if (entry.newValue.startsWith("v=spf1") && matchesOurIps && savedSpfRecord == null) {
+                                        savedSpfRecord = entry.newValue;
+                                        savedSpfDomain = (entry.recordName != null ? entry.recordName + "." : "") + entry.domain;
+                                    }
+                                    if (entry.newValue.startsWith("v=DMARC1") && savedDmarcRecord == null &&
+                                        finalDomain != null && entry.domain.equals(finalDomain)) {
+                                        savedDmarcRecord = entry.newValue;
+                                    }
+                                }
+                            }
+                        } catch (Exception ignored) {}
+                    }
+
                     // SPF section
+                    final String spfFromAudit = savedSpfRecord;
+                    final String spfDomainFromAudit = savedSpfDomain;
+                    final String dmarcFromAudit = savedDmarcRecord;
                     VBox spfSection = createSection("SPF Record",
                         finalDomain != null ? "Domain: " + finalDomain : "No domain detected from PTR");
                     if (spfResult != null && spfResult.spfFound) {
                         spfSection.getChildren().addAll(
-                            createStatusRow("Status", "Found", AppTheme.SUCCESS),
+                            createStatusRow("Status", "Found (DNS)", AppTheme.SUCCESS),
                             createInfoRow("Record", spfResult.spfRecord),
                             createStatusRow("Coverage", spfResult.coveredIps.size() + "/" + spfResult.totalIps + " IPs covered",
                                 spfResult.coveredIps.size() == spfResult.totalIps ? AppTheme.SUCCESS : AppTheme.WARNING)
@@ -435,6 +465,17 @@ public class InstanceDetailsDialog extends Dialog<Void> {
                             uncovered.setWrapText(true);
                             spfSection.getChildren().add(uncovered);
                         }
+                    } else if (spfFromAudit != null) {
+                        // SPF not found in DNS but we have a record from app history
+                        spfSection.getChildren().addAll(
+                            createStatusRow("Status", "Configured (from app history)", AppTheme.PRIMARY),
+                            createInfoRow("Domain", spfDomainFromAudit != null ? spfDomainFromAudit : finalDomain),
+                            createInfoRow("Record", spfFromAudit.length() > 100 ? spfFromAudit.substring(0, 100) + "..." : spfFromAudit)
+                        );
+                        Label note = new Label("Note: This record was applied via the app but may not be live in DNS yet.");
+                        note.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-style: italic;");
+                        note.setWrapText(true);
+                        spfSection.getChildren().add(note);
                     } else {
                         spfSection.getChildren().add(createStatusRow("Status",
                             finalDomain != null ? "Not found" : "Cannot check (no PTR domain)", AppTheme.DANGER));
@@ -451,9 +492,20 @@ public class InstanceDetailsDialog extends Dialog<Void> {
                                 if (part.trim().startsWith("p=")) policy = part.trim().substring(2);
                             }
                             dmarcSection.getChildren().addAll(
-                                createStatusRow("Status", "Found", AppTheme.SUCCESS),
+                                createStatusRow("Status", "Found (DNS)", AppTheme.SUCCESS),
                                 createInfoRow("Policy", policy),
                                 createInfoRow("Record", dmarcRecord)
+                            );
+                        } else if (dmarcFromAudit != null) {
+                            // DMARC not in DNS but configured via app
+                            String policy = "none";
+                            for (String part : dmarcFromAudit.split(";")) {
+                                if (part.trim().startsWith("p=")) policy = part.trim().substring(2);
+                            }
+                            dmarcSection.getChildren().addAll(
+                                createStatusRow("Status", "Configured (from app history)", AppTheme.PRIMARY),
+                                createInfoRow("Policy", policy),
+                                createInfoRow("Record", dmarcFromAudit)
                             );
                         } else {
                             dmarcSection.getChildren().add(createStatusRow("Status", "Not found", AppTheme.DANGER));
