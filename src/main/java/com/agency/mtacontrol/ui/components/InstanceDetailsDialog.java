@@ -455,7 +455,8 @@ public class InstanceDetailsDialog extends Dialog<Void> {
                     if (spfResult != null && spfResult.spfFound) {
                         spfSection.getChildren().addAll(
                             createStatusRow("Status", "Found (DNS)", AppTheme.SUCCESS),
-                            createInfoRow("Record", spfResult.spfRecord),
+                            createCopyableRow("Domain", finalDomain),
+                            createCopyableRow("Record", spfResult.spfRecord),
                             createStatusRow("Coverage", spfResult.coveredIps.size() + "/" + spfResult.totalIps + " IPs covered",
                                 spfResult.coveredIps.size() == spfResult.totalIps ? AppTheme.SUCCESS : AppTheme.WARNING)
                         );
@@ -467,12 +468,27 @@ public class InstanceDetailsDialog extends Dialog<Void> {
                         }
                     } else if (spfFromAudit != null) {
                         // SPF not found in DNS but we have a record from app history
-                        spfSection.getChildren().addAll(
-                            createStatusRow("Status", "Configured (from app history)", AppTheme.PRIMARY),
-                            createInfoRow("Domain", spfDomainFromAudit != null ? spfDomainFromAudit : finalDomain),
-                            createInfoRow("Record", spfFromAudit.length() > 100 ? spfFromAudit.substring(0, 100) + "..." : spfFromAudit)
-                        );
-                        Label note = new Label("Note: This record was applied via the app but may not be live in DNS yet.");
+                        // Extract subdomain and base domain
+                        String spfSubdomain = null;
+                        String spfBaseDomain = spfDomainFromAudit != null ? spfDomainFromAudit : finalDomain;
+                        if (spfBaseDomain != null && spfBaseDomain.contains(".")) {
+                            // Check if there's a subdomain prefix (e.g., "startcovered.commerza.it.com")
+                            String[] domParts = spfBaseDomain.split("\\.", 2);
+                            if (domParts.length > 1 && domParts[1].contains(".")) {
+                                spfSubdomain = domParts[0];
+                                spfBaseDomain = domParts[1];
+                            }
+                        }
+
+                        spfSection.getChildren().add(createStatusRow("Status", "Configured (from app history)", AppTheme.PRIMARY));
+                        spfSection.getChildren().add(createCopyableRow("Base Domain", spfBaseDomain));
+                        if (spfSubdomain != null) {
+                            spfSection.getChildren().add(createCopyableRow("Subdomain", spfSubdomain));
+                            spfSection.getChildren().add(createCopyableRow("Full Record Host", spfDomainFromAudit));
+                        }
+                        spfSection.getChildren().add(createCopyableRow("Record Value", spfFromAudit));
+
+                        Label note = new Label("Note: This record was applied via the app. Check DNS to verify propagation.");
                         note.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-style: italic;");
                         note.setWrapText(true);
                         spfSection.getChildren().add(note);
@@ -493,19 +509,20 @@ public class InstanceDetailsDialog extends Dialog<Void> {
                             }
                             dmarcSection.getChildren().addAll(
                                 createStatusRow("Status", "Found (DNS)", AppTheme.SUCCESS),
+                                createCopyableRow("Host", "_dmarc." + finalDomain),
                                 createInfoRow("Policy", policy),
-                                createInfoRow("Record", dmarcRecord)
+                                createCopyableRow("Record", dmarcRecord)
                             );
                         } else if (dmarcFromAudit != null) {
-                            // DMARC not in DNS but configured via app
                             String policy = "none";
                             for (String part : dmarcFromAudit.split(";")) {
                                 if (part.trim().startsWith("p=")) policy = part.trim().substring(2);
                             }
                             dmarcSection.getChildren().addAll(
                                 createStatusRow("Status", "Configured (from app history)", AppTheme.PRIMARY),
+                                createCopyableRow("Host", "_dmarc." + finalDomain),
                                 createInfoRow("Policy", policy),
-                                createInfoRow("Record", dmarcFromAudit)
+                                createCopyableRow("Record", dmarcFromAudit)
                             );
                         } else {
                             dmarcSection.getChildren().add(createStatusRow("Status", "Not found", AppTheme.DANGER));
