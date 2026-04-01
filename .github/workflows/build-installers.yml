@@ -63,6 +63,8 @@ jobs:
             --dest target/installer `
             --module-path "${{ env.JAVAFX_JMODS }}" `
             --add-modules javafx.controls,javafx.fxml,javafx.graphics,java.sql,java.naming,jdk.crypto.ec `
+            --jlink-options "--strip-debug --compress zip-6 --no-man-pages --no-header-files" `
+            --java-options "-Xms128m" `
             --java-options "-Xmx512m" `
             --java-options "--add-opens=java.base/java.lang=ALL-UNNAMED" `
             --java-options "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED" `
@@ -89,6 +91,8 @@ jobs:
             --dest target/installer `
             --module-path "${{ env.JAVAFX_JMODS }}" `
             --add-modules javafx.controls,javafx.fxml,javafx.graphics,java.sql,java.naming,jdk.crypto.ec `
+            --jlink-options "--strip-debug --compress zip-6 --no-man-pages --no-header-files" `
+            --java-options "-Xms128m" `
             --java-options "-Xmx512m" `
             --java-options "--add-opens=java.base/java.lang=ALL-UNNAMED" `
             --java-options "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED" `
@@ -166,6 +170,8 @@ jobs:
             --dest target/installer \
             --module-path "${{ env.JAVAFX_JMODS }}" \
             --add-modules javafx.controls,javafx.fxml,javafx.graphics,java.sql,java.naming,jdk.crypto.ec \
+            --jlink-options "--strip-debug --compress zip-6 --no-man-pages --no-header-files" \
+            --java-options "-Xms128m" \
             --java-options "-Xmx512m" \
             --java-options "--add-opens=java.base/java.lang=ALL-UNNAMED" \
             --java-options "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED" \
@@ -191,6 +197,8 @@ jobs:
             --dest target/installer \
             --module-path "${{ env.JAVAFX_JMODS }}" \
             --add-modules javafx.controls,javafx.fxml,javafx.graphics,java.sql,java.naming,jdk.crypto.ec \
+            --jlink-options "--strip-debug --compress zip-6 --no-man-pages --no-header-files" \
+            --java-options "-Xms128m" \
             --java-options "-Xmx512m" \
             --java-options "--add-opens=java.base/java.lang=ALL-UNNAMED" \
             --java-options "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED" \
@@ -280,6 +288,8 @@ jobs:
             --dest target/installer \
             --module-path "${{ env.JAVAFX_JMODS }}" \
             --add-modules javafx.controls,javafx.fxml,javafx.graphics,java.sql,java.naming,jdk.crypto.ec \
+            --jlink-options "--strip-debug --compress zip-6 --no-man-pages --no-header-files" \
+            --java-options "-Xms128m" \
             --java-options "-Xmx512m" \
             --java-options "--add-opens=java.base/java.lang=ALL-UNNAMED" \
             --java-options "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED" \

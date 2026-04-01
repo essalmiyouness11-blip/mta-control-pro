@@ -296,6 +296,9 @@ public class MainController {
                 t.setName("mta-bg-" + t.getId());
                 return t;
             });
+    {
+        ((java.util.concurrent.ThreadPoolExecutor) backgroundExecutor).allowCoreThreadTimeOut(true);
+    }
 
     public MainController(VaultService vaultService, UserService userService,
                           SessionManager sessionManager, Runnable onLogout) {
@@ -2316,9 +2319,21 @@ public class MainController {
         // Save current account's data to per-account cache
         if (oldAccount != null && !cachedServers.isEmpty()) {
             perAccountServers.put(oldAccount.getId(), new java.util.ArrayList<>(cachedServers));
+            if (perAccountServers.size() > 5) {
+                String oldestKey = perAccountServers.keySet().iterator().next();
+                if (!oldestKey.equals(oldAccount.getId())) {
+                    perAccountServers.remove(oldestKey);
+                }
+            }
         }
         if (oldAccount != null && !cachedElasticIps.isEmpty()) {
             perAccountElasticIps.put(oldAccount.getId(), new java.util.ArrayList<>(cachedElasticIps));
+            if (perAccountElasticIps.size() > 5) {
+                String oldestKey = perAccountElasticIps.keySet().iterator().next();
+                if (!oldestKey.equals(oldAccount.getId())) {
+                    perAccountElasticIps.remove(oldestKey);
+                }
+            }
         }
 
         // Restore new account's data from cache (instant switch)
@@ -4784,7 +4799,15 @@ public class MainController {
                 filteredServers.setAll(servers);
                 // Save to per-account cache for instant switching
                 CloudAccount activeAcc = cloudAccountRegistry.getActiveAccount();
-                if (activeAcc != null) perAccountServers.put(activeAcc.getId(), new java.util.ArrayList<>(servers));
+                if (activeAcc != null) {
+                    perAccountServers.put(activeAcc.getId(), new java.util.ArrayList<>(servers));
+                    if (perAccountServers.size() > 5) {
+                        String oldestKey = perAccountServers.keySet().iterator().next();
+                        if (!oldestKey.equals(activeAcc.getId())) {
+                            perAccountServers.remove(oldestKey);
+                        }
+                    }
+                }
                 countLabel.setText("(" + servers.size() + ")");
                 ec2RefreshLabel.setText("Last refreshed: " + java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")));
 
@@ -5725,7 +5748,15 @@ public class MainController {
                 filteredElasticIps.setAll(ips);
                 // Save to per-account cache for instant switching
                 CloudAccount activeAcc = cloudAccountRegistry.getActiveAccount();
-                if (activeAcc != null) perAccountElasticIps.put(activeAcc.getId(), new java.util.ArrayList<>(ips));
+                if (activeAcc != null) {
+                    perAccountElasticIps.put(activeAcc.getId(), new java.util.ArrayList<>(ips));
+                    if (perAccountElasticIps.size() > 5) {
+                        String oldestKey = perAccountElasticIps.keySet().iterator().next();
+                        if (!oldestKey.equals(activeAcc.getId())) {
+                            perAccountElasticIps.remove(oldestKey);
+                        }
+                    }
+                }
                 countLabel.setText("(" + ips.size() + ")");
                 eipRefreshLabel.setText("Last refreshed: " + java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")));
 

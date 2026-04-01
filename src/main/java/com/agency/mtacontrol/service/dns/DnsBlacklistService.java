@@ -71,7 +71,7 @@ public class DnsBlacklistService {
     private final ExecutorService executor;
 
     public DnsBlacklistService() {
-        this.executor = Executors.newFixedThreadPool(16, r -> {
+        this.executor = Executors.newFixedThreadPool(8, r -> {
             Thread t = new Thread(r, "DnsBlacklist-Worker");
             t.setDaemon(true);
             return t;

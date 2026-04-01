@@ -511,7 +511,7 @@ public class IPOperationDialog extends Stage {
             try {
                 // Run ALL instances in parallel — the global semaphore controls AWS rate limiting
                 java.util.concurrent.ExecutorService executor =
-                        java.util.concurrent.Executors.newFixedThreadPool(instanceQueue.size());
+                        java.util.concurrent.Executors.newFixedThreadPool(Math.min(instanceQueue.size(), 10));
                 List<java.util.concurrent.Future<?>> futures = new ArrayList<>();
 
                 for (int i = 0; i < instanceQueue.size(); i++) {

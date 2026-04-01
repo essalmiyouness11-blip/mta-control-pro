@@ -55,14 +55,14 @@ public class DnsPropagationService {
     public DnsPropagationService() {
         this.dnsVerificationService = new DnsVerificationService();
         this.scheduler = Executors.newScheduledThreadPool(2);
-        this.executor = Executors.newFixedThreadPool(20);
+        this.executor = Executors.newFixedThreadPool(10);
         this.activeMonitors = new ConcurrentHashMap<>();
     }
 
     public DnsPropagationService(DnsVerificationService dnsVerificationService) {
         this.dnsVerificationService = dnsVerificationService;
         this.scheduler = Executors.newScheduledThreadPool(2);
-        this.executor = Executors.newFixedThreadPool(20);
+        this.executor = Executors.newFixedThreadPool(10);
         this.activeMonitors = new ConcurrentHashMap<>();
     }
 
