@@ -4478,7 +4478,72 @@ public class MainController {
                 data.getValue().getPrimaryPrivateIp() != null ? data.getValue().getPrimaryPrivateIp() : "-"));
         privateIpCol.setCellFactory(col -> TableViewStyler.createIPCell());
 
-        table.getColumns().addAll(checkCol, nameCol, idCol, stateCol, typeCol, zoneCol, publicIpCol, privateIpCol);
+        // Secondary IP count column
+        TableColumn<Server, String> ipCountCol = new TableColumn<>("IPs");
+        ipCountCol.setCellValueFactory(data -> {
+            Server server = data.getValue();
+            long count = cachedElasticIps.stream()
+                .filter(ip -> server.getId() != null && server.getId().equals(ip.getInstanceId()))
+                .count();
+            return new javafx.beans.property.SimpleStringProperty(String.valueOf(count));
+        });
+        ipCountCol.setPrefWidth(50);
+        ipCountCol.setMinWidth(40);
+        ipCountCol.setStyle("-fx-alignment: CENTER;");
+        ipCountCol.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null || item.equals("0")) {
+                    setText(null);
+                    setGraphic(null);
+                } else {
+                    Label badge = new Label(item);
+                    badge.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "20; -fx-text-fill: " + AppTheme.PRIMARY +
+                        "; -fx-padding: 2 8; -fx-background-radius: 10; -fx-font-size: 11px; -fx-font-weight: 600;");
+                    setGraphic(badge);
+                    setText(null);
+                }
+            }
+        });
+
+        // PTR coverage column
+        TableColumn<Server, String> ptrCoverageCol = new TableColumn<>("PTR");
+        ptrCoverageCol.setCellValueFactory(data -> {
+            Server server = data.getValue();
+            java.util.List<IpAllocation> serverIps = cachedElasticIps.stream()
+                .filter(ip -> server.getId() != null && server.getId().equals(ip.getInstanceId()))
+                .toList();
+            long withPtr = serverIps.stream()
+                .filter(ip -> ip.getReverseDnsRecord() != null && !ip.getReverseDnsRecord().isEmpty())
+                .count();
+            long total = serverIps.size();
+            return new javafx.beans.property.SimpleStringProperty(total > 0 ? withPtr + "/" + total : "\u2014");
+        });
+        ptrCoverageCol.setPrefWidth(60);
+        ptrCoverageCol.setMinWidth(45);
+        ptrCoverageCol.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null || item.equals("\u2014")) {
+                    setText(item);
+                    setStyle("");
+                } else {
+                    setText(item);
+                    String[] parts = item.split("/");
+                    if (parts.length == 2 && parts[0].equals(parts[1])) {
+                        setStyle("-fx-text-fill: " + AppTheme.SUCCESS + "; -fx-font-weight: 600;");
+                    } else if (parts.length == 2 && parts[0].equals("0")) {
+                        setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: 600;");
+                    } else {
+                        setStyle("-fx-text-fill: " + AppTheme.WARNING + "; -fx-font-weight: 600;");
+                    }
+                }
+            }
+        });
+
+        table.getColumns().addAll(checkCol, nameCol, idCol, stateCol, typeCol, zoneCol, publicIpCol, privateIpCol, ipCountCol, ptrCoverageCol);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         // Double-click to copy public IP
