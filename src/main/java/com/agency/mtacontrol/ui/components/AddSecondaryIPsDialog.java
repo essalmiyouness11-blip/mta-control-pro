@@ -49,7 +49,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
     private static final Logger log = LoggerFactory.getLogger(AddSecondaryIPsDialog.class);
 
     // AWS Colors
-    private static final String COLOR_HEADER = AppTheme.BG_DARK;
+    private static final String COLOR_HEADER = AppTheme.BG_SECONDARY;
     private static final String COLOR_ACCENT = AppTheme.WARNING;
     private static final String COLOR_SUCCESS = AppTheme.SUCCESS_DARK;
     private static final String COLOR_ERROR = AppTheme.DANGER;
@@ -156,7 +156,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
         // Title
         javafx.scene.layout.VBox titleBox = new javafx.scene.layout.VBox(2);
         Label titleLabel = new Label(mode.getDisplayName());
-        titleLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: white;");
+        titleLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
 
         String subtitle = switch (mode) {
             case ADD_PRIVATE_IPS -> "Add secondary private IPs to selected instances";
@@ -164,7 +164,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
             case RENEW_PRIVATE_IPS -> "Release and reallocate secondary private IPs";
         };
         Label subtitleLabel = new Label(subtitle);
-        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #b2bec3;");
+        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
 
         titleBox.getChildren().addAll(titleLabel, subtitleLabel);
         header.getChildren().addAll(iconBox, titleBox);
@@ -202,6 +202,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
         instanceTable = new TableView<>();
         instanceTable.setItems(instanceData);
         instanceTable.setPrefHeight(200);
+        instanceTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         javafx.scene.layout.VBox.setVgrow(instanceTable, javafx.scene.layout.Priority.ALWAYS);
 
         // Selection column
@@ -209,28 +210,29 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
         selectCol.setCellValueFactory(data -> data.getValue().selectedProperty());
         selectCol.setCellFactory(CheckBoxTableCell.forTableColumn(selectCol));
         selectCol.setEditable(true);
-        selectCol.setPrefWidth(40);
+        selectCol.setMaxWidth(45);
+        selectCol.setMinWidth(45);
         instanceTable.setEditable(true);
 
         // Name column
         TableColumn<InstanceIPInfo, String> nameCol = new TableColumn<>("Instance");
         nameCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getName()));
-        nameCol.setPrefWidth(150);
+        nameCol.prefWidthProperty().bind(instanceTable.widthProperty().multiply(0.18));
 
         // Type column
         TableColumn<InstanceIPInfo, String> typeCol = new TableColumn<>("Type");
         typeCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getInstanceType()));
-        typeCol.setPrefWidth(100);
+        typeCol.prefWidthProperty().bind(instanceTable.widthProperty().multiply(0.12));
 
         // Current IPs column
         TableColumn<InstanceIPInfo, Integer> currentCol = new TableColumn<>("Current IPs");
         currentCol.setCellValueFactory(data -> new SimpleIntegerProperty(data.getValue().getCurrentSecondaryIps()).asObject());
-        currentCol.setPrefWidth(80);
+        currentCol.prefWidthProperty().bind(instanceTable.widthProperty().multiply(0.10));
 
         // Max IPs column
         TableColumn<InstanceIPInfo, Integer> maxCol = new TableColumn<>("Max IPs");
         maxCol.setCellValueFactory(data -> new SimpleIntegerProperty(data.getValue().getMaxSecondaryIps()).asObject());
-        maxCol.setPrefWidth(70);
+        maxCol.prefWidthProperty().bind(instanceTable.widthProperty().multiply(0.10));
 
         // Available slots column
         TableColumn<InstanceIPInfo, Integer> availCol = new TableColumn<>("Available");
@@ -254,7 +256,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
                 }
             }
         });
-        availCol.setPrefWidth(80);
+        availCol.prefWidthProperty().bind(instanceTable.widthProperty().multiply(0.10));
 
         // To Add column
         TableColumn<InstanceIPInfo, Integer> toAddCol = new TableColumn<>("To Add");
@@ -271,12 +273,12 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
                 }
             }
         });
-        toAddCol.setPrefWidth(70);
+        toAddCol.prefWidthProperty().bind(instanceTable.widthProperty().multiply(0.10));
 
         // Status column
         TableColumn<InstanceIPInfo, String> statusCol = new TableColumn<>("Status");
         statusCol.setCellValueFactory(data -> data.getValue().statusProperty());
-        statusCol.setPrefWidth(120);
+        statusCol.prefWidthProperty().bind(instanceTable.widthProperty().multiply(0.12));
 
         instanceTable.getColumns().addAll(selectCol, nameCol, typeCol, currentCol, maxCol, availCol, toAddCol, statusCol);
 
@@ -336,7 +338,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
 
         // Total operations label
         totalOperationsLabel = new Label("Total operations: 0 private IPs, 0 public IPs");
-        totalOperationsLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + COLOR_HEADER + ";");
+        totalOperationsLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
 
         configBox.getChildren().addAll(configTitle, ipsBox, publicIpsBox, totalOperationsLabel);
 
@@ -372,7 +374,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
         executeBtn.setOnAction(e -> execute(false));
 
         backgroundBtn = new Button("Run in Background");
-        backgroundBtn.setStyle("-fx-background-color: " + COLOR_ACCENT + "; -fx-text-fill: " + COLOR_HEADER + "; -fx-font-weight: bold; -fx-padding: 8 20;");
+        backgroundBtn.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 8 20;");
         FontIcon bgIcon = new FontIcon(FontAwesomeSolid.CLOCK);
         bgIcon.setIconSize(14);
         backgroundBtn.setGraphic(bgIcon);
@@ -388,7 +390,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
         stopBtn.setOnAction(e -> stopExecution());
 
         closeBtn = new Button("Close");
-        closeBtn.setStyle("-fx-padding: 8 20;");
+        closeBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-font-weight: bold; -fx-padding: 8 20; -fx-cursor: hand;");
         closeBtn.setOnAction(e -> close());
 
         javafx.scene.layout.Region spacer = new javafx.scene.layout.Region();

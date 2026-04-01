@@ -444,6 +444,15 @@ public class IPOperationDialog extends Stage {
         retryFailedBtn.setOnAction(e -> retryFailed());
 
         closeBtn = createActionButton("Close", FontAwesomeSolid.TIMES, AppTheme.NEUTRAL_DARK);
+        closeBtn.setStyle(
+            "-fx-background-color: transparent;" +
+            "-fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";" +
+            "-fx-font-size: 12px; -fx-font-weight: bold;" +
+            "-fx-padding: 6 14 6 14;" +
+            "-fx-background-radius: 4;" +
+            "-fx-cursor: hand;"
+        );
+        ((FontIcon) closeBtn.getGraphic()).setIconColor(javafx.scene.paint.Color.web(AppTheme.TEXT_SECONDARY));
         closeBtn.setOnAction(e -> { stopElapsedTimer(); close(); });
 
         completionButtons = new HBox(8, copyResultsBtn, retryFailedBtn, closeBtn);
@@ -629,7 +638,7 @@ public class IPOperationDialog extends Stage {
             };
 
             if (stopRequested) {
-                entry.setStatus(InstanceStatus.FAILED);
+                entry.setStatus(InstanceStatus.SKIPPED);
                 entry.setPhase("Stopped");
                 return;
             }
@@ -678,10 +687,16 @@ public class IPOperationDialog extends Stage {
                             result.successCount + "/" + result.totalIps + " IPs";
                     Platform.runLater(() -> executionConsole.appendSuccess(summary));
                 } else {
-                    entry.setStatus(result.stopped ? InstanceStatus.FAILED : InstanceStatus.FAILED);
+                    entry.setStatus(result.stopped ? InstanceStatus.SKIPPED : InstanceStatus.FAILED);
                     entry.setPhase(result.stopped ? "Stopped" : "Failed");
                     String summary = name + ": " + result.message;
-                    Platform.runLater(() -> executionConsole.appendError(summary));
+                    Platform.runLater(() -> {
+                        if (result.stopped) {
+                            executionConsole.appendWarning(summary);
+                        } else {
+                            executionConsole.appendError(summary);
+                        }
+                    });
                 }
             }
 
@@ -800,7 +815,7 @@ public class IPOperationDialog extends Stage {
                 activeServices.values().forEach(SecondaryIPRenewalService::requestStop);
                 synchronized (pauseLock) { pauseLock.notifyAll(); }
                 if (orchestratorThread != null) orchestratorThread.interrupt();
-                executionConsole.appendError("Operation stopped by user — " + activeServices.size() + " active instance(s) stopping");
+                executionConsole.appendWarning("Operation stopped by user — " + activeServices.size() + " active instance(s) stopping");
             }
         });
     }
@@ -903,14 +918,15 @@ public class IPOperationDialog extends Stage {
                 : stopRequested ? "Operation stopped by user"
                 : "Completed with " + failed + " error(s)";
 
-        String cardColor = allSuccess ? AppTheme.SUCCESS : AppTheme.DANGER;
-        String titleColor = allSuccess ? AppTheme.SUCCESS_DARK : AppTheme.DANGER_DARK;
+        String cardColor = allSuccess ? AppTheme.SUCCESS : stopRequested ? AppTheme.WARNING : AppTheme.DANGER;
+        String titleColor = allSuccess ? AppTheme.SUCCESS_DARK : stopRequested ? AppTheme.WARNING_DARK : AppTheme.DANGER_DARK;
 
         VBox summaryCard = new VBox(8);
         summaryCard.setStyle("-fx-background-color: " + cardColor + "15; -fx-background-radius: 12; " +
                 "-fx-border-color: " + cardColor + "30; -fx-border-radius: 12; -fx-padding: 16 20;");
 
-        FontIcon statusIcon = new FontIcon(allSuccess ? FontAwesomeSolid.CHECK_CIRCLE : FontAwesomeSolid.EXCLAMATION_CIRCLE);
+        FontIcon statusIcon = new FontIcon(allSuccess ? FontAwesomeSolid.CHECK_CIRCLE
+                : stopRequested ? FontAwesomeSolid.EXCLAMATION_TRIANGLE : FontAwesomeSolid.EXCLAMATION_CIRCLE);
         statusIcon.setIconSize(24);
         statusIcon.setIconColor(javafx.scene.paint.Color.web(cardColor));
 
@@ -935,6 +951,8 @@ public class IPOperationDialog extends Stage {
         // Final console entry
         if (allSuccess) {
             executionConsole.appendSuccess("All operations completed: " + completed + "/" + total + " IPs in " + formatDuration(elapsed));
+        } else if (stopRequested) {
+            executionConsole.appendWarning("Stopped by user: " + completed + " success, " + failed + " failed in " + formatDuration(elapsed));
         } else {
             executionConsole.appendError("Finished with errors: " + completed + " success, " + failed + " failed in " + formatDuration(elapsed));
         }

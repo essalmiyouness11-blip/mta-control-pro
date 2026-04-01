@@ -383,6 +383,15 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
         retryFailedBtn.setOnAction(e -> retryFailed());
 
         closeBtn = createActionButton("Close", FontAwesomeSolid.TIMES, AppTheme.NEUTRAL_DARK);
+        closeBtn.setStyle(
+                "-fx-background-color: transparent;" +
+                "-fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";" +
+                "-fx-font-size: 12px; -fx-font-weight: bold;" +
+                "-fx-padding: 6 14 6 14;" +
+                "-fx-background-radius: 4;" +
+                "-fx-cursor: hand;"
+        );
+        ((FontIcon) closeBtn.getGraphic()).setIconColor(javafx.scene.paint.Color.web(AppTheme.TEXT_SECONDARY));
         closeBtn.setOnAction(e -> {
             stopElapsedTimer();
             close();
@@ -890,7 +899,7 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
                 isPaused = false;
                 synchronized (pauseLock) { pauseLock.notifyAll(); }
                 if (orchestratorThread != null) orchestratorThread.interrupt();
-                executionConsole.appendError("Operation stopped by user");
+                executionConsole.appendWarning("Operation stopped by user");
             }
         });
     }
@@ -982,7 +991,7 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
                 : stopRequested
                 ? "Operation stopped by user"
                 : "Completed with " + failed + " error(s)";
-        String statusColor = allSuccess ? AppTheme.SUCCESS : AppTheme.DANGER;
+        String statusColor = allSuccess ? AppTheme.SUCCESS : stopRequested ? AppTheme.WARNING : AppTheme.DANGER;
 
         Label summaryHeader = new Label(statusText);
         summaryHeader.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: " +
