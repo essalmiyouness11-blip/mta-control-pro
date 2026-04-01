@@ -6,7 +6,7 @@
 
     <groupId>com.agency</groupId>
     <artifactId>mta-control-center</artifactId>
-    <version>1.4.1</version>
+    <version>1.4.2</version>
     <packaging>jar</packaging>
 
     <name>MTA Control Center</name>
@@ -20,7 +20,7 @@
         <aws.sdk.version>2.25.16</aws.sdk.version>
         <app.name>MTA Control Center</app.name>
         <app.vendor>Agency</app.vendor>
-        <app.version>1.4.1</app.version>
+        <app.version>1.4.2</app.version>
         <app.description>Enterprise Control Panel for Email Infrastructure Management</app.description>
         <app.copyright>Copyright © 2024 Agency</app.copyright>
         <app.identifier>com.agency.mtacontrol</app.identifier>
