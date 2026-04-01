@@ -238,7 +238,21 @@ public class InstanceDetailsDialog extends Dialog<Void> {
             ipsSection.getChildren().add(noIps);
         }
 
-        content.getChildren().addAll(summaryCards, quickActions, identity, network, ipsSection);
+        // PMTA Status section
+        VBox pmtaSection = createSection("PMTA Status", "PowerMTA installation and configuration");
+        String pmtaInstalled = server.isPmtaInstalled() ? "Yes" : "Not detected";
+        String pmtaVersion = server.getPmtaVersion() != null ? server.getPmtaVersion() : "—";
+        pmtaSection.getChildren().addAll(
+            createInfoRow("Installed", pmtaInstalled),
+            createInfoRow("Version", pmtaVersion),
+            createInfoRow("Config Path", server.getPmtaConfigPath() != null ? server.getPmtaConfigPath() : "/etc/pmta/config"),
+            createInfoRow("Last Check", server.getLastPmtaCheck() != null ?
+                java.time.format.DateTimeFormatter.ofPattern("dd/MM HH:mm")
+                    .withZone(java.time.ZoneId.systemDefault())
+                    .format(server.getLastPmtaCheck()) : "Never")
+        );
+
+        content.getChildren().addAll(summaryCards, quickActions, identity, network, ipsSection, pmtaSection);
         scroll.setContent(content);
         tab.setContent(scroll);
         return tab;
@@ -371,6 +385,32 @@ public class InstanceDetailsDialog extends Dialog<Void> {
                         dmarcSection.getChildren().add(createStatusRow("Status", "Cannot check (no domain)", AppTheme.TEXT_TERTIARY));
                     }
                     content.getChildren().add(dmarcSection);
+
+                    // Blacklist check section
+                    VBox rblSection = createSection("Blacklist Status", "Checking IPs against major blacklists");
+                    for (String ip : ipAddresses) {
+                        boolean clean = true;
+                        StringBuilder listings = new StringBuilder();
+                        String[] blacklists = {"zen.spamhaus.org", "bl.spamcop.net", "b.barracudacentral.org"};
+                        for (String bl : blacklists) {
+                            try {
+                                String reversedIp = reverseIp(ip);
+                                String lookup = reversedIp + "." + bl;
+                                java.net.InetAddress.getByName(lookup);
+                                // If resolve succeeds, IP is listed
+                                clean = false;
+                                listings.append(bl).append(", ");
+                            } catch (java.net.UnknownHostException ex) {
+                                // Not listed — good
+                            }
+                        }
+                        String rblStatus = clean ? "CLEAN" : "LISTED";
+                        String rblColor = clean ? AppTheme.SUCCESS : AppTheme.DANGER;
+                        String detail = clean ? "Not listed on checked blacklists" :
+                            "Listed on: " + listings.toString().replaceAll(", $", "");
+                        rblSection.getChildren().add(createAuthRow(ip, detail, rblStatus, rblColor));
+                    }
+                    content.getChildren().add(rblSection);
                 });
             } catch (Exception e) {
                 log.warn("Email auth check failed: {}", e.getMessage());
@@ -608,6 +648,11 @@ public class InstanceDetailsDialog extends Dialog<Void> {
         fi.setIconSize(14);
         fi.setIconColor(Color.web(AppTheme.TEXT_SECONDARY));
         return fi;
+    }
+
+    private String reverseIp(String ip) {
+        String[] parts = ip.split("\\.");
+        return parts[3] + "." + parts[2] + "." + parts[1] + "." + parts[0];
     }
 
     private String queryDnsTxt(String hostname) {
