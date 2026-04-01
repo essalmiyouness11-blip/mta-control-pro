@@ -334,20 +334,66 @@ public class InstanceDetailsDialog extends Dialog<Void> {
                 }
 
                 // Get user-configured PTR domains from IpAllocation.getReverseDnsRecord()
-                // This is what the user SET via Set PTR dialog, not what DNS resolves to
                 String userDomain = null;
                 Map<String, String> userPtrMap = new LinkedHashMap<>();
                 for (IpAllocation alloc : ipsForInstance) {
                     String ptr = alloc.getReverseDnsRecord();
                     userPtrMap.put(alloc.getPublicIp(), ptr != null ? ptr : "");
                     if (ptr != null && !ptr.isEmpty() && userDomain == null) {
-                        // Extract domain from user-configured PTR hostname
                         String[] parts = ptr.split("\\.", 2);
                         if (parts.length > 1) userDomain = parts[1];
                     }
                 }
 
-                // Also verify via live DNS (FCrDNS check)
+                // If no domain from PTR, check H2 dns_audit for previously configured SPF/DMARC
+                if (userDomain == null && DatabaseService.getInstance().isInitialized()) {
+                    try {
+                        List<AuditRepository.DnsAuditEntry> dnsHistory = DatabaseService.getInstance().audit()
+                            .findDnsAuditRecent(50);
+                        for (AuditRepository.DnsAuditEntry entry : dnsHistory) {
+                            if (entry.domain != null && !entry.domain.isEmpty() &&
+                                ("TXT".equals(entry.recordType) || "SPF".equals(entry.recordType))) {
+                                // Check if this DNS record was for any of our IPs
+                                if (entry.newValue != null) {
+                                    for (String ip : ipAddresses) {
+                                        if (entry.newValue.contains(ip)) {
+                                            userDomain = entry.domain;
+                                            break;
+                                        }
+                                    }
+                                }
+                                if (userDomain != null) break;
+                            }
+                        }
+                    } catch (Exception e) {
+                        // Non-critical — continue without audit data
+                    }
+                }
+
+                // Also check ip_events for PTR_SET events with domain info
+                if (userDomain == null && DatabaseService.getInstance().isInitialized()) {
+                    try {
+                        List<IpEventRepository.IpEvent> ptrEvents = DatabaseService.getInstance().ipEvents()
+                            .findByInstance(server.getId(), 50);
+                        for (IpEventRepository.IpEvent event : ptrEvents) {
+                            if ("PTR_SET".equals(event.eventType) && event.details != null) {
+                                // Extract domain from PTR hostname in event details
+                                String detail = event.details;
+                                if (detail.contains(".")) {
+                                    String[] parts = detail.split("\\.", 2);
+                                    if (parts.length > 1 && parts[1].contains(".")) {
+                                        userDomain = parts[1];
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    } catch (Exception e) {
+                        // Non-critical
+                    }
+                }
+
+                // Verify via live DNS (FCrDNS check)
                 List<EmailDeliverabilityService.FCrDNSResult> fcrResults = svc.checkFCrDNSBatch(ipAddresses);
 
                 final String finalDomain = userDomain;
