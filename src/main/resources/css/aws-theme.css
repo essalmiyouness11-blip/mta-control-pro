@@ -622,14 +622,14 @@
 /* ===== Tables - Modern Professional Style ===== */
 .table-view {
     -fx-background-color: #FFFFFF;
-    -fx-border-color: #E3E8EF;
+    -fx-border-color: #E2E8F0;
     -fx-border-radius: 12px;
     -fx-background-radius: 12px;
     -fx-table-cell-border-color: transparent;
 }
 
 .table-view:focused {
-    -fx-border-color: #0969DA;
+    -fx-border-color: #93C5FD;
 }
 
 .table-view .filler {
@@ -647,32 +647,33 @@
 
 .table-view .column-header {
     -fx-background-color: transparent;
-    -fx-border-color: transparent #E8ECF0 #E3E8EF transparent;
-    -fx-border-width: 0 1px 2px 0;
-    -fx-padding: 14px 18px;
-    -fx-pref-height: 48px;
+    -fx-border-color: transparent transparent #E2E8F0 transparent;
+    -fx-border-width: 0 0 1px 0;
+    -fx-padding: 10px 16px;
+    -fx-pref-height: 42px;
 }
 
 .table-view .column-header:hover {
-    -fx-background-color: rgba(0, 0, 0, 0.02);
+    -fx-background-color: #F1F5F9;
 }
 
 .table-view .column-header .label {
     -fx-font-weight: 600;
-    -fx-font-size: 11px;
-    -fx-text-fill: #57606A;
+    -fx-font-size: 12px;
+    -fx-text-fill: #64748B;
+    -fx-text-transform: uppercase;
 }
 
 .table-view .column-header .arrow {
-    -fx-background-color: #8B949E;
+    -fx-background-color: #94A3B8;
     -fx-padding: 3px 3.5px 3px 3.5px;
 }
 
 .table-view .table-row-cell {
     -fx-background-color: #FFFFFF;
-    -fx-border-color: transparent transparent #F0F3F6 transparent;
+    -fx-border-color: transparent transparent #F1F5F9 transparent;
     -fx-border-width: 0 0 1px 0;
-    -fx-cell-size: 52px;
+    -fx-cell-size: 46px;
 }
 
 .table-view .table-row-cell:odd {
@@ -680,21 +681,21 @@
 }
 
 .table-view .table-row-cell:even {
-    -fx-background-color: #F8FAFC;
+    -fx-background-color: #FAFBFC;
 }
 
 .table-view .table-row-cell:hover {
-    -fx-background-color: #F1F8FF;
+    -fx-background-color: #EFF6FF;
 }
 
 .table-view .table-row-cell:selected {
-    -fx-background-color: #DDF4FF;
-    -fx-border-color: transparent transparent #B6E3FF #0969DA;
+    -fx-background-color: #DBEAFE;
+    -fx-border-color: transparent transparent #BFDBFE #3B82F6;
     -fx-border-width: 0 0 1px 3px;
 }
 
 .table-view .table-row-cell:selected:hover {
-    -fx-background-color: #B6E3FF;
+    -fx-background-color: #BFDBFE;
 }
 
 .table-view .table-row-cell:empty {
@@ -703,14 +704,14 @@
 }
 
 .table-view .table-cell {
-    -fx-text-fill: #24292F;
+    -fx-text-fill: #1E293B;
     -fx-alignment: center-left;
-    -fx-padding: 0 18px;
+    -fx-padding: 0 14px;
     -fx-font-size: 13px;
 }
 
 .table-view .table-row-cell:selected .table-cell {
-    -fx-text-fill: #0550AE;
+    -fx-text-fill: #1D4ED8;
 }
 
 /* Scrollbars - Minimal & Clean */
