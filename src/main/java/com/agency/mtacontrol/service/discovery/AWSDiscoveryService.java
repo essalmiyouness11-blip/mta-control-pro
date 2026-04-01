@@ -540,6 +540,8 @@ public class AWSDiscoveryService {
                                     software.amazon.awssdk.services.ec2.model.AddressAttribute::ptrRecord
                             ));
 
+                    log.info("PTR lookup: {} IPs queried, {} custom PTR records found", allocationIds.size(), ptrMap.size());
+
                     for (IpAllocation alloc : batch) {
                         String ptr = ptrMap.get(alloc.getAllocationId());
                         if (ptr != null) {
@@ -558,7 +560,7 @@ public class AWSDiscoveryService {
                     }
 
                 } catch (Exception e) {
-                    log.debug("Could not fetch PTR records for batch: {}", e.getMessage());
+                    log.warn("Could not fetch PTR records for batch ({}): {}", allocationIds.size(), e.getMessage());
                 }
             }
 
