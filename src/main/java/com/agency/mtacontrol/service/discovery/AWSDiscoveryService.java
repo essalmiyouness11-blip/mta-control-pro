@@ -505,6 +505,7 @@ public class AWSDiscoveryService {
         if (allocations.isEmpty()) {
             return;
         }
+        log.info("Enriching {} IPs with PTR records...", allocations.size());
 
         try {
             // Batch PTR lookup - up to 100 allocation IDs per request
@@ -540,7 +541,12 @@ public class AWSDiscoveryService {
                                     software.amazon.awssdk.services.ec2.model.AddressAttribute::ptrRecord
                             ));
 
-                    log.info("PTR lookup: {} IPs queried, {} custom PTR records found", allocationIds.size(), ptrMap.size());
+                    log.info("PTR lookup: {} IPs queried, {} responses, {} custom PTR records found",
+                        allocationIds.size(), response.addresses().size(), ptrMap.size());
+                    // Log first few PTR records for debugging
+                    response.addresses().stream().limit(3).forEach(attr ->
+                        log.info("  PTR sample: allocId={}, ptrRecord={}", attr.allocationId(),
+                            attr.ptrRecord() != null ? attr.ptrRecord() : "null"));
 
                     for (IpAllocation alloc : batch) {
                         String ptr = ptrMap.get(alloc.getAllocationId());
@@ -565,7 +571,7 @@ public class AWSDiscoveryService {
             }
 
         } catch (Exception e) {
-            log.warn("Failed to enrich IPs with PTR records: {}", e.getMessage());
+            log.warn("Failed to enrich IPs with PTR records: {}", e.getMessage(), e);
         }
     }
 
