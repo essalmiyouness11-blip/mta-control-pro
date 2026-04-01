@@ -84,6 +84,10 @@ public class PmtaDkimPane extends VBox {
     // Empty state container
     private StackPane contentContainer;
 
+    // Loading state UI
+    private HBox loadingBar;
+    private Label scanLabel;
+
     // Scan state
     private volatile boolean scanning = false;
 
@@ -200,6 +204,17 @@ public class PmtaDkimPane extends VBox {
         contentContainer = new StackPane();
         VBox.setVgrow(contentContainer, Priority.ALWAYS);
 
+        // Build loading bar (hidden initially)
+        ProgressIndicator scanProgress = new ProgressIndicator();
+        scanProgress.setMaxSize(30, 30);
+        scanLabel = new Label("Scanning servers...");
+        scanLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        loadingBar = new HBox(12, scanProgress, scanLabel);
+        loadingBar.setAlignment(Pos.CENTER_LEFT);
+        loadingBar.setPadding(new Insets(8, 0, 8, 0));
+        loadingBar.setVisible(false);
+        loadingBar.setManaged(false);
+
         // Build table
         keysTable = buildKeysTable();
         VBox.setVgrow(keysTable, Priority.ALWAYS);
@@ -211,7 +226,7 @@ public class PmtaDkimPane extends VBox {
 
         VBox tableAndDetails = new VBox(AppTheme.SPACING_MD);
         VBox.setVgrow(tableAndDetails, Priority.ALWAYS);
-        tableAndDetails.getChildren().addAll(keysTable, detailsPane);
+        tableAndDetails.getChildren().addAll(loadingBar, keysTable, detailsPane);
 
         contentContainer.getChildren().add(tableAndDetails);
 
@@ -224,7 +239,14 @@ public class PmtaDkimPane extends VBox {
         TableView<DkimKeyInfo> table = new TableView<>();
         table.setItems(keyList);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
-        table.setPlaceholder(new Label("Scanning servers..."));
+        // Initial state (no scan yet)
+        EmptyState initialState = new EmptyState(
+            "No DKIM Keys Discovered",
+            "Click 'Scan All Servers' to check DKIM configuration on your servers.",
+            FontAwesomeSolid.KEY
+        );
+        initialState.addPrimaryAction("Scan All Servers", () -> scanAllServers());
+        table.setPlaceholder(initialState.compact());
         table.setPrefHeight(400);
         VBox.setVgrow(table, Priority.ALWAYS);
 
@@ -427,6 +449,23 @@ public class PmtaDkimPane extends VBox {
         }
         scanning = true;
 
+        // Show loading state
+        Platform.runLater(() -> {
+            loadingBar.setVisible(true);
+            loadingBar.setManaged(true);
+            scanLabel.setText("Scanning servers...");
+
+            // Set scanning placeholder on table
+            VBox scanningPlaceholder = new VBox(12);
+            scanningPlaceholder.setAlignment(Pos.CENTER);
+            ProgressIndicator pi = new ProgressIndicator();
+            pi.setMaxSize(40, 40);
+            Label scanningLabel = new Label("Scanning servers...");
+            scanningLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+            scanningPlaceholder.getChildren().addAll(pi, scanningLabel);
+            keysTable.setPlaceholder(scanningPlaceholder);
+        });
+
         final Operation[] opHolder = new Operation[1];
         opHolder[0] = OperationManager.getInstance().submit("DKIM Key Scan", OperationType.DKIM, () -> {
             Operation op;
@@ -452,6 +491,8 @@ public class PmtaDkimPane extends VBox {
                 if (serversWithCreds.isEmpty()) {
                     scanning = false;
                     Platform.runLater(() -> {
+                        loadingBar.setVisible(false);
+                        loadingBar.setManaged(false);
                         keyList.clear();
                         serverKeyMap.clear();
                         updateSummaryCards();
@@ -480,6 +521,7 @@ public class PmtaDkimPane extends VBox {
                             } finally {
                                 int done = completed.incrementAndGet();
                                 operation.setItemProgress(done, totalServers);
+                                Platform.runLater(() -> scanLabel.setText("Scanning " + done + "/" + totalServers + " servers..."));
                             }
                         }))
                         .collect(Collectors.toList());
@@ -496,6 +538,19 @@ public class PmtaDkimPane extends VBox {
                         .collect(Collectors.toList());
 
                 Platform.runLater(() -> {
+                    // Hide loading bar
+                    loadingBar.setVisible(false);
+                    loadingBar.setManaged(false);
+
+                    // Restore initial placeholder for future empty states
+                    EmptyState postScanEmpty = new EmptyState(
+                        "No DKIM Keys Discovered",
+                        "Click 'Scan All Servers' to check DKIM configuration on your servers.",
+                        FontAwesomeSolid.KEY
+                    );
+                    postScanEmpty.addPrimaryAction("Scan All Servers", () -> scanAllServers());
+                    keysTable.setPlaceholder(postScanEmpty.compact());
+
                     keyList.setAll(allKeys);
                     updateSummaryCards();
 
@@ -515,6 +570,10 @@ public class PmtaDkimPane extends VBox {
 
             } catch (Exception ex) {
                 scanning = false;
+                Platform.runLater(() -> {
+                    loadingBar.setVisible(false);
+                    loadingBar.setManaged(false);
+                });
                 log.error("DKIM scan failed", ex);
                 return OperationResult.failure("Scan failed: " + ex.getMessage());
             }

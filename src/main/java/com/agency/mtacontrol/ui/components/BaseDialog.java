@@ -528,14 +528,32 @@ public abstract class BaseDialog<R> extends Dialog<R> {
      * Create a card container for grouping related content.
      */
     protected VBox createCard(String title, Node... content) {
+        return createCard(title, null, content);
+    }
+
+    /**
+     * Create a card with icon in section header.
+     */
+    protected VBox createCard(String title, Ikon icon, Node... content) {
         VBox card = new VBox(12);
         card.setPadding(new Insets(16));
         card.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-background-radius: 12; " +
                 "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 12;");
 
         if (title != null && !title.isEmpty()) {
+            HBox headerRow = new HBox(8);
+            headerRow.setAlignment(Pos.CENTER_LEFT);
+
+            if (icon != null) {
+                FontIcon fi = new FontIcon(icon);
+                fi.setIconSize(16);
+                fi.setIconColor(Color.web(AppTheme.PRIMARY));
+                headerRow.getChildren().add(fi);
+            }
+
             Label titleLabel = createSectionHeader(title);
-            card.getChildren().add(titleLabel);
+            headerRow.getChildren().add(titleLabel);
+            card.getChildren().add(headerRow);
         }
 
         card.getChildren().addAll(content);
@@ -585,7 +603,57 @@ public abstract class BaseDialog<R> extends Dialog<R> {
      * Create a form section with title and content (no description).
      */
     protected VBox createFormSection(String title, Node... content) {
-        return createFormSection(title, null, content);
+        return createFormSection(title, (String) null, content);
+    }
+
+    /**
+     * Create a form section with icon, title, optional description, and content.
+     */
+    protected VBox createFormSection(String title, Ikon icon, String description, Node... content) {
+        VBox section = new VBox(12);
+        section.setStyle(
+            "-fx-background-color: " + AppTheme.SURFACE + ";" +
+            "-fx-border-color: " + AppTheme.BORDER + ";" +
+            "-fx-border-radius: 12;" +
+            "-fx-background-radius: 12;" +
+            "-fx-padding: 20;" +
+            "-fx-effect: " + AppTheme.SHADOW_XS + ";"
+        );
+
+        VBox headerBox = new VBox(4);
+
+        HBox titleRow = new HBox(8);
+        titleRow.setAlignment(Pos.CENTER_LEFT);
+
+        if (icon != null) {
+            FontIcon fi = new FontIcon(icon);
+            fi.setIconSize(16);
+            fi.setIconColor(Color.web(AppTheme.PRIMARY));
+            titleRow.getChildren().add(fi);
+        }
+
+        Label titleLabel = new Label(title);
+        titleLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        titleRow.getChildren().add(titleLabel);
+        headerBox.getChildren().add(titleRow);
+
+        if (description != null && !description.isEmpty()) {
+            Label descLabel = new Label(description);
+            descLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+            descLabel.setWrapText(true);
+            headerBox.getChildren().add(descLabel);
+        }
+
+        section.getChildren().add(headerBox);
+
+        Separator sep = new Separator();
+        section.getChildren().add(sep);
+
+        for (Node node : content) {
+            section.getChildren().add(node);
+        }
+
+        return section;
     }
 
     /**

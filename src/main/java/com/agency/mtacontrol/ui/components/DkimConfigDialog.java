@@ -147,6 +147,9 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
             confirmAndApply();
         });
 
+        Node cancelBtn = dialogPane.lookupButton(ButtonType.CANCEL);
+        if (cancelBtn != null) cancelBtn.getStyleClass().add("button-ghost");
+
         setResultConverter(buttonType -> null);
 
         // Handle close while operation is running
@@ -162,7 +165,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
     }
 
     private VBox buildContent() {
-        VBox content = new VBox(AppTheme.SPACING_MD);
+        VBox content = new VBox(20);
         content.setPadding(new Insets(AppTheme.SPACING_LG));
 
         try {
@@ -197,7 +200,8 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
         VBox section = new VBox(AppTheme.SPACING_SM);
 
         serverListView = new ListView<>();
-        serverListView.setPrefHeight(100);
+        serverListView.setPrefHeight(Math.min(servers.size() * 28 + 8, 120));
+        serverListView.setMaxHeight(120);
         serverListView.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
 
         for (Server server : servers) {
@@ -371,7 +375,9 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
         domainField = new TextField(prefs.get("dkim.domain", ""));
         domainField.setPromptText("e.g., example.com");
         domainField.setPrefWidth(200);
-        domainBox.getChildren().addAll(domainLabel, domainField);
+        Label domainHelp = new Label("The domain used for DKIM signing (e.g., example.com)");
+        domainHelp.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+        domainBox.getChildren().addAll(domainLabel, domainField, domainHelp);
 
         VBox selectorBox = new VBox(AppTheme.SPACING_XS);
         Label selectorLabel = new Label("DKIM Selector:");
@@ -379,7 +385,9 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
         selectorField = new TextField(prefs.get("dkim.selector", "mail"));
         selectorField.setPromptText("e.g., mail, dkim2024");
         selectorField.setPrefWidth(150);
-        selectorBox.getChildren().addAll(selectorLabel, selectorField);
+        Label selectorHelp = new Label("DNS selector prefix for the DKIM key (default: mail)");
+        selectorHelp.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+        selectorBox.getChildren().addAll(selectorLabel, selectorField, selectorHelp);
 
         VBox keySizeBox = new VBox(AppTheme.SPACING_XS);
         Label keySizeLabel = new Label("Key Size:");
@@ -434,21 +442,19 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
 
         row3.getChildren().addAll(backupConfigCheckbox, restartPmtaCheckbox);
 
-        // Row 4: Config path
-        HBox row4 = new HBox(AppTheme.SPACING_MD);
-        row4.setAlignment(Pos.CENTER_LEFT);
-        Label configPathLabel = new Label("Config Path:");
-        configPathLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        // Row 4: Config path (label above)
+        VBox row4 = new VBox(4);
+        Label configPathLabel = new Label("Config Path");
+        configPathLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 500; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
         pmtaConfigPathField = new TextField();
         pmtaConfigPathField.setPromptText("/etc/pmta/config (default)");
         pmtaConfigPathField.setPrefWidth(250);
         row4.getChildren().addAll(configPathLabel, pmtaConfigPathField);
 
-        // Row 5: DKIM Identity
-        HBox row5 = new HBox(AppTheme.SPACING_MD);
-        row5.setAlignment(Pos.CENTER_LEFT);
-        Label identityLabel = new Label("DKIM Identity:");
-        identityLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        // Row 5: DKIM Identity (label above)
+        VBox row5 = new VBox(4);
+        Label identityLabel = new Label("DKIM Identity");
+        identityLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 500; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
         dkimIdentityField = new TextField();
         dkimIdentityField.setPromptText("e.g., @mailupdates.org (optional)");
         dkimIdentityField.setPrefWidth(250);
