@@ -30,6 +30,7 @@ import org.slf4j.LoggerFactory;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * MTA Control Center - Main Application Entry Point
@@ -105,8 +106,8 @@ public class MtaControlApp extends Application {
             showLoginScreen();
             stage.show();
 
-            // Phase 2: Deferred initialization — runs after login screen is visible
-            Platform.runLater(() -> {
+            // Phase 2: Deferred initialization — heavy I/O runs off FX thread
+            CompletableFuture.runAsync(() -> {
                 try {
                     // Initialize H2 database for audit/history persistence
                     DatabaseService.getInstance().initialize(appDataDir);
@@ -131,7 +132,7 @@ public class MtaControlApp extends Application {
                         s3SyncService = new S3SyncService(appDataDir, syncConfigStore);
                     }
                 } catch (Exception e) {
-                    log.warn("Deferred initialization error", e);
+                    log.error("Phase 2 initialization failed", e);
                 }
             });
 

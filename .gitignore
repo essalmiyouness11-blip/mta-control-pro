@@ -28,5 +28,8 @@ data/
 # Claude Code
 .claude/
 
+# Data exports
+ec2-instances.csv
+
 # Temporary files
 META-INF/

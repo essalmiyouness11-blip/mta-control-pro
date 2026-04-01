@@ -617,10 +617,10 @@ public class MainController {
     }
 
     /**
-     * Timer to update AWS session status every 5 seconds for responsive UI.
+     * Timer to update AWS session status every 30 seconds (sufficient for session expiry display).
      */
     private void setupSessionTimer() {
-        sessionTimer = new Timeline(new KeyFrame(Duration.seconds(5), e -> updateAwsSessionUI()));
+        sessionTimer = new Timeline(new KeyFrame(Duration.seconds(30), e -> updateAwsSessionUI()));
         sessionTimer.setCycleCount(Timeline.INDEFINITE);
         sessionTimer.play();
     }
