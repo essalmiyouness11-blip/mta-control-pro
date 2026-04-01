@@ -169,6 +169,35 @@ public class InstanceDetailsDialog extends Dialog<Void> {
             createInfoRow("Instance Type", server.getInstanceType() != null ? server.getInstanceType() : "N/A")
         );
 
+        // Cloud Details section (only for cloud providers, not manual)
+        VBox cloudDetails = null;
+        if (server.getProvider() != null && server.getProvider() != com.agency.mtacontrol.model.CloudProvider.MANUAL) {
+            cloudDetails = createSection("Cloud Details", null);
+
+            if (server.getVpcId() != null)
+                cloudDetails.getChildren().add(createCopyableRow("VPC ID", server.getVpcId()));
+            if (server.getSubnetId() != null)
+                cloudDetails.getChildren().add(createCopyableRow("Subnet ID", server.getSubnetId()));
+            if (server.getImageId() != null)
+                cloudDetails.getChildren().add(createInfoRow("AMI", server.getImageId()));
+            if (server.getKeyName() != null)
+                cloudDetails.getChildren().add(createInfoRow("Key Pair", server.getKeyName()));
+            if (server.getSecurityGroups() != null && !server.getSecurityGroups().isEmpty())
+                cloudDetails.getChildren().add(createInfoRow("Security Groups", server.getSecurityGroups()));
+            if (server.getLaunchTime() != null)
+                cloudDetails.getChildren().add(createInfoRow("Launch Time",
+                    java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+                        .withZone(java.time.ZoneId.systemDefault())
+                        .format(server.getLaunchTime())));
+            if (server.getPlatform() != null)
+                cloudDetails.getChildren().add(createInfoRow("Platform", server.getPlatform()));
+
+            // Only keep if we have at least one detail beyond section header + separator
+            if (cloudDetails.getChildren().size() <= 2) {
+                cloudDetails = null;
+            }
+        }
+
         VBox ipsSection = createSection("IP Addresses",
             instanceIps.size() + " Elastic IP(s) associated — Primary + Secondary allocations");
 
@@ -252,7 +281,9 @@ public class InstanceDetailsDialog extends Dialog<Void> {
                     .format(server.getLastPmtaCheck()) : "Never")
         );
 
-        content.getChildren().addAll(summaryCards, quickActions, identity, network, ipsSection, pmtaSection);
+        content.getChildren().addAll(summaryCards, quickActions, identity, network);
+        if (cloudDetails != null) content.getChildren().add(cloudDetails);
+        content.getChildren().addAll(ipsSection, pmtaSection);
         scroll.setContent(content);
         tab.setContent(scroll);
         return tab;
@@ -411,6 +442,35 @@ public class InstanceDetailsDialog extends Dialog<Void> {
                         rblSection.getChildren().add(createAuthRow(ip, detail, rblStatus, rblColor));
                     }
                     content.getChildren().add(rblSection);
+
+                    // DKIM check — try common selectors
+                    VBox dkimSection = createSection("DKIM Record", null);
+                    String[] commonSelectors = {"mail", "dkim", "default", "selector1", "selector2", "k1"};
+                    boolean dkimFound = false;
+
+                    if (finalDomain != null) {
+                        for (String sel : commonSelectors) {
+                            String dkimRecord = queryDnsTxt(sel + "._domainkey." + finalDomain);
+                            if (dkimRecord != null && dkimRecord.contains("p=")) {
+                                dkimFound = true;
+                                dkimSection.getChildren().addAll(
+                                    createStatusRow("Status", "Found", AppTheme.SUCCESS),
+                                    createInfoRow("Selector", sel),
+                                    createInfoRow("Record", dkimRecord.length() > 80 ?
+                                        dkimRecord.substring(0, 80) + "..." : dkimRecord)
+                                );
+                                break;
+                            }
+                        }
+                        if (!dkimFound) {
+                            dkimSection.getChildren().add(
+                                createStatusRow("Status", "Not found (checked: " + String.join(", ", commonSelectors) + ")", AppTheme.DANGER));
+                        }
+                    } else {
+                        dkimSection.getChildren().add(
+                            createStatusRow("Status", "Cannot check (no domain)", AppTheme.TEXT_TERTIARY));
+                    }
+                    content.getChildren().add(dkimSection);
                 });
             } catch (Exception e) {
                 log.warn("Email auth check failed: {}", e.getMessage());
