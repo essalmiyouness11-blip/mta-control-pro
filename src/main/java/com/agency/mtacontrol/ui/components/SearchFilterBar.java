@@ -46,6 +46,7 @@ public class SearchFilterBar<T> extends VBox {
     private ObservableList<T> filteredItems;
     private ListChangeListener<T> sourceItemsListener;
     private PauseTransition debounce;
+    private Button clearAllBtn;
 
     // Custom filter predicate for "All attributes" search
     private BiPredicate<T, String> allAttributesMatcher;
@@ -141,7 +142,7 @@ public class SearchFilterBar<T> extends VBox {
         activeFiltersBox.setManaged(false);
 
         // Clear all button
-        Button clearAllBtn = new Button("Clear filters");
+        clearAllBtn = new Button("Clear filters");
         clearAllBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + AppTheme.PRIMARY + "; -fx-font-size: 12px; -fx-cursor: hand;");
         clearAllBtn.setOnAction(e -> clearAllFilters());
 
@@ -198,6 +199,11 @@ public class SearchFilterBar<T> extends VBox {
         // Create filter chip
         HBox chip = createFilterChip(filter);
         activeFiltersBox.getChildren().add(chip);
+
+        // Add "Clear filters" button if not already present
+        if (!activeFiltersBox.getChildren().contains(clearAllBtn)) {
+            activeFiltersBox.getChildren().add(clearAllBtn);
+        }
 
         // Show filters row
         activeFiltersBox.setVisible(true);

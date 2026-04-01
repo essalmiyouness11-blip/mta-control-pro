@@ -482,6 +482,16 @@
     -fx-border-radius: 6px;
 }
 
+.button-toolbar.button-primary:hover {
+    -fx-effect: dropshadow(gaussian, rgba(59,130,246,0.3), 6, 0, 0, 2);
+}
+.button-toolbar.button-danger:hover {
+    -fx-effect: dropshadow(gaussian, rgba(239,68,68,0.3), 6, 0, 0, 2);
+}
+.button-toolbar.button-success:hover {
+    -fx-effect: dropshadow(gaussian, rgba(34,197,94,0.3), 6, 0, 0, 2);
+}
+
 /* Accent/Teal Button */
 .button-accent {
     -fx-background-color: #00B8D9;
@@ -1078,6 +1088,7 @@
 .scroll-bar .thumb {
     -fx-background-color: #C1C7D0;
     -fx-background-radius: 4px;
+    -fx-opacity: 0.4;
 }
 
 .scroll-bar:vertical .thumb {
@@ -1090,6 +1101,7 @@
 
 .scroll-bar .thumb:hover {
     -fx-background-color: #97A0AF;
+    -fx-opacity: 0.8;
 }
 
 .scroll-bar .thumb:pressed {

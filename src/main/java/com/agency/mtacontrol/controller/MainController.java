@@ -813,6 +813,19 @@ public class MainController {
             }
         });
 
+        // Copy shortcut (Ctrl+C) - copy selected table row's primary value
+        shortcuts.setCopyAction(() -> {
+            javafx.scene.Node focused = contentArea.getScene().getFocusOwner();
+            if (focused instanceof javafx.scene.control.TableView<?> table) {
+                Object selected = table.getSelectionModel().getSelectedItem();
+                if (selected != null) {
+                    String text = selected.toString();
+                    copyToClipboard(text);
+                    ToastNotification.info("Copied to clipboard");
+                }
+            }
+        });
+
         // Account switcher shortcut (Ctrl+Shift+A)
         shortcuts.setAction(KeyboardShortcutManager.ACTION_SWITCH_ACCOUNT, this::showQuickAccountSwitcher);
 
@@ -3442,8 +3455,8 @@ public class MainController {
         long runningInstances = cachedServers.stream()
                 .filter(s -> s.getInstanceState() == Server.Status.RUNNING)
                 .count();
-        String instancesCount = cachedServers.isEmpty() ? "-" : String.valueOf(runningInstances);
-        String ipsCount = cachedElasticIps.isEmpty() ? "-" : String.valueOf(cachedElasticIps.size());
+        String instancesCount = cachedServers.isEmpty() ? "-" : java.text.NumberFormat.getIntegerInstance().format(runningInstances);
+        String ipsCount = cachedElasticIps.isEmpty() ? "-" : java.text.NumberFormat.getIntegerInstance().format(cachedElasticIps.size());
 
         instancesCard = new MetricCard("Active Servers", FontAwesomeSolid.SERVER, instancesCount, "EC2 instances");
         instancesCard.setStatus(MetricCard.Status.NEUTRAL);
@@ -4647,7 +4660,7 @@ public class MainController {
                     long running = servers.stream()
                             .filter(s -> s.getInstanceState() == Server.Status.RUNNING)
                             .count();
-                    instancesCard.setValue(String.valueOf(running));
+                    instancesCard.setValue(java.text.NumberFormat.getIntegerInstance().format(running));
                 }
 
                 refreshBtn.setGraphic(originalIcon);
@@ -5458,7 +5471,7 @@ public class MainController {
                 eipRefreshLabel.setText("Last refreshed: " + java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")));
 
                 if (ipsCard != null) {
-                    ipsCard.setValue(String.valueOf(ips.size()));
+                    ipsCard.setValue(java.text.NumberFormat.getIntegerInstance().format(ips.size()));
                 }
 
                 refreshBtn.setGraphic(originalIcon);
@@ -12957,6 +12970,7 @@ public class MainController {
         ClipboardContent content = new ClipboardContent();
         content.putString(text);
         clipboard.setContent(content);
+        ToastNotification.info("Copied: " + (text.length() > 40 ? text.substring(0, 40) + "..." : text));
     }
 
     private void showProfileDialog() {

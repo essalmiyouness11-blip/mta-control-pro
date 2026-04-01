@@ -194,7 +194,7 @@ public class KeyboardShortcutManager {
         }
 
         // Don't suppress if it's a system shortcut (Ctrl+C, Ctrl+V, etc. in text fields are handled by the field)
-        if (mainScene.getFocusOwner() instanceof TextField) {
+        if (mainScene.getFocusOwner() instanceof javafx.scene.control.TextInputControl) {
             // Allow Ctrl+C, Ctrl+V, Ctrl+A, Ctrl+X in text fields (they handle it themselves)
             if (keyCombination instanceof KeyCodeCombination kcc) {
                 KeyCode code = kcc.getCode();

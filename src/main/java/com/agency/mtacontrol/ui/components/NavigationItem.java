@@ -23,6 +23,7 @@ public class NavigationItem extends HBox {
     private final Label label;
     private final FontIcon icon;
     private final Label badgeLabel;
+    private final Region spacer;
     private boolean selected = false;
     private EventHandler<ActionEvent> onAction;
 
@@ -54,7 +55,7 @@ public class NavigationItem extends HBox {
         badgeLabel.setVisible(false);
         badgeLabel.setManaged(false);
 
-        Region spacer = new Region();
+        spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         getChildren().addAll(icon, label, spacer, badgeLabel);
@@ -141,6 +142,12 @@ public class NavigationItem extends HBox {
     public void setCollapsedMode(boolean collapsed) {
         label.setVisible(!collapsed);
         label.setManaged(!collapsed);
+        spacer.setVisible(!collapsed);
+        spacer.setManaged(!collapsed);
+        if (badgeLabel != null) {
+            badgeLabel.setVisible(!collapsed && badgeLabel.getText() != null && !badgeLabel.getText().isEmpty());
+            badgeLabel.setManaged(!collapsed && badgeLabel.getText() != null && !badgeLabel.getText().isEmpty());
+        }
         if (collapsed) {
             setAlignment(Pos.CENTER);
         } else {

@@ -143,6 +143,7 @@ public class TableViewStyler {
                 if (empty || item == null || item.equals("-")) {
                     setText(empty ? null : "—");
                     setStyle("-fx-text-fill: " + COLOR_TEXT_MUTED + "; -fx-font-size: 13px;");
+                    setTooltip(null);
                 } else {
                     setText(item);
                     setStyle(
@@ -150,6 +151,7 @@ public class TableViewStyler {
                         "-fx-font-size: 13px; " +
                         "-fx-font-weight: 600;"
                     );
+                    setTooltip(item.isEmpty() ? null : new Tooltip(item));
                 }
             }
         };
@@ -166,9 +168,11 @@ public class TableViewStyler {
                 if (empty || item == null || item.equals("-")) {
                     setText(empty ? null : "—");
                     setStyle("-fx-text-fill: " + COLOR_TEXT_MUTED + "; -fx-font-size: 13px;");
+                    setTooltip(null);
                 } else {
                     setText(item);
                     setStyle("-fx-text-fill: " + COLOR_TEXT_SECONDARY + "; -fx-font-size: 13px;");
+                    setTooltip(item.isEmpty() ? null : new Tooltip(item));
                 }
             }
         };
@@ -189,6 +193,7 @@ public class TableViewStyler {
                     setText(empty ? null : "—");
                     setStyle("-fx-text-fill: " + COLOR_TEXT_MUTED + "; -fx-font-size: 13px;");
                     setCursor(javafx.scene.Cursor.DEFAULT);
+                    setTooltip(null);
                 } else {
                     setText(item);
                     setStyle(
@@ -197,6 +202,7 @@ public class TableViewStyler {
                         "-fx-font-weight: 500;"
                     );
                     setCursor(javafx.scene.Cursor.HAND);
+                    setTooltip(item.isEmpty() ? null : new Tooltip(item));
                 }
             }
         };
@@ -216,6 +222,7 @@ public class TableViewStyler {
                 if (empty || item == null || item.equals("-")) {
                     setText(empty ? null : "—");
                     setStyle("-fx-text-fill: " + COLOR_TEXT_MUTED + "; -fx-font-size: 12px;");
+                    setTooltip(null);
                 } else {
                     setText(item);
                     setStyle(
@@ -223,6 +230,7 @@ public class TableViewStyler {
                         "-fx-font-size: 12px; " +
                         "-fx-font-family: 'SF Mono', 'Consolas', 'Monaco', monospace;"
                     );
+                    setTooltip(item.isEmpty() ? null : new Tooltip(item));
                 }
             }
         };
@@ -242,6 +250,7 @@ public class TableViewStyler {
                 if (empty || item == null || item.equals("-") || item.isBlank()) {
                     setText(empty ? null : "—");
                     setStyle("-fx-text-fill: " + COLOR_TEXT_MUTED + "; -fx-font-size: 13px;");
+                    setTooltip(null);
                 } else {
                     setText(item);
                     setStyle(
@@ -250,6 +259,7 @@ public class TableViewStyler {
                         "-fx-font-weight: 500; " +
                         "-fx-font-family: 'SF Mono', 'Consolas', 'Monaco', monospace;"
                     );
+                    setTooltip(item.isEmpty() ? null : new Tooltip(item));
                 }
             }
         };
@@ -454,13 +464,16 @@ public class TableViewStyler {
                 if (empty || item == null) {
                     setText(null);
                     setStyle("");
+                    setTooltip(null);
                 } else if (item.equals("-") || item.equals(emptyText) || item.isBlank()) {
                     setText(emptyText != null ? emptyText : "—");
                     setStyle("-fx-text-fill: " + COLOR_TEXT_MUTED + "; -fx-font-size: 13px; " +
                             (emptyStyle != null ? emptyStyle : ""));
+                    setTooltip(null);
                 } else {
                     setText(item);
                     setStyle("-fx-text-fill: " + COLOR_TEXT_PRIMARY + "; -fx-font-size: 13px;");
+                    setTooltip(item.isEmpty() ? null : new Tooltip(item));
                 }
             }
         };
