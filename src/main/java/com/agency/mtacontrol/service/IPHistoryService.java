@@ -133,16 +133,41 @@ public class IPHistoryService {
      * Records a PTR record set event.
      */
     public void recordPtrSet(String publicIp, String hostname) {
-        recordEvent(publicIp, IPEventType.PTR_SET,
-                "PTR record set to: " + hostname, null, null);
+        recordPtrSet(publicIp, null, hostname);
+    }
+
+    /**
+     * Records a PTR record set event with old/new tracking.
+     */
+    public void recordPtrSet(String publicIp, String oldPtr, String newPtr) {
+        IPHistoryEvent event = new IPHistoryEvent();
+        event.publicIp = publicIp;
+        event.eventType = IPEventType.PTR_SET;
+        event.details = oldPtr != null
+                ? "PTR record changed from: " + oldPtr + " to: " + newPtr
+                : "PTR record set to: " + newPtr;
+        event.timestamp = LocalDateTime.now();
+        event.user = System.getProperty("user.name", "system");
+        event.ptrOld = oldPtr;
+        event.ptrNew = newPtr;
+        saveEvent(event);
+        log.debug("Recorded PTR set event: {} -> {} for {}", oldPtr, newPtr, publicIp);
     }
 
     /**
      * Records a PTR record cleared event.
      */
     public void recordPtrCleared(String publicIp, String previousHostname) {
-        recordEvent(publicIp, IPEventType.PTR_CLEARED,
-                "PTR record cleared (was: " + previousHostname + ")", null, null);
+        IPHistoryEvent event = new IPHistoryEvent();
+        event.publicIp = publicIp;
+        event.eventType = IPEventType.PTR_CLEARED;
+        event.details = "PTR record cleared (was: " + previousHostname + ")";
+        event.timestamp = LocalDateTime.now();
+        event.user = System.getProperty("user.name", "system");
+        event.ptrOld = previousHostname;
+        event.ptrNew = null;
+        saveEvent(event);
+        log.debug("Recorded PTR cleared event: {} for {}", previousHostname, publicIp);
     }
 
     /**
@@ -305,6 +330,8 @@ public class IPHistoryService {
             ipEvent.instanceId = event.instanceId;
             ipEvent.region = event.region;
             ipEvent.username = event.user;
+            ipEvent.ptrOld = event.ptrOld;
+            ipEvent.ptrNew = event.ptrNew;
 
             repo.save(ipEvent);
         } catch (Exception e) {
@@ -437,6 +464,8 @@ public class IPHistoryService {
         public String instanceId;
         public String region;
         public String user;
+        public String ptrOld;
+        public String ptrNew;
     }
 
     /**

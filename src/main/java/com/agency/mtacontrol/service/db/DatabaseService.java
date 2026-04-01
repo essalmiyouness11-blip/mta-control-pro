@@ -15,7 +15,7 @@ import java.sql.*;
 public class DatabaseService {
 
     private static final Logger log = LoggerFactory.getLogger(DatabaseService.class);
-    private static final int SCHEMA_VERSION = 2;
+    private static final int SCHEMA_VERSION = 3;
 
     private static DatabaseService instance;
     private String jdbcUrl;
@@ -156,7 +156,9 @@ public class DatabaseService {
                     instance_name VARCHAR(100),
                     region VARCHAR(30),
                     username VARCHAR(100),
-                    operation_id VARCHAR(36)
+                    operation_id VARCHAR(36),
+                    ptr_old VARCHAR(255),
+                    ptr_new VARCHAR(255)
                 )
             """);
 
@@ -295,7 +297,13 @@ public class DatabaseService {
             log.info("Migration v1->v2: Added 6 indexes");
         }
 
-        // if (fromVersion < 3) { migrateV2toV3(conn); }
+        if (fromVersion < 3) {
+            try (Statement stmt = conn.createStatement()) {
+                stmt.execute("ALTER TABLE ip_events ADD COLUMN IF NOT EXISTS ptr_old VARCHAR(255)");
+                stmt.execute("ALTER TABLE ip_events ADD COLUMN IF NOT EXISTS ptr_new VARCHAR(255)");
+            }
+            log.info("Migration v2->v3: Added ptr_old, ptr_new columns to ip_events");
+        }
 
         try (Statement stmt = conn.createStatement()) {
             stmt.execute("INSERT INTO schema_version (version) VALUES (" + SCHEMA_VERSION + ")");

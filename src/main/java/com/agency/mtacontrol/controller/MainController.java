@@ -4553,7 +4553,62 @@ public class MainController {
             }
         });
 
-        table.getColumns().addAll(checkCol, nameCol, idCol, stateCol, typeCol, zoneCol, publicIpCol, privateIpCol, ipCountCol, ptrCoverageCol);
+        // Launch time / age column
+        TableColumn<Server, String> launchTimeCol = new TableColumn<>("Age");
+        launchTimeCol.setCellValueFactory(data -> {
+            Server server = data.getValue();
+            if (server.getLaunchTime() != null) {
+                long days = java.time.Duration.between(server.getLaunchTime(), java.time.Instant.now()).toDays();
+                String age;
+                if (days < 1) age = "today";
+                else if (days < 30) age = days + "d";
+                else if (days < 365) age = (days / 30) + "mo";
+                else age = (days / 365) + "y";
+                return new javafx.beans.property.SimpleStringProperty(age);
+            }
+            return new javafx.beans.property.SimpleStringProperty("\u2014");
+        });
+        launchTimeCol.setPrefWidth(55);
+        launchTimeCol.setStyle("-fx-alignment: CENTER;");
+        launchTimeCol.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty ? null : item);
+                if (!empty && item != null && !item.equals("\u2014")) {
+                    setStyle("-fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-font-size: 11px;");
+                } else {
+                    setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+                }
+            }
+        });
+
+        // PMTA status column
+        TableColumn<Server, String> pmtaCol = new TableColumn<>("PMTA");
+        pmtaCol.setCellValueFactory(data -> {
+            Server server = data.getValue();
+            if (server.isPmtaInstalled()) {
+                String ver = server.getPmtaVersion();
+                return new javafx.beans.property.SimpleStringProperty(ver != null ? ver : "OK");
+            }
+            return new javafx.beans.property.SimpleStringProperty("\u2014");
+        });
+        pmtaCol.setPrefWidth(65);
+        pmtaCol.setStyle("-fx-alignment: CENTER;");
+        pmtaCol.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty ? null : item);
+                if (empty || item == null || item.equals("\u2014")) {
+                    setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+                } else {
+                    setStyle("-fx-text-fill: " + AppTheme.SUCCESS + "; -fx-font-weight: 600; -fx-font-size: 11px;");
+                }
+            }
+        });
+
+        table.getColumns().addAll(checkCol, nameCol, idCol, stateCol, typeCol, zoneCol, publicIpCol, privateIpCol, ipCountCol, ptrCoverageCol, launchTimeCol, pmtaCol);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         // Double-click to copy public IP
@@ -5457,6 +5512,32 @@ public class MainController {
                 data.getValue().getReverseDnsRecord() != null ? data.getValue().getReverseDnsRecord() : "-"));
         ptrCol.setCellFactory(col -> TableViewStyler.createPtrRecordCell());
 
+        TableColumn<IpAllocation, String> domainCol = new TableColumn<>("Domain");
+        domainCol.setCellValueFactory(data -> {
+            IpAllocation ip = data.getValue();
+            String ptr = ip.getReverseDnsRecord();
+            if (ptr != null && !ptr.isEmpty()) {
+                String[] parts = ptr.split("\\.", 2);
+                return new javafx.beans.property.SimpleStringProperty(parts.length > 1 ? parts[1] : ptr);
+            }
+            return new javafx.beans.property.SimpleStringProperty("\u2014");
+        });
+        domainCol.setPrefWidth(120);
+        domainCol.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null || item.equals("\u2014")) {
+                    setText("\u2014");
+                    setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+                } else {
+                    setText(item);
+                    setStyle("-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-font-weight: 500;");
+                    setTooltip(new javafx.scene.control.Tooltip(item));
+                }
+            }
+        });
+
         TableColumn<IpAllocation, String> rblCol = new TableColumn<>("RBL");
         rblCol.setCellValueFactory(data -> {
             IpAllocation ip = data.getValue();
@@ -5487,7 +5568,7 @@ public class MainController {
             }
         });
 
-        table.getColumns().addAll(checkCol, ipCol, privateIpCol, allocIdCol, assocCol, eniCol, instanceCol, ptrCol, rblCol);
+        table.getColumns().addAll(checkCol, ipCol, privateIpCol, allocIdCol, assocCol, eniCol, instanceCol, ptrCol, domainCol, rblCol);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         // Double-click to copy IP address

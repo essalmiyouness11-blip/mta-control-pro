@@ -27,6 +27,8 @@ public class IpEventRepository {
         public String region;
         public String username;
         public String operationId;
+        public String ptrOld;
+        public String ptrNew;
     }
 
     /**
@@ -35,8 +37,8 @@ public class IpEventRepository {
     public void save(IpEvent event) {
         String sql = """
                 INSERT INTO ip_events (public_ip, event_type, details, timestamp, allocation_id,
-                    instance_id, instance_name, region, username, operation_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    instance_id, instance_name, region, username, operation_id, ptr_old, ptr_new)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """;
 
         try (Connection conn = DatabaseService.getInstance().getConnection();
@@ -54,6 +56,8 @@ public class IpEventRepository {
             ps.setString(8, event.region);
             ps.setString(9, event.username);
             ps.setString(10, event.operationId);
+            ps.setString(11, event.ptrOld);
+            ps.setString(12, event.ptrNew);
 
             ps.executeUpdate();
 
@@ -236,6 +240,8 @@ public class IpEventRepository {
         event.region = rs.getString("region");
         event.username = rs.getString("username");
         event.operationId = rs.getString("operation_id");
+        event.ptrOld = rs.getString("ptr_old");
+        event.ptrNew = rs.getString("ptr_new");
 
         return event;
     }
