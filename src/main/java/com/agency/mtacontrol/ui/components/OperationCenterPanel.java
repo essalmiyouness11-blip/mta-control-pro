@@ -131,6 +131,15 @@ public class OperationCenterPanel extends VBox {
         refreshTimeline = new Timeline(new KeyFrame(javafx.util.Duration.seconds(1), e -> refreshOperationsFromManager()));
         refreshTimeline.setCycleCount(Animation.INDEFINITE);
         refreshTimeline.play();
+
+        // Stop refresh timeline when removed from scene to prevent leaks
+        sceneProperty().addListener((obs, oldScene, newScene) -> {
+            if (newScene == null) {
+                refreshTimeline.stop();
+            } else {
+                refreshTimeline.play();
+            }
+        });
     }
 
     private FontIcon createIcon(FontAwesomeSolid iconType, int size, String color) {

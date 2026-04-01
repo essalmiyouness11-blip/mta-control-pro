@@ -287,10 +287,10 @@ public class NodePalette extends VBox {
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(12, 16, 10, 16));
         header.setStyle(String.format(
-                "-fx-background-color: linear-gradient(to right, %s15, transparent); " +
+                "-fx-background-color: %s; " +
                 "-fx-border-color: %s; " +
                 "-fx-border-width: 0 0 0 4;",
-                category.getColor(), category.getColor()
+                AppTheme.BG_SECONDARY, category.getColor()
         ));
 
         // Category icon

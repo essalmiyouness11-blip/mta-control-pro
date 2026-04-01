@@ -125,7 +125,7 @@ public class NodePropertyEditor extends VBox {
     private VBox createHeaderSection() {
         VBox headerSection = new VBox(4);
         headerSection.setPadding(new Insets(14, 16, 14, 16));
-        headerSection.setStyle("-fx-background-color: linear-gradient(to bottom, #FAFBFC, #F4F5F7); " +
+        headerSection.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; " +
                 "-fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
 
         HBox titleRow = new HBox(8);

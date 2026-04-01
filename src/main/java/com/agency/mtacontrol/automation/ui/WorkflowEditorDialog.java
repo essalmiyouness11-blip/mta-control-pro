@@ -135,10 +135,9 @@ public class WorkflowEditorDialog extends Stage {
         toolbar.setPadding(new Insets(14, 20, 14, 20));
         toolbar.setAlignment(Pos.CENTER_LEFT);
         toolbar.setStyle(
-                "-fx-background-color: linear-gradient(to bottom, #FFFFFF 0%, #FAFBFC 100%); " +
+                "-fx-background-color: " + AppTheme.BG_SECONDARY + "; " +
                 "-fx-border-color: " + AppTheme.BORDER + "; " +
-                "-fx-border-width: 0 0 1 0; " +
-                "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.05), 4, 0, 0, 2);"
+                "-fx-border-width: 0 0 1 0;"
         );
 
         // Workflow name with better styling

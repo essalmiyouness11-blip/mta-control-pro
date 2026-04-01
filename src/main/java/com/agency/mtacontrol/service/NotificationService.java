@@ -30,6 +30,8 @@ public class NotificationService {
     private boolean emailNotificationsEnabled = false;
 
     // Email settings
+    // TODO: Move SMTP credentials to encrypted vault storage
+    // Currently stored in user preferences (plaintext on disk)
     private String smtpHost = "";
     private int smtpPort = 587;
     private String smtpUsername = "";

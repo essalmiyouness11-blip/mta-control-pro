@@ -46,7 +46,7 @@ public class MtaControlApp extends Application {
     private static final java.util.concurrent.atomic.AtomicBoolean shuttingDown = new java.util.concurrent.atomic.AtomicBoolean(false);
 
     public static final String APP_NAME = "MTA Control Center";
-    public static final String APP_VERSION = "1.3.0";
+    public static final String APP_VERSION = "1.4.1";
 
     private static final int DEFAULT_AUTO_LOCK_MINUTES = 480; // 8 hours
 

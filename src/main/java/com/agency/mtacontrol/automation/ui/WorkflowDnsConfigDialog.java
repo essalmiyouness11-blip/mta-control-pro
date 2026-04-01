@@ -132,20 +132,21 @@ public class WorkflowDnsConfigDialog extends Stage {
         HBox header = new HBox(12);
         header.setPadding(new Insets(16, 20, 16, 20));
         header.setAlignment(Pos.CENTER_LEFT);
-        header.setStyle("-fx-background-color: linear-gradient(to right, #0052CC, #0065FF); -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.15), 4, 0, 0, 2);");
+        header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; " +
+                "-fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
 
         FontIcon icon = new FontIcon(FontAwesomeSolid.GLOBE);
         icon.setIconSize(24);
-        icon.setIconColor(Color.WHITE);
+        icon.setIconColor(Color.web(AppTheme.PRIMARY));
 
         VBox titleBox = new VBox(2);
         Label title = new Label("DNS Workflow Configuration");
         title.setFont(Font.font("System", FontWeight.BOLD, 18));
-        title.setTextFill(Color.WHITE);
+        title.setTextFill(Color.web(AppTheme.TEXT_PRIMARY));
 
         Label subtitle = new Label("Configure rDNS, SPF, and DMARC settings for your workflow");
         subtitle.setFont(Font.font("System", FontWeight.NORMAL, 12));
-        subtitle.setTextFill(Color.web("#B3D4FF"));
+        subtitle.setTextFill(Color.web(AppTheme.TEXT_SECONDARY));
 
         titleBox.getChildren().addAll(title, subtitle);
         header.getChildren().addAll(icon, titleBox);

@@ -140,6 +140,14 @@ public class MetricCard extends VBox {
             scaleUp.stop();
             scaleDown.playFromStart();
         });
+
+        // Stop animations when removed from scene to prevent leaks
+        sceneProperty().addListener((obs, oldScene, newScene) -> {
+            if (newScene == null) {
+                scaleUp.stop();
+                scaleDown.stop();
+            }
+        });
     }
 
     /**
