@@ -5437,7 +5437,37 @@ public class MainController {
                 data.getValue().getReverseDnsRecord() != null ? data.getValue().getReverseDnsRecord() : "-"));
         ptrCol.setCellFactory(col -> TableViewStyler.createPtrRecordCell());
 
-        table.getColumns().addAll(checkCol, ipCol, privateIpCol, allocIdCol, assocCol, eniCol, instanceCol, ptrCol);
+        TableColumn<IpAllocation, String> rblCol = new TableColumn<>("RBL");
+        rblCol.setCellValueFactory(data -> {
+            IpAllocation ip = data.getValue();
+            if (ip.isRblClean()) {
+                return new javafx.beans.property.SimpleStringProperty("Clean");
+            } else if (ip.getRblStatus() != null && !ip.getRblStatus().isEmpty()) {
+                return new javafx.beans.property.SimpleStringProperty(ip.getRblStatus());
+            } else {
+                return new javafx.beans.property.SimpleStringProperty("\u2014");
+            }
+        });
+        rblCol.setPrefWidth(80);
+        rblCol.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null || item.equals("\u2014")) {
+                    setText("\u2014");
+                    setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+                } else if (item.equals("Clean")) {
+                    setText("Clean");
+                    setStyle("-fx-text-fill: " + AppTheme.SUCCESS + "; -fx-font-weight: 600;");
+                } else {
+                    setText(item);
+                    setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: 600;");
+                    setTooltip(new javafx.scene.control.Tooltip("Listed on: " + item));
+                }
+            }
+        });
+
+        table.getColumns().addAll(checkCol, ipCol, privateIpCol, allocIdCol, assocCol, eniCol, instanceCol, ptrCol, rblCol);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         // Double-click to copy IP address
@@ -5487,6 +5517,35 @@ public class MainController {
 
         contextMenu.getItems().addAll(associateMenuItem, disassociateMenuItem, sep1, releaseMenuItem,
                 new SeparatorMenuItem(), copyIpMenuItem);
+
+        MenuItem ctxSetPtr = new MenuItem("Set PTR");
+        FontIcon ptrIcon = new FontIcon(FontAwesomeSolid.EXCHANGE_ALT);
+        ptrIcon.setIconSize(14);
+        ctxSetPtr.setGraphic(ptrIcon);
+
+        MenuItem ctxResetPtr = new MenuItem("Reset PTR");
+
+        MenuItem ctxCopyPtr = new MenuItem("Copy PTR Record");
+        ctxCopyPtr.setOnAction(e -> {
+            IpAllocation selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null && selected.getReverseDnsRecord() != null) {
+                copyToClipboard(selected.getReverseDnsRecord());
+            }
+        });
+
+        MenuItem ctxViewHistory = new MenuItem("View IP History");
+        FontIcon histIcon = new FontIcon(FontAwesomeSolid.HISTORY);
+        histIcon.setIconSize(14);
+        ctxViewHistory.setGraphic(histIcon);
+        ctxViewHistory.setOnAction(e -> {
+            IpAllocation selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null) {
+                showIpHistory(selected.getPublicIp());
+            }
+        });
+
+        contextMenu.getItems().addAll(new SeparatorMenuItem(), ctxSetPtr, ctxResetPtr, ctxCopyPtr, new SeparatorMenuItem(), ctxViewHistory);
+
         table.setContextMenu(contextMenu);
 
         // Update context menu items based on selection state
@@ -5933,6 +5992,16 @@ public class MainController {
                 return;
             }
             resetPtrForSelectedIps(selectedIps, statusLabel, refreshAction);
+        });
+
+        // Context menu PTR actions (need refreshAction)
+        ctxSetPtr.setOnAction(e -> {
+            List<IpAllocation> selected = new ArrayList<>(table.getSelectionModel().getSelectedItems());
+            if (!selected.isEmpty()) showSetPtrDialog(selected, refreshAction);
+        });
+        ctxResetPtr.setOnAction(e -> {
+            List<IpAllocation> selected = new ArrayList<>(table.getSelectionModel().getSelectedItems());
+            if (!selected.isEmpty()) resetPtrForSelectedIps(selected, statusLabel, refreshAction);
         });
 
         // === Multi-Select Summary Bar (floating pill style) ===
@@ -8042,6 +8111,71 @@ public class MainController {
                 contentArea.getScene().getWindow(),
                 onComplete
         );
+        dialog.showAndWait();
+    }
+
+    private void showIpHistory(String publicIp) {
+        if (!com.agency.mtacontrol.service.db.DatabaseService.getInstance().isInitialized()) {
+            ToastNotification.warning("Database not available");
+            return;
+        }
+
+        List<com.agency.mtacontrol.service.db.IpEventRepository.IpEvent> events =
+            com.agency.mtacontrol.service.db.DatabaseService.getInstance().ipEvents().findByIp(publicIp, 50);
+
+        Dialog<Void> dialog = new Dialog<>();
+        dialog.setTitle("IP History: " + publicIp);
+        dialog.initOwner(contentArea.getScene().getWindow());
+
+        VBox content = new VBox(12);
+        content.setPadding(new Insets(20));
+        content.setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + ";");
+
+        Label title = new Label("History for " + publicIp);
+        title.setStyle("-fx-font-size: 16px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        title.getStyleClass().add("mono");
+
+        if (events.isEmpty()) {
+            Label empty = new Label("No history found for this IP");
+            empty.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+            content.getChildren().addAll(title, empty);
+        } else {
+            Label count = new Label(events.size() + " events");
+            count.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+
+            VBox timeline = new VBox(8);
+            for (com.agency.mtacontrol.service.db.IpEventRepository.IpEvent event : events) {
+                HBox row = new HBox(12);
+                row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+                row.setPadding(new Insets(6, 12, 6, 12));
+                row.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-background-radius: 8; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 8;");
+
+                Label typeLabel = new Label(event.eventType != null ? event.eventType.replace("_", " ") : "Event");
+                typeLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+                typeLabel.setMinWidth(100);
+
+                Label detailLabel = new Label(event.details != null ? event.details : "");
+                detailLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+                HBox.setHgrow(detailLabel, Priority.ALWAYS);
+
+                Label timeLabel = new Label(event.timestamp != null ? event.timestamp.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM HH:mm")) : "");
+                timeLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+
+                row.getChildren().addAll(typeLabel, detailLabel, timeLabel);
+                timeline.getChildren().add(row);
+            }
+
+            ScrollPane scroll = new ScrollPane(timeline);
+            scroll.setFitToWidth(true);
+            scroll.setPrefHeight(300);
+            scroll.setStyle("-fx-background-color: transparent;");
+
+            content.getChildren().addAll(title, count, scroll);
+        }
+
+        dialog.getDialogPane().setContent(content);
+        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+        dialog.getDialogPane().setPrefWidth(500);
         dialog.showAndWait();
     }
 
