@@ -4328,6 +4328,11 @@ public class MainController {
         );
         MenuButton dnsEmailMenu = createToolbarDropdownButton("DNS & Email", FontAwesomeSolid.MAIL_BULK, dnsContextMenu);
 
+        // Export button
+        Region tbSep4 = createToolbarSeparator();
+        Button exportBtn = createToolbarButton("Export", FontAwesomeSolid.FILE_EXPORT);
+        exportBtn.setOnAction(e -> exportTableToCsv(filteredServers, "ec2-instances"));
+
         // Spacer to push launch to the right
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -4343,7 +4348,7 @@ public class MainController {
                 refreshBtn, tbSep1,
                 startBtn, stopBtn, rebootBtn, tbSep2,
                 showDetailsBtn, tbSep3,
-                ipManagementMenu, dnsEmailMenu,
+                ipManagementMenu, dnsEmailMenu, tbSep4, exportBtn,
                 spacer, terminateBtn, launchBtn);
 
         // Enable/disable buttons based on selection
@@ -4358,15 +4363,20 @@ public class MainController {
             terminateBtn.setDisable(!hasSelection || !hasSession);
 
             if (hasSelection && hasSession) {
-                Server selected = table.getSelectionModel().getSelectedItem();
-                Server.Status state = selected != null ? selected.getInstanceState() : null;
+                List<Server> selectedItems = new ArrayList<>(table.getSelectionModel().getSelectedItems());
 
-                // Start only for stopped instances
-                startBtn.setDisable(state != Server.Status.STOPPED);
-                // Stop only for running instances
-                stopBtn.setDisable(state != Server.Status.RUNNING);
-                // Reboot only for running instances
-                rebootBtn.setDisable(state != Server.Status.RUNNING);
+                // Start enabled if ANY selected instance is stopped
+                boolean anyStopped = selectedItems.stream()
+                        .anyMatch(s -> s.getInstanceState() == Server.Status.STOPPED);
+                startBtn.setDisable(!anyStopped);
+
+                // Stop enabled if ANY selected instance is running
+                boolean anyRunning = selectedItems.stream()
+                        .anyMatch(s -> s.getInstanceState() == Server.Status.RUNNING);
+                stopBtn.setDisable(!anyRunning);
+
+                // Reboot enabled if ANY selected instance is running
+                rebootBtn.setDisable(!anyRunning);
             } else {
                 startBtn.setDisable(true);
                 stopBtn.setDisable(true);
@@ -5222,6 +5232,11 @@ public class MainController {
         searchBar.addFilterAttribute("Private IP", ip -> ip.getPrivateIp() != null ? ip.getPrivateIp() : "");
         searchBar.addFilterAttribute("Network Interface", ip -> ip.getNetworkInterfaceId() != null ? ip.getNetworkInterfaceId() : "");
         searchBar.addFilterAttribute("Associated", ip -> ip.getAssociationId() != null ? "yes" : "no");
+        searchBar.addFilterAttribute("PTR Status", ip -> {
+            String ptr = ip.getReverseDnsRecord();
+            if (ptr != null && !ptr.isBlank()) return "set";
+            return "not set";
+        });
 
         // Set all-attributes matcher to search all fields
         searchBar.setAllAttributesMatcher((ip, searchText) -> {
@@ -5230,7 +5245,8 @@ public class MainController {
                    (ip.getAllocationId() != null && ip.getAllocationId().toLowerCase().contains(search)) ||
                    (ip.getAssociationId() != null && ip.getAssociationId().toLowerCase().contains(search)) ||
                    (ip.getPrivateIp() != null && ip.getPrivateIp().toLowerCase().contains(search)) ||
-                   (ip.getNetworkInterfaceId() != null && ip.getNetworkInterfaceId().toLowerCase().contains(search));
+                   (ip.getNetworkInterfaceId() != null && ip.getNetworkInterfaceId().toLowerCase().contains(search)) ||
+                   (ip.getReverseDnsRecord() != null && ip.getReverseDnsRecord().toLowerCase().contains(search));
         });
 
         // Initialize filtered list with all items
@@ -5296,6 +5312,10 @@ public class MainController {
         // Copy IPs & PTR button (default)
         Button copyIpsPtrBtn = createToolbarButton("Copy IPs & PTR", FontAwesomeSolid.CLIPBOARD_LIST);
 
+        // Export button
+        Button eipExportBtn = createToolbarButton("Export", FontAwesomeSolid.FILE_EXPORT);
+        eipExportBtn.setOnAction(e -> exportTableToCsv(filteredElasticIps, "elastic-ips"));
+
         // Spacer to push allocate to the right
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -5304,7 +5324,7 @@ public class MainController {
         Button allocateBtn = createToolbarButton("Allocate Elastic IP", FontAwesomeSolid.PLUS_CIRCLE, "button-accent");
 
         actionBar.getChildren().addAll(refreshBtn, separator, releaseBtn, associateBtn, disassociateBtn,
-                separator2, setPtrBtn, resetPtrBtn, separator3, copyIpsPtrBtn, spacer, allocateBtn);
+                separator2, setPtrBtn, resetPtrBtn, separator3, copyIpsPtrBtn, eipExportBtn, spacer, allocateBtn);
 
         // Enable/disable buttons based on selection (supports multi-select)
         table.getSelectionModel().getSelectedItems().addListener((javafx.collections.ListChangeListener<IpAllocation>) c -> {
@@ -13215,5 +13235,57 @@ public class MainController {
 
     private void showSecurityDialog() {
         ToastNotification.info("Security settings are managed by your administrator");
+    }
+
+    private void exportTableToCsv(List<?> items, String filename) {
+        javafx.stage.FileChooser fileChooser = new javafx.stage.FileChooser();
+        fileChooser.setTitle("Export to CSV");
+        fileChooser.setInitialFileName(filename + ".csv");
+        fileChooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("CSV Files", "*.csv"));
+
+        java.io.File file = fileChooser.showSaveDialog(contentArea.getScene().getWindow());
+        if (file == null) return;
+
+        try (java.io.PrintWriter writer = new java.io.PrintWriter(file)) {
+            if (!items.isEmpty() && items.get(0) instanceof Server) {
+                writer.println("Name,Instance ID,State,Type,Zone,Public IP,Private IP");
+                for (Object item : items) {
+                    Server s = (Server) item;
+                    writer.println(String.join(",",
+                        csvQuote(s.getDisplayName()),
+                        csvQuote(s.getId()),
+                        csvQuote(s.getInstanceState() != null ? s.getInstanceState().name() : ""),
+                        csvQuote(s.getInstanceType() != null ? s.getInstanceType() : ""),
+                        csvQuote(s.getAvailabilityZone() != null ? s.getAvailabilityZone() : ""),
+                        csvQuote(s.getPrimaryPublicIp() != null ? s.getPrimaryPublicIp() : ""),
+                        csvQuote(s.getPrimaryPrivateIp() != null ? s.getPrimaryPrivateIp() : "")
+                    ));
+                }
+            } else if (!items.isEmpty() && items.get(0) instanceof IpAllocation) {
+                writer.println("Public IP,Private IP,Allocation ID,Instance,PTR Record,RBL Status");
+                for (Object item : items) {
+                    IpAllocation ip = (IpAllocation) item;
+                    writer.println(String.join(",",
+                        csvQuote(ip.getPublicIp()),
+                        csvQuote(ip.getPrivateIp()),
+                        csvQuote(ip.getAllocationId()),
+                        csvQuote(ip.getInstanceName() != null ? ip.getInstanceName() : ""),
+                        csvQuote(ip.getReverseDnsRecord() != null ? ip.getReverseDnsRecord() : ""),
+                        csvQuote(ip.isRblClean() ? "Clean" : (ip.getRblStatus() != null ? ip.getRblStatus() : ""))
+                    ));
+                }
+            }
+            ToastNotification.success("Exported " + items.size() + " rows to " + file.getName());
+        } catch (Exception ex) {
+            ToastNotification.error("Export failed: " + ex.getMessage());
+        }
+    }
+
+    private String csvQuote(String value) {
+        if (value == null) return "";
+        if (value.contains(",") || value.contains("\"")) {
+            return "\"" + value.replace("\"", "\"\"") + "\"";
+        }
+        return value;
     }
 }
