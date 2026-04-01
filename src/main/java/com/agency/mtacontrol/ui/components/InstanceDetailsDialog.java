@@ -499,24 +499,79 @@ public class InstanceDetailsDialog extends Dialog<Void> {
         content.setPadding(new Insets(20));
 
         if (DatabaseService.getInstance().isInitialized()) {
+            Label historyTitle = new Label("Configuration Timeline");
+            historyTitle.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + "; -fx-padding: 0 0 12 0;");
+            content.getChildren().add(historyTitle);
+
+            // Date filter bar
+            HBox filterBar = new HBox(12);
+            filterBar.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            filterBar.setPadding(new javafx.geometry.Insets(0, 0, 8, 0));
+
+            javafx.scene.control.DatePicker fromDate = new javafx.scene.control.DatePicker(java.time.LocalDate.now().minusDays(30));
+            fromDate.setPromptText("From");
+            fromDate.setPrefWidth(130);
+            fromDate.setStyle("-fx-font-size: 12px;");
+
+            javafx.scene.control.DatePicker toDate = new javafx.scene.control.DatePicker(java.time.LocalDate.now());
+            toDate.setPromptText("To");
+            toDate.setPrefWidth(130);
+            toDate.setStyle("-fx-font-size: 12px;");
+
+            Label filterLabel = new Label("Filter:");
+            filterLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+
+            Button applyFilter = new Button("Apply");
+            applyFilter.setStyle(AppTheme.buttonStyle(AppTheme.PRIMARY, "white") + "; -fx-font-size: 11px; -fx-padding: 4 12;");
+
+            filterBar.getChildren().addAll(filterLabel, fromDate, new Label("to"), toDate, applyFilter);
+            content.getChildren().add(filterBar);
+
+            applyFilter.setOnAction(e -> {
+                content.getChildren().removeIf(n -> n.getUserData() != null && "timeline-entry".equals(n.getUserData()));
+
+                java.time.LocalDateTime from = fromDate.getValue() != null ? fromDate.getValue().atStartOfDay() : null;
+                java.time.LocalDateTime to = toDate.getValue() != null ? toDate.getValue().atTime(23, 59, 59) : null;
+
+                List<IpEventRepository.IpEvent> filtered;
+                if (from != null && to != null) {
+                    filtered = DatabaseService.getInstance().ipEvents().findByDateRange(from, to)
+                        .stream()
+                        .filter(ev -> server.getId() != null && server.getId().equals(ev.instanceId))
+                        .limit(100)
+                        .toList();
+                } else {
+                    filtered = DatabaseService.getInstance().ipEvents().findByInstance(server.getId(), 100);
+                }
+
+                if (filtered.isEmpty()) {
+                    Label empty = new Label("No events found for selected date range");
+                    empty.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+                    empty.setUserData("timeline-entry");
+                    content.getChildren().add(empty);
+                } else {
+                    for (int i = 0; i < filtered.size(); i++) {
+                        HBox entry = createTimelineEntry(filtered.get(i), i == filtered.size() - 1);
+                        entry.setUserData("timeline-entry");
+                        content.getChildren().add(entry);
+                    }
+                }
+            });
+
+            // Load initial events
             List<IpEventRepository.IpEvent> ipEvents = DatabaseService.getInstance().ipEvents()
                 .findByInstance(server.getId(), 50);
 
             if (ipEvents.isEmpty()) {
-                VBox emptyBox = new VBox();
-                emptyBox.setAlignment(Pos.CENTER);
-                emptyBox.setPadding(new Insets(40));
                 Label empty = new Label("No configuration history found for this instance.");
                 empty.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-size: 14px;");
-                emptyBox.getChildren().add(empty);
-                content.getChildren().add(emptyBox);
+                empty.setUserData("timeline-entry");
+                content.getChildren().add(empty);
             } else {
-                Label historyTitle = new Label("Configuration Timeline");
-                historyTitle.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + "; -fx-padding: 0 0 12 0;");
-                content.getChildren().add(historyTitle);
-
                 for (int i = 0; i < ipEvents.size(); i++) {
-                    content.getChildren().add(createTimelineEntry(ipEvents.get(i), i == ipEvents.size() - 1));
+                    HBox entry = createTimelineEntry(ipEvents.get(i), i == ipEvents.size() - 1);
+                    entry.setUserData("timeline-entry");
+                    content.getChildren().add(entry);
                 }
             }
         } else {

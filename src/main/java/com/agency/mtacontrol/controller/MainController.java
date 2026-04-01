@@ -5568,7 +5568,37 @@ public class MainController {
             }
         });
 
-        table.getColumns().addAll(checkCol, ipCol, privateIpCol, allocIdCol, assocCol, eniCol, instanceCol, ptrCol, domainCol, rblCol);
+        TableColumn<IpAllocation, String> fcrDnsCol = new TableColumn<>("FCrDNS");
+        fcrDnsCol.setCellValueFactory(data -> {
+            IpAllocation ip = data.getValue();
+            if (ip.getReverseDnsRecord() != null && !ip.getReverseDnsRecord().isEmpty()) {
+                return new javafx.beans.property.SimpleStringProperty("Check");
+            }
+            return new javafx.beans.property.SimpleStringProperty("\u2014");
+        });
+        fcrDnsCol.setPrefWidth(65);
+        fcrDnsCol.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null || item.equals("\u2014")) {
+                    setText("\u2014");
+                    setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+                    setGraphic(null);
+                } else {
+                    setText(null);
+                    Label link = new Label("Verify");
+                    link.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-font-size: 11px; -fx-cursor: hand; -fx-underline: true;");
+                    link.setOnMouseClicked(e -> {
+                        IpAllocation ip = getTableView().getItems().get(getIndex());
+                        verifyFcrDns(ip);
+                    });
+                    setGraphic(link);
+                }
+            }
+        });
+
+        table.getColumns().addAll(checkCol, ipCol, privateIpCol, allocIdCol, assocCol, eniCol, instanceCol, ptrCol, domainCol, rblCol, fcrDnsCol);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         // Double-click to copy IP address
@@ -6159,6 +6189,24 @@ public class MainController {
         view.getChildren().addAll(titleBox, searchBar, statusLabel, selectionBar, actionBar, table);
 
         return view;
+    }
+
+    private void verifyFcrDns(IpAllocation ip) {
+        CompletableFuture.runAsync(() -> {
+            com.agency.mtacontrol.service.dns.EmailDeliverabilityService svc = new com.agency.mtacontrol.service.dns.EmailDeliverabilityService();
+            com.agency.mtacontrol.service.dns.EmailDeliverabilityService.FCrDNSResult result = svc.checkFCrDNS(ip.getPublicIp());
+            Platform.runLater(() -> {
+                String status = result.getStatus();
+                String msg = ip.getPublicIp() + " \u2192 " + (result.ptrHostname != null ? result.ptrHostname : "no PTR") + " \u2192 " + status;
+                if ("CONFIRMED".equals(status)) {
+                    ToastNotification.success("FCrDNS: " + msg);
+                } else if ("NO_PTR".equals(status)) {
+                    ToastNotification.warning("FCrDNS: No PTR record set");
+                } else {
+                    ToastNotification.error("FCrDNS Mismatch: " + msg);
+                }
+            });
+        });
     }
 
     /**
