@@ -69,6 +69,16 @@ public class MtaControlApp extends Application {
 
         log.info("Starting {} v{}", APP_NAME, APP_VERSION);
 
+        // Global uncaught exception handler for non-FX threads
+        Thread.setDefaultUncaughtExceptionHandler((thread, throwable) -> {
+            log.error("Uncaught exception in thread {}: {}", thread.getName(), throwable.getMessage(), throwable);
+            Platform.runLater(() -> {
+                try {
+                    ToastNotification.error("Unexpected error: " + throwable.getMessage());
+                } catch (Exception ignored) {}
+            });
+        });
+
         try {
             // Phase 1: Minimal critical initialization — show login screen ASAP
             appDataDir = getAppDataDirectory();

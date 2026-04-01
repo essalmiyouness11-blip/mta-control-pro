@@ -46,7 +46,7 @@ public class S3SyncService {
     private static final String VAULT_FILENAME = "vault.enc";
     private static final String USERS_VAULT_FILENAME = "users.enc";
     private static final String METADATA_FILENAME = "sync-metadata.json";
-    private static final String APP_VERSION = "1.1.0";
+    private static final String APP_VERSION = com.agency.mtacontrol.MtaControlApp.APP_VERSION;
 
     // Observable state for UI binding
     private final ObjectProperty<SyncState> syncState = new SimpleObjectProperty<>(SyncState.DISCONNECTED);

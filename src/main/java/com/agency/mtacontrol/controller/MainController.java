@@ -1242,11 +1242,11 @@ public class MainController {
         // Main container card
         HBox sessionCard = new HBox(12);
         sessionCard.setAlignment(Pos.CENTER_LEFT);
-        sessionCard.setStyle("-fx-background-color: #37475A; -fx-background-radius: 6; -fx-padding: 10 16;");
+        sessionCard.setStyle("-fx-background-color: " + AppTheme.NEUTRAL_DARK + "; -fx-background-radius: 6; -fx-padding: 10 16;");
 
         // AWS icon with orange background
         StackPane awsIconBox = new StackPane();
-        awsIconBox.setStyle("-fx-background-color: #FF9900; -fx-background-radius: 4;");
+        awsIconBox.setStyle("-fx-background-color: " + AppTheme.WARNING + "; -fx-background-radius: 4;");
         awsIconBox.setMinSize(28, 28);
         awsIconBox.setMaxSize(28, 28);
 
@@ -1277,7 +1277,7 @@ public class MainController {
 
         // Session button
         awsSessionBtn = new Button("Connect");
-        awsSessionBtn.setStyle("-fx-background-color: #FF9900; -fx-text-fill: #232F3E; " +
+        awsSessionBtn.setStyle("-fx-background-color: " + AppTheme.WARNING + "; -fx-text-fill: #232F3E; " +
                 "-fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 8 20; " +
                 "-fx-background-radius: 4; -fx-cursor: hand;");
 
@@ -1289,7 +1289,7 @@ public class MainController {
 
         awsSessionBtn.setOnMouseEntered(e -> {
             if (!hasActiveAwsSession()) {
-                awsSessionBtn.setStyle("-fx-background-color: #EC7211; -fx-text-fill: white; " +
+                awsSessionBtn.setStyle("-fx-background-color: " + AppTheme.WARNING_DARK + "; -fx-text-fill: white; " +
                         "-fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 8 20; " +
                         "-fx-background-radius: 4; -fx-cursor: hand;");
             }
@@ -1324,7 +1324,7 @@ public class MainController {
             // Not configured - show setup option for admins only
             awsSessionBtn.setText("Setup");
             awsSessionBtn.setVisible(currentUser != null && currentUser.hasPermission(User.Permission.CONFIGURE_AWS));
-            awsSessionBtn.setStyle("-fx-background-color: #546E7A; -fx-text-fill: white; " +
+            awsSessionBtn.setStyle("-fx-background-color: " + AppTheme.NEUTRAL + "; -fx-text-fill: white; " +
                     "-fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 8 20; " +
                     "-fx-background-radius: 4; -fx-cursor: hand;");
 
@@ -1351,7 +1351,7 @@ public class MainController {
 
             awsSessionBtn.setText("End Session");
             awsSessionBtn.setVisible(canStartSession);
-            awsSessionBtn.setStyle("-fx-background-color: #D32F2F; -fx-text-fill: white; " +
+            awsSessionBtn.setStyle("-fx-background-color: " + AppTheme.DANGER + "; -fx-text-fill: white; " +
                     "-fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 8 20; " +
                     "-fx-background-radius: 4; -fx-cursor: hand;");
 
@@ -1381,7 +1381,7 @@ public class MainController {
             // No active session but configured
             awsSessionBtn.setText("Connect");
             awsSessionBtn.setVisible(canStartSession);
-            awsSessionBtn.setStyle("-fx-background-color: #FF9900; -fx-text-fill: #232F3E; " +
+            awsSessionBtn.setStyle("-fx-background-color: " + AppTheme.WARNING + "; -fx-text-fill: #232F3E; " +
                     "-fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 8 20; " +
                     "-fx-background-radius: 4; -fx-cursor: hand;");
 
@@ -1891,7 +1891,7 @@ public class MainController {
     private String getRoleBadgeColor(User user) {
         if (user == null) return "#545b64";
         return switch (user.getRole()) {
-            case ADMIN -> "#d13212";  // Red for admin
+            case ADMIN -> AppTheme.DANGER;  // Red for admin
             case OPERATOR -> "#0073bb";  // Blue for operator
             case VIEWER -> "#545b64";  // Gray for viewer
         };
@@ -3693,7 +3693,7 @@ public class MainController {
         toolbar.getStyleClass().add("action-toolbar");
         toolbar.setAlignment(Pos.CENTER_LEFT);
         toolbar.setPadding(new Insets(8, 12, 8, 12));
-        toolbar.setStyle("-fx-background-color: linear-gradient(to bottom, " + AppTheme.BG_PRIMARY + ", " + AppTheme.BG_SECONDARY + "); " +
+        toolbar.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; " +
                 "-fx-border-radius: 8; -fx-background-radius: 8;");
         return toolbar;
     }
@@ -3785,7 +3785,7 @@ public class MainController {
         deliveryLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
         Label deliveryValue = new Label(String.format("%.1f%%", deliveryRate));
         deliveryValue.setStyle("-fx-font-weight: bold; -fx-text-fill: " +
-                (deliveryRate >= 95 ? "#1d8102" : deliveryRate >= 90 ? "#ff9900" : "#d13212") + ";");
+                (deliveryRate >= 95 ? "#1d8102" : deliveryRate >= 90 ? AppTheme.WARNING : AppTheme.DANGER) + ";");
         deliveryBox.getChildren().addAll(deliveryLabel, deliveryValue);
 
         // Bounce rate
@@ -3794,7 +3794,7 @@ public class MainController {
         bounceLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
         Label bounceValue = new Label(String.format("%.1f%%", bounceRate));
         bounceValue.setStyle("-fx-font-weight: bold; -fx-text-fill: " +
-                (bounceRate <= 2 ? "#1d8102" : bounceRate <= 5 ? "#ff9900" : "#d13212") + ";");
+                (bounceRate <= 2 ? "#1d8102" : bounceRate <= 5 ? AppTheme.WARNING : AppTheme.DANGER) + ";");
         bounceBox.getChildren().addAll(bounceLabel, bounceValue);
 
         // Queue size
@@ -3803,7 +3803,7 @@ public class MainController {
         queueLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
         Label queueValue = new Label(String.format("%,d", queueSize));
         queueValue.setStyle("-fx-font-weight: bold; -fx-text-fill: " +
-                (queueSize < 1000 ? "#1d8102" : queueSize < 5000 ? "#ff9900" : "#d13212") + ";");
+                (queueSize < 1000 ? "#1d8102" : queueSize < 5000 ? AppTheme.WARNING : AppTheme.DANGER) + ";");
         queueBox.getChildren().addAll(queueLabel, queueValue);
 
         Region spacer = new Region();
@@ -3964,7 +3964,7 @@ public class MainController {
         // Stats row
         HBox statsRow = new HBox(16);
         VBox overallDelivery = buildStatCard("97.8%", "Avg Delivery Rate", FontAwesomeSolid.CHECK_CIRCLE, "#1d8102");
-        VBox overallBounce = buildStatCard("1.8%", "Avg Bounce Rate", FontAwesomeSolid.EXCLAMATION_TRIANGLE, "#ff9900");
+        VBox overallBounce = buildStatCard("1.8%", "Avg Bounce Rate", FontAwesomeSolid.EXCLAMATION_TRIANGLE, AppTheme.WARNING);
         VBox blacklistedIps = buildStatCard("0", "Blacklisted IPs", FontAwesomeSolid.BAN, "#1d8102");
         VBox cleanIps = buildStatCard(String.valueOf(cachedElasticIps.size()), "Clean IPs", FontAwesomeSolid.SHIELD_ALT, "#1d8102");
         statsRow.getChildren().addAll(overallDelivery, overallBounce, blacklistedIps, cleanIps);
@@ -4016,7 +4016,7 @@ public class MainController {
                     setText(null);
                 } else {
                     setText(item);
-                    String color = item.equals("Clean") ? "#1d8102" : "#d13212";
+                    String color = item.equals("Clean") ? "#1d8102" : AppTheme.DANGER;
                     setStyle("-fx-text-fill: " + color + "; -fx-font-weight: bold;");
                 }
             }
@@ -4077,9 +4077,9 @@ public class MainController {
         // Stats row
         HBox statsRow = new HBox(16);
         VBox totalQueue = buildStatCard("12,345", "Total in Queue", FontAwesomeSolid.STREAM, "#0073bb");
-        VBox pendingQueue = buildStatCard("10,234", "Pending", FontAwesomeSolid.CLOCK, "#ff9900");
-        VBox deferredQueue = buildStatCard("1,567", "Deferred", FontAwesomeSolid.PAUSE_CIRCLE, "#ff9900");
-        VBox failedQueue = buildStatCard("544", "Failed", FontAwesomeSolid.TIMES_CIRCLE, "#d13212");
+        VBox pendingQueue = buildStatCard("10,234", "Pending", FontAwesomeSolid.CLOCK, AppTheme.WARNING);
+        VBox deferredQueue = buildStatCard("1,567", "Deferred", FontAwesomeSolid.PAUSE_CIRCLE, AppTheme.WARNING);
+        VBox failedQueue = buildStatCard("544", "Failed", FontAwesomeSolid.TIMES_CIRCLE, AppTheme.DANGER);
         statsRow.getChildren().addAll(totalQueue, pendingQueue, deferredQueue, failedQueue);
 
         // Action bar
@@ -5027,9 +5027,9 @@ public class MainController {
         if (state == null) return "#16191f";
         return switch (state) {
             case RUNNING -> "#1d8102";
-            case STOPPED -> "#d13212";
-            case PENDING -> "#ff9900";
-            case UNREACHABLE -> "#d13212";
+            case STOPPED -> AppTheme.DANGER;
+            case PENDING -> AppTheme.WARNING;
+            case UNREACHABLE -> AppTheme.DANGER;
             default -> "#879596";
         };
     }
@@ -5503,7 +5503,7 @@ public class MainController {
         Runnable allocateAction = () -> {
             if (!hasActiveAwsSession()) {
                 statusLabel.setText("\u26a0 No active AWS session.");
-                statusLabel.setStyle("-fx-padding: 8; -fx-background-color: #3d3d1f; -fx-background-radius: 4; -fx-text-fill: #e0c080;");
+                statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.WARNING_DARK + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.WARNING + ";");
                 statusLabel.setVisible(true);
                 statusLabel.setManaged(true);
                 return;
@@ -5579,7 +5579,7 @@ public class MainController {
             // Professional danger-style gradient header
             VBox header = new VBox(4);
             header.setPadding(new Insets(20, 24, 16, 24));
-            header.setStyle("-fx-background-color: linear-gradient(to right, #DE350B, #FF5630);");
+            header.setStyle("-fx-background-color: " + AppTheme.DANGER + ";");
 
             HBox headerRow = new HBox(12);
             headerRow.setAlignment(Pos.CENTER_LEFT);
@@ -7663,7 +7663,7 @@ public class MainController {
                         logBuilder.append("Click 'Set PTR' to configure PTR records.\n");
 
                         Button setPtrBtn = new Button("Set PTR Records");
-                        setPtrBtn.setStyle("-fx-background-color: #ff9900; -fx-text-fill: white;");
+                        setPtrBtn.setStyle("-fx-background-color: " + AppTheme.WARNING + "; -fx-text-fill: white;");
                         setPtrBtn.setOnAction(e -> {
                             progressDialog.close();
                             showSetPtrDialog(result.ipsNeedingPtr, refreshAction);
@@ -11269,7 +11269,7 @@ public class MainController {
         dialog.getDialogPane().getButtonTypes().addAll(changeBtn, cancelBtn);
 
         dialog.getDialogPane().lookupButton(changeBtn)
-                .setStyle("-fx-background-color: #d13212; -fx-text-fill: white;");
+                .setStyle("-fx-background-color: " + AppTheme.DANGER + "; -fx-text-fill: white;");
 
         dialog.setResultConverter(buttonType -> {
             if (buttonType == changeBtn) {
@@ -12016,7 +12016,7 @@ public class MainController {
 
         // Provider icon
         boolean isAzure = account.getProvider() == CloudAccount.Provider.AZURE;
-        String providerColor = isAzure ? "#0078D4" : "#FF9900";
+        String providerColor = isAzure ? "#0078D4" : AppTheme.WARNING;
         StackPane iconBox = buildSettingsIconBox(FontAwesomeSolid.CLOUD, providerColor);
 
         // Account info: alias + role/subscription
@@ -12053,7 +12053,7 @@ public class MainController {
         Button connectBtn = new Button();
         FontIcon connectIcon = new FontIcon(connected ? FontAwesomeSolid.POWER_OFF : FontAwesomeSolid.PLUG);
         connectIcon.setIconSize(13);
-        connectIcon.setIconColor(connected ? Color.web("#D32F2F") : Color.web(providerColor));
+        connectIcon.setIconColor(connected ? Color.web(AppTheme.DANGER) : Color.web(providerColor));
         connectBtn.setGraphic(connectIcon);
         connectBtn.getStyleClass().addAll("button", "button-toolbar");
         connectBtn.setTooltip(new Tooltip(connected ? "Disconnect" : "Connect"));
@@ -12081,7 +12081,7 @@ public class MainController {
         Button deleteBtn = new Button();
         FontIcon deleteIcon = new FontIcon(FontAwesomeSolid.TRASH_ALT);
         deleteIcon.setIconSize(13);
-        deleteIcon.setIconColor(Color.web("#D32F2F"));
+        deleteIcon.setIconColor(Color.web(AppTheme.DANGER));
         deleteBtn.setGraphic(deleteIcon);
         deleteBtn.getStyleClass().addAll("button", "button-toolbar");
         deleteBtn.setTooltip(new Tooltip("Remove Account"));
@@ -12550,7 +12550,7 @@ public class MainController {
 
         HBox legendBox = new HBox(24);
         legendBox.getChildren().addAll(
-                buildRoleLegendItem("ADMIN", "Full access - AWS config, user management, all operations", "#d13212"),
+                buildRoleLegendItem("ADMIN", "Full access - AWS config, user management, all operations", AppTheme.DANGER),
                 buildRoleLegendItem("OPERATOR", "Operations access - Can start sessions and execute operations", "#0073bb"),
                 buildRoleLegendItem("VIEWER", "Read-only access - Dashboard and viewing only", "#545b64")
         );
@@ -12561,7 +12561,7 @@ public class MainController {
         HBox licenseBox = new HBox(16);
         licenseBox.getChildren().addAll(
                 buildRoleLegendItem("SUPER_ADMIN", "Full system + user management", "#8B0000"),
-                buildRoleLegendItem("ADMIN", "Full operations", "#d13212"),
+                buildRoleLegendItem("ADMIN", "Full operations", AppTheme.DANGER),
                 buildRoleLegendItem("OPERATOR", "Execute operations", "#0073bb"),
                 buildRoleLegendItem("DNS_MANAGER", "DNS/PTR only", "#17a2b8"),
                 buildRoleLegendItem("VIEWER", "Read-only", "#545b64")

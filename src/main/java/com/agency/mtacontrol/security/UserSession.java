@@ -515,7 +515,8 @@ public class UserSession {
         TEAM_SYNC_FORCE_PUSH("Team Sync Force Push"),
         TEAM_SYNC_ENABLED("Team Sync Enabled"),
         TEAM_SYNC_DISABLED("Team Sync Disabled"),
-        TEAM_JOIN("Team Join");
+        TEAM_JOIN("Team Join"),
+        LOGIN_FAILED("Login Failed");
 
         private final String displayName;
 

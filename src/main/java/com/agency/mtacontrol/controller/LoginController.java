@@ -25,6 +25,8 @@ import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import com.agency.mtacontrol.ui.theme.AppTheme;
+import com.agency.mtacontrol.ui.components.ToastNotification;
+import com.agency.mtacontrol.security.AuditLogger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -66,6 +68,12 @@ public class LoginController {
     private ProgressIndicator loadingIndicator;
 
     private boolean isSetupMode;
+
+    // Brute-force protection
+    private static final int MAX_FAILED_ATTEMPTS = 5;
+    private static final long LOCKOUT_DURATION_MS = 30000; // 30 seconds
+    private int failedAttempts = 0;
+    private long lockoutUntil = 0;
 
     public LoginController(VaultService vaultService, UserService userService,
                            SessionManager sessionManager, MasterPasswordStore masterPasswordStore,
@@ -424,6 +432,7 @@ public class LoginController {
 
                     Platform.runLater(() -> {
                         setLoading(false);
+                        clearPasswordFields();
                         onLoginSuccess.run();
                     });
                 } else {
@@ -434,6 +443,7 @@ public class LoginController {
                 log.error("Setup failed", e);
                 Platform.runLater(() -> {
                     setLoading(false);
+                    clearPasswordFields();
                     showError("Setup failed: " + e.getMessage());
                 });
             } finally {
@@ -446,6 +456,14 @@ public class LoginController {
     }
 
     private void handleLogin() {
+        // Brute-force lockout check
+        if (System.currentTimeMillis() < lockoutUntil) {
+            long remaining = (lockoutUntil - System.currentTimeMillis()) / 1000;
+            ToastNotification.warning("Account locked. Try again in " + remaining + " seconds.");
+            showError("Account locked. Try again in " + remaining + " seconds.");
+            return;
+        }
+
         String username = usernameField.getText().trim();
         char[] password = passwordField.getText().toCharArray();
 
@@ -515,7 +533,10 @@ public class LoginController {
                     initializePermissionSystems(userOpt.get());
 
                     Platform.runLater(() -> {
+                        failedAttempts = 0;
+                        lockoutUntil = 0;
                         setLoading(false);
+                        clearPasswordFields();
                         onLoginSuccess.run();
                     });
                 } else {
@@ -524,7 +545,18 @@ public class LoginController {
                     userService.lock();
 
                     Platform.runLater(() -> {
+                        failedAttempts++;
+                        AuditLogger.getInstance().log(
+                                UserSession.AuditAction.LOGIN_FAILED,
+                                "Failed login attempt #" + failedAttempts);
+                        if (failedAttempts >= MAX_FAILED_ATTEMPTS) {
+                            long lockoutMs = LOCKOUT_DURATION_MS * (long) Math.pow(2, (failedAttempts / MAX_FAILED_ATTEMPTS) - 1);
+                            lockoutUntil = System.currentTimeMillis() + lockoutMs;
+                            ToastNotification.error("Too many failed attempts. Locked for " + (lockoutMs / 1000) + " seconds.");
+                            log.warn("Login lockout triggered after {} failed attempts", failedAttempts);
+                        }
                         setLoading(false);
+                        clearPasswordFields();
                         showError("Invalid username or password");
                     });
                 }
@@ -537,6 +569,7 @@ public class LoginController {
                 }
                 Platform.runLater(() -> {
                     setLoading(false);
+                    clearPasswordFields();
                     showError("Login failed: " + (e.getMessage() != null ? e.getMessage() : "Invalid credentials"));
                 });
             } finally {
@@ -579,7 +612,10 @@ public class LoginController {
                     initializePermissionSystems(userOpt.get());
 
                     Platform.runLater(() -> {
+                        failedAttempts = 0;
+                        lockoutUntil = 0;
                         setLoading(false);
+                        clearPasswordFields();
                         onLoginSuccess.run();
                     });
                 } else {
@@ -588,7 +624,18 @@ public class LoginController {
                     userService.lock();
 
                     Platform.runLater(() -> {
+                        failedAttempts++;
+                        AuditLogger.getInstance().log(
+                                UserSession.AuditAction.LOGIN_FAILED,
+                                "Failed login attempt #" + failedAttempts);
+                        if (failedAttempts >= MAX_FAILED_ATTEMPTS) {
+                            long lockoutMs = LOCKOUT_DURATION_MS * (long) Math.pow(2, (failedAttempts / MAX_FAILED_ATTEMPTS) - 1);
+                            lockoutUntil = System.currentTimeMillis() + lockoutMs;
+                            ToastNotification.error("Too many failed attempts. Locked for " + (lockoutMs / 1000) + " seconds.");
+                            log.warn("Login lockout triggered after {} failed attempts", failedAttempts);
+                        }
                         setLoading(false);
+                        clearPasswordFields();
                         showError("Invalid username or password");
                     });
                 }
@@ -597,6 +644,7 @@ public class LoginController {
                 log.error("Login failed", e);
                 Platform.runLater(() -> {
                     setLoading(false);
+                    clearPasswordFields();
                     showError("Login failed: Invalid credentials or corrupted vault");
                 });
             } finally {
@@ -631,6 +679,17 @@ public class LoginController {
         // Start the new permission session
         UserSession.getInstance().startSession(license);
         log.info("Permission systems initialized for user: {} with role: {}", user.getUsername(), newRole);
+    }
+
+    /**
+     * Clears all password fields to remove sensitive data from UI memory.
+     */
+    private void clearPasswordFields() {
+        if (passwordField != null) passwordField.clear();
+        if (masterPasswordField != null) masterPasswordField.clear();
+        if (confirmPasswordField != null) confirmPasswordField.clear();
+        if (adminPasswordField != null) adminPasswordField.clear();
+        if (adminConfirmPasswordField != null) adminConfirmPasswordField.clear();
     }
 
     private void showError(String message) {
