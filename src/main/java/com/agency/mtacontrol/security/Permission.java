@@ -42,6 +42,19 @@ public enum Permission {
     USERS_MANAGE("users:manage", "Manage Users", "Create, modify, revoke user licenses"),
     USERS_AUDIT("users:audit", "View Audit Log", "View security audit logs"),
 
+    // EC2 Instance Operations
+    EC2_TERMINATE("ec2:terminate", "Terminate EC2 Instances", "Permanently terminate EC2 instances"),
+    EC2_LAUNCH("ec2:launch", "Launch EC2 Instances", "Launch new EC2 instances"),
+
+    // Manual Server Operations
+    MANUAL_SERVER_MANAGE("manual:manage", "Manage Manual Servers", "Add, edit, delete manual servers"),
+
+    // SSH Credential Management
+    SSH_MANAGE("ssh:manage", "Manage SSH Credentials", "Add, edit, delete SSH credentials"),
+
+    // PMTA Infrastructure
+    PMTA_CONFIG("pmta:config", "Manage PMTA Config", "Edit PMTA configuration files"),
+
     // System
     SYSTEM_ADMIN("system:admin", "System Administration", "Full system administration access"),
 
@@ -126,6 +139,22 @@ public enum Permission {
         }
         if (this == IP_BULK_MANAGE && (other == IP_VIEW || other == IP_ALLOCATE ||
                 other == IP_RELEASE || other == IP_ASSOCIATE)) {
+            return true;
+        }
+        // EC2 implications
+        if ((this == EC2_TERMINATE || this == EC2_LAUNCH) && other == IP_VIEW) {
+            return true;
+        }
+        // Manual server implications
+        if (this == MANUAL_SERVER_MANAGE && other == IP_VIEW) {
+            return true;
+        }
+        // SSH implications
+        if (this == SSH_MANAGE && other == CREDENTIALS_VIEW) {
+            return true;
+        }
+        // PMTA implications
+        if (this == PMTA_CONFIG && other == OPERATIONS_VIEW) {
             return true;
         }
         // Azure-specific implications

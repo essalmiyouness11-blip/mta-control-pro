@@ -14,6 +14,9 @@ import com.agency.mtacontrol.service.OperationManager.OperationType;
 import com.agency.mtacontrol.service.OperationManager.OperationResult;
 import com.agency.mtacontrol.service.OperationManager.OperationStatus;
 import com.agency.mtacontrol.util.RandomNameGenerator;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
@@ -22,6 +25,7 @@ import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 import javafx.stage.Modality;
+import javafx.util.Duration;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
 import com.agency.mtacontrol.ui.components.execution.ExecutionPanel;
@@ -101,8 +105,13 @@ public class SpfDmarcDialog extends Dialog<Void> {
     // Group mode
     private List<IpAllocation> ipAllocations;
     private CheckBox groupModeCheck;
+    private CheckBox groupWipeCheck;
     private VBox singleModeContainer;
     private VBox groupsContainer;
+
+    // Group persistence
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private final PauseTransition autoSaveDebounce = new PauseTransition(Duration.millis(400));
 
     public SpfDmarcDialog(VaultService vaultService, List<String> publicIps) {
         this.vaultService = vaultService;
@@ -122,6 +131,9 @@ public class SpfDmarcDialog extends Dialog<Void> {
 
         // Style dialog
         dialogPane.setStyle("-fx-background-color: " + AppTheme.SURFACE + ";");
+
+        // Auto-save debounce wiring
+        autoSaveDebounce.setOnFinished(e -> saveGroupsToVault());
 
         // Initial state
         updatePreview();
@@ -181,17 +193,25 @@ public class SpfDmarcDialog extends Dialog<Void> {
         addGroupIcon.setIconColor(Color.WHITE);
         addGroupBtn.setGraphic(addGroupIcon);
         addGroupBtn.setStyle(AppTheme.buttonStyle(AppTheme.SUCCESS, "white"));
-        addGroupBtn.setOnAction(e -> addSpfGroup());
+        addGroupBtn.setOnAction(e -> { addSpfGroup(); scheduleAutoSave(); });
 
-        groupToolbar.getChildren().addAll(autoGroupBtn, addGroupBtn);
+        Region toolbarSpacer = new Region();
+        HBox.setHgrow(toolbarSpacer, Priority.ALWAYS);
+
+        groupWipeCheck = new CheckBox("Wipe existing records before apply");
+        groupWipeCheck.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: 600;");
+        groupWipeCheck.setTooltip(new Tooltip("Delete ALL existing A and TXT records on each domain before applying new SPF/DMARC records"));
+
+        groupToolbar.getChildren().addAll(autoGroupBtn, addGroupBtn, toolbarSpacer, groupWipeCheck);
         groupsContainer.getChildren().add(groupToolbar);
 
-        // Toggle visibility
+        // Toggle visibility + auto-load saved groups
         groupModeCheck.selectedProperty().addListener((obs, old, val) -> {
             singleModeContainer.setVisible(!val);
             singleModeContainer.setManaged(!val);
             groupsContainer.setVisible(val);
             groupsContainer.setManaged(val);
+            if (val) loadGroupsFromVault();
         });
 
         scrollContent.getChildren().addAll(groupModeCheck, singleModeContainer, groupsContainer);
@@ -1381,6 +1401,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
             addSpfGroupCard(entry.getKey(), entry.getValue().stream()
                     .map(IpAllocation::getPublicIp).filter(Objects::nonNull).toList());
         }
+        scheduleAutoSave();
     }
 
     private void addSpfGroup() {
@@ -1388,89 +1409,403 @@ public class SpfDmarcDialog extends Dialog<Void> {
     }
 
     private void addSpfGroupCard(String name, List<String> ips) {
-        VBox card = new VBox(12);
+        addSpfGroupCard(name, ips, null);
+    }
+
+    private void addSpfGroupCard(String name, List<String> ips, SpfGroupData saved) {
+        VBox card = new VBox(0);
         card.setUserData("spf-group");
         card.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-border-color: " + AppTheme.BORDER +
-                "; -fx-border-radius: 12; -fx-background-radius: 12; -fx-padding: 16; -fx-effect: " + AppTheme.SHADOW_XS + ";");
+                "; -fx-border-radius: 12; -fx-background-radius: 12; -fx-effect: " + AppTheme.SHADOW_XS + ";");
 
-        // Header with group name + IP count + remove button
-        HBox header = new HBox(12);
+        // ─── Header bar ───
+        HBox header = new HBox(10);
         header.setAlignment(Pos.CENTER_LEFT);
+        header.setPadding(new Insets(12, 16, 12, 16));
+        header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-background-radius: 12 12 0 0; " +
+                "-fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
 
         TextField nameField = new TextField(name);
-        nameField.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-pref-height: 40; -fx-background-radius: 8; -fx-border-radius: 8;");
-        nameField.setPrefWidth(150);
+        nameField.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-background-color: transparent; -fx-border-color: transparent; -fx-padding: 0;");
+        nameField.setPrefWidth(140);
 
         Label ipCount = new Label(ips.size() + " IPs");
-        ipCount.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "20; -fx-text-fill: " + AppTheme.PRIMARY +
-                "; -fx-padding: 2 8; -fx-background-radius: 10; -fx-font-size: 11px; -fx-font-weight: 600;");
+        ipCount.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; " +
+                "-fx-padding: 2 10; -fx-background-radius: 10; -fx-font-size: 11px; -fx-font-weight: 600;");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        Button removeBtn = new Button("\u00D7");
-        removeBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + AppTheme.DANGER + "; -fx-font-size: 18px; -fx-cursor: hand;");
-        removeBtn.setOnAction(e -> groupsContainer.getChildren().remove(card));
+        Button copyBtn = new Button();
+        FontIcon copyIcon = new FontIcon(FontAwesomeSolid.COPY);
+        copyIcon.setIconSize(12);
+        copyIcon.setIconColor(Color.web(AppTheme.TEXT_TERTIARY));
+        copyBtn.setGraphic(copyIcon);
+        copyBtn.setStyle("-fx-background-color: transparent; -fx-cursor: hand; -fx-padding: 4;");
+        copyBtn.setTooltip(new Tooltip("Copy group config"));
 
-        header.getChildren().addAll(nameField, ipCount, spacer, removeBtn);
+        Button removeBtn = new Button();
+        FontIcon removeIcon = new FontIcon(FontAwesomeSolid.TIMES);
+        removeIcon.setIconSize(14);
+        removeIcon.setIconColor(Color.web(AppTheme.DANGER));
+        removeBtn.setGraphic(removeIcon);
+        removeBtn.setStyle("-fx-background-color: transparent; -fx-cursor: hand; -fx-padding: 4;");
+        removeBtn.setOnAction(e -> { groupsContainer.getChildren().remove(card); scheduleAutoSave(); });
 
-        // DNS Provider row
-        HBox dnsRow = new HBox(12);
-        dnsRow.setAlignment(Pos.CENTER_LEFT);
-        Label provLabel = new Label("Provider:");
-        provLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-min-width: 60;");
+        header.getChildren().addAll(nameField, ipCount, spacer, copyBtn, removeBtn);
+
+        // ─── Config section ───
+        VBox configSection = new VBox(10);
+        configSection.setPadding(new Insets(14, 16, 14, 16));
+
+        // Row 1: Provider + Account + Domain + Subdomain (with Random)
+        javafx.scene.layout.GridPane grid = new javafx.scene.layout.GridPane();
+        grid.setHgap(12);
+        grid.setVgap(6);
+
+        String labelStyle = "-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";";
+
+        Label provLabel = new Label("Provider");
+        provLabel.setStyle(labelStyle);
         ComboBox<String> provCombo = new ComboBox<>();
         provCombo.getItems().addAll("Cloudflare", "DeSec", "GoDaddy", "Namecheap");
-        provCombo.setPrefWidth(120);
-        provCombo.setPrefHeight(40);
-        provCombo.setStyle("-fx-background-radius: 8; -fx-border-radius: 8;");
-        Label domLabel = new Label("Domain:");
-        domLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
-        TextField domField = new TextField();
-        domField.setPromptText("example.com");
-        domField.setPrefWidth(150);
-        domField.setPrefHeight(40);
-        domField.setStyle("-fx-background-radius: 8; -fx-border-radius: 8;");
-        Label subLabel = new Label("Subdomain:");
-        subLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
-        TextField subField = new TextField(name.toLowerCase());
-        subField.setPrefWidth(120);
-        subField.setPrefHeight(40);
-        subField.setStyle("-fx-background-radius: 8; -fx-border-radius: 8;");
-        dnsRow.getChildren().addAll(provLabel, provCombo, domLabel, domField, subLabel, subField);
+        provCombo.setPromptText("Select provider");
+        provCombo.setMaxWidth(Double.MAX_VALUE);
+        provCombo.setPrefHeight(34);
 
-        // SPF Policy row
-        HBox spfRow = new HBox(12);
-        spfRow.setAlignment(Pos.CENTER_LEFT);
-        Label spfLabel = new Label("SPF:");
-        spfLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-min-width: 60;");
+        Label acctLabel = new Label("Account");
+        acctLabel.setStyle(labelStyle);
+        ComboBox<String> acctCombo = new ComboBox<>();
+        acctCombo.setPromptText("Select account");
+        acctCombo.setMaxWidth(Double.MAX_VALUE);
+        acctCombo.setPrefHeight(34);
+        acctCombo.setDisable(true);
+
+        Label domLabel = new Label("Domain");
+        domLabel.setStyle(labelStyle);
+        ComboBox<String> domCombo = new ComboBox<>();
+        domCombo.setPromptText("Select domain");
+        domCombo.setMaxWidth(Double.MAX_VALUE);
+        domCombo.setPrefHeight(34);
+        domCombo.setDisable(true);
+
+        Label subLabel = new Label("Subdomain");
+        subLabel.setStyle(labelStyle);
+        TextField subField = new TextField(saved != null && saved.subdomain != null ? saved.subdomain : name.toLowerCase());
+        subField.setPrefHeight(34);
+        subField.setStyle("-fx-background-radius: 8; -fx-border-radius: 8; -fx-border-color: " + AppTheme.BORDER + ";");
+        HBox.setHgrow(subField, Priority.ALWAYS);
+
+        // Random name button
+        Button randomBtn = new Button("Random");
+        FontIcon diceIcon = new FontIcon(FontAwesomeSolid.DICE);
+        diceIcon.setIconSize(11);
+        diceIcon.setIconColor(Color.WHITE);
+        randomBtn.setGraphic(diceIcon);
+        randomBtn.setStyle("-fx-background-color: " + COLOR_SUCCESS + "; -fx-text-fill: white; " +
+                "-fx-font-size: 10px; -fx-font-weight: 600; -fx-padding: 5 8; " +
+                "-fx-background-radius: 6; -fx-cursor: hand;");
+        randomBtn.setTooltip(new Tooltip("Generate random subdomain name"));
+        randomBtn.setOnAction(e -> { subField.setText(RandomNameGenerator.getInstance().generate()); scheduleAutoSave(); });
+
+        HBox subBox = new HBox(6, subField, randomBtn);
+        subBox.setAlignment(Pos.CENTER_LEFT);
+
+        // Provider → load accounts
+        provCombo.setOnAction(e -> {
+            String prov = provCombo.getValue();
+            acctCombo.getItems().clear();
+            domCombo.getItems().clear();
+            domCombo.setDisable(true);
+            if (prov == null) { acctCombo.setDisable(true); return; }
+            acctCombo.setDisable(false);
+            if (vaultService != null && vaultService.getCurrentVault() != null) {
+                for (Credentials cred : vaultService.getCurrentVault().getVisibleCredentials()) {
+                    boolean matches = switch (prov) {
+                        case "Cloudflare" -> cred instanceof Credentials.CloudflareCredentials;
+                        case "GoDaddy" -> cred instanceof Credentials.GodaddyCredentials;
+                        case "Namecheap" -> cred instanceof Credentials.NamecheapCredentials;
+                        case "DeSec" -> cred instanceof Credentials.DesecCredentials;
+                        default -> false;
+                    };
+                    if (matches && cred.getLabel() != null) acctCombo.getItems().add(cred.getLabel());
+                }
+                if (acctCombo.getItems().size() == 1) acctCombo.setValue(acctCombo.getItems().get(0));
+            }
+            scheduleAutoSave();
+        });
+
+        // Account → load domains async
+        acctCombo.setOnAction(e -> {
+            String prov = provCombo.getValue();
+            String acct = acctCombo.getValue();
+            domCombo.getItems().clear();
+            if (prov == null || acct == null) { domCombo.setDisable(true); return; }
+            domCombo.setDisable(false);
+            domCombo.setPromptText("Loading...");
+            CompletableFuture.runAsync(() -> {
+                try {
+                    List<String> domains = loadDomainsForAccount(prov, acct);
+                    Platform.runLater(() -> {
+                        domCombo.getItems().addAll(domains);
+                        domCombo.setPromptText(domains.isEmpty() ? "No domains" : "Select domain");
+                        if (saved != null && saved.domain != null && domains.contains(saved.domain)) {
+                            domCombo.setValue(saved.domain);
+                        } else if (domains.size() == 1) {
+                            domCombo.setValue(domains.get(0));
+                        }
+                    });
+                } catch (Exception ex) {
+                    Platform.runLater(() -> domCombo.setPromptText("Error loading"));
+                }
+            });
+            scheduleAutoSave();
+        });
+
+        // Domain change → auto-save
+        domCombo.setOnAction(e -> scheduleAutoSave());
+
+        grid.add(provLabel, 0, 0); grid.add(provCombo, 0, 1);
+        grid.add(acctLabel, 1, 0); grid.add(acctCombo, 1, 1);
+        grid.add(domLabel, 2, 0); grid.add(domCombo, 2, 1);
+        grid.add(subLabel, 3, 0); grid.add(subBox, 3, 1);
+
+        javafx.scene.layout.ColumnConstraints cc1 = new javafx.scene.layout.ColumnConstraints();
+        cc1.setPercentWidth(22);
+        javafx.scene.layout.ColumnConstraints cc2 = new javafx.scene.layout.ColumnConstraints();
+        cc2.setPercentWidth(25);
+        javafx.scene.layout.ColumnConstraints cc3 = new javafx.scene.layout.ColumnConstraints();
+        cc3.setPercentWidth(30);
+        javafx.scene.layout.ColumnConstraints cc4 = new javafx.scene.layout.ColumnConstraints();
+        cc4.setPercentWidth(23);
+        grid.getColumnConstraints().addAll(cc1, cc2, cc3, cc4);
+
+        // Row 2: SPF + DMARC + Wipe checkbox
+        HBox policyRow = new HBox(16);
+        policyRow.setAlignment(Pos.CENTER_LEFT);
+
+        VBox spfBox = new VBox(4);
+        Label spfLabel = new Label("SPF Policy");
+        spfLabel.setStyle(labelStyle);
         ComboBox<String> spfCombo = new ComboBox<>();
         spfCombo.getItems().addAll("~all (SoftFail)", "-all (Fail)", "?all (Neutral)");
-        spfCombo.setValue("~all (SoftFail)");
-        spfCombo.setPrefWidth(160);
-        spfCombo.setPrefHeight(40);
-        spfCombo.setStyle("-fx-background-radius: 8; -fx-border-radius: 8;");
-        Label dmarcLabel = new Label("DMARC:");
-        dmarcLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        spfCombo.setValue(saved != null && saved.spfPolicy != null ? saved.spfPolicy : "~all (SoftFail)");
+        spfCombo.setPrefHeight(34);
+        spfCombo.setMaxWidth(Double.MAX_VALUE);
+        spfCombo.setOnAction(e -> scheduleAutoSave());
+        spfBox.getChildren().addAll(spfLabel, spfCombo);
+        HBox.setHgrow(spfBox, Priority.ALWAYS);
+
+        VBox dmarcBox = new VBox(4);
+        Label dmarcLabel = new Label("DMARC Policy");
+        dmarcLabel.setStyle(labelStyle);
         ComboBox<String> dmarcCombo = new ComboBox<>();
         dmarcCombo.getItems().addAll("none", "quarantine", "reject");
-        dmarcCombo.setValue("quarantine");
-        dmarcCombo.setPrefWidth(120);
-        dmarcCombo.setPrefHeight(40);
-        dmarcCombo.setStyle("-fx-background-radius: 8; -fx-border-radius: 8;");
-        spfRow.getChildren().addAll(spfLabel, spfCombo, dmarcLabel, dmarcCombo);
+        dmarcCombo.setValue(saved != null && saved.dmarcPolicy != null ? saved.dmarcPolicy : "quarantine");
+        dmarcCombo.setPrefHeight(34);
+        dmarcCombo.setMaxWidth(Double.MAX_VALUE);
+        dmarcCombo.setOnAction(e -> scheduleAutoSave());
+        dmarcBox.getChildren().addAll(dmarcLabel, dmarcCombo);
+        HBox.setHgrow(dmarcBox, Priority.ALWAYS);
 
-        // IP list (compact tags)
+        policyRow.getChildren().addAll(spfBox, dmarcBox);
+
+        configSection.getChildren().addAll(grid, policyRow);
+
+        // Auto-save on name/subdomain text changes
+        nameField.textProperty().addListener((o, ov, nv) -> scheduleAutoSave());
+        subField.textProperty().addListener((o, ov, nv) -> scheduleAutoSave());
+
+        // ─── IP footer (collapsible) ───
+        VBox ipFooterContainer = new VBox(0);
+        ipFooterContainer.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-background-radius: 0 0 12 12;");
+
+        HBox ipFooter = new HBox(8);
+        ipFooter.setAlignment(Pos.CENTER_LEFT);
+        ipFooter.setPadding(new Insets(8, 16, 8, 16));
+
+        FontIcon ipIcon = new FontIcon(FontAwesomeSolid.NETWORK_WIRED);
+        ipIcon.setIconSize(12);
+        ipIcon.setIconColor(Color.web(AppTheme.TEXT_TERTIARY));
+
+        Label ipSummary = new Label(ips.size() + " IP addresses assigned");
+        ipSummary.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+
+        Region footerSpacer = new Region();
+        HBox.setHgrow(footerSpacer, Priority.ALWAYS);
+
         FlowPane ipTags = new FlowPane(4, 4);
+        ipTags.setVisible(false);
+        ipTags.setManaged(false);
+        ipTags.setPadding(new Insets(4, 16, 10, 16));
         for (String ip : ips) {
             Label tag = new Label(ip);
-            tag.setStyle("-fx-background-color: " + AppTheme.BG_TERTIARY + "; -fx-text-fill: " + AppTheme.TEXT_PRIMARY +
-                    "; -fx-padding: 2 8; -fx-background-radius: 6; -fx-font-size: 11px; -fx-font-family: 'Consolas', 'Monaco', monospace;");
+            tag.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-text-fill: " + AppTheme.TEXT_PRIMARY +
+                    "; -fx-padding: 2 8; -fx-background-radius: 4; -fx-font-size: 10px; -fx-font-family: 'Consolas', monospace; " +
+                    "-fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 4;");
             ipTags.getChildren().add(tag);
         }
 
-        card.getChildren().addAll(header, new Separator(), dnsRow, spfRow, ipTags);
+        Button toggleBtn = new Button(ips.isEmpty() ? "No IPs" : "Show IPs");
+        toggleBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + AppTheme.PRIMARY +
+                "; -fx-font-size: 11px; -fx-cursor: hand; -fx-padding: 2 6;");
+        toggleBtn.setOnAction(e -> {
+            boolean show = !ipTags.isVisible();
+            ipTags.setVisible(show);
+            ipTags.setManaged(show);
+            toggleBtn.setText(show ? "Hide IPs" : "Show IPs");
+        });
+
+        ipFooter.getChildren().addAll(ipIcon, ipSummary, footerSpacer, toggleBtn);
+        ipFooterContainer.getChildren().addAll(ipFooter, ipTags);
+
+        // Copy button wiring
+        copyBtn.setOnAction(e -> {
+            String sub = subField.getText().trim().isEmpty() ? "@" : subField.getText().trim();
+            String domain = domCombo.getValue() != null ? domCombo.getValue() : "example.com";
+            StringBuilder sb = new StringBuilder();
+            sb.append("Group: ").append(nameField.getText()).append("\n");
+            sb.append("Domain: ").append(domain).append("\n");
+            sb.append("Subdomain: ").append(sub).append("\n");
+            sb.append("IPs: ").append(String.join(", ", ips)).append("\n");
+            String spfPolicy = spfCombo.getValue() != null ? spfCombo.getValue().split(" ")[0] : "~all";
+            sb.append("SPF: v=spf1 ").append(ips.stream().map(ip -> "ip4:" + ip).collect(java.util.stream.Collectors.joining(" "))).append(" ").append(spfPolicy);
+            javafx.scene.input.Clipboard.getSystemClipboard().setContent(
+                    java.util.Collections.singletonMap(javafx.scene.input.DataFormat.PLAIN_TEXT, sb.toString()));
+            ToastNotification.success("Group config copied to clipboard");
+        });
+
+        // Restore saved provider/account/domain if available
+        if (saved != null && saved.provider != null) {
+            provCombo.setValue(saved.provider);
+            if (saved.account != null) {
+                Platform.runLater(() -> {
+                    if (acctCombo.getItems().contains(saved.account)) {
+                        acctCombo.setValue(saved.account);
+                    }
+                });
+            }
+        }
+
+        card.getChildren().addAll(header, configSection, ipFooterContainer);
         groupsContainer.getChildren().add(card);
+    }
+
+    // ─── Group persistence ───
+
+    private void scheduleAutoSave() {
+        autoSaveDebounce.playFromStart();
+    }
+
+    private void saveGroupsToVault() {
+        if (vaultService == null || vaultService.getCurrentVault() == null) return;
+        try {
+            List<SpfGroupData> groups = new ArrayList<>();
+            for (javafx.scene.Node node : groupsContainer.getChildren()) {
+                if (!(node instanceof VBox card) || !"spf-group".equals(card.getUserData())) continue;
+                SpfGroupData data = extractGroupData(card);
+                if (data != null) groups.add(data);
+            }
+            String json = JSON.writeValueAsString(groups);
+            vaultService.getCurrentVault().getSettings().setSavedSpfGroups(json);
+            vaultService.saveCurrentVault();
+            log.debug("Auto-saved {} SPF groups", groups.size());
+        } catch (Exception e) {
+            log.warn("Failed to auto-save SPF groups", e);
+        }
+    }
+
+    private SpfGroupData extractGroupData(VBox card) {
+        SpfGroupData data = new SpfGroupData();
+        // Header → nameField is first child of header HBox
+        if (card.getChildren().size() < 2) return null;
+        HBox header = (HBox) card.getChildren().get(0);
+        for (javafx.scene.Node n : header.getChildren()) {
+            if (n instanceof TextField tf) { data.name = tf.getText(); break; }
+        }
+        // Config section
+        VBox configSection = (VBox) card.getChildren().get(1);
+        // Grid is first child of configSection
+        javafx.scene.layout.GridPane grid = (javafx.scene.layout.GridPane) configSection.getChildren().get(0);
+        for (javafx.scene.Node n : grid.getChildren()) {
+            Integer col = javafx.scene.layout.GridPane.getColumnIndex(n);
+            Integer row = javafx.scene.layout.GridPane.getRowIndex(n);
+            if (col == null) col = 0;
+            if (row == null) row = 0;
+            if (row == 1) {
+                if (col == 0 && n instanceof ComboBox<?> cb) data.provider = (String) cb.getValue();
+                if (col == 1 && n instanceof ComboBox<?> cb) data.account = (String) cb.getValue();
+                if (col == 2 && n instanceof ComboBox<?> cb) data.domain = (String) cb.getValue();
+                if (col == 3 && n instanceof HBox subBox) {
+                    for (javafx.scene.Node sn : subBox.getChildren()) {
+                        if (sn instanceof TextField tf) { data.subdomain = tf.getText(); break; }
+                    }
+                }
+            }
+        }
+        // Policy row is second child of configSection
+        HBox policyRow = (HBox) configSection.getChildren().get(1);
+        int comboIdx = 0;
+        for (javafx.scene.Node pn : policyRow.getChildren()) {
+            if (pn instanceof VBox vb) {
+                for (javafx.scene.Node vbn : vb.getChildren()) {
+                    if (vbn instanceof ComboBox<?> cb) {
+                        if (comboIdx == 0) data.spfPolicy = (String) cb.getValue();
+                        else if (comboIdx == 1) data.dmarcPolicy = (String) cb.getValue();
+                        comboIdx++;
+                    }
+                }
+            }
+        }
+        // IPs from footer tags
+        data.ips = new ArrayList<>();
+        if (card.getChildren().size() > 2) {
+            VBox footer = (VBox) card.getChildren().get(2);
+            for (javafx.scene.Node fn : footer.getChildren()) {
+                if (fn instanceof FlowPane fp) {
+                    for (javafx.scene.Node tag : fp.getChildren()) {
+                        if (tag instanceof Label l) data.ips.add(l.getText());
+                    }
+                }
+            }
+        }
+        return data;
+    }
+
+    private void loadGroupsFromVault() {
+        if (vaultService == null || vaultService.getCurrentVault() == null) return;
+        String json = vaultService.getCurrentVault().getSettings().getSavedSpfGroups();
+        if (json == null || json.isBlank()) return;
+
+        // Don't reload if groups already exist (e.g., from auto-group)
+        boolean hasGroups = groupsContainer.getChildren().stream()
+                .anyMatch(n -> n instanceof VBox && "spf-group".equals(n.getUserData()));
+        if (hasGroups) return;
+
+        try {
+            List<SpfGroupData> groups = JSON.readValue(json, new TypeReference<List<SpfGroupData>>() {});
+            for (SpfGroupData g : groups) {
+                addSpfGroupCard(g.name, g.ips != null ? g.ips : List.of(), g);
+            }
+            log.debug("Loaded {} saved SPF groups", groups.size());
+        } catch (Exception e) {
+            log.warn("Failed to load saved SPF groups", e);
+        }
+    }
+
+    /**
+     * Serializable data for a single SPF group card.
+     */
+    public static class SpfGroupData {
+        public String name;
+        public String provider;
+        public String account;
+        public String domain;
+        public String subdomain;
+        public String spfPolicy;
+        public String dmarcPolicy;
+        public boolean wipeExisting;
+        public List<String> ips;
     }
 
     private void appendLog(String message) {

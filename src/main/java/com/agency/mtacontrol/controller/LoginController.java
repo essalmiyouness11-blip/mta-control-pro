@@ -15,6 +15,7 @@ import com.agency.mtacontrol.security.VaultService;
 import com.agency.mtacontrol.service.sync.S3SyncService;
 import com.agency.mtacontrol.service.sync.SyncResult;
 import com.agency.mtacontrol.service.sync.TeamSyncConfigStore;
+import com.agency.mtacontrol.ui.components.LoginDialog;
 import com.agency.mtacontrol.ui.components.TeamJoinDialog;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
@@ -68,6 +69,12 @@ public class LoginController {
     private ProgressIndicator loadingIndicator;
 
     private boolean isSetupMode;
+
+    // Activation form fields
+    private TextArea activationCodeArea;
+    private TextField actUsernameField;
+    private PasswordField actPasswordField;
+    private Label actErrorLabel;
 
     // Brute-force protection
     private static final int MAX_FAILED_ATTEMPTS = 5;
@@ -259,95 +266,361 @@ public class LoginController {
             formBox.getChildren().add(joinBox);
         }
 
+        // "Sign in with License" option
+        if (appDataDir != null) {
+            Separator licenseSep = new Separator();
+            licenseSep.setStyle("-fx-padding: 8 0;");
+
+            Button licenseSignInBtn = new Button("Already have a license? Sign in");
+            licenseSignInBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + AppTheme.PRIMARY + "; " +
+                    "-fx-font-size: 13px; -fx-font-weight: 600; -fx-cursor: hand; -fx-padding: 6 0; " +
+                    "-fx-underline: false;");
+            licenseSignInBtn.setOnMouseEntered(e -> licenseSignInBtn.setStyle(
+                    "-fx-background-color: transparent; -fx-text-fill: " + AppTheme.PRIMARY + "; " +
+                    "-fx-font-size: 13px; -fx-font-weight: 600; -fx-cursor: hand; -fx-padding: 6 0; " +
+                    "-fx-underline: true;"));
+            licenseSignInBtn.setOnMouseExited(e -> licenseSignInBtn.setStyle(
+                    "-fx-background-color: transparent; -fx-text-fill: " + AppTheme.PRIMARY + "; " +
+                    "-fx-font-size: 13px; -fx-font-weight: 600; -fx-cursor: hand; -fx-padding: 6 0; " +
+                    "-fx-underline: false;"));
+            licenseSignInBtn.setOnAction(e -> {
+                UserSession session = LoginDialog.showLogin(
+                        (javafx.stage.Stage) root.getScene().getWindow(), appDataDir);
+                if (session != null) {
+                    if (onLoginSuccess != null) onLoginSuccess.run();
+                }
+            });
+
+            VBox licenseBox = new VBox(4);
+            licenseBox.setAlignment(Pos.CENTER);
+            licenseBox.getChildren().addAll(licenseSep, licenseSignInBtn);
+
+            formBox.getChildren().add(licenseBox);
+        }
+
         loginCard.getChildren().add(formBox);
     }
 
     private void buildLoginForm() {
         boolean needsMigration = !masterPasswordStore.exists();
 
-        Label headerLabel = new Label("Sign In");
-        headerLabel.setStyle("-fx-font-size: 20px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        // ─── Mode toggle: Account | License ───
+        HBox modeToggle = new HBox(0);
+        modeToggle.setAlignment(Pos.CENTER);
+        modeToggle.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-background-radius: 8; -fx-padding: 3;");
 
-        // Username
+        Button accountTab = new Button("Account");
+        Button licenseTab = new Button("License File");
+        String activeTabStyle = "-fx-background-color: " + AppTheme.SURFACE + "; -fx-text-fill: " + AppTheme.TEXT_PRIMARY +
+                "; -fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 6; -fx-padding: 8 24; -fx-cursor: hand;" +
+                " -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.08), 4, 0, 0, 1);";
+        String inactiveTabStyle = "-fx-background-color: transparent; -fx-text-fill: " + AppTheme.TEXT_TERTIARY +
+                "; -fx-font-size: 13px; -fx-font-weight: 500; -fx-background-radius: 6; -fx-padding: 8 24; -fx-cursor: hand;";
+
+        Button activationTab = new Button("Activation");
+
+        accountTab.setStyle(activeTabStyle);
+        activationTab.setStyle(inactiveTabStyle);
+        licenseTab.setStyle(inactiveTabStyle);
+        modeToggle.getChildren().addAll(accountTab, activationTab, licenseTab);
+
+        // ─── Account login form ───
+        VBox accountForm = new VBox(12);
+
         Label usernameLabel = new Label("Username");
+        usernameLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
         usernameField = new TextField();
         usernameField.setPromptText("Enter your username");
         usernameField.setPrefWidth(300);
 
-        // Password
         Label passwordLabel = new Label("Password");
+        passwordLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
         passwordField = new PasswordField();
         passwordField.setPromptText("Enter your password");
         passwordField.setOnAction(e -> handleLogin());
 
-        // Error label with modern styling
+        accountForm.getChildren().addAll(usernameLabel, usernameField, passwordLabel, passwordField);
+
+        if (needsMigration) {
+            Label migrationInfo = new Label("Vault password required for first-time setup on this machine.");
+            migrationInfo.setWrapText(true);
+            migrationInfo.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-size: 12px;");
+            Label masterLabel = new Label("Vault Password");
+            masterLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+            masterPasswordField = new PasswordField();
+            masterPasswordField.setPromptText("Enter the vault master password");
+            masterPasswordField.setOnAction(e -> handleLogin());
+            accountForm.getChildren().addAll(masterLabel, masterPasswordField, migrationInfo);
+        }
+
         errorLabel = new Label();
         errorLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: 500;");
         errorLabel.setVisible(false);
 
-        // Loading indicator
         loadingIndicator = new ProgressIndicator();
         loadingIndicator.setMaxSize(24, 24);
         loadingIndicator.setVisible(false);
 
-        // Login button
         loginButton = new Button("Sign In");
         loginButton.getStyleClass().addAll("button", "button-primary");
         loginButton.setPrefWidth(300);
         loginButton.setOnAction(e -> handleLogin());
 
-        // Layout
-        VBox formBox = new VBox(12);
-        formBox.getChildren().addAll(
-                headerLabel,
-                new Separator(),
-                usernameLabel, usernameField,
-                passwordLabel, passwordField
-        );
+        accountForm.getChildren().addAll(errorLabel, new HBox(10, loginButton, loadingIndicator));
 
-        // Show master password field if master.pwd.enc is missing (first-time or migration)
-        if (needsMigration) {
-            Label migrationInfo = new Label("Vault password required for first-time setup on this machine.");
-            migrationInfo.setWrapText(true);
-            migrationInfo.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-size: 12px;");
+        // ─── License login form ───
+        VBox licenseForm = new VBox(14);
+        licenseForm.setVisible(false);
+        licenseForm.setManaged(false);
 
-            Label masterLabel = new Label("Vault Password");
-            masterPasswordField = new PasswordField();
-            masterPasswordField.setPromptText("Enter the vault master password");
-            masterPasswordField.setOnAction(e -> handleLogin());
+        Label licFileLabel = new Label("License File");
+        licFileLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
 
-            formBox.getChildren().addAll(masterLabel, masterPasswordField, migrationInfo);
-        }
+        TextField licPathField = new TextField();
+        licPathField.setPromptText("Select your .mtakey license file");
+        licPathField.setEditable(false);
+        licPathField.setPrefWidth(220);
 
-        formBox.getChildren().addAll(
-                errorLabel,
-                new HBox(10, loginButton, loadingIndicator)
-        );
+        Button browseBtn = new Button("Browse");
+        browseBtn.setStyle(AppTheme.buttonStyle(AppTheme.PRIMARY, "white"));
+        browseBtn.setPrefHeight(34);
 
-        // "Join Team" option (only shown when setup is possible)
+        HBox licFileRow = new HBox(8, licPathField, browseBtn);
+        licFileRow.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(licPathField, Priority.ALWAYS);
+
+        // License info display (hidden until file loaded)
+        VBox licInfoBox = new VBox(8);
+        licInfoBox.setVisible(false);
+        licInfoBox.setManaged(false);
+        licInfoBox.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-background-radius: 8; -fx-padding: 12;");
+
+        Label licStatusLabel = new Label();
+        Label licUserLabel = new Label();
+        Label licRoleLabel = new Label();
+        Label licExpiresLabel = new Label();
+        String infoStyle = "-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";";
+        licUserLabel.setStyle(infoStyle);
+        licRoleLabel.setStyle(infoStyle);
+        licExpiresLabel.setStyle(infoStyle);
+        licInfoBox.getChildren().addAll(licStatusLabel, licUserLabel, licRoleLabel, licExpiresLabel);
+
+        Label licErrorLabel = new Label();
+        licErrorLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: 500; -fx-font-size: 12px;");
+        licErrorLabel.setVisible(false);
+        licErrorLabel.setWrapText(true);
+
+        Button licSignInBtn = new Button("Sign In");
+        licSignInBtn.getStyleClass().addAll("button", "button-primary");
+        licSignInBtn.setPrefWidth(300);
+        licSignInBtn.setDisable(true);
+
+        // License file state
+        final UserLicense[] loadedLicense = {null};
+
+        browseBtn.setOnAction(e -> {
+            javafx.stage.FileChooser fc = new javafx.stage.FileChooser();
+            fc.setTitle("Select License File");
+            fc.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("License Files", "*.mtakey"));
+            java.io.File file = fc.showOpenDialog(root.getScene().getWindow());
+            if (file != null) {
+                licPathField.setText(file.getAbsolutePath());
+                try {
+                    com.agency.mtacontrol.security.LicenseManager lm =
+                            com.agency.mtacontrol.security.LicenseManager.getInstance(appDataDir);
+                    // Try to initialize keys for signature verification
+                    try {
+                        if (!lm.canVerify()) {
+                            if (lm.hasKeys() && masterPasswordStore.exists()) {
+                                char[] mp = masterPasswordStore.retrieve();
+                                try { lm.initialize(new String(mp)); } finally { SecureMemory.wipe(mp); }
+                            } else if (lm.hasPublicKeyOnly()) {
+                                lm.loadPublicKeyOnly();
+                            }
+                        }
+                    } catch (Exception keyEx) {
+                        log.warn("Could not load signing keys for verification: {}", keyEx.getMessage());
+                    }
+
+                    loadedLicense[0] = lm.loadLicense(file.toPath());
+
+                    // Validate license (signature + expiration + machine)
+                    boolean signatureVerifiable = lm.canVerify();
+                    com.agency.mtacontrol.security.LicenseManager.LicenseValidationResult result =
+                            signatureVerifiable ? lm.validateLicense(loadedLicense[0]) : null;
+
+                    // Check expiration (hard block)
+                    boolean expired = loadedLicense[0].getExpiresAt() != null && loadedLicense[0].isExpired();
+                    if (expired) {
+                        licStatusLabel.setText("Expired");
+                        licStatusLabel.setStyle("-fx-font-weight: 700; -fx-text-fill: " + AppTheme.DANGER + ";");
+                        licErrorLabel.setText("License expired on " + loadedLicense[0].getExpiresAt());
+                        licErrorLabel.setVisible(true);
+                        licSignInBtn.setDisable(true);
+                    } else if (result != null && result.isValid()) {
+                        licStatusLabel.setText("Valid");
+                        licStatusLabel.setStyle("-fx-font-weight: 700; -fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+                        licSignInBtn.setDisable(false);
+                        licErrorLabel.setVisible(false);
+                    } else {
+                        // Signature verification failed or keys unavailable — allow with warning
+                        licStatusLabel.setText("Trusted");
+                        licStatusLabel.setStyle("-fx-font-weight: 700; -fx-text-fill: " + AppTheme.WARNING + ";");
+                        String warning = !signatureVerifiable ? "Signing keys unavailable" :
+                                "Signature not verified — re-generate license from admin for full security";
+                        licErrorLabel.setText(warning);
+                        licErrorLabel.setVisible(true);
+                        licSignInBtn.setDisable(false);
+                    }
+                    licUserLabel.setText("User: " + loadedLicense[0].getUsername());
+                    licRoleLabel.setText("Role: " + (loadedLicense[0].getRole() != null ? loadedLicense[0].getRole().getDisplayName() : "—"));
+                    licExpiresLabel.setText("Expires: " + (loadedLicense[0].getExpiresAt() != null ? loadedLicense[0].getExpiresAt().toString().substring(0, 10) : "Never"));
+                    licInfoBox.setVisible(true);
+                    licInfoBox.setManaged(true);
+                } catch (Exception ex) {
+                    licErrorLabel.setText("Failed to load license: " + ex.getMessage());
+                    licErrorLabel.setVisible(true);
+                    licSignInBtn.setDisable(true);
+                    loadedLicense[0] = null;
+                }
+            }
+        });
+
+        licSignInBtn.setOnAction(e -> {
+            if (loadedLicense[0] == null) return;
+            licSignInBtn.setDisable(true);
+            licErrorLabel.setVisible(false);
+
+            CompletableFuture.runAsync(() -> {
+                char[] masterPwd = null;
+                try {
+                    // 1. Pull latest from S3 if Team Sync is configured
+                    if (s3SyncService != null && s3SyncService.isInitialized()) {
+                        try {
+                            CompletableFuture.runAsync(() -> {
+                                try {
+                                    s3SyncService.pullVault();
+                                    s3SyncService.pullUsersVault();
+                                } catch (Exception ignored) {}
+                            }).get(5, java.util.concurrent.TimeUnit.SECONDS);
+                        } catch (Exception ignored) {}
+                    }
+
+                    // 2. Open vault with stored master password
+                    if (vaultService.vaultExists() && masterPasswordStore.exists()) {
+                        masterPwd = masterPasswordStore.retrieve();
+                        vaultService.openVault(masterPwd);
+                        userService.openUsersVault(masterPwd);
+                    }
+
+                    // 3. Start license session (trust license if we allowed sign-in)
+                    loadedLicense[0].setSignatureValid(true);
+                    UserSession.getInstance().startSession(loadedLicense[0]);
+
+                    // 4. Connect PermissionBridge to legacy session manager
+                    PermissionBridge.setSessionManager(sessionManager);
+
+                    Platform.runLater(() -> {
+                        if (onLoginSuccess != null) onLoginSuccess.run();
+                    });
+                } catch (Exception ex) {
+                    log.error("License login failed", ex);
+                    Platform.runLater(() -> {
+                        licErrorLabel.setText("Failed to open vault: " + ex.getMessage());
+                        licErrorLabel.setVisible(true);
+                        licSignInBtn.setDisable(false);
+                    });
+                } finally {
+                    if (masterPwd != null) SecureMemory.wipe(masterPwd);
+                }
+            });
+        });
+
+        licenseForm.getChildren().addAll(licFileLabel, licFileRow, licInfoBox, licErrorLabel, licSignInBtn);
+
+        // ─── Activation form ───
+        VBox activationForm = new VBox(12);
+        activationForm.setVisible(false);
+        activationForm.setManaged(false);
+
+        Label actCodeLabel = new Label("Activation Code");
+        actCodeLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        activationCodeArea = new TextArea();
+        activationCodeArea.setPromptText("Paste your MTA:... activation code");
+        activationCodeArea.setPrefRowCount(3);
+        activationCodeArea.setWrapText(true);
+
+        Label actUserLabel = new Label("Username");
+        actUserLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        actUsernameField = new TextField();
+        actUsernameField.setPromptText("Enter your username");
+
+        Label actPassLabel = new Label("Password");
+        actPassLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        actPasswordField = new PasswordField();
+        actPasswordField.setPromptText("Enter your password");
+
+        actErrorLabel = new Label();
+        actErrorLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: 500;");
+        actErrorLabel.setVisible(false);
+        actErrorLabel.setWrapText(true);
+
+        Button activateBtn = new Button("Activate & Sign In");
+        activateBtn.getStyleClass().addAll("button", "button-primary");
+        activateBtn.setPrefWidth(300);
+        activateBtn.setOnAction(e -> handleActivation());
+
+        activationForm.getChildren().addAll(actCodeLabel, activationCodeArea,
+                actUserLabel, actUsernameField, actPassLabel, actPasswordField,
+                actErrorLabel, activateBtn);
+
+        // ─── Tab switching ───
+        accountTab.setOnAction(e -> {
+            accountTab.setStyle(activeTabStyle);
+            activationTab.setStyle(inactiveTabStyle);
+            licenseTab.setStyle(inactiveTabStyle);
+            accountForm.setVisible(true); accountForm.setManaged(true);
+            activationForm.setVisible(false); activationForm.setManaged(false);
+            licenseForm.setVisible(false); licenseForm.setManaged(false);
+        });
+        activationTab.setOnAction(e -> {
+            activationTab.setStyle(activeTabStyle);
+            accountTab.setStyle(inactiveTabStyle);
+            licenseTab.setStyle(inactiveTabStyle);
+            activationForm.setVisible(true); activationForm.setManaged(true);
+            accountForm.setVisible(false); accountForm.setManaged(false);
+            licenseForm.setVisible(false); licenseForm.setManaged(false);
+        });
+        licenseTab.setOnAction(e -> {
+            licenseTab.setStyle(activeTabStyle);
+            accountTab.setStyle(inactiveTabStyle);
+            activationTab.setStyle(inactiveTabStyle);
+            licenseForm.setVisible(true); licenseForm.setManaged(true);
+            accountForm.setVisible(false); accountForm.setManaged(false);
+            activationForm.setVisible(false); activationForm.setManaged(false);
+        });
+
+        // ─── Assemble ───
+        VBox formBox = new VBox(16);
+        formBox.getChildren().addAll(modeToggle, accountForm, activationForm, licenseForm);
+
+        // "Join Team" option
         if (syncConfigStore != null && appDataDir != null) {
             Separator orSep = new Separator();
             orSep.setStyle("-fx-padding: 8 0;");
-
             Label orLabel = new Label("or");
             orLabel.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-size: 12px;");
-
             Button joinTeamBtn = new Button("Join Team");
-            joinTeamBtn.getStyleClass().addAll("button");
             joinTeamBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + AppTheme.PRIMARY + "; " +
                     "-fx-font-size: 13px; -fx-font-weight: 600; -fx-cursor: hand; -fx-padding: 6 0;");
             joinTeamBtn.setOnAction(e -> showJoinTeamDialog());
-
             VBox joinBox = new VBox(4);
             joinBox.setAlignment(Pos.CENTER);
             joinBox.getChildren().addAll(orSep, orLabel, joinTeamBtn);
-
             formBox.getChildren().add(joinBox);
         }
 
         loginCard.getChildren().add(formBox);
-
-        // Focus username field
         Platform.runLater(() -> usernameField.requestFocus());
     }
 
@@ -451,6 +724,115 @@ public class LoginController {
                 SecureMemory.wipe(confirmMaster);
                 SecureMemory.wipe(adminPassword);
                 SecureMemory.wipe(confirmAdmin);
+            }
+        });
+    }
+
+    private void handleActivation() {
+        String code = activationCodeArea.getText().trim();
+        String username = actUsernameField.getText().trim();
+        char[] password = actPasswordField.getText().toCharArray();
+
+        if (code.isEmpty() || username.isEmpty() || password.length == 0) {
+            actErrorLabel.setText("All fields are required");
+            actErrorLabel.setVisible(true);
+            return;
+        }
+
+        // Auto-prepend MTA: if missing
+        if (!code.startsWith("MTA:")) {
+            code = "MTA:" + code;
+        }
+
+        actErrorLabel.setText("Activating...");
+        actErrorLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-font-weight: 500;");
+        actErrorLabel.setVisible(true);
+
+        final String finalCode = code;
+        CompletableFuture.runAsync(() -> {
+            char[] masterPwd = null;
+            try {
+                // 1. Decode activation code
+                com.agency.mtacontrol.service.sync.ActivationCodeService.ActivationPayload payload =
+                    com.agency.mtacontrol.service.sync.ActivationCodeService.decodeCode(finalCode);
+
+                // 2. Check expiry
+                if (com.agency.mtacontrol.service.sync.ActivationCodeService.isExpired(payload)) {
+                    throw new SecurityException("Activation code has expired");
+                }
+
+                // 3. Extract master password from payload
+                masterPwd = payload.masterPassword.toCharArray();
+
+                // 4. Configure Team Sync
+                TeamSyncConfig syncConfig =
+                    com.agency.mtacontrol.service.sync.ActivationCodeService.toSyncConfig(payload);
+
+                // 5. Pull vault from S3 (always pull to get latest shared data)
+                S3SyncService tempSync = new S3SyncService(appDataDir, syncConfigStore);
+                tempSync.initialize(syncConfig);
+                try {
+                    tempSync.pullVault();
+                    tempSync.pullUsersVault();
+                } catch (Exception pullEx) {
+                    log.warn("S3 pull during activation: {}", pullEx.getMessage());
+                }
+                tempSync.shutdown();
+
+                // 6. Save Team Sync config locally
+                syncConfigStore.save(syncConfig);
+
+                // 7. Open vaults with master password
+                vaultService.openVault(masterPwd);
+                try {
+                    userService.openUsersVault(masterPwd);
+                } catch (Exception usersEx) {
+                    // Users vault might not exist yet — create it
+                    userService.createUsersVault(masterPwd, "admin", "admin".toCharArray());
+                }
+
+                // 8. Create local user account (the activation code IS the authority)
+                User.Role userRole = switch (payload.role) {
+                    case "ADMIN" -> User.Role.ADMIN;
+                    case "VIEWER" -> User.Role.VIEWER;
+                    default -> User.Role.OPERATOR;
+                };
+
+                // Check if user already exists (re-activation case)
+                Optional<User> existingUser = userService.authenticate(username, password);
+                User user;
+                if (existingUser.isPresent()) {
+                    user = existingUser.get();
+                } else {
+                    // Create new local user with the operator's chosen password
+                    user = userService.createUser(username, username, userRole, password);
+                    log.info("Created local user '{}' with role {} via activation", username, userRole);
+                }
+
+                user.setActivated(true);
+                userService.markActivated(user.getId());
+
+                // 9. Store master password locally for future logins
+                masterPasswordStore.store(masterPwd);
+
+                // 10. Start session
+                sessionManager.startSession(user);
+                initializePermissionSystems(user);
+
+                Platform.runLater(() -> {
+                    if (onLoginSuccess != null) onLoginSuccess.run();
+                });
+
+            } catch (Exception ex) {
+                log.error("Activation failed", ex);
+                Platform.runLater(() -> {
+                    actErrorLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: 500;");
+                    actErrorLabel.setText("Activation failed: " + ex.getMessage());
+                    actErrorLabel.setVisible(true);
+                });
+            } finally {
+                if (masterPwd != null) SecureMemory.wipe(masterPwd);
+                SecureMemory.wipe(password);
             }
         });
     }

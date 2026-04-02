@@ -15,7 +15,7 @@ import java.sql.*;
 public class DatabaseService {
 
     private static final Logger log = LoggerFactory.getLogger(DatabaseService.class);
-    private static final int SCHEMA_VERSION = 3;
+    private static final int SCHEMA_VERSION = 4;
 
     private static DatabaseService instance;
     private String jdbcUrl;
@@ -303,6 +303,14 @@ public class DatabaseService {
                 stmt.execute("ALTER TABLE ip_events ADD COLUMN IF NOT EXISTS ptr_new VARCHAR(255)");
             }
             log.info("Migration v2->v3: Added ptr_old, ptr_new columns to ip_events");
+        }
+
+        if (fromVersion < 4) {
+            try (Statement stmt = conn.createStatement()) {
+                stmt.execute("ALTER TABLE security_audit ADD COLUMN IF NOT EXISTS machine_id VARCHAR(255)");
+                stmt.execute("ALTER TABLE security_audit ADD COLUMN IF NOT EXISTS is_remote BOOLEAN DEFAULT FALSE");
+            }
+            log.info("Migration v3->v4: Added machine_id, is_remote columns to security_audit");
         }
 
         try (Statement stmt = conn.createStatement()) {

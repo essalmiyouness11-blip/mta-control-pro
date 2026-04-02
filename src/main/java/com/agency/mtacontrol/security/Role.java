@@ -24,9 +24,14 @@ public enum Role {
                     Permission.IP_RENEW, Permission.IP_ASSOCIATE, Permission.IP_BULK_MANAGE,
                     Permission.PTR_VIEW, Permission.PTR_SET, Permission.PTR_REMOVE,
                     Permission.DNS_VIEW, Permission.DNS_MANAGE, Permission.DNS_DOMAIN_CREATE,
-                    Permission.CREDENTIALS_VIEW, Permission.CREDENTIALS_MANAGE,
+                    Permission.CREDENTIALS_VIEW, Permission.CREDENTIALS_MANAGE, Permission.CREDENTIALS_EXPORT,
                     Permission.OPERATIONS_VIEW, Permission.OPERATIONS_EXECUTE, Permission.OPERATIONS_CANCEL,
                     Permission.SETTINGS_VIEW, Permission.SETTINGS_MANAGE,
+                    Permission.USERS_VIEW, Permission.USERS_MANAGE, Permission.USERS_AUDIT,
+                    // EC2 permissions - full access
+                    Permission.EC2_TERMINATE, Permission.EC2_LAUNCH,
+                    // Manual server + SSH + PMTA
+                    Permission.MANUAL_SERVER_MANAGE, Permission.SSH_MANAGE, Permission.PMTA_CONFIG,
                     // Azure permissions - full access including create/delete
                     Permission.AZURE_VM_VIEW, Permission.AZURE_VM_CREATE, Permission.AZURE_VM_DELETE,
                     Permission.AZURE_VM_START, Permission.AZURE_VM_STOP, Permission.AZURE_VM_REBOOT,

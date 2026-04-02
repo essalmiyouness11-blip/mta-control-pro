@@ -53,11 +53,39 @@ public class SessionCacheService {
     private final Path cacheDirectory;
     private final CryptoEngine cryptoEngine;
     private final ObjectMapper objectMapper;
+    private String currentUsername;
 
     public SessionCacheService(Path dataDirectory) {
         this.cacheDirectory = dataDirectory;
         this.cryptoEngine = new CryptoEngine();
         this.objectMapper = new ObjectMapper();
+    }
+
+    /**
+     * Set the current username for session ownership tracking.
+     * Sessions created by a different user will not be restored.
+     */
+    public void setCurrentUsername(String username) {
+        this.currentUsername = username;
+    }
+
+    /**
+     * Delete ALL cached sessions (used on user switch to prevent session leakage).
+     */
+    public void clearAllSessions() {
+        try {
+            if (!Files.isDirectory(cacheDirectory)) return;
+            try (var stream = Files.list(cacheDirectory)) {
+                stream.filter(p -> p.getFileName().toString().startsWith(FILE_PREFIX)
+                                && p.getFileName().toString().endsWith(FILE_SUFFIX))
+                      .forEach(p -> {
+                          try { Files.deleteIfExists(p); } catch (IOException ignored) {}
+                      });
+            }
+            log.info("Cleared all cached AWS sessions (user switch)");
+        } catch (IOException e) {
+            log.warn("Failed to clear session caches: {}", e.getMessage());
+        }
     }
 
     /**
@@ -82,6 +110,10 @@ public class SessionCacheService {
             }
             if (session.getAssumedRoleId() != null) {
                 json.put("assumedRoleId", session.getAssumedRoleId());
+            }
+            // Track session owner for isolation
+            if (currentUsername != null) {
+                json.put("owner", currentUsername);
             }
 
             byte[] plaintext = objectMapper.writeValueAsBytes(json);
@@ -130,6 +162,24 @@ public class SessionCacheService {
                     log.info("Cached session expired for account: {}, deleting", accountId);
                     deleteSession(accountId);
                     return null;
+                }
+
+                // Check session ownership — reject sessions from different users
+                if (currentUsername != null) {
+                    if (!json.has("owner")) {
+                        // Legacy session without ownership — reject for safety
+                        log.warn("Session cache for account {} has no owner tag — rejecting (current user: '{}')",
+                                accountId, currentUsername);
+                        deleteSession(accountId);
+                        return null;
+                    }
+                    String owner = json.get("owner").asText();
+                    if (!currentUsername.equals(owner)) {
+                        log.warn("Session cache for account {} belongs to '{}', current user is '{}' — rejecting",
+                                accountId, owner, currentUsername);
+                        deleteSession(accountId);
+                        return null;
+                    }
                 }
 
                 // Build session credentials

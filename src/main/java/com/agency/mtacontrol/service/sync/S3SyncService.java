@@ -27,7 +27,9 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.time.Instant;
-import java.util.Base64;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
@@ -710,6 +712,122 @@ public class S3SyncService {
         } catch (Exception e) {
             throw new IllegalArgumentException("Failed to decrypt join code — wrong passphrase?", e);
         }
+    }
+
+    // ===== Audit Sync =====
+
+    /**
+     * Push audit entries to S3 under {prefix}/audit/{machineId}/entries-{date}.jsonl.
+     * Appends to existing file if present, or creates new.
+     */
+    public void pushAuditEntries(List<String> jsonLines, String machineId) {
+        if (!initialized) {
+            log.warn("Cannot push audit entries: sync not initialized");
+            return;
+        }
+
+        String date = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE);
+        String key = config.getPrefix() + "/audit/" + machineId + "/entries-" + date + ".jsonl";
+
+        try {
+            // Try to get existing content to append
+            String existing = "";
+            try {
+                byte[] data = s3Client.getObjectAsBytes(b -> b
+                        .bucket(config.getBucket())
+                        .key(key)).asByteArray();
+                existing = new String(data, StandardCharsets.UTF_8);
+            } catch (NoSuchKeyException e) {
+                // File doesn't exist yet — start fresh
+            }
+
+            // Append new lines
+            StringBuilder sb = new StringBuilder(existing);
+            for (String line : jsonLines) {
+                sb.append(line).append("\n");
+            }
+
+            byte[] content = sb.toString().getBytes(StandardCharsets.UTF_8);
+            s3Client.putObject(
+                    PutObjectRequest.builder()
+                            .bucket(config.getBucket())
+                            .key(key)
+                            .contentType("application/x-ndjson")
+                            .serverSideEncryption(ServerSideEncryption.AES256)
+                            .build(),
+                    RequestBody.fromBytes(content)
+            );
+
+            log.info("Pushed {} audit entries to S3 key: {}", jsonLines.size(), key);
+
+        } catch (S3Exception e) {
+            log.warn("Failed to push audit entries to S3: {}", e.getMessage());
+        } catch (Exception e) {
+            log.error("Error pushing audit entries to S3", e);
+        }
+    }
+
+    /**
+     * Pull audit entries from all machines under {prefix}/audit/.
+     * Returns a map of machineId to list of JSONL lines.
+     * Skips entries from the local machine.
+     */
+    public Map<String, List<String>> pullAuditEntries() {
+        Map<String, List<String>> result = new LinkedHashMap<>();
+
+        if (!initialized) {
+            log.warn("Cannot pull audit entries: sync not initialized");
+            return result;
+        }
+
+        String auditPrefix = config.getPrefix() + "/audit/";
+        String localMachineId = com.agency.mtacontrol.security.LicenseManager.getMachineId();
+
+        try {
+            ListObjectsV2Response listing = s3Client.listObjectsV2(b -> b
+                    .bucket(config.getBucket())
+                    .prefix(auditPrefix));
+
+            for (S3Object obj : listing.contents()) {
+                String objKey = obj.key();
+                // Extract machineId from key: {prefix}/audit/{machineId}/entries-{date}.jsonl
+                String relativePath = objKey.substring(auditPrefix.length());
+                int slashIdx = relativePath.indexOf('/');
+                if (slashIdx <= 0) continue;
+
+                String machineId = relativePath.substring(0, slashIdx);
+
+                // Skip own machine's entries
+                if (machineId.equals(localMachineId)) {
+                    continue;
+                }
+
+                try {
+                    byte[] data = s3Client.getObjectAsBytes(b -> b
+                            .bucket(config.getBucket())
+                            .key(objKey)).asByteArray();
+                    String content = new String(data, StandardCharsets.UTF_8);
+
+                    List<String> lines = result.computeIfAbsent(machineId, k -> new ArrayList<>());
+                    for (String line : content.split("\n")) {
+                        if (!line.isBlank()) {
+                            lines.add(line);
+                        }
+                    }
+                } catch (Exception e) {
+                    log.warn("Failed to download audit file {}: {}", objKey, e.getMessage());
+                }
+            }
+
+            log.info("Pulled audit entries from {} remote machine(s)", result.size());
+
+        } catch (S3Exception e) {
+            log.warn("Failed to list audit entries from S3: {}", e.getMessage());
+        } catch (Exception e) {
+            log.error("Error pulling audit entries from S3", e);
+        }
+
+        return result;
     }
 
     // ===== Observable Properties =====

@@ -406,6 +406,9 @@ public class Vault {
         // Saved PTR Group configurations for Set PTR dialog (JSON string)
         private String savedPtrGroups = "";
 
+        // License revocation
+        private String revokedLicenseIds = "[]";
+
         public int getAutoLockMinutes() {
             return autoLockMinutes;
         }
@@ -598,6 +601,14 @@ public class Vault {
 
         public void setSavedPtrGroups(String savedPtrGroups) {
             this.savedPtrGroups = savedPtrGroups;
+        }
+
+        public String getRevokedLicenseIds() {
+            return revokedLicenseIds;
+        }
+
+        public void setRevokedLicenseIds(String revokedLicenseIds) {
+            this.revokedLicenseIds = revokedLicenseIds;
         }
     }
 }

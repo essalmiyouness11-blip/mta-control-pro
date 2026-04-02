@@ -128,6 +128,8 @@ public class AuditRepository {
         public String sessionId;
         public String role;
         public String ipAddress;
+        public String machineId;
+        public boolean isRemote;
     }
 
     public void saveSecurityAudit(SecurityAuditEntry entry) {
@@ -183,6 +185,64 @@ public class AuditRepository {
             log.warn("Failed to find recent security audit entries: {}", e.getMessage());
         }
         return results;
+    }
+
+    public void saveRemoteSecurityAudit(SecurityAuditEntry entry, String machineId) {
+        String sql = "INSERT INTO security_audit (timestamp, action, details, username, session_id, role, ip_address, machine_id, is_remote) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, TRUE)";
+        try (Connection conn = DatabaseService.getInstance().getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setTimestamp(1, Timestamp.valueOf(entry.timestamp != null ? entry.timestamp : LocalDateTime.now()));
+            ps.setString(2, entry.action);
+            ps.setString(3, entry.details);
+            ps.setString(4, entry.username);
+            ps.setString(5, entry.sessionId);
+            ps.setString(6, entry.role);
+            ps.setString(7, entry.ipAddress);
+            ps.setString(8, machineId);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            log.warn("Failed to save remote security audit entry: {}", e.getMessage());
+        }
+    }
+
+    public List<SecurityAuditEntry> findAllAuditRecent(int limit) {
+        String sql = "SELECT id, timestamp, action, details, username, session_id, role, ip_address, machine_id, is_remote " +
+                "FROM security_audit ORDER BY timestamp DESC LIMIT ?";
+        List<SecurityAuditEntry> results = new ArrayList<>();
+        try (Connection conn = DatabaseService.getInstance().getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, limit);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    SecurityAuditEntry entry = mapSecurityAuditRow(rs);
+                    entry.machineId = rs.getString("machine_id");
+                    entry.isRemote = rs.getBoolean("is_remote");
+                    results.add(entry);
+                }
+            }
+        } catch (SQLException e) {
+            log.warn("Failed to find all audit entries: {}", e.getMessage());
+        }
+        return results;
+    }
+
+    public boolean isDuplicateAudit(LocalDateTime timestamp, String username, String action) {
+        String sql = "SELECT COUNT(*) FROM security_audit WHERE timestamp = ? AND username = ? AND action = ?";
+        try (Connection conn = DatabaseService.getInstance().getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setTimestamp(1, Timestamp.valueOf(timestamp));
+            ps.setString(2, username);
+            ps.setString(3, action);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getInt(1) > 0;
+                }
+            }
+        } catch (SQLException e) {
+            log.warn("Failed to check duplicate audit entry: {}", e.getMessage());
+        }
+        return false;
     }
 
     private SecurityAuditEntry mapSecurityAuditRow(ResultSet rs) throws SQLException {

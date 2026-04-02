@@ -1,5 +1,6 @@
 package com.agency.mtacontrol.security;
 
+import com.agency.mtacontrol.ui.components.ToastNotification;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.scene.Node;
@@ -99,6 +100,7 @@ public final class PermissionGuard {
     public static void guard(Button button, Permission permission, String actionDescription, Runnable action) {
         button.setOnAction(e -> {
             if (UserSession.getInstance().hasPermission(permission)) {
+                UserSession.getInstance().recordActivity();
                 action.run();
             } else {
                 showPermissionDenied(permission, actionDescription);
@@ -112,6 +114,7 @@ public final class PermissionGuard {
     public static void guard(MenuItem menuItem, Permission permission, String actionDescription, Runnable action) {
         menuItem.setOnAction(e -> {
             if (UserSession.getInstance().hasPermission(permission)) {
+                UserSession.getInstance().recordActivity();
                 action.run();
             } else {
                 showPermissionDenied(permission, actionDescription);
@@ -144,13 +147,8 @@ public final class PermissionGuard {
      * Show permission denied alert.
      */
     private static void showPermissionDenied(Permission permission, String actionDescription) {
-        Alert alert = new Alert(Alert.AlertType.WARNING);
-        alert.setTitle("Permission Denied");
-        alert.setHeaderText("You don't have permission to " + actionDescription);
-        alert.setContentText("Required permission: " + permission.getDisplayName() + "\n" +
-                "(" + permission.getCode() + ")\n\n" +
-                "Contact your administrator if you need this access.");
-        alert.showAndWait();
+        ToastNotification.warning("Permission denied: Cannot " + actionDescription +
+                "\nRequired: " + permission.getDisplayName());
 
         // Log the attempt
         UserSession.getInstance().audit(UserSession.AuditAction.PERMISSION_DENIED,

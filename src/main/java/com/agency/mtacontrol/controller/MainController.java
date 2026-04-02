@@ -319,6 +319,18 @@ public class MainController {
         java.nio.file.Path sessionCacheDir = java.nio.file.Paths.get(
                 System.getProperty("user.home"), ".config", "mta-control-center");
         SessionCacheService sessionCacheService = new SessionCacheService(sessionCacheDir);
+
+        // Set current username for session ownership — prevents session leakage between users
+        String currentUser = null;
+        if (sessionManager.getCurrentUser() != null) {
+            currentUser = sessionManager.getCurrentUser().getUsername();
+        } else if (UserSession.getInstance().isAuthenticated()) {
+            currentUser = UserSession.getInstance().getUsername();
+        }
+        if (currentUser != null) {
+            sessionCacheService.setCurrentUsername(currentUser);
+        }
+
         sessionCacheService.cleanupExpired();
         this.cloudAccountRegistry.setSessionCacheService(sessionCacheService);
 
@@ -373,6 +385,13 @@ public class MainController {
 
         log.info("Building UI...");
         buildUI();
+
+        // Load revoked license IDs from vault
+        if (vaultService.getCurrentVault() != null) {
+            LicenseManager.getInstance(dataDir).loadRevokedIds(
+                    vaultService.getCurrentVault().getSettings().getRevokedLicenseIds());
+        }
+
         log.info("Setting up session timer...");
         setupSessionTimer();
         log.info("Setting up operation callbacks...");
@@ -1578,6 +1597,7 @@ public class MainController {
      * Opens dialog to add a new cloud account.
      */
     private void openAddAccountDialog() {
+        if (!PermissionGuard.executeIfPermitted(Permission.CREDENTIALS_MANAGE, "add cloud accounts", () -> {})) return;
         List<String> profiles = getAwsProfiles();
         AddCloudAccountDialog dialog = new AddCloudAccountDialog(profiles);
 
@@ -1598,6 +1618,7 @@ public class MainController {
      * Opens dialog to edit an existing cloud account.
      */
     private void openEditAccountDialog(CloudAccount account) {
+        if (!PermissionGuard.executeIfPermitted(Permission.CREDENTIALS_MANAGE, "edit cloud accounts", () -> {})) return;
         List<String> profiles = getAwsProfiles();
         AddCloudAccountDialog dialog = new AddCloudAccountDialog(account, profiles);
 
@@ -1616,6 +1637,7 @@ public class MainController {
      * Deletes a cloud account after confirmation.
      */
     private void deleteAccountWithConfirmation(CloudAccount account) {
+        if (!PermissionGuard.executeIfPermitted(Permission.CREDENTIALS_MANAGE, "delete cloud accounts", () -> {})) return;
         if (ConfirmationDialog.showDanger("Remove Account",
                 "Remove '" + account.getAlias() + "'?\n\n" +
                 "This will:\n" +
@@ -1668,6 +1690,7 @@ public class MainController {
      * Opens IAM configuration dialog (Admin only).
      */
     private void openIAMConfigDialog() {
+        if (!PermissionGuard.executeIfPermitted(Permission.CREDENTIALS_MANAGE, "manage AWS IAM configuration", () -> {})) return;
         // Get available AWS profiles
         List<String> profiles = getAwsProfiles();
 
@@ -1990,12 +2013,6 @@ public class MainController {
 
         awsSpotInstancesNav = new NavigationItem("Spot Instances", FontAwesomeSolid.BOLT);
         awsSpotInstancesNav.setOnAction(e -> { showAwsSpotInstances(); highlightSection(awsSection); });
-        // Admin-only feature
-        User spotUser = sessionManager.getCurrentUser();
-        if (spotUser == null || spotUser.getRole() != User.Role.ADMIN) {
-            awsSpotInstancesNav.setDisable(true);
-            Tooltip.install(awsSpotInstancesNav, new Tooltip("Admin access required"));
-        }
 
         awsSection.addNavItem(awsInstancesNav);
         awsSection.addNavItem(awsElasticIpsNav);
@@ -2059,27 +2076,25 @@ public class MainController {
 
         sideNav.getChildren().addAll(mtaOpsSection, pmtaSection, awsSection, azureSection, manualServersSection, opsSection);
 
-        // ===== Admin Section - ADMIN ONLY =====
-        if (isAdmin) {
-            adminSection = new CollapsibleNavSection("Admin", FontAwesomeSolid.USER_SHIELD);
+        // ===== Admin Section - Permission Gated =====
+        adminSection = new CollapsibleNavSection("Admin", FontAwesomeSolid.USER_SHIELD);
 
-            settingsNav = new NavigationItem("Settings", FontAwesomeSolid.COG);
-            settingsNav.setOnAction(e -> { showSettings(); highlightSection(adminSection); });
+        settingsNav = new NavigationItem("Settings", FontAwesomeSolid.COG);
+        settingsNav.setOnAction(e -> { showSettings(); highlightSection(adminSection); });
 
-            NavigationItem usersNav = new NavigationItem("User Management", FontAwesomeSolid.USERS);
-            usersNav.setOnAction(e -> { showUserManagement(); highlightSection(adminSection); });
+        NavigationItem usersNav = new NavigationItem("User Management", FontAwesomeSolid.USERS);
+        usersNav.setOnAction(e -> { showUserManagement(); highlightSection(adminSection); });
 
-            adminSection.addNavItem(settingsNav);
-            adminSection.addNavItem(usersNav);
+        adminSection.addNavItem(settingsNav);
+        adminSection.addNavItem(usersNav);
 
-            sideNav.getChildren().add(adminSection);
-        } else {
-            // Create dummy nav items for non-admins to avoid null pointer
-            settingsNav = new NavigationItem("Settings", FontAwesomeSolid.COG);
-            emailHealthNav = new NavigationItem("Domain Health", FontAwesomeSolid.SHIELD_ALT);
-            queueMonitorNav = new NavigationItem("Queue Monitor", FontAwesomeSolid.STREAM);
-            auditLogNav = new NavigationItem("Audit Log", FontAwesomeSolid.HISTORY);
-        }
+        sideNav.getChildren().add(adminSection);
+
+        // ===== Permission-Based Sidebar Visibility =====
+        PermissionGuard.bindVisible(adminSection, Permission.SETTINGS_MANAGE, Permission.USERS_MANAGE);
+        PermissionGuard.bindVisible(pmtaConfigNav, Permission.PMTA_CONFIG);
+        PermissionGuard.bindVisible(sshCredentialsNav, Permission.SSH_MANAGE);
+        PermissionGuard.bindVisible(awsSpotInstancesNav, Permission.EC2_LAUNCH);
 
         // Theme toggle at bottom of sidebar
         Region sidebarSpacer = new Region();
@@ -2668,7 +2683,9 @@ public class MainController {
         // Open manager button
         Button openManagerBtn = new Button("Open SSH Manager");
         AppTheme.styleButton(openManagerBtn, AppTheme.ButtonType.PRIMARY);
-        openManagerBtn.setOnAction(e -> new SshCredentialManagerDialog(vaultService, getAllCombinedServers()).showAndWait());
+        PermissionGuard.guard(openManagerBtn, Permission.SSH_MANAGE, "manage SSH credentials", () -> {
+            new SshCredentialManagerDialog(vaultService, getAllCombinedServers()).showAndWait();
+        });
 
         // Quick info cards
         FlowPane infoCards = new FlowPane(16, 16);
@@ -2746,6 +2763,7 @@ public class MainController {
     }
 
     private void showSettings() {
+        if (!PermissionGuard.executeIfPermitted(Permission.SETTINGS_MANAGE, "access settings", () -> {})) return;
         selectNavItem(settingsNav);
         breadcrumbNav.setPath("Admin", "Settings");
         setContent(buildSettingsView());
@@ -5119,7 +5137,7 @@ public class MainController {
         });
 
         // Terminate instance action (dangerous!)
-        terminateMenuItem.setOnAction(e -> {
+        PermissionGuard.guard(terminateMenuItem, Permission.EC2_TERMINATE, "terminate EC2 instances", () -> {
             List<Server> selected = table.getSelectionModel().getSelectedItems();
             if (selected.isEmpty()) return;
 
@@ -5156,7 +5174,7 @@ public class MainController {
         });
 
         // Launch Instances action
-        launchBtn.setOnAction(e -> {
+        PermissionGuard.guard(launchBtn, Permission.EC2_LAUNCH, "launch EC2 instances", () -> {
             if (!hasActiveAwsSession()) {
                 showNoSessionWarning("Launch Instances");
                 return;
@@ -5204,9 +5222,10 @@ public class MainController {
                 backgroundExecutor.submit(launchTask);
             });
         });
+        PermissionGuard.applyPermissionStyle(launchBtn, Permission.EC2_LAUNCH);
 
         // Terminate toolbar button action (mirrors context menu terminate)
-        terminateBtn.setOnAction(e -> {
+        PermissionGuard.guard(terminateBtn, Permission.EC2_TERMINATE, "terminate EC2 instances", () -> {
             List<Server> selected = new ArrayList<>(table.getSelectionModel().getSelectedItems());
             if (selected.isEmpty()) return;
 
@@ -5233,6 +5252,7 @@ public class MainController {
                 }
             });
         });
+        PermissionGuard.applyPermissionStyle(terminateBtn, Permission.EC2_TERMINATE);
 
         // Row count footer
         Label rowCountLabel = new Label();
@@ -6068,7 +6088,9 @@ public class MainController {
             dialog.showAndWait();
         };
 
-        allocateBtn.setOnAction(e -> allocateAction.run());
+        allocateBtn.setOnAction(e -> PermissionGuard.guard(allocateBtn, Permission.IP_ALLOCATE, "allocate Elastic IPs", () -> {
+            allocateAction.run();
+        }));
 
         // Release action - Professional dialog with background support
         Runnable releaseAction = () -> {
@@ -6280,8 +6302,12 @@ public class MainController {
             }
         };
 
-        releaseBtn.setOnAction(e -> releaseAction.run());
-        releaseMenuItem.setOnAction(e -> releaseAction.run());
+        releaseBtn.setOnAction(e -> PermissionGuard.guard(releaseBtn, Permission.IP_RELEASE, "release Elastic IPs", () -> {
+            releaseAction.run();
+        }));
+        releaseMenuItem.setOnAction(e -> PermissionGuard.guard(releaseMenuItem, Permission.IP_RELEASE, "release Elastic IPs", () -> {
+            releaseAction.run();
+        }));
 
         // Associate action - shows professional instance selection dialog
         Runnable associateAction = () -> {
@@ -7232,7 +7258,7 @@ public class MainController {
         });
 
         // Create VM action
-        createVmBtn.setOnAction(e -> {
+        createVmBtn.setOnAction(e -> PermissionGuard.guard(createVmBtn, Permission.AZURE_VM_CREATE, "create Azure VMs", () -> {
             CreateAzureVMDialog dialog = new CreateAzureVMDialog();
             dialog.initOwner(root.getScene().getWindow());
             dialog.showAndWait().ifPresent(config -> {
@@ -7283,10 +7309,10 @@ public class MainController {
 
                 backgroundExecutor.submit(createTask);
             });
-        });
+        }));
 
         // Delete VM action
-        deleteVmBtn.setOnAction(e -> {
+        deleteVmBtn.setOnAction(e -> PermissionGuard.guard(deleteVmBtn, Permission.AZURE_VM_DELETE, "delete Azure VMs", () -> {
             Server selected = table.getSelectionModel().getSelectedItem();
             if (selected == null) return;
 
@@ -7347,7 +7373,7 @@ public class MainController {
                     backgroundExecutor.submit(deleteTask);
                 }
             });
-        });
+        }));
 
         VBox.setVgrow(table, Priority.ALWAYS);
         view.getChildren().addAll(titleBox, searchBar, statusLabel, actionBar, table);
@@ -7741,7 +7767,7 @@ public class MainController {
         refreshBtn.setOnAction(e -> refreshAction.run());
 
         // Add server action
-        addBtn.setOnAction(e -> {
+        addBtn.setOnAction(e -> PermissionGuard.guard(addBtn, Permission.MANUAL_SERVER_MANAGE, "add manual servers", () -> {
             AddManualServerDialog dialog = new AddManualServerDialog(vaultService, null);
             dialog.initOwner(root.getScene().getWindow());
             dialog.showAndWait().ifPresent(server -> {
@@ -7758,10 +7784,10 @@ public class MainController {
                     }
                 }
             });
-        });
+        }));
 
         // Edit server action
-        editBtn.setOnAction(e -> {
+        editBtn.setOnAction(e -> PermissionGuard.guard(editBtn, Permission.MANUAL_SERVER_MANAGE, "edit manual servers", () -> {
             Server selected = table.getSelectionModel().getSelectedItem();
             if (selected != null) {
                 AddManualServerDialog dialog = new AddManualServerDialog(vaultService, selected);
@@ -7777,10 +7803,10 @@ public class MainController {
                     }
                 });
             }
-        });
+        }));
 
         // Delete server action
-        deleteBtn.setOnAction(e -> {
+        deleteBtn.setOnAction(e -> PermissionGuard.guard(deleteBtn, Permission.MANUAL_SERVER_MANAGE, "delete manual servers", () -> {
             Server selected = table.getSelectionModel().getSelectedItem();
             if (selected != null) {
                 if (ConfirmationDialog.showDeleteConfirmation(selected.getLabel())) {
@@ -7798,7 +7824,7 @@ public class MainController {
                     }
                 }
             }
-        });
+        }));
 
         // Test connection action
         testBtn.setOnAction(e -> {
@@ -12870,6 +12896,7 @@ public class MainController {
      * User management view (Admin only).
      */
     private void showUserManagement() {
+        if (!PermissionGuard.executeIfPermitted(Permission.USERS_MANAGE, "access user management", () -> {})) return;
         breadcrumbNav.setPath("Admin", "User Management");
         setContent(buildUserManagementView());
     }
@@ -12892,7 +12919,7 @@ public class MainController {
         addIcon.setIconSize(14);
         addIcon.setIconColor(Color.WHITE);
         addUserBtn.setGraphic(addIcon);
-        addUserBtn.setOnAction(e -> {
+        PermissionGuard.guard(addUserBtn, Permission.USERS_MANAGE, "add users", () -> {
             java.nio.file.Path dataDir = java.nio.file.Paths.get(
                     System.getProperty("user.home"), ".config", "mta-control-center");
             AddUserDialog.UserCreationResult result = AddUserDialog.show(
@@ -12901,13 +12928,34 @@ public class MainController {
                     (user, password) -> {
                         // Callback to save vault user using UserService.createUser
                         try {
-                            userService.createUser(
+                            User createdUser = userService.createUser(
                                     user.getUsername(),
                                     user.getDisplayName(),
                                     user.getRole(),
                                     password
                             );
                             log.info("Vault user created: {}", user.getUsername());
+                            // Generate activation code
+                            try {
+                                TeamSyncConfig syncCfg = null;
+                                if (s3SyncService != null) {
+                                    syncCfg = s3SyncService.getConfig();
+                                }
+                                if (syncCfg == null && syncConfigStore != null && syncConfigStore.exists()) {
+                                    syncCfg = syncConfigStore.load();
+                                }
+                                if (syncCfg != null && syncCfg.isConfigured()) {
+                                    final String activationCode = userService.generateActivationCode(
+                                            createdUser.getId(), password, syncCfg);
+                                    Platform.runLater(() -> showActivationCodeDialog(createdUser.getUsername(), activationCode));
+                                } else {
+                                    log.info("Team Sync not configured — skipping activation code generation");
+                                    Platform.runLater(() -> ToastNotification.info("User created. Configure Team Sync to generate activation codes."));
+                                }
+                            } catch (Exception acEx) {
+                                log.warn("Failed to generate activation code", acEx);
+                                Platform.runLater(() -> ToastNotification.warning("User created but activation code failed: " + acEx.getMessage()));
+                            }
                         } catch (Exception ex) {
                             log.error("Failed to save vault user", ex);
                             ToastNotification.error("Failed to save user: " + ex.getMessage());
@@ -13096,37 +13144,65 @@ public class MainController {
         });
 
         MenuItem editItem = new MenuItem("Edit User");
-        editItem.setOnAction(e -> {
+        PermissionGuard.guard(editItem, Permission.USERS_MANAGE, "manage users", () -> {
             User selected = table.getSelectionModel().getSelectedItem();
             if (selected != null) openUserDetails(selected);
         });
 
         MenuItem toggleStatusItem = new MenuItem("Toggle Status");
-        toggleStatusItem.setOnAction(e -> {
+        PermissionGuard.guard(toggleStatusItem, Permission.USERS_MANAGE, "manage users", () -> {
             User selected = table.getSelectionModel().getSelectedItem();
             if (selected != null) toggleUserStatus(selected, table);
         });
 
         MenuItem resetPwdItem = new MenuItem("Reset Password");
-        resetPwdItem.setOnAction(e -> {
+        PermissionGuard.guard(resetPwdItem, Permission.USERS_MANAGE, "manage users", () -> {
             User selected = table.getSelectionModel().getSelectedItem();
             if (selected != null) resetUserPassword(selected);
         });
 
         MenuItem genLicenseItem = new MenuItem("Generate License");
-        genLicenseItem.setOnAction(e -> {
+        PermissionGuard.guard(genLicenseItem, Permission.USERS_MANAGE, "manage users", () -> {
             User selected = table.getSelectionModel().getSelectedItem();
             if (selected != null) generateLicenseForUser(selected);
         });
 
+        MenuItem revokeItem = new MenuItem("Revoke License");
+        revokeItem.setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
+        PermissionGuard.guard(revokeItem, Permission.USERS_MANAGE, "revoke licenses", () -> {
+            User selected = table.getSelectionModel().getSelectedItem();
+            if (selected != null) {
+                boolean confirmed = DialogUtils.showDangerConfirmation(
+                        "Revoke License",
+                        "Revoke access for " + selected.getUsername() + "?",
+                        "This will prevent them from logging in. Takes effect on their next Team Sync.",
+                        "Revoke");
+                if (confirmed) {
+                    try {
+                        java.nio.file.Path licDataDir = java.nio.file.Paths.get(
+                                System.getProperty("user.home"), ".config", "mta-control-center");
+                        LicenseManager.getInstance(licDataDir).revokeLicense(selected.getId());
+                        vaultService.getCurrentVault().getSettings().setRevokedLicenseIds(
+                                LicenseManager.getInstance(licDataDir).exportRevokedIds());
+                        vaultService.saveCurrentVault();
+                        ToastNotification.success("License revoked for " + selected.getUsername());
+                        UserSession.getInstance().audit(UserSession.AuditAction.LICENSE_REVOKE,
+                                "Revoked license for: " + selected.getUsername());
+                    } catch (Exception ex) {
+                        ToastNotification.error("Failed to revoke license: " + ex.getMessage());
+                    }
+                }
+            }
+        });
+
         MenuItem deleteItem = new MenuItem("Delete User");
-        deleteItem.setOnAction(e -> {
+        PermissionGuard.guard(deleteItem, Permission.USERS_MANAGE, "manage users", () -> {
             User selected = table.getSelectionModel().getSelectedItem();
             if (selected != null) confirmDeleteUser(selected);
         });
 
         contextMenu.getItems().addAll(viewItem, editItem, new SeparatorMenuItem(),
-                toggleStatusItem, resetPwdItem, genLicenseItem, new SeparatorMenuItem(), deleteItem);
+                toggleStatusItem, resetPwdItem, genLicenseItem, revokeItem, new SeparatorMenuItem(), deleteItem);
         table.setContextMenu(contextMenu);
 
         // Load users
@@ -13229,6 +13305,7 @@ public class MainController {
      * Shows confirmation dialog and deletes a user.
      */
     private void confirmDeleteUser(User user) {
+        if (!PermissionGuard.executeIfPermitted(Permission.USERS_MANAGE, "delete users", () -> {})) return;
         // Cannot delete current user
         if (sessionManager.getCurrentUser() != null &&
                 sessionManager.getCurrentUser().getId().equals(user.getId())) {
@@ -13690,5 +13767,45 @@ public class MainController {
             return "\"" + value.replace("\"", "\"\"") + "\"";
         }
         return value;
+    }
+
+    private void showActivationCodeDialog(String username, String code) {
+        javafx.scene.control.Dialog<Void> dialog = new javafx.scene.control.Dialog<>();
+        dialog.setTitle("Activation Code Generated");
+        dialog.initModality(javafx.stage.Modality.APPLICATION_MODAL);
+
+        VBox content = new VBox(14);
+        content.setPadding(new Insets(20));
+        content.setPrefWidth(500);
+
+        Label title = new Label("Activation Code for " + username);
+        title.setStyle("-fx-font-size: 16px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+
+        Label instructions = new Label("Send this code along with the username and password to the operator.\nThe code expires in 7 days and can only be used once.");
+        instructions.setWrapText(true);
+        instructions.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+
+        javafx.scene.control.TextArea codeArea = new javafx.scene.control.TextArea(code);
+        codeArea.setEditable(false);
+        codeArea.setWrapText(true);
+        codeArea.setPrefRowCount(4);
+        codeArea.setStyle("-fx-font-family: 'Consolas', monospace; -fx-font-size: 11px; -fx-background-color: " + AppTheme.BG_SECONDARY + ";");
+
+        Button copyBtn = new Button("Copy to Clipboard");
+        copyBtn.setStyle(AppTheme.buttonStyle(AppTheme.PRIMARY, "white"));
+        copyBtn.setOnAction(e -> {
+            javafx.scene.input.Clipboard clipboard = javafx.scene.input.Clipboard.getSystemClipboard();
+            javafx.scene.input.ClipboardContent cc = new javafx.scene.input.ClipboardContent();
+            cc.putString(code);
+            clipboard.setContent(cc);
+            ToastNotification.success("Activation code copied to clipboard");
+        });
+
+        content.getChildren().addAll(title, instructions, codeArea, copyBtn);
+
+        dialog.getDialogPane().setContent(content);
+        dialog.getDialogPane().getButtonTypes().add(javafx.scene.control.ButtonType.CLOSE);
+        dialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.SURFACE + ";");
+        dialog.showAndWait();
     }
 }

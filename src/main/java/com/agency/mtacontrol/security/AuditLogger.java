@@ -331,6 +331,102 @@ public class AuditLogger {
     }
 
     /**
+     * Get the most recent N audit entries from today's JSONL file.
+     */
+    public List<AuditEntry> getRecentEntries(int limit) {
+        List<AuditEntry> entries = readEntries(LocalDateTime.now());
+        if (entries.size() <= limit) {
+            return entries;
+        }
+        return entries.subList(entries.size() - limit, entries.size());
+    }
+
+    /**
+     * Export JSONL lines for all entries with timestamp after the given instant.
+     * Reads all JSONL files in the log directory.
+     */
+    public List<String> exportEntriesSince(Instant since) {
+        List<String> matchingLines = new ArrayList<>();
+
+        try {
+            if (!Files.exists(logDirectory)) {
+                return matchingLines;
+            }
+
+            List<Path> logFiles = Files.list(logDirectory)
+                    .filter(p -> p.getFileName().toString().startsWith("audit-"))
+                    .filter(p -> p.getFileName().toString().endsWith(".jsonl"))
+                    .sorted()
+                    .toList();
+
+            for (Path logFile : logFiles) {
+                try (BufferedReader reader = Files.newBufferedReader(logFile)) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        try {
+                            AuditEntry entry = MAPPER.readValue(line, AuditEntry.class);
+                            if (entry.getTimestamp() != null && entry.getTimestamp().isAfter(since)) {
+                                matchingLines.add(line);
+                            }
+                        } catch (Exception e) {
+                            log.debug("Skipping unparseable audit line: {}", e.getMessage());
+                        }
+                    }
+                }
+            }
+        } catch (IOException e) {
+            log.error("Error exporting audit entries", e);
+        }
+
+        return matchingLines;
+    }
+
+    /**
+     * Import remote audit entries from JSONL lines into the H2 database.
+     * Skips duplicates based on timestamp + username + action uniqueness.
+     */
+    public void importRemoteEntries(List<String> jsonLines, String sourceMachineId) {
+        if (!DatabaseService.getInstance().isInitialized()) {
+            log.warn("Cannot import remote entries: database not initialized");
+            return;
+        }
+
+        AuditRepository repo = new AuditRepository();
+        int imported = 0;
+        int skipped = 0;
+
+        for (String line : jsonLines) {
+            try {
+                AuditEntry entry = MAPPER.readValue(line, AuditEntry.class);
+                LocalDateTime ts = LocalDateTime.ofInstant(entry.getTimestamp(), ZoneId.systemDefault());
+
+                // Check for duplicates
+                if (repo.isDuplicateAudit(ts, entry.getUsername(), entry.getAction())) {
+                    skipped++;
+                    continue;
+                }
+
+                AuditRepository.SecurityAuditEntry auditEntry = new AuditRepository.SecurityAuditEntry();
+                auditEntry.timestamp = ts;
+                auditEntry.action = entry.getAction();
+                auditEntry.details = entry.getDetails();
+                auditEntry.username = entry.getUsername();
+                auditEntry.sessionId = entry.getSessionId();
+                auditEntry.role = entry.getRole();
+                auditEntry.ipAddress = entry.getMachineId();
+
+                repo.saveRemoteSecurityAudit(auditEntry, sourceMachineId);
+                imported++;
+            } catch (Exception e) {
+                log.debug("Skipping invalid remote audit line: {}", e.getMessage());
+            }
+        }
+
+        log.info("Imported {} remote audit entries from machine {} ({} duplicates skipped)",
+                imported, sourceMachineId, skipped);
+    }
+
+    /**
      * Shutdown the logger gracefully.
      */
     public void shutdown() {

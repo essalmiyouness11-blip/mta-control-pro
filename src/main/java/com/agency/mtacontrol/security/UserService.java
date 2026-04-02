@@ -288,6 +288,54 @@ public class UserService {
     }
 
     /**
+     * Generates an activation code for a user and stores it on the user record.
+     */
+    public String generateActivationCode(String userId, char[] userPassword,
+                                          com.agency.mtacontrol.model.TeamSyncConfig syncConfig) throws Exception {
+        if (currentUserVault == null || masterPassword == null) {
+            throw new IllegalStateException("Users vault not open");
+        }
+        Optional<UserVault.UserEntry> entryOpt = currentUserVault.findById(userId);
+        if (entryOpt.isEmpty()) {
+            throw new IllegalArgumentException("User not found: " + userId);
+        }
+
+        User user = entryOpt.get().getUser();
+        String roleName = user.getRole() != null ? user.getRole().name() : "OPERATOR";
+
+        // Generate code with username + role + master password embedded
+        String code = com.agency.mtacontrol.service.sync.ActivationCodeService.generateCode(
+                syncConfig, user.getUsername(), roleName, masterPassword);
+
+        user.setActivationCode(code);
+        user.setActivationCodeExpiry(java.time.Instant.now().plus(7, java.time.temporal.ChronoUnit.DAYS));
+        user.setActivated(false);
+        saveCurrentUsersVault();
+
+        log.info("Generated activation code for user: {}", user.getUsername());
+        return code;
+    }
+
+    /**
+     * Marks a user as activated and clears the activation code.
+     */
+    public void markActivated(String userId) throws IOException {
+        if (currentUserVault == null) {
+            throw new IllegalStateException("Users vault not open");
+        }
+        Optional<UserVault.UserEntry> entryOpt = currentUserVault.findById(userId);
+        if (entryOpt.isEmpty()) return;
+
+        User user = entryOpt.get().getUser();
+        user.setActivated(true);
+        user.setActivationCode(null);
+        user.setActivationCodeExpiry(null);
+        saveCurrentUsersVault();
+
+        log.info("User activated: {}", user.getUsername());
+    }
+
+    /**
      * Returns all users.
      */
     public List<User> getAllUsers() {

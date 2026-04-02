@@ -102,10 +102,16 @@ public class User {
     // Cloud account access restriction (null = unrestricted, empty = no access)
     private Set<String> allowedAccountIds;
 
+    // Activation code system
+    private String activationCode;
+    private Instant activationCodeExpiry;
+    private boolean activated;
+
     public User() {
         this.id = UUID.randomUUID().toString();
         this.createdAt = Instant.now();
         this.active = true;
+        this.activated = false;
     }
 
     public User(String username, String displayName, Role role) {
@@ -194,6 +200,15 @@ public class User {
     public void setAllowedAccountIds(Set<String> allowedAccountIds) {
         this.allowedAccountIds = allowedAccountIds;
     }
+
+    public String getActivationCode() { return activationCode; }
+    public void setActivationCode(String activationCode) { this.activationCode = activationCode; }
+
+    public Instant getActivationCodeExpiry() { return activationCodeExpiry; }
+    public void setActivationCodeExpiry(Instant activationCodeExpiry) { this.activationCodeExpiry = activationCodeExpiry; }
+
+    public boolean isActivated() { return activated; }
+    public void setActivated(boolean activated) { this.activated = activated; }
 
     /**
      * Returns true if the user has unrestricted access to all cloud accounts.

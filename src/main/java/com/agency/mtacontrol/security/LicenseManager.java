@@ -58,6 +58,9 @@ public class LicenseManager {
     private PrivateKey privateKey;
     private PublicKey publicKey;
 
+    // Revoked license tracking
+    private final java.util.Set<String> revokedLicenseIds = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     // Paths
     private final Path masterKeyPath;
     private final Path publicKeyPath;
@@ -353,14 +356,21 @@ public class LicenseManager {
             return result;
         }
 
-        // 2. Check expiration
+        // 2. Check revocation
+        if (license.getLicenseId() != null && revokedLicenseIds.contains(license.getLicenseId())) {
+            result.setValid(false);
+            result.setError("License has been revoked by administrator");
+            return result;
+        }
+
+        // 3. Check expiration
         if (license.isExpired()) {
             result.setValid(false);
             result.setError("License expired on " + license.getExpiresAt());
             return result;
         }
 
-        // 3. Check machine binding
+        // 4. Check machine binding
         String currentMachineId = getMachineId();
         if (!license.isValidForMachine(currentMachineId)) {
             result.setValid(false);
@@ -378,6 +388,59 @@ public class LicenseManager {
         }
 
         return result;
+    }
+
+    /**
+     * Revoke a license by ID. Revoked licenses will fail validation.
+     */
+    public void revokeLicense(String licenseId) {
+        if (licenseId != null) {
+            revokedLicenseIds.add(licenseId);
+            log.info("Revoked license: {}", licenseId);
+        }
+    }
+
+    /**
+     * Check if a license ID is revoked.
+     */
+    public boolean isRevoked(String licenseId) {
+        return licenseId != null && revokedLicenseIds.contains(licenseId);
+    }
+
+    /**
+     * Load revoked license IDs from vault settings JSON.
+     */
+    public void loadRevokedIds(String json) {
+        revokedLicenseIds.clear();
+        if (json == null || json.isBlank() || "[]".equals(json.trim())) return;
+        try {
+            com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+            java.util.List<String> ids = mapper.readValue(json,
+                    mapper.getTypeFactory().constructCollectionType(java.util.List.class, String.class));
+            revokedLicenseIds.addAll(ids);
+            log.info("Loaded {} revoked license IDs", ids.size());
+        } catch (Exception e) {
+            log.warn("Failed to parse revoked license IDs", e);
+        }
+    }
+
+    /**
+     * Export revoked license IDs as JSON array string for vault storage.
+     */
+    public String exportRevokedIds() {
+        try {
+            return new com.fasterxml.jackson.databind.ObjectMapper()
+                    .writeValueAsString(new java.util.ArrayList<>(revokedLicenseIds));
+        } catch (Exception e) {
+            return "[]";
+        }
+    }
+
+    /**
+     * Get count of revoked licenses.
+     */
+    public int getRevokedCount() {
+        return revokedLicenseIds.size();
     }
 
     /**

@@ -274,10 +274,11 @@ public class UserSession {
      */
     public boolean hasPermission(Permission permission) {
         UserLicense license = currentLicense.get();
-        if (license == null || !authenticated.get()) {
-            return false;
+        if (license != null && authenticated.get()) {
+            return license.hasPermission(permission);
         }
-        return license.hasPermission(permission);
+        // Fallback to legacy vault-based user via PermissionBridge (hybrid mode)
+        return PermissionBridge.hasPermission(permission);
     }
 
     /**
@@ -378,6 +379,13 @@ public class UserSession {
             auditLog.remove(0);
         }
         auditLog.add(entry);
+
+        // Persist to AuditLogger (file + H2)
+        try {
+            AuditLogger.getInstance().log(action, details);
+        } catch (IllegalStateException ignored) {
+            // AuditLogger not yet initialized, skip persistence
+        }
 
         log.debug("AUDIT: {} - {} - {}", action, username.get(), details);
     }
@@ -516,7 +524,17 @@ public class UserSession {
         TEAM_SYNC_ENABLED("Team Sync Enabled"),
         TEAM_SYNC_DISABLED("Team Sync Disabled"),
         TEAM_JOIN("Team Join"),
-        LOGIN_FAILED("Login Failed");
+        LOGIN_FAILED("Login Failed"),
+        // Destructive operation audit actions
+        EC2_TERMINATE("EC2 Terminate"),
+        EC2_LAUNCH("EC2 Launch"),
+        AZURE_VM_DELETE("Azure VM Delete"),
+        MANUAL_SERVER_DELETE("Manual Server Delete"),
+        // User management audit actions
+        USER_CREATE("User Create"),
+        USER_DELETE("User Delete"),
+        USER_EDIT("User Edit"),
+        PASSWORD_RESET("Password Reset");
 
         private final String displayName;
 
