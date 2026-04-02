@@ -820,11 +820,29 @@ public class MainController {
         shortcuts.setCopyAction(() -> {
             javafx.scene.Node focused = contentArea.getScene().getFocusOwner();
             if (focused instanceof javafx.scene.control.TableView<?> table) {
-                Object selected = table.getSelectionModel().getSelectedItem();
-                if (selected != null) {
-                    String text = selected.toString();
-                    copyToClipboard(text);
-                    ToastNotification.info("Copied to clipboard");
+                @SuppressWarnings("unchecked")
+                List<?> selectedItems = new ArrayList<>(table.getSelectionModel().getSelectedItems());
+                if (!selectedItems.isEmpty()) {
+                    StringBuilder sb = new StringBuilder();
+                    for (Object item : selectedItems) {
+                        if (item instanceof Server s) {
+                            sb.append(s.getDisplayName()).append("\t")
+                              .append(s.getId()).append("\t")
+                              .append(s.getInstanceState() != null ? s.getInstanceState().name() : "").append("\t")
+                              .append(s.getPrimaryPublicIp() != null ? s.getPrimaryPublicIp() : "").append("\t")
+                              .append(s.getPrimaryPrivateIp() != null ? s.getPrimaryPrivateIp() : "").append("\n");
+                        } else if (item instanceof IpAllocation ip) {
+                            sb.append(ip.getPublicIp() != null ? ip.getPublicIp() : "").append("\t")
+                              .append(ip.getPrivateIp() != null ? ip.getPrivateIp() : "").append("\t")
+                              .append(ip.getAllocationId() != null ? ip.getAllocationId() : "").append("\t")
+                              .append(ip.getReverseDnsRecord() != null ? ip.getReverseDnsRecord() : "").append("\n");
+                        } else {
+                            sb.append(item.toString()).append("\n");
+                        }
+                    }
+                    copyToClipboard(sb.toString().stripTrailing());
+                    int count = selectedItems.size();
+                    ToastNotification.info("Copied " + count + (count == 1 ? " row" : " rows") + " to clipboard");
                 }
             }
         });
@@ -4480,6 +4498,13 @@ public class MainController {
         Button exportBtn = createToolbarButton("Export", FontAwesomeSolid.FILE_EXPORT);
         exportBtn.setOnAction(e -> exportTableToCsv(filteredServers, "ec2-instances"));
 
+        // Column visibility toggle
+        MenuButton columnsBtn = new MenuButton("Columns");
+        FontIcon columnsIcon = new FontIcon(FontAwesomeSolid.COLUMNS);
+        columnsIcon.setIconSize(14);
+        columnsBtn.setGraphic(columnsIcon);
+        columnsBtn.getStyleClass().addAll("button", "button-toolbar");
+
         // Spacer to push launch to the right
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -4495,7 +4520,7 @@ public class MainController {
                 refreshBtn, tbSep1,
                 startBtn, stopBtn, rebootBtn, tbSep2,
                 showDetailsBtn, tbSep3,
-                ipManagementMenu, dnsEmailMenu, tbSep4, exportBtn,
+                ipManagementMenu, dnsEmailMenu, tbSep4, exportBtn, columnsBtn,
                 spacer, terminateBtn, launchBtn);
 
         // Enable/disable buttons based on selection
@@ -4758,6 +4783,15 @@ public class MainController {
         table.getColumns().addAll(checkCol, nameCol, idCol, stateCol, typeCol, zoneCol, publicIpCol, privateIpCol, ipCountCol, ptrCoverageCol, launchTimeCol, pmtaCol);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
+        // Populate column visibility toggle
+        for (TableColumn<Server, ?> col : table.getColumns()) {
+            if (col.getText() == null || col.getText().isEmpty()) continue;
+            CheckMenuItem item = new CheckMenuItem(col.getText());
+            item.setSelected(true);
+            item.selectedProperty().addListener((obs, old, val) -> col.setVisible(val));
+            columnsBtn.getItems().add(item);
+        }
+
         // Double-click to copy public IP
         table.setRowFactory(tv -> {
             TableRow<Server> row = new TableRow<>();
@@ -4806,45 +4840,55 @@ public class MainController {
 
         SeparatorMenuItem sep2 = new SeparatorMenuItem();
 
-        // Copy IP menu items
-        MenuItem copyPublicIpMenuItem = new MenuItem("Copy Public IP");
-        FontIcon copyPublicIpIcon = new FontIcon(FontAwesomeSolid.COPY);
-        copyPublicIpIcon.setIconSize(14);
-        copyPublicIpIcon.setIconColor(Color.web(AppTheme.PRIMARY));
-        copyPublicIpMenuItem.setGraphic(copyPublicIpIcon);
-        copyPublicIpMenuItem.setOnAction(e -> {
-            Server selected = table.getSelectionModel().getSelectedItem();
-            if (selected != null && selected.getPrimaryPublicIp() != null) {
-                copyToClipboard(selected.getPrimaryPublicIp());
-                ToastNotification.success("Public IP copied: " + selected.getPrimaryPublicIp());
+        // Copy submenu
+        Menu copyMenu = new Menu("Copy");
+        FontIcon copyMenuIcon = new FontIcon(FontAwesomeSolid.COPY);
+        copyMenuIcon.setIconSize(14);
+        copyMenu.setGraphic(copyMenuIcon);
+
+        MenuItem copyName = new MenuItem("Copy Name");
+        copyName.setOnAction(e -> {
+            Server s = table.getSelectionModel().getSelectedItem();
+            if (s != null) copyToClipboard(s.getDisplayName());
+        });
+
+        MenuItem copyInstanceId = new MenuItem("Copy Instance ID");
+        copyInstanceId.setOnAction(e -> {
+            Server s = table.getSelectionModel().getSelectedItem();
+            if (s != null) copyToClipboard(s.getId());
+        });
+
+        MenuItem copyPublicIp = new MenuItem("Copy Public IP");
+        copyPublicIp.setOnAction(e -> {
+            Server s = table.getSelectionModel().getSelectedItem();
+            if (s != null && s.getPrimaryPublicIp() != null) copyToClipboard(s.getPrimaryPublicIp());
+        });
+
+        MenuItem copyPrivateIp = new MenuItem("Copy Private IP");
+        copyPrivateIp.setOnAction(e -> {
+            Server s = table.getSelectionModel().getSelectedItem();
+            if (s != null && s.getPrimaryPrivateIp() != null) copyToClipboard(s.getPrimaryPrivateIp());
+        });
+
+        MenuItem copyAllSelected = new MenuItem("Copy All Selected Rows");
+        copyAllSelected.setOnAction(e -> {
+            List<Server> selected = new ArrayList<>(table.getSelectionModel().getSelectedItems());
+            if (!selected.isEmpty()) {
+                StringBuilder sb = new StringBuilder();
+                sb.append("Name\tInstance ID\tState\tPublic IP\tPrivate IP\n");
+                for (Server s : selected) {
+                    sb.append(s.getDisplayName()).append("\t")
+                      .append(s.getId()).append("\t")
+                      .append(s.getInstanceState() != null ? s.getInstanceState().name() : "").append("\t")
+                      .append(s.getPrimaryPublicIp() != null ? s.getPrimaryPublicIp() : "").append("\t")
+                      .append(s.getPrimaryPrivateIp() != null ? s.getPrimaryPrivateIp() : "").append("\n");
+                }
+                copyToClipboard(sb.toString());
             }
         });
 
-        MenuItem copyPrivateIpMenuItem = new MenuItem("Copy Private IP");
-        FontIcon copyPrivateIpIcon = new FontIcon(FontAwesomeSolid.COPY);
-        copyPrivateIpIcon.setIconSize(14);
-        copyPrivateIpIcon.setIconColor(Color.web(AppTheme.NEUTRAL));
-        copyPrivateIpMenuItem.setGraphic(copyPrivateIpIcon);
-        copyPrivateIpMenuItem.setOnAction(e -> {
-            Server selected = table.getSelectionModel().getSelectedItem();
-            if (selected != null && selected.getPrimaryPrivateIp() != null) {
-                copyToClipboard(selected.getPrimaryPrivateIp());
-                ToastNotification.success("Private IP copied: " + selected.getPrimaryPrivateIp());
-            }
-        });
-
-        MenuItem copyInstanceIdMenuItem = new MenuItem("Copy Instance ID");
-        FontIcon copyIdIcon = new FontIcon(FontAwesomeSolid.HASHTAG);
-        copyIdIcon.setIconSize(14);
-        copyIdIcon.setIconColor(Color.web(AppTheme.NEUTRAL));
-        copyInstanceIdMenuItem.setGraphic(copyIdIcon);
-        copyInstanceIdMenuItem.setOnAction(e -> {
-            Server selected = table.getSelectionModel().getSelectedItem();
-            if (selected != null && selected.getId() != null) {
-                copyToClipboard(selected.getId());
-                ToastNotification.success("Instance ID copied: " + selected.getId());
-            }
-        });
+        copyMenu.getItems().addAll(copyName, copyInstanceId, copyPublicIp, copyPrivateIp,
+            new SeparatorMenuItem(), copyAllSelected);
 
         SeparatorMenuItem sep3 = new SeparatorMenuItem();
 
@@ -4879,7 +4923,7 @@ public class MainController {
         ctxDkimConfig.setOnAction(e -> showDkimConfigDialog(table));
 
         contextMenu.getItems().addAll(
-            copyPublicIpMenuItem, copyPrivateIpMenuItem, copyInstanceIdMenuItem, sep3,
+            copyMenu, sep3,
             startMenuItem, stopMenuItem, rebootMenuItem, sep1,
             renewIpsMenuItem, sep2, terminateMenuItem,
             sep4, ctxSpfDmarc, ctxSetPtr, ctxDkimConfig
@@ -5188,7 +5232,17 @@ public class MainController {
             });
         });
 
-        view.getChildren().addAll(titleBox, searchBar, statusLabel, actionBar, table);
+        // Row count footer
+        Label rowCountLabel = new Label();
+        rowCountLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-padding: 4 8;");
+        table.getItems().addListener((javafx.collections.ListChangeListener<? super Server>) c -> {
+            int total = cachedServers.size();
+            int showing = table.getItems().size();
+            rowCountLabel.setText(showing == total ? total + " items" : "Showing " + showing + " of " + total);
+        });
+        rowCountLabel.setText(table.getItems().size() + " items");
+
+        view.getChildren().addAll(titleBox, searchBar, statusLabel, actionBar, table, rowCountLabel);
 
         return view;
     }
@@ -5526,6 +5580,13 @@ public class MainController {
         Button eipExportBtn = createToolbarButton("Export", FontAwesomeSolid.FILE_EXPORT);
         eipExportBtn.setOnAction(e -> exportTableToCsv(filteredElasticIps, "elastic-ips"));
 
+        // Column visibility toggle
+        MenuButton eipColumnsBtn = new MenuButton("Columns");
+        FontIcon eipColumnsIcon = new FontIcon(FontAwesomeSolid.COLUMNS);
+        eipColumnsIcon.setIconSize(14);
+        eipColumnsBtn.setGraphic(eipColumnsIcon);
+        eipColumnsBtn.getStyleClass().addAll("button", "button-toolbar");
+
         // Spacer to push allocate to the right
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -5534,7 +5595,7 @@ public class MainController {
         Button allocateBtn = createToolbarButton("Allocate Elastic IP", FontAwesomeSolid.PLUS_CIRCLE, "button-accent");
 
         actionBar.getChildren().addAll(refreshBtn, separator, releaseBtn, associateBtn, disassociateBtn,
-                separator2, setPtrBtn, resetPtrBtn, separator3, copyIpsPtrBtn, eipExportBtn, spacer, allocateBtn);
+                separator2, setPtrBtn, resetPtrBtn, separator3, copyIpsPtrBtn, eipExportBtn, eipColumnsBtn, spacer, allocateBtn);
 
         // Enable/disable buttons based on selection (supports multi-select)
         table.getSelectionModel().getSelectedItems().addListener((javafx.collections.ListChangeListener<IpAllocation>) c -> {
@@ -5756,6 +5817,15 @@ public class MainController {
         table.getColumns().addAll(checkCol, ipCol, privateIpCol, allocIdCol, assocCol, eniCol, instanceCol, ptrCol, domainCol, rblCol, fcrDnsCol);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
+        // Populate column visibility toggle
+        for (TableColumn<IpAllocation, ?> col : table.getColumns()) {
+            if (col.getText() == null || col.getText().isEmpty()) continue;
+            CheckMenuItem colItem = new CheckMenuItem(col.getText());
+            colItem.setSelected(true);
+            colItem.selectedProperty().addListener((obs, old, val) -> col.setVisible(val));
+            eipColumnsBtn.getItems().add(colItem);
+        }
+
         // Double-click to copy IP address
         table.setRowFactory(tv -> {
             TableRow<IpAllocation> row = new TableRow<>();
@@ -5796,13 +5866,73 @@ public class MainController {
 
         SeparatorMenuItem sep1 = new SeparatorMenuItem();
 
-        MenuItem copyIpMenuItem = new MenuItem("Copy IP Address");
-        FontIcon copyIcon = new FontIcon(FontAwesomeSolid.COPY);
-        copyIcon.setIconSize(14);
-        copyIpMenuItem.setGraphic(copyIcon);
+        // Copy submenu
+        Menu eipCopyMenu = new Menu("Copy");
+        FontIcon eipCopyIcon = new FontIcon(FontAwesomeSolid.COPY);
+        eipCopyIcon.setIconSize(14);
+        eipCopyMenu.setGraphic(eipCopyIcon);
+
+        MenuItem eipCopyPublicIp = new MenuItem("Copy Public IP");
+        eipCopyPublicIp.setOnAction(e -> {
+            IpAllocation ip = table.getSelectionModel().getSelectedItem();
+            if (ip != null && ip.getPublicIp() != null) copyToClipboard(ip.getPublicIp());
+        });
+
+        MenuItem eipCopyPrivateIp = new MenuItem("Copy Private IP");
+        eipCopyPrivateIp.setOnAction(e -> {
+            IpAllocation ip = table.getSelectionModel().getSelectedItem();
+            if (ip != null && ip.getPrivateIp() != null) copyToClipboard(ip.getPrivateIp());
+        });
+
+        MenuItem eipCopyAllocId = new MenuItem("Copy Allocation ID");
+        eipCopyAllocId.setOnAction(e -> {
+            IpAllocation ip = table.getSelectionModel().getSelectedItem();
+            if (ip != null && ip.getAllocationId() != null) copyToClipboard(ip.getAllocationId());
+        });
+
+        MenuItem eipCopyPtr = new MenuItem("Copy PTR Record");
+        eipCopyPtr.setOnAction(e -> {
+            IpAllocation ip = table.getSelectionModel().getSelectedItem();
+            if (ip != null && ip.getReverseDnsRecord() != null) copyToClipboard(ip.getReverseDnsRecord());
+        });
+
+        MenuItem eipCopyDomain = new MenuItem("Copy Domain");
+        eipCopyDomain.setOnAction(e -> {
+            IpAllocation ip = table.getSelectionModel().getSelectedItem();
+            if (ip != null && ip.getReverseDnsRecord() != null) {
+                String ptr = ip.getReverseDnsRecord();
+                String[] parts = ptr.split("\\.", 2);
+                String domain = parts.length > 1 ? parts[1] : ptr;
+                copyToClipboard(domain);
+            }
+        });
+
+        MenuItem eipCopyAllSelected = new MenuItem("Copy All Selected Rows");
+        eipCopyAllSelected.setOnAction(e -> {
+            List<IpAllocation> selected = new ArrayList<>(table.getSelectionModel().getSelectedItems());
+            if (!selected.isEmpty()) {
+                StringBuilder sb = new StringBuilder();
+                sb.append("Public IP\tPrivate IP\tAllocation ID\tPTR Record\tDomain\n");
+                for (IpAllocation ip : selected) {
+                    sb.append(ip.getPublicIp() != null ? ip.getPublicIp() : "").append("\t")
+                      .append(ip.getPrivateIp() != null ? ip.getPrivateIp() : "").append("\t")
+                      .append(ip.getAllocationId() != null ? ip.getAllocationId() : "").append("\t")
+                      .append(ip.getReverseDnsRecord() != null ? ip.getReverseDnsRecord() : "").append("\t");
+                    if (ip.getReverseDnsRecord() != null && !ip.getReverseDnsRecord().isEmpty()) {
+                        String[] parts = ip.getReverseDnsRecord().split("\\.", 2);
+                        sb.append(parts.length > 1 ? parts[1] : ip.getReverseDnsRecord());
+                    }
+                    sb.append("\n");
+                }
+                copyToClipboard(sb.toString());
+            }
+        });
+
+        eipCopyMenu.getItems().addAll(eipCopyPublicIp, eipCopyPrivateIp, eipCopyAllocId, eipCopyPtr, eipCopyDomain,
+            new SeparatorMenuItem(), eipCopyAllSelected);
 
         contextMenu.getItems().addAll(associateMenuItem, disassociateMenuItem, sep1, releaseMenuItem,
-                new SeparatorMenuItem(), copyIpMenuItem);
+                new SeparatorMenuItem(), eipCopyMenu);
 
         MenuItem ctxSetPtr = new MenuItem("Set PTR");
         FontIcon ptrIcon = new FontIcon(FontAwesomeSolid.EXCHANGE_ALT);
@@ -5810,14 +5940,6 @@ public class MainController {
         ctxSetPtr.setGraphic(ptrIcon);
 
         MenuItem ctxResetPtr = new MenuItem("Reset PTR");
-
-        MenuItem ctxCopyPtr = new MenuItem("Copy PTR Record");
-        ctxCopyPtr.setOnAction(e -> {
-            IpAllocation selected = table.getSelectionModel().getSelectedItem();
-            if (selected != null && selected.getReverseDnsRecord() != null) {
-                copyToClipboard(selected.getReverseDnsRecord());
-            }
-        });
 
         MenuItem ctxViewHistory = new MenuItem("View IP History");
         FontIcon histIcon = new FontIcon(FontAwesomeSolid.HISTORY);
@@ -5830,7 +5952,7 @@ public class MainController {
             }
         });
 
-        contextMenu.getItems().addAll(new SeparatorMenuItem(), ctxSetPtr, ctxResetPtr, ctxCopyPtr, new SeparatorMenuItem(), ctxViewHistory);
+        contextMenu.getItems().addAll(new SeparatorMenuItem(), ctxSetPtr, ctxResetPtr, new SeparatorMenuItem(), ctxViewHistory);
 
         table.setContextMenu(contextMenu);
 
@@ -6349,7 +6471,17 @@ public class MainController {
             }
         );
 
-        view.getChildren().addAll(titleBox, searchBar, statusLabel, selectionBar, actionBar, table);
+        // Row count footer
+        Label eipRowCountLabel = new Label();
+        eipRowCountLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-padding: 4 8;");
+        table.getItems().addListener((javafx.collections.ListChangeListener<? super IpAllocation>) c -> {
+            int total = cachedElasticIps.size();
+            int showing = table.getItems().size();
+            eipRowCountLabel.setText(showing == total ? total + " items" : "Showing " + showing + " of " + total);
+        });
+        eipRowCountLabel.setText(table.getItems().size() + " items");
+
+        view.getChildren().addAll(titleBox, searchBar, statusLabel, selectionBar, actionBar, table, eipRowCountLabel);
 
         return view;
     }
