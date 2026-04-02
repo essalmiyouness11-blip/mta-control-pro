@@ -2614,7 +2614,8 @@ public class MainController {
         ScrollPane scroll = new ScrollPane(dmarcPane);
         scroll.setFitToWidth(true);
         scroll.setStyle("-fx-background-color: transparent;");
-        setContent(scroll);
+        StackPane wrapper = new StackPane(scroll);
+        setContent(wrapper);
     }
 
     private void showServerHealthDashboard() {
@@ -2684,10 +2685,11 @@ public class MainController {
 
         sshPane.getChildren().addAll(header, openManagerBtn, infoCards, resolutionCard);
 
-        ScrollPane scroll = new ScrollPane(sshPane);
-        scroll.setFitToWidth(true);
-        scroll.setStyle("-fx-background-color: transparent;");
-        setContent(scroll);
+        ScrollPane scroll2 = new ScrollPane(sshPane);
+        scroll2.setFitToWidth(true);
+        scroll2.setStyle("-fx-background-color: transparent;");
+        StackPane wrapper2 = new StackPane(scroll2);
+        setContent(wrapper2);
     }
 
     private VBox createQuickInfoCard(String title, String description, FontAwesomeSolid icon, String color) {
