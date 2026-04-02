@@ -130,37 +130,84 @@ public class TableViewStyler {
     // ==================== Cell Factories ====================
 
     /**
-     * Create a primary text cell (bold, dark text for names/titles).
+     * Create a copyable text cell — shows a small copy icon on hover.
+     * Clicking the icon copies the cell value to clipboard.
      */
-    public static <T> TableCell<T, String> createPrimaryTextCell() {
+    public static <T> TableCell<T, String> createCopyableCell(String textStyle) {
         return new TableCell<>() {
+            private final FontIcon copyIcon = new FontIcon(FontAwesomeSolid.COPY);
+            private final HBox container = new HBox(6);
+            private final Label textLabel = new Label();
+
             {
-                getStyleClass().add("mono");
+                copyIcon.setIconSize(11);
+                copyIcon.setIconColor(Color.web(AppTheme.TEXT_TERTIARY));
+                copyIcon.setCursor(javafx.scene.Cursor.HAND);
+                copyIcon.setVisible(false);
+                copyIcon.setOnMouseClicked(e -> {
+                    String val = getItem();
+                    if (val != null && !val.isEmpty()) {
+                        javafx.scene.input.Clipboard clipboard = javafx.scene.input.Clipboard.getSystemClipboard();
+                        javafx.scene.input.ClipboardContent cc = new javafx.scene.input.ClipboardContent();
+                        cc.putString(val);
+                        clipboard.setContent(cc);
+                        // Brief visual feedback
+                        copyIcon.setIconColor(Color.web(AppTheme.SUCCESS));
+                        javafx.animation.PauseTransition reset = new javafx.animation.PauseTransition(javafx.util.Duration.millis(800));
+                        reset.setOnFinished(ev -> copyIcon.setIconColor(Color.web(AppTheme.TEXT_TERTIARY)));
+                        reset.play();
+                    }
+                    e.consume();
+                });
+
+                copyIcon.setOnMouseEntered(e -> copyIcon.setIconColor(Color.web(AppTheme.PRIMARY)));
+                copyIcon.setOnMouseExited(e -> copyIcon.setIconColor(Color.web(AppTheme.TEXT_TERTIARY)));
+
+                container.setAlignment(Pos.CENTER_LEFT);
+                container.getChildren().addAll(textLabel, copyIcon);
+
+                setOnMouseEntered(e -> { if (getItem() != null && !getItem().isEmpty() && !getItem().equals("—")) copyIcon.setVisible(true); });
+                setOnMouseExited(e -> copyIcon.setVisible(false));
             }
+
             @Override
             protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
-                if (empty || item == null || item.equals("-")) {
-                    setText(empty ? null : "—");
-                    setStyle("-fx-text-fill: " + COLOR_TEXT_MUTED + "; -fx-font-size: 13px;");
+                if (empty || item == null || item.equals("-") || item.equals("—")) {
+                    setText(null);
+                    setGraphic(null);
                     setTooltip(null);
                 } else {
-                    setText(item);
-                    setStyle(
-                        "-fx-text-fill: " + COLOR_TEXT_PRIMARY + "; " +
-                        "-fx-font-size: 13px; " +
-                        "-fx-font-weight: 600;"
-                    );
-                    setTooltip(item.isEmpty() ? null : new Tooltip(item));
+                    textLabel.setText(item);
+                    textLabel.setStyle(textStyle);
+                    copyIcon.setVisible(false);
+                    setText(null);
+                    setGraphic(container);
+                    setTooltip(item.length() > 20 ? new Tooltip(item) : null);
                 }
             }
         };
     }
 
     /**
+     * Create a primary text cell (bold, dark text for names/titles) with copy icon.
+     */
+    public static <T> TableCell<T, String> createPrimaryTextCell() {
+        return createCopyableCell(
+            "-fx-text-fill: " + COLOR_TEXT_PRIMARY + "; -fx-font-size: 13px; -fx-font-weight: 600;"
+        );
+    }
+
+    /**
      * Create a secondary text cell (normal weight, muted for empty).
      */
     public static <T> TableCell<T, String> createSecondaryTextCell() {
+        return createCopyableCell(
+            "-fx-text-fill: " + COLOR_TEXT_SECONDARY + "; -fx-font-size: 13px;"
+        );
+    }
+
+    public static <T> TableCell<T, String> createSecondaryTextCellLegacy() {
         return new TableCell<>() {
             @Override
             protected void updateItem(String item, boolean empty) {
