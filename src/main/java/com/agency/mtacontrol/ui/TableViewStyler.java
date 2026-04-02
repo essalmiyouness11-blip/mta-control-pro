@@ -229,87 +229,27 @@ public class TableViewStyler {
      * Create a link-style cell (blue, clickable appearance).
      */
     public static <T> TableCell<T, String> createLinkCell() {
-        return new TableCell<>() {
-            {
-                getStyleClass().add("mono");
-            }
-            @Override
-            protected void updateItem(String item, boolean empty) {
-                super.updateItem(item, empty);
-                if (empty || item == null || item.equals("-")) {
-                    setText(empty ? null : "—");
-                    setStyle("-fx-text-fill: " + COLOR_TEXT_MUTED + "; -fx-font-size: 13px;");
-                    setCursor(javafx.scene.Cursor.DEFAULT);
-                    setTooltip(null);
-                } else {
-                    setText(item);
-                    setStyle(
-                        "-fx-text-fill: " + COLOR_TEXT_LINK + "; " +
-                        "-fx-font-size: 13px; " +
-                        "-fx-font-weight: 500;"
-                    );
-                    setCursor(javafx.scene.Cursor.HAND);
-                    setTooltip(item.isEmpty() ? null : new Tooltip(item));
-                }
-            }
-        };
+        return createCopyableCell(
+            "-fx-text-fill: " + COLOR_TEXT_LINK + "; -fx-font-size: 13px; -fx-font-weight: 500;"
+        );
     }
 
     /**
      * Create a monospace cell for IDs, codes, and technical values.
      */
     public static <T> TableCell<T, String> createMonospaceCell() {
-        return new TableCell<>() {
-            {
-                getStyleClass().add("mono");
-            }
-            @Override
-            protected void updateItem(String item, boolean empty) {
-                super.updateItem(item, empty);
-                if (empty || item == null || item.equals("-")) {
-                    setText(empty ? null : "—");
-                    setStyle("-fx-text-fill: " + COLOR_TEXT_MUTED + "; -fx-font-size: 12px;");
-                    setTooltip(null);
-                } else {
-                    setText(item);
-                    setStyle(
-                        "-fx-text-fill: " + COLOR_TEXT_SECONDARY + "; " +
-                        "-fx-font-size: 12px; " +
-                        "-fx-font-family: 'SF Mono', 'Consolas', 'Monaco', monospace;"
-                    );
-                    setTooltip(item.isEmpty() ? null : new Tooltip(item));
-                }
-            }
-        };
+        return createCopyableCell(
+            "-fx-text-fill: " + COLOR_TEXT_SECONDARY + "; -fx-font-size: 12px; -fx-font-family: 'SF Mono', 'Consolas', monospace;"
+        );
     }
 
     /**
      * Create an IP address cell (monospace, bold for values).
      */
     public static <T> TableCell<T, String> createIPCell() {
-        return new TableCell<>() {
-            {
-                getStyleClass().add("mono");
-            }
-            @Override
-            protected void updateItem(String item, boolean empty) {
-                super.updateItem(item, empty);
-                if (empty || item == null || item.equals("-") || item.isBlank()) {
-                    setText(empty ? null : "—");
-                    setStyle("-fx-text-fill: " + COLOR_TEXT_MUTED + "; -fx-font-size: 13px;");
-                    setTooltip(null);
-                } else {
-                    setText(item);
-                    setStyle(
-                        "-fx-text-fill: " + COLOR_TEXT_PRIMARY + "; " +
-                        "-fx-font-size: 13px; " +
-                        "-fx-font-weight: 500; " +
-                        "-fx-font-family: 'SF Mono', 'Consolas', 'Monaco', monospace;"
-                    );
-                    setTooltip(item.isEmpty() ? null : new Tooltip(item));
-                }
-            }
-        };
+        return createCopyableCell(
+            "-fx-text-fill: " + COLOR_TEXT_PRIMARY + "; -fx-font-size: 13px; -fx-font-weight: 500; -fx-font-family: 'SF Mono', 'Consolas', monospace;"
+        );
     }
 
     /**

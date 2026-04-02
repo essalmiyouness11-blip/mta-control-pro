@@ -6363,29 +6363,6 @@ public class MainController {
             showSetPtrDialog(selectedIps, refreshAction);
         });
 
-        // Copy IP action
-        copyIpMenuItem.setOnAction(e -> {
-            IpAllocation selected = table.getSelectionModel().getSelectedItem();
-            if (selected != null) {
-                javafx.scene.input.Clipboard clipboard = javafx.scene.input.Clipboard.getSystemClipboard();
-                javafx.scene.input.ClipboardContent content = new javafx.scene.input.ClipboardContent();
-                content.putString(selected.getPublicIp());
-                clipboard.setContent(content);
-
-                statusLabel.setText("✓ Copied " + selected.getPublicIp() + " to clipboard");
-                statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.SUCCESS_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
-                statusLabel.setVisible(true);
-                statusLabel.setManaged(true);
-
-                // Auto-hide after 2 seconds
-                Timeline hideStatus = new Timeline(new KeyFrame(Duration.seconds(2), ev -> {
-                    statusLabel.setVisible(false);
-                    statusLabel.setManaged(false);
-                }));
-                hideStatus.play();
-            }
-        });
-
         // Copy IPs & PTR action - copy all selected IPs with their PTR records
         copyIpsPtrBtn.setOnAction(e -> {
             List<IpAllocation> selectedIps = new ArrayList<>(table.getSelectionModel().getSelectedItems());
