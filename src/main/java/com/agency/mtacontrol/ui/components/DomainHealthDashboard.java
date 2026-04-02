@@ -39,6 +39,8 @@ public class DomainHealthDashboard extends VBox {
     private final VBox emptyState = new VBox();
     private final TextField addDomainField = new TextField();
     private final ProgressIndicator scanProgress = new ProgressIndicator();
+    private final Label scanProgressLabel = new Label();
+    private final Label aggregateSummaryLabel = new Label();
 
     public DomainHealthDashboard() {
         setSpacing(AppTheme.SPACING_XL);
@@ -48,9 +50,18 @@ public class DomainHealthDashboard extends VBox {
         scanProgress.setMaxSize(20, 20);
         scanProgress.setVisible(false);
 
+        scanProgressLabel.setStyle(AppTheme.labelStyle(AppTheme.LabelType.CAPTION));
+        scanProgressLabel.setVisible(false);
+
+        aggregateSummaryLabel.setStyle(String.format(
+                "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s; -fx-padding: 4 12 4 12; -fx-background-color: %s; -fx-background-radius: %.0fpx;",
+                AppTheme.FONT_MD, AppTheme.FONT_WEIGHT_MEDIUM, AppTheme.TEXT_SECONDARY, AppTheme.BG_SECONDARY, AppTheme.RADIUS_MD));
+        aggregateSummaryLabel.setVisible(false);
+
         getChildren().addAll(
                 buildHeader(),
                 buildSummaryCards(),
+                aggregateSummaryLabel,
                 buildAddDomainBar(),
                 buildDomainList()
         );
@@ -162,7 +173,7 @@ public class DomainHealthDashboard extends VBox {
 
         addDomainField.setOnAction(e -> handleAddDomain());
 
-        HBox bar = new HBox(AppTheme.SPACING_SM, addDomainField, addBtn, scanProgress);
+        HBox bar = new HBox(AppTheme.SPACING_SM, addDomainField, addBtn, scanProgress, scanProgressLabel);
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.setPadding(new Insets(AppTheme.SPACING_SM, 0, AppTheme.SPACING_SM, 0));
         return bar;
@@ -262,6 +273,7 @@ public class DomainHealthDashboard extends VBox {
                 buildAuthRow("SPF", health.spfFound, buildSpfDetail(health), buildSpfExtra(health)),
                 buildAuthRow("DKIM", health.dkimFound, buildDkimDetail(health), buildDkimExtra(health)),
                 buildAuthRow("DMARC", health.dmarcFound, buildDmarcDetail(health), buildDmarcExtra(health)),
+                buildAuthRow("MX", health.mxFound, buildMxDetail(health), buildMxExtra(health)),
                 buildAuthRow("PTR", health.totalIps > 0 && health.ipsWithPtr > 0,
                         buildPtrDetail(health), buildPtrExtra(health))
         );
@@ -388,6 +400,16 @@ public class DomainHealthDashboard extends VBox {
             return "Reports: " + h.dmarcReportEmail;
         }
         return "No reports configured";
+    }
+
+    private String buildMxDetail(DomainHealth h) {
+        if (!h.mxFound) return "No MX record found";
+        return h.mxRecord != null ? h.mxRecord : "Found";
+    }
+
+    private String buildMxExtra(DomainHealth h) {
+        if (!h.mxFound) return "Mail delivery may fail";
+        return "";
     }
 
     private String buildPtrDetail(DomainHealth h) {
@@ -535,6 +557,36 @@ public class DomainHealthDashboard extends VBox {
         }
     }
 
+    private String queryMxRecord(String domain) {
+        try {
+            java.util.Hashtable<String, String> env = new java.util.Hashtable<>();
+            env.put("java.naming.factory.initial", "com.sun.jndi.dns.DnsContextFactory");
+            env.put("java.naming.provider.url", "dns://8.8.8.8");
+            env.put("com.sun.jndi.dns.timeout.initial", "3000");
+            env.put("com.sun.jndi.dns.timeout.retries", "1");
+            javax.naming.directory.DirContext ctx = new javax.naming.directory.InitialDirContext(env);
+            javax.naming.directory.Attributes attrs = ctx.getAttributes(domain, new String[]{"MX"});
+            javax.naming.directory.Attribute mxAttr = attrs.get("MX");
+            ctx.close();
+            if (mxAttr != null && mxAttr.size() > 0) {
+                return mxAttr.get(0).toString();
+            }
+        } catch (Exception e) {
+            log.debug("DNS MX lookup failed for {}: {}", domain, e.getMessage());
+        }
+        return null;
+    }
+
+    private void checkMx(DomainHealth health) {
+        String mx = queryMxRecord(health.domain);
+        if (mx != null && !mx.isEmpty()) {
+            health.mxFound = true;
+            health.mxRecord = mx;
+        } else {
+            health.mxFound = false;
+        }
+    }
+
     private DomainHealth performFullCheck(String domain) {
         DomainHealth health = new DomainHealth();
         health.domain = domain;
@@ -542,6 +594,7 @@ public class DomainHealthDashboard extends VBox {
         checkSpf(health);
         checkDkim(health);
         checkDmarc(health);
+        checkMx(health);
         // PTR requires IP knowledge; default to 0 for pure DNS checks
         health.totalIps = 0;
         health.ipsWithPtr = 0;
@@ -612,29 +665,38 @@ public class DomainHealthDashboard extends VBox {
     public void checkAll() {
         if (domainHealthList.isEmpty()) return;
 
-        Platform.runLater(() -> scanProgress.setVisible(true));
-
         List<String> domains = new ArrayList<>();
         for (DomainHealth h : domainHealthList) {
             domains.add(h.domain);
         }
+        final int totalCount = domains.size();
+        final java.util.concurrent.atomic.AtomicInteger checkedCount = new java.util.concurrent.atomic.AtomicInteger(0);
+
+        Platform.runLater(() -> {
+            scanProgress.setVisible(true);
+            scanProgressLabel.setVisible(true);
+            scanProgressLabel.setText("Checking 0/" + totalCount + " domains...");
+        });
 
         CompletableFuture.runAsync(() -> {
             List<CompletableFuture<Void>> futures = new ArrayList<>();
             for (String domain : domains) {
                 futures.add(CompletableFuture.runAsync(() -> {
                     DomainHealth result = performFullCheck(domain);
+                    int done = checkedCount.incrementAndGet();
                     Platform.runLater(() -> {
                         domainHealthList.removeIf(h -> h.domain.equalsIgnoreCase(domain));
                         domainHealthList.add(result);
                         refreshCards();
                         updateSummary();
+                        scanProgressLabel.setText("Checking " + done + "/" + totalCount + " domains...");
                     });
                 }));
             }
             CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
             Platform.runLater(() -> {
                 scanProgress.setVisible(false);
+                scanProgressLabel.setVisible(false);
                 lastCheckedLabel.setText("Last checked: " + LocalDateTime.now().format(TIME_FMT));
             });
         });
@@ -707,6 +769,23 @@ public class DomainHealthDashboard extends VBox {
             spfCountValue.setStyle(countStyle(spf, total));
             dkimCountValue.setStyle(countStyle(dkim, total));
             dmarcCountValue.setStyle(countStyle(dmarc, total));
+
+            // Aggregate summary: "8 domains, 6 healthy (75%), 2 need attention"
+            if (total > 0) {
+                long healthy = domainHealthList.stream()
+                        .filter(h -> h.calculateScore() >= 80).count();
+                long needsAttention = total - healthy;
+                int pct = (int) (100 * healthy / total);
+                String summary = total + " domain" + (total != 1 ? "s" : "") + ", "
+                        + healthy + " healthy (" + pct + "%)";
+                if (needsAttention > 0) {
+                    summary += ", " + needsAttention + " need" + (needsAttention == 1 ? "s" : "") + " attention";
+                }
+                aggregateSummaryLabel.setText(summary);
+                aggregateSummaryLabel.setVisible(true);
+            } else {
+                aggregateSummaryLabel.setVisible(false);
+            }
         });
     }
 
@@ -762,6 +841,13 @@ public class DomainHealthDashboard extends VBox {
             sb.append("No DMARC record found\n");
         }
 
+        sb.append("\n=== MX ===\n");
+        if (health.mxFound && health.mxRecord != null) {
+            sb.append(health.mxRecord).append("\n");
+        } else {
+            sb.append("No MX record found\n");
+        }
+
         sb.append("\n=== PTR ===\n");
         if (health.totalIps > 0) {
             sb.append(health.ipsWithPtr).append("/").append(health.totalIps).append(" IPs with PTR records\n");
@@ -810,13 +896,17 @@ public class DomainHealthDashboard extends VBox {
         public String dmarcPolicy;     // none, quarantine, reject
         public String dmarcReportEmail;
 
+        // MX
+        public boolean mxFound;
+        public String mxRecord;
+
         // PTR
         public int totalIps;
         public int ipsWithPtr;
 
         /**
          * Calculate an overall health score from 0-100 based on authentication status.
-         * SPF: 25 points, DKIM: 25 points, DMARC: 20-30 points, PTR: up to 20 points.
+         * SPF: 25 points, DKIM: 25 points, DMARC: 20-30 points, PTR: up to 15 points, MX: 5 points.
          */
         public int calculateScore() {
             int s = 0;
@@ -825,8 +915,9 @@ public class DomainHealthDashboard extends VBox {
             if (dmarcFound) s += 20;
             if ("reject".equals(dmarcPolicy)) s += 10;
             else if ("quarantine".equals(dmarcPolicy)) s += 5;
-            if (totalIps > 0 && ipsWithPtr == totalIps) s += 20;
-            else if (totalIps > 0) s += (10 * ipsWithPtr / totalIps);
+            if (mxFound) s += 5;
+            if (totalIps > 0 && ipsWithPtr == totalIps) s += 15;
+            else if (totalIps > 0) s += (8 * ipsWithPtr / totalIps);
             return Math.min(100, s);
         }
     }
