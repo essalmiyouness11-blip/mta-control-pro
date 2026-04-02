@@ -2567,7 +2567,54 @@ public class MainController {
     private void showDmarcManager() {
         selectNavItem(dmarcNav);
         breadcrumbNav.setPath("Operations", "DMARC Manager");
-        new DmarcManagerDialog(vaultService).showAndWait();
+
+        // Embed DMARC manager as a pane instead of a floating dialog
+        VBox dmarcPane = new VBox(20);
+        dmarcPane.setPadding(new Insets(24));
+        dmarcPane.setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + ";");
+
+        // Header
+        HBox header = new HBox(12);
+        header.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        FontIcon dmarcIcon = new FontIcon(FontAwesomeSolid.CHECK_DOUBLE);
+        dmarcIcon.setIconSize(24);
+        dmarcIcon.setIconColor(Color.web(AppTheme.PRIMARY));
+        VBox titleBox = new VBox(4);
+        Label title = new Label("DMARC Record Management");
+        title.setStyle("-fx-font-size: 20px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        Label subtitle = new Label("Build and apply DMARC policies to protect your domains from email spoofing");
+        subtitle.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        titleBox.getChildren().addAll(title, subtitle);
+        header.getChildren().addAll(dmarcIcon, titleBox);
+
+        // Open dialog button
+        Button openDialogBtn = new Button("Open DMARC Builder");
+        AppTheme.styleButton(openDialogBtn, AppTheme.ButtonType.PRIMARY);
+        openDialogBtn.setOnAction(e -> new DmarcManagerDialog(vaultService).showAndWait());
+
+        // Info card
+        VBox infoCard = new VBox(12);
+        infoCard.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-border-color: " + AppTheme.BORDER +
+            "; -fx-border-radius: 12; -fx-background-radius: 12; -fx-padding: 20; -fx-effect: " + AppTheme.SHADOW_SM + ";");
+        Label infoTitle = new Label("About DMARC");
+        infoTitle.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        Label infoText = new Label(
+            "DMARC (Domain-based Message Authentication, Reporting & Conformance) " +
+            "tells receiving email servers what to do when SPF and DKIM checks fail.\n\n" +
+            "Policies:\n" +
+            "  none — Monitor only (reports but no action)\n" +
+            "  quarantine — Send suspicious emails to spam\n" +
+            "  reject — Block suspicious emails entirely");
+        infoText.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        infoText.setWrapText(true);
+        infoCard.getChildren().addAll(infoTitle, infoText);
+
+        dmarcPane.getChildren().addAll(header, openDialogBtn, infoCard);
+
+        ScrollPane scroll = new ScrollPane(dmarcPane);
+        scroll.setFitToWidth(true);
+        scroll.setStyle("-fx-background-color: transparent;");
+        setContent(scroll);
     }
 
     private void showServerHealthDashboard() {
@@ -2579,7 +2626,90 @@ public class MainController {
     private void showSshCredentialManager() {
         selectNavItem(sshCredentialsNav);
         breadcrumbNav.setPath("Operations", "SSH Credentials");
-        new SshCredentialManagerDialog(vaultService, getAllCombinedServers()).showAndWait();
+
+        // Embed SSH manager as a pane instead of a floating dialog
+        VBox sshPane = new VBox(20);
+        sshPane.setPadding(new Insets(24));
+        sshPane.setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + ";");
+
+        // Header
+        HBox header = new HBox(12);
+        header.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        FontIcon sshIcon = new FontIcon(FontAwesomeSolid.KEY);
+        sshIcon.setIconSize(24);
+        sshIcon.setIconColor(Color.web(AppTheme.PRIMARY));
+        VBox titleBox = new VBox(4);
+        Label title = new Label("SSH Credential Manager");
+        title.setStyle("-fx-font-size: 20px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        Label subtitle = new Label("Configure SSH access for all your servers with hierarchical credential resolution");
+        subtitle.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        titleBox.getChildren().addAll(title, subtitle);
+        header.getChildren().addAll(sshIcon, titleBox);
+
+        // Open manager button
+        Button openManagerBtn = new Button("Open SSH Manager");
+        AppTheme.styleButton(openManagerBtn, AppTheme.ButtonType.PRIMARY);
+        openManagerBtn.setOnAction(e -> new SshCredentialManagerDialog(vaultService, getAllCombinedServers()).showAndWait());
+
+        // Quick info cards
+        FlowPane infoCards = new FlowPane(16, 16);
+
+        VBox globalCard = createQuickInfoCard("Global Default",
+            "Default SSH credentials applied to all servers unless overridden",
+            FontAwesomeSolid.GLOBE, AppTheme.PRIMARY);
+        VBox providerCard = createQuickInfoCard("Provider Defaults",
+            "Per-provider SSH settings (AWS, Azure, Manual)",
+            FontAwesomeSolid.CLOUD, AppTheme.ACCENT);
+        VBox serverCard = createQuickInfoCard("Per-Server",
+            "Override credentials for specific servers",
+            FontAwesomeSolid.SERVER, AppTheme.SUCCESS);
+
+        infoCards.getChildren().addAll(globalCard, providerCard, serverCard);
+
+        // Resolution order
+        VBox resolutionCard = new VBox(12);
+        resolutionCard.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-border-color: " + AppTheme.BORDER +
+            "; -fx-border-radius: 12; -fx-background-radius: 12; -fx-padding: 20; -fx-effect: " + AppTheme.SHADOW_SM + ";");
+        Label resTitle = new Label("Credential Resolution Order");
+        resTitle.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        Label resText = new Label(
+            "1. Per-Server credentials (highest priority)\n" +
+            "2. Label-based matching\n" +
+            "3. Host/IP matching\n" +
+            "4. Provider default (AWS/Azure/Manual)\n" +
+            "5. Global default (lowest priority)");
+        resText.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        resText.setWrapText(true);
+        resolutionCard.getChildren().addAll(resTitle, resText);
+
+        sshPane.getChildren().addAll(header, openManagerBtn, infoCards, resolutionCard);
+
+        ScrollPane scroll = new ScrollPane(sshPane);
+        scroll.setFitToWidth(true);
+        scroll.setStyle("-fx-background-color: transparent;");
+        setContent(scroll);
+    }
+
+    private VBox createQuickInfoCard(String title, String description, FontAwesomeSolid icon, String color) {
+        VBox card = new VBox(8);
+        card.setMinWidth(200);
+        card.setPrefWidth(220);
+        card.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-border-color: " + AppTheme.BORDER +
+            "; -fx-border-radius: 12; -fx-background-radius: 12; -fx-padding: 16; -fx-effect: " + AppTheme.SHADOW_XS + ";");
+
+        FontIcon fi = new FontIcon(icon);
+        fi.setIconSize(20);
+        fi.setIconColor(Color.web(color));
+
+        Label titleLabel = new Label(title);
+        titleLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+
+        Label descLabel = new Label(description);
+        descLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        descLabel.setWrapText(true);
+
+        card.getChildren().addAll(fi, titleLabel, descLabel);
+        return card;
     }
 
     private void showBulkOperations() {
