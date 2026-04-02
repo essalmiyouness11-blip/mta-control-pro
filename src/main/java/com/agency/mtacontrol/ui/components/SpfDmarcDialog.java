@@ -1,9 +1,11 @@
 package com.agency.mtacontrol.ui.components;
 
 import com.agency.mtacontrol.model.Credentials;
+import com.agency.mtacontrol.model.IpAllocation;
 import com.agency.mtacontrol.model.Vault;
 import com.agency.mtacontrol.security.VaultService;
 import com.agency.mtacontrol.service.ErrorSuggestionEngine;
+import com.agency.mtacontrol.service.GroupingUtils;
 import com.agency.mtacontrol.service.dns.CloudflareDnsService;
 import com.agency.mtacontrol.service.dns.DnsProvider;
 import com.agency.mtacontrol.service.dns.SpfDmarcService;
@@ -27,8 +29,7 @@ import com.agency.mtacontrol.ui.theme.AppTheme;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -97,6 +98,12 @@ public class SpfDmarcDialog extends Dialog<Void> {
     private OperationManager.Operation currentOperation;
     private boolean isRunning = false;
 
+    // Group mode
+    private List<IpAllocation> ipAllocations;
+    private CheckBox groupModeCheck;
+    private VBox singleModeContainer;
+    private VBox groupsContainer;
+
     public SpfDmarcDialog(VaultService vaultService, List<String> publicIps) {
         this.vaultService = vaultService;
         this.publicIps = publicIps != null ? publicIps : new ArrayList<>();
@@ -137,17 +144,57 @@ public class SpfDmarcDialog extends Dialog<Void> {
         scrollContent.setPadding(new Insets(20));
         scrollContent.setStyle("-fx-background-color: " + AppTheme.SURFACE + ";");
 
-        // DNS Provider Card
-        scrollContent.getChildren().add(buildProviderCard());
+        // Group mode toggle
+        groupModeCheck = new CheckBox("Use Groups \u2014 split IPs into separate SPF/DMARC configurations");
+        groupModeCheck.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
 
-        // SPF Configuration Card
-        scrollContent.getChildren().add(buildSpfCard());
+        // Single mode container (existing cards)
+        singleModeContainer = new VBox(16);
+        singleModeContainer.getChildren().addAll(
+                buildProviderCard(),
+                buildSpfCard(),
+                buildDmarcCard(),
+                buildIpListCard()
+        );
 
-        // DMARC Configuration Card
-        scrollContent.getChildren().add(buildDmarcCard());
+        // Group mode container
+        groupsContainer = new VBox(16);
+        groupsContainer.setVisible(false);
+        groupsContainer.setManaged(false);
 
-        // IP List Card
-        scrollContent.getChildren().add(buildIpListCard());
+        // Toolbar for group management
+        HBox groupToolbar = new HBox(8);
+        groupToolbar.setAlignment(Pos.CENTER_LEFT);
+        groupToolbar.setPadding(new Insets(4, 0, 4, 0));
+
+        Button autoGroupBtn = new Button("Auto-Group");
+        FontIcon autoGroupIcon = new FontIcon(FontAwesomeSolid.MAGIC);
+        autoGroupIcon.setIconSize(14);
+        autoGroupIcon.setIconColor(Color.WHITE);
+        autoGroupBtn.setGraphic(autoGroupIcon);
+        autoGroupBtn.setStyle(AppTheme.buttonStyle(AppTheme.PRIMARY, "white"));
+        autoGroupBtn.setOnAction(e -> autoGroupSpf());
+
+        Button addGroupBtn = new Button("+ Add Group");
+        FontIcon addGroupIcon = new FontIcon(FontAwesomeSolid.PLUS);
+        addGroupIcon.setIconSize(14);
+        addGroupIcon.setIconColor(Color.WHITE);
+        addGroupBtn.setGraphic(addGroupIcon);
+        addGroupBtn.setStyle(AppTheme.buttonStyle(AppTheme.SUCCESS, "white"));
+        addGroupBtn.setOnAction(e -> addSpfGroup());
+
+        groupToolbar.getChildren().addAll(autoGroupBtn, addGroupBtn);
+        groupsContainer.getChildren().add(groupToolbar);
+
+        // Toggle visibility
+        groupModeCheck.selectedProperty().addListener((obs, old, val) -> {
+            singleModeContainer.setVisible(!val);
+            singleModeContainer.setManaged(!val);
+            groupsContainer.setVisible(val);
+            groupsContainer.setManaged(val);
+        });
+
+        scrollContent.getChildren().addAll(groupModeCheck, singleModeContainer, groupsContainer);
 
         // Action Bar
         scrollContent.getChildren().add(buildActionBar());
@@ -1296,6 +1343,134 @@ public class SpfDmarcDialog extends Dialog<Void> {
         } catch (Exception e) {
             log.warn("Failed to persist DNS audit for SPF/DMARC: {}", e.getMessage());
         }
+    }
+
+    // ===== Group Mode Methods =====
+
+    /**
+     * Set IP allocation data for smart auto-grouping.
+     * Call this after construction to enable the Auto-Group feature.
+     */
+    public void setIpAllocations(List<IpAllocation> allocations) {
+        this.ipAllocations = allocations;
+    }
+
+    /**
+     * Check whether group mode is currently active.
+     */
+    public boolean isGroupMode() {
+        return groupModeCheck != null && groupModeCheck.isSelected();
+    }
+
+    private void autoGroupSpf() {
+        if (ipAllocations == null || ipAllocations.isEmpty()) {
+            ToastNotification.warning("IP allocation data not available for smart grouping");
+            return;
+        }
+
+        Map<String, List<IpAllocation>> groups = GroupingUtils.groupIpsByInstanceName(ipAllocations);
+        String summary = GroupingUtils.generateGroupSummary(groups);
+
+        if (!DialogUtils.showConfirmation("Auto-Group", summary, "Create these groups?")) return;
+
+        // Clear existing group cards
+        groupsContainer.getChildren().removeIf(n -> n instanceof VBox && n.getUserData() != null);
+
+        // Create a card for each group
+        for (Map.Entry<String, List<IpAllocation>> entry : groups.entrySet()) {
+            addSpfGroupCard(entry.getKey(), entry.getValue().stream()
+                    .map(IpAllocation::getPublicIp).filter(Objects::nonNull).toList());
+        }
+    }
+
+    private void addSpfGroup() {
+        addSpfGroupCard("Group " + (groupsContainer.getChildren().size()), List.of());
+    }
+
+    private void addSpfGroupCard(String name, List<String> ips) {
+        VBox card = new VBox(12);
+        card.setUserData("spf-group");
+        card.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-border-color: " + AppTheme.BORDER +
+                "; -fx-border-radius: 12; -fx-background-radius: 12; -fx-padding: 16; -fx-effect: " + AppTheme.SHADOW_XS + ";");
+
+        // Header with group name + IP count + remove button
+        HBox header = new HBox(12);
+        header.setAlignment(Pos.CENTER_LEFT);
+
+        TextField nameField = new TextField(name);
+        nameField.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-pref-height: 40; -fx-background-radius: 8; -fx-border-radius: 8;");
+        nameField.setPrefWidth(150);
+
+        Label ipCount = new Label(ips.size() + " IPs");
+        ipCount.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "20; -fx-text-fill: " + AppTheme.PRIMARY +
+                "; -fx-padding: 2 8; -fx-background-radius: 10; -fx-font-size: 11px; -fx-font-weight: 600;");
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        Button removeBtn = new Button("\u00D7");
+        removeBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + AppTheme.DANGER + "; -fx-font-size: 18px; -fx-cursor: hand;");
+        removeBtn.setOnAction(e -> groupsContainer.getChildren().remove(card));
+
+        header.getChildren().addAll(nameField, ipCount, spacer, removeBtn);
+
+        // DNS Provider row
+        HBox dnsRow = new HBox(12);
+        dnsRow.setAlignment(Pos.CENTER_LEFT);
+        Label provLabel = new Label("Provider:");
+        provLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-min-width: 60;");
+        ComboBox<String> provCombo = new ComboBox<>();
+        provCombo.getItems().addAll("Cloudflare", "DeSec", "GoDaddy", "Namecheap");
+        provCombo.setPrefWidth(120);
+        provCombo.setPrefHeight(40);
+        provCombo.setStyle("-fx-background-radius: 8; -fx-border-radius: 8;");
+        Label domLabel = new Label("Domain:");
+        domLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        TextField domField = new TextField();
+        domField.setPromptText("example.com");
+        domField.setPrefWidth(150);
+        domField.setPrefHeight(40);
+        domField.setStyle("-fx-background-radius: 8; -fx-border-radius: 8;");
+        Label subLabel = new Label("Subdomain:");
+        subLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        TextField subField = new TextField(name.toLowerCase());
+        subField.setPrefWidth(120);
+        subField.setPrefHeight(40);
+        subField.setStyle("-fx-background-radius: 8; -fx-border-radius: 8;");
+        dnsRow.getChildren().addAll(provLabel, provCombo, domLabel, domField, subLabel, subField);
+
+        // SPF Policy row
+        HBox spfRow = new HBox(12);
+        spfRow.setAlignment(Pos.CENTER_LEFT);
+        Label spfLabel = new Label("SPF:");
+        spfLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-min-width: 60;");
+        ComboBox<String> spfCombo = new ComboBox<>();
+        spfCombo.getItems().addAll("~all (SoftFail)", "-all (Fail)", "?all (Neutral)");
+        spfCombo.setValue("~all (SoftFail)");
+        spfCombo.setPrefWidth(160);
+        spfCombo.setPrefHeight(40);
+        spfCombo.setStyle("-fx-background-radius: 8; -fx-border-radius: 8;");
+        Label dmarcLabel = new Label("DMARC:");
+        dmarcLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        ComboBox<String> dmarcCombo = new ComboBox<>();
+        dmarcCombo.getItems().addAll("none", "quarantine", "reject");
+        dmarcCombo.setValue("quarantine");
+        dmarcCombo.setPrefWidth(120);
+        dmarcCombo.setPrefHeight(40);
+        dmarcCombo.setStyle("-fx-background-radius: 8; -fx-border-radius: 8;");
+        spfRow.getChildren().addAll(spfLabel, spfCombo, dmarcLabel, dmarcCombo);
+
+        // IP list (compact tags)
+        FlowPane ipTags = new FlowPane(4, 4);
+        for (String ip : ips) {
+            Label tag = new Label(ip);
+            tag.setStyle("-fx-background-color: " + AppTheme.BG_TERTIARY + "; -fx-text-fill: " + AppTheme.TEXT_PRIMARY +
+                    "; -fx-padding: 2 8; -fx-background-radius: 6; -fx-font-size: 11px; -fx-font-family: 'Consolas', 'Monaco', monospace;");
+            ipTags.getChildren().add(tag);
+        }
+
+        card.getChildren().addAll(header, new Separator(), dnsRow, spfRow, ipTags);
+        groupsContainer.getChildren().add(card);
     }
 
     private void appendLog(String message) {

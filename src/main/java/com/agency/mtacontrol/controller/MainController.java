@@ -3209,6 +3209,7 @@ public class MainController {
 
         try {
             SpfDmarcDialog dialog = new SpfDmarcDialog(vaultService, publicIps);
+            dialog.setIpAllocations(new ArrayList<>(cachedElasticIps));
             dialog.showAndWait();
         } catch (Exception ex) {
             log.error("Error showing SPF/DMARC dialog", ex);
@@ -3513,6 +3514,7 @@ public class MainController {
 
         try {
             SpfDmarcDialog dialog = new SpfDmarcDialog(vaultService, allPublicIps);
+            dialog.setIpAllocations(new ArrayList<>(cachedElasticIps));
             dialog.setTitle("Bulk SPF & DMARC Configuration");
             dialog.setHeaderText("Configure email authentication for ALL " + allPublicIps.size() + " public IPs");
             dialog.showAndWait();
