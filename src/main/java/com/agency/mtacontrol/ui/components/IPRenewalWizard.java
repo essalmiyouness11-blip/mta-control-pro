@@ -37,6 +37,7 @@ import javafx.util.Duration;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
 import com.agency.mtacontrol.ui.components.execution.ExecutionPanel;
+import com.agency.mtacontrol.service.resilience.ResilientOperationController;
 import com.agency.mtacontrol.ui.theme.AppTheme;
 import com.agency.mtacontrol.ui.theme.StyleUtils;
 
@@ -117,6 +118,7 @@ public class IPRenewalWizard extends WizardDialog {
     private TextArea operationPreview;
     private Label estimatedTimeLabel;
     private ExecutionPanel executionPanel;
+    private ResilientOperationController<String> resilienceController;
 
     public IPRenewalWizard(AWSClientFactory clientFactory, VaultService vaultService) {
         super("IP Renewal Wizard");
@@ -1352,6 +1354,7 @@ public class IPRenewalWizard extends WizardDialog {
         executionPanel = new ExecutionPanel(
                 "Release", "Wait", "Allocate", "Associate + DNS", "Propagation", "PTR + SPF");
         executionPanel.hide();
+        executionPanel.enableResilienceBanner();
         VBox.setVgrow(executionPanel, Priority.ALWAYS);
 
         // Network status indicator
@@ -1492,6 +1495,9 @@ public class IPRenewalWizard extends WizardDialog {
      */
     private boolean handleCloseRequest() {
         if (!isRunning) {
+            if (resilienceController != null) {
+                resilienceController.dispose();
+            }
             autoSaveAllSpfGroups();
             return true; // Allow close when not running
         }
@@ -1746,6 +1752,9 @@ public class IPRenewalWizard extends WizardDialog {
      * Stop the running execution.
      */
     private void stopExecution() {
+        if (resilienceController != null) {
+            resilienceController.gracefulStop();
+        }
         stopRequested = true;
         renewalService.requestStop();
         if (executionThread != null) {
@@ -1783,6 +1792,13 @@ public class IPRenewalWizard extends WizardDialog {
      * Toggle pause/resume execution (#11).
      */
     private void togglePauseResume() {
+        if (resilienceController != null) {
+            if (resilienceController.isPaused()) {
+                resilienceController.resume();
+            } else {
+                resilienceController.pause();
+            }
+        }
         if (isPaused) {
             isPaused = false;
             renewalService.requestResume();
@@ -2463,6 +2479,15 @@ public class IPRenewalWizard extends WizardDialog {
         setNodeVisible(estimatedTimeSection, false);
         setStatusBanner("Execution in progress...", "#DEEBFF", COLOR_PRIMARY, FontAwesomeSolid.SPINNER);
 
+        // Initialize resilience controller
+        resilienceController = new ResilientOperationController<>("IP Renewal");
+        resilienceController.setStatusCallback(msg -> Platform.runLater(() -> executionPanel.logInfo(msg)));
+        if (executionPanel.getNetworkBanner() != null) {
+            executionPanel.getNetworkBanner().bindToController(resilienceController);
+            executionPanel.getNetworkBanner().showConnected();
+        }
+        resilienceController.start();
+
         executionPanel.startTimer();
 
         // Run in worker thread
@@ -2675,6 +2700,9 @@ public class IPRenewalWizard extends WizardDialog {
      * Show completion controls after execution finishes.
      */
     private void showCompletionControls(boolean success, String summary) {
+        if (resilienceController != null) {
+            resilienceController.dispose();
+        }
         // Hide runtime buttons
         setNodeVisible(stopExecutionBtn, false);
         setNodeVisible(pauseResumeBtn, false);
