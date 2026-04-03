@@ -516,6 +516,9 @@ public class IPOperationDialog extends Stage {
 
         orchestratorThread = new Thread(() -> {
             try {
+                // Network check before starting
+                if (!ensureNetworkAvailable()) { stopRequested = true; return; }
+
                 // Run ALL instances in parallel — the global semaphore controls AWS rate limiting
                 java.util.concurrent.ExecutorService executor =
                         java.util.concurrent.Executors.newFixedThreadPool(Math.min(instanceQueue.size(), 10));
@@ -708,16 +711,24 @@ public class IPOperationDialog extends Stage {
             }
 
         } catch (Exception ex) {
-            log.error("Processing failed for {}", name, ex);
-            entry.setStatus(InstanceStatus.FAILED);
-            entry.setPhase("Error");
-            String errMsg = "[" + name + "] Error: " + ex.getMessage();
-            Platform.runLater(() -> {
-                executionConsole.appendError(errMsg);
-                errorSummaryPanel.addError(ex.getMessage(), name);
-            });
-            if (backgroundOperation != null) {
-                backgroundOperation.addError(errMsg);
+            // Network error — pause instead of marking as failed
+            if (com.agency.mtacontrol.service.cloud.AWSNetworkService.isRetryableError(ex)
+                    && !com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()) {
+                Platform.runLater(() -> executionConsole.appendWarning(
+                        "Network error detected for " + name + " — pausing operation"));
+                stopRequested = true;
+            } else {
+                log.error("Processing failed for {}", name, ex);
+                entry.setStatus(InstanceStatus.FAILED);
+                entry.setPhase("Error");
+                String errMsg = "[" + name + "] Error: " + ex.getMessage();
+                Platform.runLater(() -> {
+                    executionConsole.appendError(errMsg);
+                    errorSummaryPanel.addError(ex.getMessage(), name);
+                });
+                if (backgroundOperation != null) {
+                    backgroundOperation.addError(errMsg);
+                }
             }
         } finally {
             activeServices.remove(entry.getInstanceId());
@@ -843,6 +854,24 @@ public class IPOperationDialog extends Stage {
                 }
             }
         }
+    }
+
+    /**
+     * Check network availability before starting a phase/batch.
+     * If network is down, waits up to 2 minutes for recovery.
+     * @return true if network is available and execution should continue, false to abort
+     */
+    private boolean ensureNetworkAvailable() {
+        if (!com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()) {
+            Platform.runLater(() -> executionConsole.appendWarning("Network unavailable — waiting for recovery..."));
+            if (!com.agency.mtacontrol.service.NetworkHealthCheck.waitForNetwork(120_000,
+                    msg -> Platform.runLater(() -> executionConsole.appendInfo(msg)))) {
+                Platform.runLater(() -> executionConsole.appendError("Network unavailable for 2 minutes — aborting"));
+                return false;
+            }
+            Platform.runLater(() -> executionConsole.appendSuccess("Network restored — continuing"));
+        }
+        return true;
     }
 
     // ==================== Move to Background ====================
@@ -1068,6 +1097,9 @@ public class IPOperationDialog extends Stage {
 
         orchestratorThread = new Thread(() -> {
             try {
+                // Network check before retry
+                if (!ensureNetworkAvailable()) { stopRequested = true; return; }
+
                 for (InstanceQueueEntry entry : failedEntries) {
                     if (stopRequested) break;
                     checkPauseBetweenInstances();

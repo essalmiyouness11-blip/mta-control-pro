@@ -583,6 +583,17 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
                 break;
             }
 
+            // Network check before each instance
+            if (!com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()) {
+                Platform.runLater(() -> { if (executionPanel != null) executionPanel.logWarning("Network unavailable — waiting for recovery..."); });
+                if (!com.agency.mtacontrol.service.NetworkHealthCheck.waitForNetwork(120_000,
+                        msg -> Platform.runLater(() -> { if (executionPanel != null) executionPanel.logInfo(msg); }))) {
+                    Platform.runLater(() -> { if (executionPanel != null) executionPanel.logError("Network unavailable for 2 minutes — aborting"); });
+                    break;
+                }
+                Platform.runLater(() -> { if (executionPanel != null) executionPanel.logSuccess("Network restored — continuing"); });
+            }
+
             try {
                 int toAdd = info.getIpsToAdd();
                 if (toAdd > 0 && info.getPrimaryEniId() != null) {
@@ -604,6 +615,12 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
                     }
                 }
             } catch (Exception e) {
+                if (com.agency.mtacontrol.service.cloud.AWSNetworkService.isRetryableError(e)
+                        && !com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()) {
+                    Platform.runLater(() -> { if (executionPanel != null) executionPanel.logWarning("Network error detected — pausing operation"); });
+                    stopRequested.set(true);
+                    break;
+                }
                 log.error("Failed to add IPs to {}", info.getInstanceId(), e);
                 failed.incrementAndGet();
                 errors.add(info.getName() + ": " + e.getMessage());
@@ -633,6 +650,17 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
                     if (stopRequested.get()) {
                         updateMessage("Stopped by user");
                         break;
+                    }
+
+                    // Network check before each instance
+                    if (!com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()) {
+                        Platform.runLater(() -> { if (executionPanel != null) executionPanel.logWarning("Network unavailable — waiting for recovery..."); });
+                        if (!com.agency.mtacontrol.service.NetworkHealthCheck.waitForNetwork(120_000,
+                                msg -> Platform.runLater(() -> { if (executionPanel != null) executionPanel.logInfo(msg); }))) {
+                            Platform.runLater(() -> { if (executionPanel != null) executionPanel.logError("Network unavailable for 2 minutes — aborting"); });
+                            break;
+                        }
+                        Platform.runLater(() -> { if (executionPanel != null) executionPanel.logSuccess("Network restored — continuing"); });
                     }
 
                     int toAdd = info.getIpsToAdd();
@@ -689,6 +717,12 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
                         });
 
                     } catch (Exception e) {
+                        if (com.agency.mtacontrol.service.cloud.AWSNetworkService.isRetryableError(e)
+                                && !com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()) {
+                            Platform.runLater(() -> { if (executionPanel != null) executionPanel.logWarning("Network error detected — pausing operation"); });
+                            stopRequested.set(true);
+                            break;
+                        }
                         log.error("Failed to add IPs to {}", info.getInstanceId(), e);
                         Platform.runLater(() -> {
                             info.setStatus("Error: " + e.getMessage());

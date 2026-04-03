@@ -490,6 +490,9 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
     // ===== Phase 1: Reset PTR =====
 
     private void phase1ResetPtr(AWSNetworkService networkService) {
+        // Network check before phase
+        if (!ensureNetworkAvailable()) { stopRequested = true; return; }
+
         Platform.runLater(() ->
                 executionConsole.appendPhase("Phase 1/3: Resetting PTR records for all " +
                         ipQueue.size() + " IP(s)..."));
@@ -522,6 +525,14 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
                         awsRateLimiter.release();
                     }
                 } catch (Exception e) {
+                    // Network error — pause instead of marking all as failed
+                    if (com.agency.mtacontrol.service.cloud.AWSNetworkService.isRetryableError(e)
+                            && !com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()) {
+                        Platform.runLater(() -> executionConsole.appendWarning(
+                                "Network error detected during PTR reset — pausing operation"));
+                        stopRequested = true;
+                        return;
+                    }
                     // PTR reset failure is non-critical — continue with release
                     String msg = e.getMessage() != null ? e.getMessage() : "";
                     if (msg.contains("does not have") || msg.contains("not associated")
@@ -558,6 +569,9 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
     // ===== Phase 2: Disassociate =====
 
     private void phase2Disassociate(AWSNetworkService networkService) {
+        // Network check before phase
+        if (!ensureNetworkAvailable()) { stopRequested = true; return; }
+
         List<IpQueueEntry> associated = ipQueue.stream()
                 .filter(e -> e.isAssociated() && e.getInfo().error == null)
                 .collect(Collectors.toList());
@@ -611,6 +625,14 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
                         awsRateLimiter.release();
                     }
                 } catch (Exception e) {
+                    // Network error — pause instead of marking all as failed
+                    if (com.agency.mtacontrol.service.cloud.AWSNetworkService.isRetryableError(e)
+                            && !com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()) {
+                        Platform.runLater(() -> executionConsole.appendWarning(
+                                "Network error detected during disassociate — pausing operation"));
+                        stopRequested = true;
+                        return;
+                    }
                     entry.getInfo().error = "Disassociate failed: " + e.getMessage();
                     entry.setStatus(ReleasePhase.FAILED);
                     entry.setPhase("Disassociate failed");
@@ -657,6 +679,9 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
     // ===== Phase 3: Release IPs =====
 
     private void phase3ReleaseIps(AWSNetworkService networkService) {
+        // Network check before phase
+        if (!ensureNetworkAvailable()) { stopRequested = true; return; }
+
         List<IpQueueEntry> allPending = ipQueue.stream()
                 .filter(e -> e.getStatus() != ReleasePhase.FAILED
                         && e.getStatus() != ReleasePhase.COMPLETED)
@@ -789,6 +814,9 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
     }
 
     private void releaseIpsBatch(List<IpQueueEntry> entries, AWSNetworkService networkService) {
+        // Network check before batch
+        if (!ensureNetworkAvailable()) { stopRequested = true; return; }
+
         ExecutorService executor = Executors.newFixedThreadPool(Math.min(entries.size(), 10));
         List<Future<?>> futures = new ArrayList<>();
 
@@ -820,6 +848,14 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
                         awsRateLimiter.release();
                     }
                 } catch (Exception e) {
+                    // Network error — pause instead of marking all as failed
+                    if (com.agency.mtacontrol.service.cloud.AWSNetworkService.isRetryableError(e)
+                            && !com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()) {
+                        Platform.runLater(() -> executionConsole.appendWarning(
+                                "Network error detected during release — pausing operation"));
+                        stopRequested = true;
+                        return;
+                    }
                     entry.getInfo().error = "Release failed: " + e.getMessage();
                     entry.setStatus(ReleasePhase.FAILED);
                     entry.setPhase("Release failed");
@@ -928,6 +964,24 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
                 }
             }
         }
+    }
+
+    /**
+     * Check network availability before starting a phase/batch.
+     * If network is down, waits up to 2 minutes for recovery.
+     * @return true if network is available and execution should continue, false to abort
+     */
+    private boolean ensureNetworkAvailable() {
+        if (!com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()) {
+            Platform.runLater(() -> executionConsole.appendWarning("Network unavailable — waiting for recovery..."));
+            if (!com.agency.mtacontrol.service.NetworkHealthCheck.waitForNetwork(120_000,
+                    msg -> Platform.runLater(() -> executionConsole.appendInfo(msg)))) {
+                Platform.runLater(() -> executionConsole.appendError("Network unavailable for 2 minutes — aborting"));
+                return false;
+            }
+            Platform.runLater(() -> executionConsole.appendSuccess("Network restored — continuing"));
+        }
+        return true;
     }
 
     // ==================== Move to Background ====================
@@ -1134,6 +1188,9 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
             try {
                 AWSNetworkService networkService = new AWSNetworkService(clientFactory);
 
+                // Network check before retry
+                if (!ensureNetworkAvailable()) { stopRequested = true; return; }
+
                 // Retry disassociation for IPs that failed at that stage
                 List<IpQueueEntry> needDisassociate = failedEntries.stream()
                         .filter(e -> e.getInfo().isAssociated)
@@ -1167,6 +1224,13 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
                                     awsRateLimiter.release();
                                 }
                             } catch (Exception e) {
+                                if (com.agency.mtacontrol.service.cloud.AWSNetworkService.isRetryableError(e)
+                                        && !com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()) {
+                                    Platform.runLater(() -> executionConsole.appendWarning(
+                                            "Network error detected during retry disassociate — pausing"));
+                                    stopRequested = true;
+                                    return;
+                                }
                                 entry.getInfo().error =
                                         "Disassociate retry failed: " + e.getMessage();
                                 entry.setStatus(ReleasePhase.FAILED);

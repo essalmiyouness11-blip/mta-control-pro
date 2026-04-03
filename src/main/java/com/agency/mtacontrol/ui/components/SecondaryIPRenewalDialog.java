@@ -2798,6 +2798,23 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         final int totalIpCount = ipsToRenew.size();
 
         CompletableFuture.runAsync(() -> {
+            // Pre-flight network check
+            if (!com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()) {
+                Platform.runLater(() -> {
+                    if (executionPanel != null) executionPanel.logWarning("Network unavailable — waiting for recovery...");
+                    if (executionPanel != null && executionPanel.getNetworkBanner() != null) executionPanel.getNetworkBanner().showNetworkDown();
+                });
+                if (!com.agency.mtacontrol.service.NetworkHealthCheck.waitForNetwork(120_000,
+                        msg -> Platform.runLater(() -> { if (executionPanel != null) executionPanel.logInfo(msg); }))) {
+                    Platform.runLater(() -> { if (executionPanel != null) executionPanel.logError("Network unavailable for 2 minutes — aborting"); });
+                    return;
+                }
+                Platform.runLater(() -> {
+                    if (executionPanel != null) executionPanel.logSuccess("Network restored — continuing");
+                    if (executionPanel != null && executionPanel.getNetworkBanner() != null) executionPanel.getNetworkBanner().showNetworkRestored();
+                });
+            }
+
             RenewalResult result = renewalService.renewSecondaryIPs(
                     ipsToRenew,
                     finalRdnsConfig,

@@ -722,6 +722,9 @@ public class SetPtrExecutionDialog extends Stage {
         orchestratorThread = new Thread(() -> {
             try {
                 // ─── PHASE A: DNS for ALL groups in parallel ───
+                // Network check before DNS phase
+                if (!ensureNetworkAvailable()) { stopRequested = true; return; }
+
                 Platform.runLater(() -> executionConsole.appendPhase(
                         "Phase 1: DNS setup for all groups in parallel"));
 
@@ -746,6 +749,9 @@ public class SetPtrExecutionDialog extends Stage {
                 if (stopRequested) return;
 
                 // ─── PHASE B: PTR for ALL groups in parallel (safe AWS calls) ───
+                // Network check before PTR phase
+                if (!ensureNetworkAvailable()) { stopRequested = true; return; }
+
                 Platform.runLater(() -> executionConsole.appendPhase(
                         "Phase 2: Setting PTR records on AWS for all groups"));
 
@@ -1349,6 +1355,14 @@ public class SetPtrExecutionDialog extends Stage {
                 } catch (InterruptedException ie) {
                     Thread.currentThread().interrupt();
                 } catch (Exception e) {
+                    // Network error — pause instead of marking all as failed
+                    if (com.agency.mtacontrol.service.cloud.AWSNetworkService.isRetryableError(e)
+                            && !com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()) {
+                        Platform.runLater(() -> executionConsole.appendWarning(
+                                "Network error detected during PTR set — pausing operation"));
+                        stopRequested = true;
+                        return;
+                    }
                     ipResult.setPtrStatus(PtrStatus.FAILED);
                     ipResult.setErrorMessage(e.getMessage());
                     int errCount = errors.incrementAndGet();
@@ -1489,6 +1503,24 @@ public class SetPtrExecutionDialog extends Stage {
                 }
             }
         }
+    }
+
+    /**
+     * Check network availability before starting a phase/batch.
+     * If network is down, waits up to 2 minutes for recovery.
+     * @return true if network is available and execution should continue, false to abort
+     */
+    private boolean ensureNetworkAvailable() {
+        if (!com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()) {
+            Platform.runLater(() -> executionConsole.appendWarning("Network unavailable — waiting for recovery..."));
+            if (!com.agency.mtacontrol.service.NetworkHealthCheck.waitForNetwork(120_000,
+                    msg -> Platform.runLater(() -> executionConsole.appendInfo(msg)))) {
+                Platform.runLater(() -> executionConsole.appendError("Network unavailable for 2 minutes — aborting"));
+                return false;
+            }
+            Platform.runLater(() -> executionConsole.appendSuccess("Network restored — continuing"));
+        }
+        return true;
     }
 
     // ==================== Move to Background ====================
@@ -1710,6 +1742,9 @@ public class SetPtrExecutionDialog extends Stage {
 
         orchestratorThread = new Thread(() -> {
             try {
+                // Network check before retry
+                if (!ensureNetworkAvailable()) { stopRequested = true; return; }
+
                 // DNS phase for all failed groups in parallel
                 ExecutorService dnsExec = Executors.newFixedThreadPool(Math.min(failedEntries.size(), 8));
                 List<Future<?>> dnsFutures = new ArrayList<>();
@@ -1725,6 +1760,9 @@ public class SetPtrExecutionDialog extends Stage {
                 dnsExec.shutdown();
 
                 if (!stopRequested) {
+                    // Network check before retry PTR phase
+                    if (!ensureNetworkAvailable()) { stopRequested = true; return; }
+
                     // PTR phase for all groups that passed DNS
                     AWSClientFactory factory = new AWSClientFactory(awsSessionManager);
                     AWSNetworkService networkService = new AWSNetworkService(factory);
