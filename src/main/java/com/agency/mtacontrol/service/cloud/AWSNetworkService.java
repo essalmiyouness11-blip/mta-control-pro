@@ -438,4 +438,63 @@ public class AWSNetworkService {
         log.info("Allocated and associated {} IPs to {}", allocations.size(), networkInterfaceId);
         return allocations;
     }
+
+    // ===== Error Classification =====
+
+    /**
+     * Determines if an AWS EC2 exception is retryable (transient) or permanent.
+     * Retryable errors: throttling, rate limits, transient server errors.
+     * Permanent errors: invalid parameters, authorization failures.
+     */
+    public static boolean isRetryableError(Exception e) {
+        if (e instanceof software.amazon.awssdk.core.exception.SdkClientException) {
+            // Network/connection errors are always retryable
+            return true;
+        }
+        if (e instanceof Ec2Exception ec2Ex) {
+            String errorCode = ec2Ex.awsErrorDetails() != null ? ec2Ex.awsErrorDetails().errorCode() : "";
+            return switch (errorCode) {
+                case "RequestLimitExceeded", "Throttling", "ThrottlingException",
+                     "InternalError", "InternalFailure", "ServiceUnavailable",
+                     "Unavailable", "RequestTimeout", "EC2ThrottledException" -> true;
+                default -> false;
+            };
+        }
+        if (e.getCause() instanceof java.net.SocketException ||
+            e.getCause() instanceof java.net.UnknownHostException ||
+            e.getCause() instanceof java.net.SocketTimeoutException ||
+            e.getCause() instanceof java.io.IOException) {
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Get a user-friendly error message for AWS exceptions.
+     */
+    public static String getFriendlyErrorMessage(Exception e) {
+        if (e instanceof Ec2Exception ec2Ex) {
+            String code = ec2Ex.awsErrorDetails() != null ? ec2Ex.awsErrorDetails().errorCode() : "Unknown";
+            String msg = ec2Ex.awsErrorDetails() != null ? ec2Ex.awsErrorDetails().errorMessage() : e.getMessage();
+            return switch (code) {
+                case "RequestLimitExceeded", "Throttling" -> "AWS rate limit reached — will retry automatically";
+                case "UnauthorizedOperation" -> "Permission denied — check IAM policy";
+                case "InvalidParameterValue" -> "Invalid parameter: " + msg;
+                case "AddressLimitExceeded" -> "Elastic IP limit reached for this account";
+                case "InvalidAddress.NotFound" -> "IP address not found (already released?)";
+                case "InternalError", "ServiceUnavailable" -> "AWS service temporarily unavailable";
+                default -> code + ": " + msg;
+            };
+        }
+        if (e.getCause() instanceof java.net.UnknownHostException) {
+            return "DNS resolution failed — check internet connection";
+        }
+        if (e.getCause() instanceof java.net.SocketTimeoutException) {
+            return "Connection timed out — check network";
+        }
+        if (e.getCause() instanceof java.net.SocketException) {
+            return "Network connection lost";
+        }
+        return e.getMessage();
+    }
 }

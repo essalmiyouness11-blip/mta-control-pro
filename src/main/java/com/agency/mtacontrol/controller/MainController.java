@@ -287,18 +287,8 @@ public class MainController {
     private Pane cachedAwsElasticIpsView;
 
     // Shared background executor (replaces raw new Thread() calls)
-    private final java.util.concurrent.ExecutorService backgroundExecutor =
-        new java.util.concurrent.ThreadPoolExecutor(4, 16, 60L, java.util.concurrent.TimeUnit.SECONDS,
-            new java.util.concurrent.LinkedBlockingQueue<>(100),
-            r -> {
-                Thread t = new Thread(r);
-                t.setDaemon(true);
-                t.setName("mta-bg-" + t.getId());
-                return t;
-            });
-    {
-        ((java.util.concurrent.ThreadPoolExecutor) backgroundExecutor).allowCoreThreadTimeOut(true);
-    }
+    private final com.agency.mtacontrol.service.ResilientExecutor backgroundExecutor =
+        new com.agency.mtacontrol.service.ResilientExecutor(4, 16, 100);
 
     public MainController(VaultService vaultService, UserService userService,
                           SessionManager sessionManager, Runnable onLogout) {
@@ -679,7 +669,7 @@ public class MainController {
         if (cloudAccountSelector != null) {
             cloudAccountSelector.stopTimer();
         }
-        backgroundExecutor.shutdownNow();
+        backgroundExecutor.shutdown(30);
         log.info("MainController cleanup: all sessions ended, credentials wiped, executor shut down");
     }
 

@@ -499,6 +499,7 @@ public class SecondaryIPRenewalService {
 
         try {
             // ============ PHASE 1: Remove ALL RDNS (PARALLEL) ============
+            ensureNetworkAvailable(progressCallback);
             if (!checkPauseAndStop(progressCallback)) {
                 result.stopped = true;
                 result.message = "Operation stopped by user";
@@ -586,6 +587,7 @@ public class SecondaryIPRenewalService {
                         "⏭️ PHASE 2/5 SKIPPED | No public IPs attached to release - proceeding to allocation...");
                 log.info("Skipping release phase - no public IPs attached to secondary private IPs");
             } else {
+                ensureNetworkAvailable(progressCallback);
                 if (!checkPauseAndStop(progressCallback)) {
                     result.stopped = true;
                     return finalizeResult(result, detailMap, totalInstances, "STOPPED");
@@ -728,6 +730,7 @@ public class SecondaryIPRenewalService {
             }
 
             // ============ PHASE 3: ALLOCATE new IPs + ADD A RECORDS (PARALLEL) ============
+            ensureNetworkAvailable(progressCallback);
             if (!checkPauseAndStop(progressCallback)) {
                 result.stopped = true;
                 return finalizeResult(result, detailMap, totalInstances, "STOPPED");
@@ -857,6 +860,7 @@ public class SecondaryIPRenewalService {
                             (allocFailed.get() > 0 ? " | ❌ Failed: " + allocFailed.get() : ""));
 
             // ============ PHASE 4: Associate + RDNS A Records + SPF A Records (ALL IN PARALLEL) ============
+            ensureNetworkAvailable(progressCallback);
             if (!checkPauseAndStop(progressCallback)) {
                 result.stopped = true;
                 return finalizeResult(result, detailMap, totalInstances, "STOPPED");
@@ -1077,6 +1081,7 @@ public class SecondaryIPRenewalService {
             }
 
             // ============ PHASE 6: PTR + SPF TXT + DMARC TXT (ALL IN PARALLEL) ============
+            ensureNetworkAvailable(progressCallback);
             if (!checkPauseAndStop(progressCallback)) {
                 result.stopped = true;
                 return finalizeResult(result, detailMap, totalInstances, "STOPPED");
@@ -1227,6 +1232,10 @@ public class SecondaryIPRenewalService {
             Thread.currentThread().interrupt();
             log.error("Renewal interrupted");
             result.currentPhase = "INTERRUPTED";
+        } catch (java.io.IOException e) {
+            log.error("Renewal aborted due to network failure: {}", e.getMessage());
+            result.currentPhase = "NETWORK_ERROR";
+            result.message = "Network unavailable: " + e.getMessage();
         } finally {
             // Shutdown executor
             if (executorService != null) {
@@ -1444,6 +1453,7 @@ public class SecondaryIPRenewalService {
 
         try {
             // ============ PHASE 1: Remove RDNS (PARALLEL) ============
+            ensureNetworkAvailable(progressCallback);
             if (!checkPauseAndStop(progressCallback)) {
                 result.stopped = true;
                 return finalizeReleaseResult(result, detailMap, totalInstances, "STOPPED");
@@ -1505,6 +1515,7 @@ public class SecondaryIPRenewalService {
             if (ipsWithPublicIps.isEmpty()) {
                 notifyProgress(progressCallback, 90, "⏭️ PHASE 2/2 SKIPPED | No public IPs to release");
             } else {
+                ensureNetworkAvailable(progressCallback);
                 if (!checkPauseAndStop(progressCallback)) {
                     result.stopped = true;
                     return finalizeReleaseResult(result, detailMap, totalInstances, "STOPPED");
@@ -1884,6 +1895,24 @@ public class SecondaryIPRenewalService {
 
     private int getProgress(int completed, int total) {
         return (int) ((completed * 100.0) / total);
+    }
+
+    /**
+     * Check network connectivity before a phase that calls AWS APIs.
+     * If network is down, waits up to 2 minutes for it to come back.
+     *
+     * @throws java.io.IOException if network doesn't recover within timeout
+     */
+    private void ensureNetworkAvailable(ProgressCallback progressCallback) throws java.io.IOException {
+        if (!com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()) {
+            notifyProgress(progressCallback, -1, "⚠️ Network unavailable — waiting for connection...");
+            if (!com.agency.mtacontrol.service.NetworkHealthCheck.waitForNetwork(120_000,
+                    msg -> notifyProgress(progressCallback, -1, "ℹ️ " + msg))) {
+                notifyProgress(progressCallback, -1, "❌ Network unavailable for 2 minutes — aborting phase");
+                throw new java.io.IOException("Network unavailable");
+            }
+            notifyProgress(progressCallback, -1, "✅ Network restored — continuing");
+        }
     }
 
     private void notifyProgress(ProgressCallback callback, int progress, String message) {
