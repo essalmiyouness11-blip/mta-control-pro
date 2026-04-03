@@ -862,28 +862,36 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
                         awsRateLimiter.release();
                     }
                 } catch (Exception e) {
-                    // Network error — pause instead of marking all as failed
-                    if (com.agency.mtacontrol.service.cloud.AWSNetworkService.isRetryableError(e)
-                            && !com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()) {
-                        Platform.runLater(() -> executionConsole.appendWarning(
-                                "Network error detected during release — pausing operation"));
+                    // Get the REAL error cause (unwrap RuntimeException wrappers)
+                    String rootCause = com.agency.mtacontrol.service.cloud.AWSNetworkService.getFriendlyErrorMessage(e);
+                    boolean isNetworkError = com.agency.mtacontrol.service.cloud.AWSNetworkService.isRetryableError(e);
+
+                    // Network error — stop immediately, don't flood with errors
+                    if (isNetworkError) {
+                        if (!stopRequested) {
+                            Platform.runLater(() -> {
+                                executionConsole.appendWarning(
+                                        "⚠ Network/AWS error: " + rootCause + " — stopping operation");
+                                if (executionPanel != null && executionPanel.getNetworkBanner() != null) {
+                                    executionPanel.getNetworkBanner().showNetworkDown();
+                                }
+                            });
+                        }
                         stopRequested = true;
                         return;
                     }
-                    entry.getInfo().error = "Release failed: " + e.getMessage();
+                    entry.getInfo().error = rootCause;
                     entry.setStatus(ReleasePhase.FAILED);
                     entry.setPhase("Release failed");
                     failedCount.incrementAndGet();
 
                     Platform.runLater(() -> {
                         executionConsole.appendError(
-                                entry.getPublicIp() + " — Release failed: " + e.getMessage());
-                        errorSummaryPanel.addError(
-                                "Release failed: " + e.getMessage(), entry.getPublicIp());
+                                entry.getPublicIp() + " — " + rootCause);
+                        errorSummaryPanel.addError(rootCause, entry.getPublicIp());
                         updateOverallProgress();
                     });
-                    logToBackground(entry.getPublicIp() +
-                            ": Release failed: " + e.getMessage(), true);
+                    logToBackground(entry.getPublicIp() + ": " + rootCause, true);
                 }
             }));
         }
