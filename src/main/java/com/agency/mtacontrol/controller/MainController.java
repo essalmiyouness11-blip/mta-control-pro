@@ -368,7 +368,7 @@ public class MainController {
         loadAwsConfigFromVault();
 
         // Check if any sessions were restored from cache and register executors
-        for (CloudAccount account : cloudAccountRegistry.getAccounts()) {
+        for (CloudAccount account : cloudAccountRegistry.getVisibleAccounts()) {
             if (account.getProvider() == CloudAccount.Provider.AWS) {
                 AWSSessionManager sm = cloudAccountRegistry.getSessionManager(account);
                 if (sm != null && sm.hasActiveSession()) {
@@ -391,6 +391,9 @@ public class MainController {
             LicenseManager.getInstance(dataDir).loadRevokedIds(
                     vaultService.getCurrentVault().getSettings().getRevokedLicenseIds());
         }
+
+        // Enforce account access — switch away from restricted accounts for this user
+        cloudAccountRegistry.enforceAccountAccess();
 
         log.info("Setting up session timer...");
         setupSessionTimer();
@@ -501,7 +504,7 @@ public class MainController {
                     cloudAccountRegistry.loadAccounts();
 
                     // Only add legacy account if no matching account already loaded from vault
-                    boolean legacyExists = cloudAccountRegistry.getAccounts().stream().anyMatch(a ->
+                    boolean legacyExists = cloudAccountRegistry.getVisibleAccounts().stream().anyMatch(a ->
                             "Default Account".equals(a.getAlias())
                             && a.getProvider() == CloudAccount.Provider.AWS);
                     if (!legacyExists) {
@@ -569,7 +572,7 @@ public class MainController {
     private void refreshCloudAccountFromConfig(com.agency.mtacontrol.model.AWSConfig awsConfig) {
         try {
             // Find and update the default account, or create if not exists
-            CloudAccount existingAccount = cloudAccountRegistry.getAccounts().stream()
+            CloudAccount existingAccount = cloudAccountRegistry.getVisibleAccounts().stream()
                     .filter(CloudAccount::isDefault)
                     .findFirst()
                     .orElse(null);
@@ -1091,7 +1094,45 @@ public class MainController {
                     boolean canForcePush = UserSession.getInstance().hasPermission(Permission.TEAM_SYNC_FORCE_PUSH);
                     var conflictDialog = new com.agency.mtacontrol.ui.components.SyncConflictDialog(
                             s3SyncService.fetchMetadata(), canForcePush);
-                    conflictDialog.showAndWait();
+                    var result = conflictDialog.showAndWait();
+                    if (result.isPresent() && result.get() != null) {
+                        var action = result.get();
+                        ToastNotification.info(action == com.agency.mtacontrol.service.sync.SyncAwareVaultService.ConflictAction.FORCE_PUSH
+                                ? "Force pushing local changes..." : "Pulling remote changes...");
+                        CompletableFuture.runAsync(() -> {
+                            try {
+                                if (action == com.agency.mtacontrol.service.sync.SyncAwareVaultService.ConflictAction.FORCE_PUSH) {
+                                    // Force push local vault to S3
+                                    byte[] vaultBytes = vaultService.getEncryptedVaultBytes();
+                                    byte[] usersBytes = userService.getEncryptedUsersVaultBytes();
+                                    String un = sessionManager.getCurrentUser() != null
+                                            ? sessionManager.getCurrentUser().getUsername() : "unknown";
+                                    s3SyncService.forcePush(vaultBytes, usersBytes, un);
+                                    Platform.runLater(() -> {
+                                        ToastNotification.success("Force push completed — remote vault updated");
+                                        // Sync indicator auto-updates from S3SyncService state
+                                    });
+                                } else {
+                                    // Pull remote
+                                    s3SyncService.pullVault();
+                                    s3SyncService.pullUsersVault();
+                                    Platform.runLater(() -> {
+                                        try {
+                                            userService.reloadFromDisk();
+                                        } catch (Exception reloadEx) {
+                                            log.warn("Reload after pull failed", reloadEx);
+                                        }
+                                        ToastNotification.success("Remote changes pulled successfully");
+                                        // Sync indicator auto-updates from S3SyncService state
+                                        refreshCurrentView();
+                                    });
+                                }
+                            } catch (Exception syncEx) {
+                                log.error("Conflict resolution failed", syncEx);
+                                Platform.runLater(() -> ToastNotification.error("Sync failed: " + syncEx.getMessage()));
+                            }
+                        });
+                    }
                 } else if (s3SyncService.isSyncEnabled()) {
                     // Trigger manual sync
                     ToastNotification.info("Syncing with remote...");
@@ -1512,6 +1553,14 @@ public class MainController {
      */
     private void openMFASessionDialogForAccount(CloudAccount account) {
         if (account == null) return;
+
+        // Verify user can access this account
+        UserLicense license = UserSession.getInstance().getCurrentLicense();
+        if (license != null && license.getAllowedAccountIds() != null && !license.getAllowedAccountIds().isEmpty()
+                && !license.canAccessAccount(account.getId())) {
+            ToastNotification.warning("You don't have access to this account");
+            return;
+        }
 
         if (account.getProvider() == CloudAccount.Provider.AWS) {
             openAwsSessionDialog(account);
@@ -2521,6 +2570,10 @@ public class MainController {
     // ===== AWS View Methods =====
 
     private void showAwsInstances() {
+        if (!cloudAccountRegistry.canCurrentUserAccessActiveAccount()) {
+            ToastNotification.warning("No accessible account selected. Select a permitted account first.");
+            return;
+        }
         selectNavItem(awsInstancesNav);
         breadcrumbNav.setPath("AWS Cloud", "EC2 Instances");
         if (cachedAwsInstancesView == null) {
@@ -2534,6 +2587,10 @@ public class MainController {
     }
 
     private void showAwsElasticIps() {
+        if (!cloudAccountRegistry.canCurrentUserAccessActiveAccount()) {
+            ToastNotification.warning("No accessible account selected. Select a permitted account first.");
+            return;
+        }
         selectNavItem(awsElasticIpsNav);
         breadcrumbNav.setPath("AWS Cloud", "Elastic IPs");
         if (cachedAwsElasticIpsView == null) {
@@ -8487,7 +8544,7 @@ public class MainController {
         dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
 
         VBox content = new VBox(0);
-        List<ToastNotification.NotificationRecord> records = ToastNotification.getHistory();
+        List<ToastNotification.NotificationRecord> records = ToastNotification.getHistoryForCurrentUser();
 
         if (records.isEmpty()) {
             Label emptyLabel = new Label("No notifications yet");
@@ -12956,6 +13013,17 @@ public class MainController {
                                 log.warn("Failed to generate activation code", acEx);
                                 Platform.runLater(() -> ToastNotification.warning("User created but activation code failed: " + acEx.getMessage()));
                             }
+                            // Force push users vault to S3 immediately
+                            if (s3SyncService != null && s3SyncService.isInitialized()) {
+                                try {
+                                    byte[] encryptedUsers = userService.getEncryptedUsersVaultBytes();
+                                    String pusher = sessionManager.getCurrentUser() != null ? sessionManager.getCurrentUser().getUsername() : "admin";
+                                    s3SyncService.pushUsersVault(encryptedUsers, pusher);
+                                    log.info("Users vault synced to S3 after user creation");
+                                } catch (Exception syncEx) {
+                                    log.warn("Failed to sync users vault after creation: {}", syncEx.getMessage());
+                                }
+                            }
                         } catch (Exception ex) {
                             log.error("Failed to save vault user", ex);
                             ToastNotification.error("Failed to save user: " + ex.getMessage());
@@ -13317,6 +13385,17 @@ public class MainController {
             try {
                 userService.deleteUser(user.getId());
                 log.info("User deleted: {}", user.getUsername());
+                // Force push users vault to S3 immediately
+                if (s3SyncService != null && s3SyncService.isInitialized()) {
+                    try {
+                        byte[] encryptedUsers = userService.getEncryptedUsersVaultBytes();
+                        String pusher = sessionManager.getCurrentUser() != null ? sessionManager.getCurrentUser().getUsername() : "admin";
+                        s3SyncService.pushUsersVault(encryptedUsers, pusher);
+                        log.info("Users vault synced to S3 after user deletion");
+                    } catch (Exception syncEx) {
+                        log.warn("Failed to sync users vault after deletion: {}", syncEx.getMessage());
+                    }
+                }
                 ToastNotification.success("User '" + user.getUsername() + "' deleted successfully");
                 showUserManagement();
             } catch (Exception e) {
@@ -13416,6 +13495,17 @@ public class MainController {
             try {
                 userService.changeUserPassword(user.getId(), newPassword.toCharArray());
                 log.info("Password reset for user: {}", user.getUsername());
+                // Force push users vault to S3 immediately
+                if (s3SyncService != null && s3SyncService.isInitialized()) {
+                    try {
+                        byte[] encryptedUsers = userService.getEncryptedUsersVaultBytes();
+                        String pusher = sessionManager.getCurrentUser() != null ? sessionManager.getCurrentUser().getUsername() : "admin";
+                        s3SyncService.pushUsersVault(encryptedUsers, pusher);
+                        log.info("Users vault synced to S3 after password reset");
+                    } catch (Exception syncEx) {
+                        log.warn("Failed to sync users vault after password reset: {}", syncEx.getMessage());
+                    }
+                }
                 ToastNotification.success("Password reset successfully for " + user.getUsername());
             } catch (Exception e) {
                 log.error("Failed to reset password for user: {}", user.getUsername(), e);

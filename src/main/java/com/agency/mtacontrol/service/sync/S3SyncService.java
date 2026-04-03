@@ -68,6 +68,7 @@ public class S3SyncService {
     private ScheduledExecutorService pollExecutor;
     private ScheduledFuture<?> pollFuture;
     private Consumer<SyncMetadata> onRemoteChangeDetected;
+    private volatile boolean localChangePending = false;
 
     public S3SyncService(Path appDataDir, TeamSyncConfigStore configStore) {
         this.appDataDir = appDataDir;
@@ -176,6 +177,11 @@ public class S3SyncService {
     private void pollRemote() {
         if (!initialized || !syncEnabled.get()) return;
 
+        if (localChangePending) {
+            log.debug("Skipping remote pull — local changes pending push");
+            return;
+        }
+
         try {
             // Check vault ETag
             boolean vaultChanged = false;
@@ -234,6 +240,14 @@ public class S3SyncService {
 
     public boolean isInitialized() {
         return initialized;
+    }
+
+    public void setLocalChangePending(boolean pending) {
+        this.localChangePending = pending;
+    }
+
+    public boolean isLocalChangePending() {
+        return localChangePending;
     }
 
     // ===== Connection Testing =====

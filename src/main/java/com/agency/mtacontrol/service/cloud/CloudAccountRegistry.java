@@ -645,6 +645,47 @@ public class CloudAccountRegistry {
     }
 
     /**
+     * Enforce account access: if the active account is not accessible to the current user,
+     * switch to the first visible account. Called after login/user switch.
+     */
+    public void enforceAccountAccess() {
+        CloudAccount active = activeAccount.get();
+        ObservableList<CloudAccount> visible = getVisibleAccounts();
+        UserLicense license = getCurrentLicense();
+
+        log.info("Enforcing account access — total: {}, visible: {}, role: {}, allowedIds: {}",
+                accounts.size(), visible.size(),
+                license != null ? license.getRole() : "none",
+                license != null ? license.getAllowedAccountIds() : "null");
+
+        if (active != null && !visible.contains(active)) {
+            // Current user can't access the active account — switch
+            if (!visible.isEmpty()) {
+                setActiveAccount(visible.get(0));
+                log.info("Switched to accessible account: {}", visible.get(0).getAlias());
+            } else {
+                activeAccount.set(null);
+                log.info("No accessible accounts for current user");
+            }
+        } else if (active == null && !visible.isEmpty()) {
+            setActiveAccount(visible.get(0));
+        }
+    }
+
+    /**
+     * Check if the current user can access the currently active account.
+     */
+    public boolean canCurrentUserAccessActiveAccount() {
+        CloudAccount active = activeAccount.get();
+        if (active == null) return false;
+        UserLicense license = getCurrentLicense();
+        if (license == null || license.getAllowedAccountIds() == null || license.getAllowedAccountIds().isEmpty()) {
+            return true; // Unrestricted
+        }
+        return license.canAccessAccount(active.getId());
+    }
+
+    /**
      * Gets AWS accounts visible to the current user.
      */
     public ObservableList<CloudAccount> getVisibleAwsAccounts() {

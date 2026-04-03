@@ -11,6 +11,7 @@ import javafx.util.Duration;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
 
+import com.agency.mtacontrol.security.UserSession;
 import com.agency.mtacontrol.ui.theme.AppTheme;
 
 import java.time.LocalDateTime;
@@ -68,20 +69,52 @@ public class ToastNotification {
         public final String message;
         public final Type type;
         public final LocalDateTime timestamp;
+        private final String username; // Who was logged in when this notification was created
 
         NotificationRecord(String message, Type type) {
             this.message = message;
             this.type = type;
             this.timestamp = LocalDateTime.now();
+            String user = null;
+            try {
+                UserSession session = UserSession.getInstance();
+                if (session != null && session.isAuthenticated()) {
+                    user = session.getUsername();
+                }
+            } catch (Exception e) { /* ignore */ }
+            this.username = user;
         }
 
         public String getFormattedTime() {
             return timestamp.format(DateTimeFormatter.ofPattern("HH:mm:ss"));
         }
+
+        public String getUsername() {
+            return username;
+        }
     }
 
     public static List<NotificationRecord> getHistory() {
         return Collections.unmodifiableList(new ArrayList<>(history));
+    }
+
+    public static List<NotificationRecord> getHistoryForCurrentUser() {
+        String currentUser = null;
+        try {
+            UserSession session = UserSession.getInstance();
+            if (session != null && session.isAuthenticated()) {
+                currentUser = session.getUsername();
+            }
+        } catch (Exception e) { /* ignore */ }
+
+        if (currentUser == null) return getHistory(); // No user = show all
+
+        final String user = currentUser;
+        synchronized (history) {
+            return history.stream()
+                .filter(r -> r.getUsername() == null || r.getUsername().equals(user))
+                .toList();
+        }
     }
 
     public static void clearHistory() {

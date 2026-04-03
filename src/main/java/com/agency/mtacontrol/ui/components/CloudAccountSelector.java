@@ -19,6 +19,7 @@ import org.kordamp.ikonli.javafx.FontIcon;
 
 import com.agency.mtacontrol.security.Permission;
 import com.agency.mtacontrol.security.PermissionGuard;
+import com.agency.mtacontrol.security.UserSession;
 
 import java.util.function.Consumer;
 
@@ -167,46 +168,49 @@ public class CloudAccountSelector extends HBox {
             }
         }
 
-        menu.getItems().add(new SeparatorMenuItem());
-
-        // Account management — always available
-        CloudAccount editTarget = active != null ? active : (!visibleAccounts.isEmpty() ? visibleAccounts.get(0) : null);
-        if (editTarget != null) {
-            MenuItem editItem = new MenuItem("Edit: " + editTarget.getDisplayName());
-            FontIcon editIcon = new FontIcon(FontAwesomeSolid.PEN);
-            editIcon.setIconSize(14);
-            editIcon.setIconColor(Color.web(AppTheme.PRIMARY));
-            editItem.setGraphic(editIcon);
-            final CloudAccount editRef = editTarget;
-            editItem.setOnAction(e -> {
-                if (onEditAccountRequest != null) onEditAccountRequest.accept(editRef);
-            });
-            menu.getItems().add(editItem);
-
-            MenuItem deleteItem = new MenuItem("Remove: " + editTarget.getDisplayName());
-            FontIcon deleteIcon = new FontIcon(FontAwesomeSolid.TRASH_ALT);
-            deleteIcon.setIconSize(14);
-            deleteIcon.setIconColor(Color.web(AppTheme.DANGER));
-            deleteItem.setGraphic(deleteIcon);
-            final CloudAccount deleteRef = editTarget;
-            deleteItem.setOnAction(e -> {
-                if (onDeleteAccountRequest != null) onDeleteAccountRequest.accept(deleteRef);
-            });
-            menu.getItems().add(deleteItem);
-
+        // Account management — only for users with CREDENTIALS_MANAGE permission
+        boolean canManage = UserSession.getInstance().hasPermission(Permission.CREDENTIALS_MANAGE);
+        if (canManage) {
             menu.getItems().add(new SeparatorMenuItem());
-        }
 
-        // Add account
-        MenuItem addItem = new MenuItem("Add Account...");
-        FontIcon addIcon = new FontIcon(FontAwesomeSolid.PLUS_CIRCLE);
-        addIcon.setIconSize(14);
-        addIcon.setIconColor(Color.web(AppTheme.PRIMARY));
-        addItem.setGraphic(addIcon);
-        addItem.setOnAction(e -> {
-            if (onAddAccountRequest != null) onAddAccountRequest.run();
-        });
-        menu.getItems().add(addItem);
+            CloudAccount editTarget = active != null ? active : (!visibleAccounts.isEmpty() ? visibleAccounts.get(0) : null);
+            if (editTarget != null) {
+                MenuItem editItem = new MenuItem("Edit: " + editTarget.getDisplayName());
+                FontIcon editIcon = new FontIcon(FontAwesomeSolid.PEN);
+                editIcon.setIconSize(14);
+                editIcon.setIconColor(Color.web(AppTheme.PRIMARY));
+                editItem.setGraphic(editIcon);
+                final CloudAccount editRef = editTarget;
+                editItem.setOnAction(e -> {
+                    if (onEditAccountRequest != null) onEditAccountRequest.accept(editRef);
+                });
+                menu.getItems().add(editItem);
+
+                MenuItem deleteItem = new MenuItem("Remove: " + editTarget.getDisplayName());
+                FontIcon deleteIcon = new FontIcon(FontAwesomeSolid.TRASH_ALT);
+                deleteIcon.setIconSize(14);
+                deleteIcon.setIconColor(Color.web(AppTheme.DANGER));
+                deleteItem.setGraphic(deleteIcon);
+                final CloudAccount deleteRef = editTarget;
+                deleteItem.setOnAction(e -> {
+                    if (onDeleteAccountRequest != null) onDeleteAccountRequest.accept(deleteRef);
+                });
+                menu.getItems().add(deleteItem);
+
+                menu.getItems().add(new SeparatorMenuItem());
+            }
+
+            // Add account
+            MenuItem addItem = new MenuItem("Add Account...");
+            FontIcon addIcon = new FontIcon(FontAwesomeSolid.PLUS_CIRCLE);
+            addIcon.setIconSize(14);
+            addIcon.setIconColor(Color.web(AppTheme.PRIMARY));
+            addItem.setGraphic(addIcon);
+            addItem.setOnAction(e -> {
+                if (onAddAccountRequest != null) onAddAccountRequest.run();
+            });
+            menu.getItems().add(addItem);
+        }
 
         // Menu items populated — MenuButton handles display
     }

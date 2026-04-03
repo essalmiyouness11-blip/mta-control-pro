@@ -6,6 +6,8 @@ import com.agency.mtacontrol.service.db.AuditRepository.DnsAuditEntry;
 import com.agency.mtacontrol.service.db.AuditRepository.SecurityAuditEntry;
 import com.agency.mtacontrol.service.db.IpEventRepository.IpEvent;
 import com.agency.mtacontrol.service.db.OperationRepository.OperationRecord;
+import com.agency.mtacontrol.security.Role;
+import com.agency.mtacontrol.security.UserSession;
 import com.agency.mtacontrol.ui.theme.AppTheme;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
@@ -302,6 +304,13 @@ public class AuditTrailPane extends VBox {
                         mapDnsEntries(dnsFuture.join(), merged, from, to);
                         mapSecurityEntries(secFuture.join(), merged, from, to);
                         mapCloudEntries(cloudFuture.join(), merged, from, to);
+
+                        // Filter by current user for non-admins
+                        UserSession session = UserSession.getInstance();
+                        if (session.isAuthenticated() && session.getRole() != Role.ADMIN && session.getRole() != Role.SUPER_ADMIN) {
+                            String currentUser = session.getUsername();
+                            merged.removeIf(event -> event.user != null && !event.user.equals(currentUser) && !event.user.isEmpty());
+                        }
 
                         merged.sort(Comparator.comparing(
                                 (AuditEvent e) -> e.timestamp != null ? e.timestamp : LocalDateTime.MIN).reversed());

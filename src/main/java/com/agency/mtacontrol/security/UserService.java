@@ -41,6 +41,8 @@ public class UserService {
     private UserVault currentUserVault;
     private char[] masterPassword;
     private Runnable onSaveCallback;
+    private java.time.Instant lastSavedAt;
+    private java.time.Instant lastSyncedAt;
 
     public UserService(Path vaultDirectory) {
         this.vaultDirectory = vaultDirectory;
@@ -345,6 +347,14 @@ public class UserService {
         return currentUserVault.getAllUsers();
     }
 
+    public boolean hasUnsyncedChanges() {
+        return lastSavedAt != null && (lastSyncedAt == null || lastSavedAt.isAfter(lastSyncedAt));
+    }
+
+    public void markSynced() {
+        this.lastSyncedAt = java.time.Instant.now();
+    }
+
     /**
      * Sets a callback to be invoked after each successful users vault save.
      * Used by the sync layer to push changes to S3.
@@ -470,5 +480,6 @@ public class UserService {
             throw new IllegalStateException("Users vault not open");
         }
         saveUsersVault(currentUserVault, masterPassword);
+        this.lastSavedAt = java.time.Instant.now();
     }
 }

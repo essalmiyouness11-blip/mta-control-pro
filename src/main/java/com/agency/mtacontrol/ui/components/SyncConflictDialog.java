@@ -2,124 +2,182 @@ package com.agency.mtacontrol.ui.components;
 
 import com.agency.mtacontrol.model.SyncMetadata;
 import com.agency.mtacontrol.service.sync.SyncAwareVaultService.ConflictAction;
+import com.agency.mtacontrol.ui.theme.AppTheme;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
+import javafx.scene.paint.Color;
+import javafx.stage.Modality;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
+import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
 /**
- * Dialog shown when an ETag mismatch (sync conflict) occurs during push.
- * Provides options to pull remote, force push, or work offline.
+ * Modern sync conflict resolution dialog.
+ * Shows conflict details and provides clear action buttons with confirmation.
  */
-public class SyncConflictDialog extends BaseDialog<ConflictAction> {
+public class SyncConflictDialog extends Dialog<ConflictAction> {
 
     private static final DateTimeFormatter FORMATTER =
-            DateTimeFormatter.ofPattern("MMM dd, yyyy HH:mm:ss").withZone(ZoneId.systemDefault());
-
-    private ConflictAction selectedAction;
+            DateTimeFormatter.ofPattern("MMM dd, yyyy 'at' HH:mm").withZone(ZoneId.systemDefault());
 
     public SyncConflictDialog(SyncMetadata remoteMetadata, boolean canForcePush) {
-        super("Sync Conflict", FontAwesomeSolid.EXCLAMATION_TRIANGLE, DialogType.WARNING);
-        setHeaderDescription("The remote vault was modified while you were working. Choose how to resolve this conflict.");
-        buildContent(remoteMetadata, canForcePush);
-        setDialogSizeConstraints(400, 480, 560, 300, 380, 480);
+        setTitle("Sync Conflict");
+        initModality(Modality.APPLICATION_MODAL);
+        setResizable(false);
 
-        setResultConverter(buttonType -> selectedAction);
+        DialogPane pane = getDialogPane();
+        pane.setContent(buildContent(remoteMetadata, canForcePush));
+        pane.getButtonTypes().add(ButtonType.CLOSE);
+        pane.lookupButton(ButtonType.CLOSE).setVisible(false);
+        pane.lookupButton(ButtonType.CLOSE).setManaged(false);
+        pane.setStyle("-fx-background-color: " + AppTheme.SURFACE + ";");
+        pane.setPrefWidth(480);
+
+        setResultConverter(bt -> null);
     }
 
-    private void buildContent(SyncMetadata metadata, boolean canForcePush) {
-        // Conflict info
+    private VBox buildContent(SyncMetadata metadata, boolean canForcePush) {
+        VBox root = new VBox(0);
+
+        // ─── Header ───
+        HBox header = new HBox(12);
+        header.setAlignment(Pos.CENTER_LEFT);
+        header.setPadding(new Insets(20, 24, 16, 24));
+        header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " +
+                AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
+
+        FontIcon conflictIcon = new FontIcon(FontAwesomeSolid.EXCLAMATION_TRIANGLE);
+        conflictIcon.setIconSize(28);
+        conflictIcon.setIconColor(Color.web(AppTheme.WARNING));
+
+        VBox headerText = new VBox(2);
+        Label titleLabel = new Label("Sync Conflict Detected");
+        titleLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        Label subLabel = new Label("The remote vault has been modified by another team member");
+        subLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        headerText.getChildren().addAll(titleLabel, subLabel);
+
+        header.getChildren().addAll(conflictIcon, headerText);
+
+        // ─── Conflict Details Card ───
         String modifiedBy = metadata != null && metadata.getLastModifiedBy() != null
-                ? metadata.getLastModifiedBy() : "another user";
+                ? metadata.getLastModifiedBy() : "unknown";
         String modifiedAt = metadata != null && metadata.getLastModifiedAt() != null
                 ? FORMATTER.format(metadata.getLastModifiedAt()) : "recently";
 
-        HBox warningBox = createInfoBox(
-                "Remote vault was modified by \"" + modifiedBy + "\" at " + modifiedAt + ".",
-                DialogType.WARNING
-        );
+        HBox detailsCard = new HBox(12);
+        detailsCard.setAlignment(Pos.CENTER_LEFT);
+        detailsCard.setPadding(new Insets(12, 16, 12, 16));
+        detailsCard.setStyle("-fx-background-color: #FFF8E1; -fx-background-radius: 8; " +
+                "-fx-border-color: #FFE082; -fx-border-radius: 8;");
 
-        addContent(warningBox);
+        FontIcon infoIcon = new FontIcon(FontAwesomeSolid.INFO_CIRCLE);
+        infoIcon.setIconSize(16);
+        infoIcon.setIconColor(Color.web("#F9A825"));
 
-        // Option 1: Pull remote
-        VBox pullOption = createOptionCard(
-                "Pull Remote Changes",
-                "Download the latest remote vault and discard your unsaved local changes. This is the safest option.",
-                FontAwesomeSolid.CLOUD_DOWNLOAD_ALT,
-                COLOR_PRIMARY,
-                true
-        );
-        pullOption.setOnMouseClicked(e -> {
-            selectedAction = ConflictAction.PULL_REMOTE;
+        VBox detailsText = new VBox(2);
+        Label whoLabel = new Label("Modified by: " + modifiedBy);
+        whoLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: #5D4037;");
+        Label whenLabel = new Label("Last changed: " + modifiedAt);
+        whenLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #795548;");
+        detailsText.getChildren().addAll(whoLabel, whenLabel);
+
+        detailsCard.getChildren().addAll(infoIcon, detailsText);
+
+        // ─── Action Options ───
+        VBox actionsSection = new VBox(10);
+
+        Label chooseLabel = new Label("Choose how to resolve:");
+        chooseLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+
+        // Option 1: Pull Remote (Recommended)
+        Button pullBtn = new Button("Pull Remote Changes");
+        FontIcon pullIcon = new FontIcon(FontAwesomeSolid.CLOUD_DOWNLOAD_ALT);
+        pullIcon.setIconSize(16);
+        pullIcon.setIconColor(Color.WHITE);
+        pullBtn.setGraphic(pullIcon);
+        pullBtn.setPrefWidth(420);
+        pullBtn.setPrefHeight(44);
+        pullBtn.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; " +
+                "-fx-font-size: 14px; -fx-font-weight: 600; -fx-background-radius: 8; -fx-cursor: hand;");
+        pullBtn.setOnAction(e -> {
+            setResult(ConflictAction.PULL_REMOTE);
             close();
         });
 
-        addContent(pullOption);
+        Label pullDesc = new Label("Download the latest remote vault. Your unsaved local changes will be replaced.");
+        pullDesc.setWrapText(true);
+        pullDesc.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-padding: 0 0 4 0;");
 
-        // Option 2: Force push (admin only)
+        // Option 2: Force Push (Admin only, with confirmation)
+        VBox forceSection = new VBox(4);
         if (canForcePush) {
-            VBox forceOption = createOptionCard(
-                    "Force Push My Changes",
-                    "Overwrite the remote vault with your local changes. This will discard \"" + modifiedBy + "\"'s changes.",
-                    FontAwesomeSolid.CLOUD_UPLOAD_ALT,
-                    COLOR_DANGER,
-                    false
-            );
-            forceOption.setOnMouseClicked(e -> {
-                selectedAction = ConflictAction.FORCE_PUSH;
-                close();
+            Button forceBtn = new Button("Force Push My Changes");
+            FontIcon forceIcon = new FontIcon(FontAwesomeSolid.CLOUD_UPLOAD_ALT);
+            forceIcon.setIconSize(16);
+            forceIcon.setIconColor(Color.WHITE);
+            forceBtn.setGraphic(forceIcon);
+            forceBtn.setPrefWidth(420);
+            forceBtn.setPrefHeight(44);
+            forceBtn.setStyle("-fx-background-color: " + AppTheme.DANGER + "; -fx-text-fill: white; " +
+                    "-fx-font-size: 14px; -fx-font-weight: 600; -fx-background-radius: 8; -fx-cursor: hand;");
+            forceBtn.setOnAction(e -> {
+                // Confirmation step
+                Alert confirm = new Alert(Alert.AlertType.WARNING);
+                confirm.setTitle("Confirm Force Push");
+                confirm.setHeaderText("Overwrite remote vault?");
+                confirm.setContentText("This will replace " + modifiedBy + "'s remote changes with your local version.\n\n" +
+                        "This action cannot be undone.");
+                confirm.getButtonTypes().setAll(
+                        new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE),
+                        new ButtonType("Force Push", ButtonBar.ButtonData.OK_DONE)
+                );
+                confirm.showAndWait().ifPresent(bt -> {
+                    if (bt.getButtonData() == ButtonBar.ButtonData.OK_DONE) {
+                        setResult(ConflictAction.FORCE_PUSH);
+                        close();
+                    }
+                });
             });
 
-            addContent(forceOption);
+            Label forceDesc = new Label("Overwrite the remote vault with your local changes. " + modifiedBy + "'s changes will be lost.");
+            forceDesc.setWrapText(true);
+            forceDesc.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-padding: 0 0 0 0;");
+
+            forceSection.getChildren().addAll(forceBtn, forceDesc);
         }
 
-        // Footer: Work Offline button
+        actionsSection.getChildren().addAll(chooseLabel, pullBtn, pullDesc);
+        if (!forceSection.getChildren().isEmpty()) {
+            actionsSection.getChildren().add(forceSection);
+        }
+
+        // ─── Footer ───
+        HBox footer = new HBox(10);
+        footer.setAlignment(Pos.CENTER_RIGHT);
+        footer.setPadding(new Insets(16, 24, 20, 24));
+        footer.setStyle("-fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 1 0 0 0;");
+
         Button offlineBtn = new Button("Work Offline");
-        styleSecondaryButton(offlineBtn);
+        offlineBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + AppTheme.TEXT_SECONDARY +
+                "; -fx-font-size: 13px; -fx-cursor: hand; -fx-padding: 8 16;");
         offlineBtn.setOnAction(e -> {
-            selectedAction = null;
+            setResult(null);
             close();
         });
 
-        setFooterButtons(offlineBtn);
-    }
+        footer.getChildren().add(offlineBtn);
 
-    private VBox createOptionCard(String title, String description, org.kordamp.ikonli.Ikon icon,
-                                   String accentColor, boolean recommended) {
-        VBox card = new VBox(6);
-        card.setPadding(new Insets(14));
-        card.setStyle("-fx-background-color: white; -fx-background-radius: 8; " +
-                "-fx-border-color: " + (recommended ? accentColor : COLOR_BORDER) + "; " +
-                "-fx-border-radius: 8; -fx-border-width: " + (recommended ? "2" : "1") + "; -fx-cursor: hand;");
+        // ─── Assemble ───
+        VBox body = new VBox(16);
+        body.setPadding(new Insets(20, 24, 16, 24));
+        body.getChildren().addAll(detailsCard, actionsSection);
 
-        HBox header = new HBox(10);
-        header.setAlignment(Pos.CENTER_LEFT);
-
-        org.kordamp.ikonli.javafx.FontIcon cardIcon = new org.kordamp.ikonli.javafx.FontIcon(icon);
-        cardIcon.setIconSize(18);
-        cardIcon.setIconColor(javafx.scene.paint.Color.web(accentColor));
-
-        Label titleLabel = new Label(title + (recommended ? " (Recommended)" : ""));
-        titleLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + COLOR_TEXT + ";");
-        header.getChildren().addAll(cardIcon, titleLabel);
-
-        Label descLabel = new Label(description);
-        descLabel.setWrapText(true);
-        descLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + COLOR_TEXT_SUBTLE + ";");
-
-        card.getChildren().addAll(header, descLabel);
-
-        card.setOnMouseEntered(e -> card.setStyle("-fx-background-color: " + COLOR_BACKGROUND_SUBTLE + "; " +
-                "-fx-background-radius: 8; -fx-border-color: " + accentColor + "; " +
-                "-fx-border-radius: 8; -fx-border-width: 2; -fx-cursor: hand;"));
-        card.setOnMouseExited(e -> card.setStyle("-fx-background-color: white; -fx-background-radius: 8; " +
-                "-fx-border-color: " + (recommended ? accentColor : COLOR_BORDER) + "; " +
-                "-fx-border-radius: 8; -fx-border-width: " + (recommended ? "2" : "1") + "; -fx-cursor: hand;"));
-
-        return card;
+        root.getChildren().addAll(header, body, footer);
+        return root;
     }
 }

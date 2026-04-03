@@ -15,6 +15,8 @@ import com.agency.mtacontrol.model.SyncMetadata;
 import com.agency.mtacontrol.service.sync.S3SyncService;
 import com.agency.mtacontrol.service.sync.SyncResult;
 import com.agency.mtacontrol.service.sync.TeamSyncConfigStore;
+import com.agency.mtacontrol.security.Role;
+import com.agency.mtacontrol.security.UserSession;
 import com.agency.mtacontrol.ui.components.ToastNotification;
 import com.agency.mtacontrol.ui.KeyboardShortcutManager;
 import com.agency.mtacontrol.ui.ThemeManager;
@@ -266,7 +268,12 @@ public class MtaControlApp extends Application {
 
             String changedBy = metadata != null && metadata.getLastModifiedBy() != null
                     ? metadata.getLastModifiedBy() : "a team member";
-            ToastNotification.info("Vault updated by " + changedBy);
+            // Only show vault sync notifications to admin users
+            if (UserSession.getInstance().isAuthenticated() &&
+                (UserSession.getInstance().getRole() == Role.ADMIN ||
+                 UserSession.getInstance().getRole() == Role.SUPER_ADMIN)) {
+                ToastNotification.info("Vault updated by " + changedBy);
+            }
             log.info("Remote sync detected — vaults reloaded (changed by: {})", changedBy);
 
             // Notify MainController to refresh if needed
