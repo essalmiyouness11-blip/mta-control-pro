@@ -346,18 +346,25 @@ public class DkimCheckerDialog extends BaseDialog<Void> {
                 elapsedLabel.setText("Completed in " + elapsed + "s");
 
                 if (stopRequested) {
-                    String stopMsg = !com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()
+                    boolean networkLost = !com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable();
+                    String stopMsg = networkLost
                             ? "--- Check stopped: Network connection lost ---"
                             : "--- Check stopped by user ---";
                     appendOutput(stopMsg);
                 }
 
+                int pending = selectedServers.size() - completed.get();
                 appendOutput("╔══════════════════════════════════════════════════════════╗");
                 appendOutput("║                    RESULTS SUMMARY                        ║");
                 appendOutput("╠══════════════════════════════════════════════════════════╣");
                 appendOutput("║  Servers checked: " + String.format("%-38d", completed.get()) + "║");
                 appendOutput("║  PASS:            " + String.format("%-38d", passCount.get()) + "║");
-                appendOutput("║  FAIL:            " + String.format("%-38d", failCount.get()) + "║");
+                if (stopRequested && pending > 0) {
+                    appendOutput("║  FAIL:            " + String.format("%-38d", failCount.get()) + "║");
+                    appendOutput("║  PENDING:         " + String.format("%-38d", pending) + "║");
+                } else {
+                    appendOutput("║  FAIL:            " + String.format("%-38d", failCount.get()) + "║");
+                }
                 appendOutput("║  Elapsed:         " + String.format("%-38s", elapsed + "s") + "║");
                 appendOutput("╚══════════════════════════════════════════════════════════╝");
 

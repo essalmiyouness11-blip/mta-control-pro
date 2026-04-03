@@ -914,7 +914,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
                 Platform.runLater(() -> {
                     statusLabel.setText("✗ Error");
                     statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: bold;");
-                    resultArea.setText("Error: " + ex.getMessage());
+                    resultArea.setText("Error: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(ex));
                 });
             } finally {
                 Platform.runLater(() -> {
@@ -944,7 +944,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
                 statusLabel.setText("✓ PTR Reset Complete");
                 statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-weight: bold;");
             } else {
-                statusLabel.setText("⚠ PTR Reset Completed with Errors");
+                statusLabel.setText("⚠ PTR Reset — " + result.resetCount + " reset, " + (result.totalIps - result.resetCount) + " failed");
                 statusLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING + "; -fx-font-weight: bold;");
             }
 
@@ -976,7 +976,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
                 statusLabel.setText("✓ Disassociation Complete");
                 statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-weight: bold;");
             } else {
-                statusLabel.setText("⚠ Disassociation Completed with Errors");
+                statusLabel.setText("⚠ Disassociation — " + result.disassociatedCount + " done, " + (result.totalIps - result.disassociatedCount) + " failed");
                 statusLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING + "; -fx-font-weight: bold;");
             }
 
@@ -1006,7 +1006,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
                 statusLabel.setText("✓ Release Complete");
                 statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-weight: bold;");
             } else {
-                statusLabel.setText("⚠ Release Completed with Errors");
+                statusLabel.setText("⚠ Release — " + result.releasedCount + " released, " + (result.totalIps - result.releasedCount) + " failed");
                 statusLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING + "; -fx-font-weight: bold;");
             }
 
@@ -1032,7 +1032,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
                 statusLabel.setText("✓ Release Complete");
                 statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-weight: bold;");
             } else {
-                statusLabel.setText("⚠ Release Completed with Errors");
+                statusLabel.setText("⚠ Release — " + result.releasedCount + " released, " + (result.totalIps - result.releasedCount) + " failed");
                 statusLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING + "; -fx-font-weight: bold;");
             }
 

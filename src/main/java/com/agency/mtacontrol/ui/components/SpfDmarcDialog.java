@@ -1144,7 +1144,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
                     appendLog(result.spfSuccess ? "  ✓ SPF record set successfully" : "  ✗ SPF record failed");
                 } catch (Exception e) {
                     appendLog("  ✗ Error: " + ErrorSuggestionEngine.friendly(e));
-                    result.spfError = e.getMessage();
+                    result.spfError = ErrorSuggestionEngine.friendly(e);
                 }
                 appendLog("");
             }
@@ -1161,7 +1161,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
                     appendLog(result.dmarcSuccess ? "  ✓ DMARC record set successfully" : "  ✗ DMARC record failed");
                 } catch (Exception e) {
                     appendLog("  ✗ Error: " + ErrorSuggestionEngine.friendly(e));
-                    result.dmarcError = e.getMessage();
+                    result.dmarcError = ErrorSuggestionEngine.friendly(e);
                 }
             }
 

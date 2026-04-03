@@ -623,7 +623,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
                 }
                 log.error("Failed to add IPs to {}", info.getInstanceId(), e);
                 failed.incrementAndGet();
-                errors.add(info.getName() + ": " + e.getMessage());
+                errors.add(info.getName() + ": " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e));
             }
         }
 
@@ -725,9 +725,10 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
                             break;
                         }
                         log.error("Failed to add IPs to {}", info.getInstanceId(), e);
+                        String friendlyMsg = com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e);
                         Platform.runLater(() -> {
-                            info.setStatus("Error: " + e.getMessage());
-                            appendLog("[" + info.getName() + "] ERROR: " + e.getMessage());
+                            info.setStatus("Error: " + friendlyMsg);
+                            appendLog("[" + info.getName() + "] ERROR: " + friendlyMsg);
                         });
                     }
                 }
@@ -741,15 +742,33 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
         });
 
         task.setOnSucceeded(e -> {
-            statusLabel.setText("Completed successfully");
-            appendLog("=== COMPLETED ===");
+            if (stopRequested.get()) {
+                boolean networkLost = !com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable();
+                String networkInfo = networkLost ? "Network lost. " : "";
+                long done = instances.stream().filter(i -> "Done".equals(i.getStatus().substring(0, Math.min(4, i.getStatus().length()))) || i.getStatus().startsWith("Done")).count();
+                long pending = instances.size() - done;
+                statusLabel.setText("Stopped — " + networkInfo + done + " done, " + pending + " pending");
+                appendLog("=== STOPPED — " + networkInfo + done + " done, " + pending + " pending ===");
+            } else {
+                boolean hasErrors = instances.stream().anyMatch(i -> i.getStatus().startsWith("Error"));
+                if (hasErrors) {
+                    long errCount = instances.stream().filter(i -> i.getStatus().startsWith("Error")).count();
+                    long doneCount = instances.stream().filter(i -> i.getStatus().startsWith("Done")).count();
+                    statusLabel.setText("Completed — " + doneCount + " done, " + errCount + " failed");
+                    appendLog("=== COMPLETED — " + doneCount + " done, " + errCount + " failed ===");
+                } else {
+                    statusLabel.setText("All " + instances.size() + " completed successfully");
+                    appendLog("=== ALL COMPLETED SUCCESSFULLY ===");
+                }
+            }
             finishExecution();
         });
 
         task.setOnFailed(e -> {
             Throwable ex = task.getException();
-            statusLabel.setText("Failed: " + ex.getMessage());
-            appendLog("=== FAILED: " + ex.getMessage() + " ===");
+            String friendlyMsg = com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(ex);
+            statusLabel.setText("Failed: " + friendlyMsg);
+            appendLog("=== FAILED: " + friendlyMsg + " ===");
             log.error("IP addition failed", ex);
             finishExecution();
         });

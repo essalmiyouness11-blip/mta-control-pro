@@ -1989,12 +1989,13 @@ public class IPRenewalWizard extends WizardDialog {
                     return;
                 }
                 log.error("Background IP Renewal failed", e);
+                String bgFriendlyMsg = com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e);
                 operation.setEndTime(java.time.LocalDateTime.now());
                 operation.setStatus(OperationStatus.FAILED);
-                operation.setMessage("Error: " + e.getMessage());
-                operation.addError(e.getMessage());
-                operation.addLog("Error: " + e.getMessage());
-                Platform.runLater(() -> ToastNotification.error("IP renewal error: " + e.getMessage()));
+                operation.setMessage("Error: " + bgFriendlyMsg);
+                operation.addError(bgFriendlyMsg);
+                operation.addLog("Error: " + bgFriendlyMsg);
+                Platform.runLater(() -> ToastNotification.error("IP renewal error: " + bgFriendlyMsg));
             }
         });
         bgThread.setDaemon(true);
@@ -2206,11 +2207,12 @@ public class IPRenewalWizard extends WizardDialog {
                         return;
                     }
                     log.error("Per-instance renewal failed for {}", instanceName, e);
+                    String perInstFriendlyMsg = com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e);
                     operation.setEndTime(java.time.LocalDateTime.now());
                     operation.setStatus(OperationStatus.FAILED);
-                    operation.setMessage("Error: " + e.getMessage());
-                    operation.addError(e.getMessage());
-                    operation.addLog("Error: " + e.getMessage());
+                    operation.setMessage("Error: " + perInstFriendlyMsg);
+                    operation.addError(perInstFriendlyMsg);
+                    operation.addLog("Error: " + perInstFriendlyMsg);
                 }
             });
             thread.setDaemon(true);
@@ -2649,22 +2651,23 @@ public class IPRenewalWizard extends WizardDialog {
                     Platform.runLater(() -> handleStopDuringExecution());
                     return;
                 }
-                executionPanel.logError("Error: " + e.getMessage());
+                executionPanel.logError("Error: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e));
                 log.error("IP Renewal failed", e);
 
+                String friendlyMsg = com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e);
                 if (currentOperation != null) {
                     currentOperation.setProgress(100);
                     currentOperation.setEndTime(java.time.LocalDateTime.now());
                     currentOperation.setStatus(OperationStatus.FAILED);
-                    currentOperation.setMessage("Error: " + e.getMessage());
-                    currentOperation.addError(e.getMessage());
+                    currentOperation.setMessage("Error: " + friendlyMsg);
+                    currentOperation.addError(friendlyMsg);
                 }
 
                 Platform.runLater(() -> {
                     isRunning = false;
                     executionPanel.stopTimer();
-                    showCompletionControls(false, e.getMessage());
-                    ToastNotification.error("IP renewal failed: " + e.getMessage());
+                    showCompletionControls(false, friendlyMsg);
+                    ToastNotification.error("IP renewal failed: " + friendlyMsg);
                 });
             }
         });
@@ -3063,12 +3066,13 @@ public class IPRenewalWizard extends WizardDialog {
                             Platform.runLater(() -> handleStopDuringExecution());
                             return;
                         }
-                        executionPanel.logError("Retry Error: " + e.getMessage());
+                        String retryFriendlyMsg = com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e);
+                        executionPanel.logError("Retry Error: " + retryFriendlyMsg);
                         Platform.runLater(() -> {
                             isRunning = false;
                             executionPanel.stopTimer();
-                            showCompletionControls(false, e.getMessage());
-                            ToastNotification.error("Retry failed: " + e.getMessage());
+                            showCompletionControls(false, retryFriendlyMsg);
+                            ToastNotification.error("Retry failed: " + retryFriendlyMsg);
                         });
                     }
                 });

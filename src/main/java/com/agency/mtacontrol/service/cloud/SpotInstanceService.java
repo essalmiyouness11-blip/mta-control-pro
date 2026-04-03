@@ -38,7 +38,7 @@ public class SpotInstanceService {
 
         } catch (Exception e) {
             log.error("Failed to describe spot instance requests", e);
-            throw new RuntimeException("Failed to list spot instances: " + e.getMessage(), e);
+            throw new RuntimeException("Failed to list spot instances: " + AWSNetworkService.getFriendlyErrorMessage(e), e);
         }
     }
 
@@ -136,7 +136,7 @@ public class SpotInstanceService {
 
         } catch (Exception e) {
             log.error("Failed to request spot instances", e);
-            throw new RuntimeException("Failed to request spot instances: " + e.getMessage(), e);
+            throw new RuntimeException("Failed to request spot instances: " + AWSNetworkService.getFriendlyErrorMessage(e), e);
         }
     }
 
@@ -157,7 +157,7 @@ public class SpotInstanceService {
 
         } catch (Exception e) {
             log.error("Failed to cancel spot fleet requests", e);
-            throw new RuntimeException("Failed to cancel spot fleet requests: " + e.getMessage(), e);
+            throw new RuntimeException("Failed to cancel spot fleet requests: " + AWSNetworkService.getFriendlyErrorMessage(e), e);
         }
     }
 
@@ -175,7 +175,7 @@ public class SpotInstanceService {
 
         } catch (Exception e) {
             log.error("Failed to terminate instances", e);
-            throw new RuntimeException("Failed to terminate instances: " + e.getMessage(), e);
+            throw new RuntimeException("Failed to terminate instances: " + AWSNetworkService.getFriendlyErrorMessage(e), e);
         }
     }
 

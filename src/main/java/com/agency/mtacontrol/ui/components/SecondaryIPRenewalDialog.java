@@ -2886,7 +2886,12 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
                     appendLog("⚠️ RENEWAL COMPLETED WITH ERRORS");
                 }
 
-                appendLog("   Total: " + result.totalIps + " | Success: " + result.successCount + " | Failed: " + result.failedCount);
+                if (result.stopped) {
+                    int pending = result.totalIps - result.successCount - result.failedCount;
+                    appendLog("   Total: " + result.totalIps + " | Success: " + result.successCount + " | Pending: " + pending + (result.failedCount > 0 ? " | Failed: " + result.failedCount : ""));
+                } else {
+                    appendLog("   Total: " + result.totalIps + " | Success: " + result.successCount + " | Failed: " + result.failedCount);
+                }
                 appendLog("═══════════════════════════════════════════════════════════════");
 
                 // Build detailed result text
@@ -2897,7 +2902,15 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
                 resultSb.append("║  Instances: ").append(String.format("%-5d", finalSelectedInstances.size()));
                 resultSb.append("       Total IPs: ").append(String.format("%-5d", result.totalIps)).append("              ║\n");
                 resultSb.append("║  ✓ Success: ").append(String.format("%-5d", result.successCount));
-                resultSb.append("       ✗ Failed:   ").append(String.format("%-5d", result.failedCount)).append("              ║\n");
+                if (result.stopped) {
+                    int pending = result.totalIps - result.successCount - result.failedCount;
+                    resultSb.append("       ⏸ Pending:  ").append(String.format("%-5d", pending)).append("              ║\n");
+                    if (result.failedCount > 0) {
+                        resultSb.append("║  ✗ Failed:  ").append(String.format("%-5d", result.failedCount)).append("                                          ║\n");
+                    }
+                } else {
+                    resultSb.append("       ✗ Failed:   ").append(String.format("%-5d", result.failedCount)).append("              ║\n");
+                }
                 if (result.stopped) {
                     resultSb.append("║  ⏹ Status: STOPPED at ").append(result.currentPhase).append("\n");
                 }

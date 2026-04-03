@@ -100,7 +100,7 @@ public class AzureCloudService implements CloudService {
 
         } catch (Exception e) {
             logger.error("Failed to list Azure VMs", e);
-            throw new RuntimeException("Failed to list Azure Virtual Machines: " + e.getMessage(), e);
+            throw new RuntimeException("Failed to list Azure Virtual Machines: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e), e);
         }
 
         return servers;
@@ -326,7 +326,7 @@ public class AzureCloudService implements CloudService {
 
         } catch (Exception e) {
             logger.error("Failed to list Azure Public IPs", e);
-            throw new RuntimeException("Failed to list Azure Public IPs: " + e.getMessage(), e);
+            throw new RuntimeException("Failed to list Azure Public IPs: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e), e);
         }
 
         return publicIPs;

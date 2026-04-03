@@ -63,7 +63,7 @@ public class AWSDiscoveryService {
 
         } catch (Exception e) {
             log.error("Failed to discover EC2 instances", e);
-            throw new RuntimeException("EC2 discovery failed", e);
+            throw new RuntimeException("EC2 discovery failed: " + com.agency.mtacontrol.service.cloud.AWSNetworkService.getFriendlyErrorMessage(e), e);
         }
     }
 
@@ -117,7 +117,7 @@ public class AWSDiscoveryService {
 
         } catch (Exception e) {
             log.error("Failed to discover Elastic IPs", e);
-            throw new RuntimeException("Elastic IP discovery failed", e);
+            throw new RuntimeException("Elastic IP discovery failed: " + com.agency.mtacontrol.service.cloud.AWSNetworkService.getFriendlyErrorMessage(e), e);
         }
     }
 

@@ -643,7 +643,7 @@ public class EC2InstanceService {
             return sortImagesByDate(response.images());
         } catch (Exception e) {
             log.error("Failed to describe own AMIs", e);
-            throw new RuntimeException("Failed to list own AMIs: " + e.getMessage(), e);
+            throw new RuntimeException("Failed to list own AMIs: " + AWSNetworkService.getFriendlyErrorMessage(e), e);
         }
     }
 
@@ -674,7 +674,7 @@ public class EC2InstanceService {
             return sortImagesByDate(response.images());
         } catch (Exception e) {
             log.error("Failed to describe quick start AMIs", e);
-            throw new RuntimeException("Failed to list quick start AMIs: " + e.getMessage(), e);
+            throw new RuntimeException("Failed to list quick start AMIs: " + AWSNetworkService.getFriendlyErrorMessage(e), e);
         }
     }
 
@@ -703,7 +703,7 @@ public class EC2InstanceService {
             return results;
         } catch (Exception e) {
             log.error("Failed to search community AMIs", e);
-            throw new RuntimeException("Failed to search community AMIs: " + e.getMessage(), e);
+            throw new RuntimeException("Failed to search community AMIs: " + AWSNetworkService.getFriendlyErrorMessage(e), e);
         }
     }
 
@@ -722,7 +722,7 @@ public class EC2InstanceService {
             return response.images().get(0);
         } catch (Exception e) {
             log.error("Failed to describe AMI: {}", amiId, e);
-            throw new RuntimeException("Failed to describe AMI: " + e.getMessage(), e);
+            throw new RuntimeException("Failed to describe AMI: " + AWSNetworkService.getFriendlyErrorMessage(e), e);
         }
     }
 
@@ -746,7 +746,7 @@ public class EC2InstanceService {
             return response.vpcs();
         } catch (Exception e) {
             log.error("Failed to describe VPCs", e);
-            throw new RuntimeException("Failed to list VPCs: " + e.getMessage(), e);
+            throw new RuntimeException("Failed to list VPCs: " + AWSNetworkService.getFriendlyErrorMessage(e), e);
         }
     }
 
@@ -768,7 +768,7 @@ public class EC2InstanceService {
             return response.subnets();
         } catch (Exception e) {
             log.error("Failed to describe subnets", e);
-            throw new RuntimeException("Failed to list subnets: " + e.getMessage(), e);
+            throw new RuntimeException("Failed to list subnets: " + AWSNetworkService.getFriendlyErrorMessage(e), e);
         }
     }
 
@@ -790,7 +790,7 @@ public class EC2InstanceService {
             return response.securityGroups();
         } catch (Exception e) {
             log.error("Failed to describe security groups", e);
-            throw new RuntimeException("Failed to list security groups: " + e.getMessage(), e);
+            throw new RuntimeException("Failed to list security groups: " + AWSNetworkService.getFriendlyErrorMessage(e), e);
         }
     }
 
@@ -804,7 +804,7 @@ public class EC2InstanceService {
             return response.keyPairs();
         } catch (Exception e) {
             log.error("Failed to describe key pairs", e);
-            throw new RuntimeException("Failed to list key pairs: " + e.getMessage(), e);
+            throw new RuntimeException("Failed to list key pairs: " + AWSNetworkService.getFriendlyErrorMessage(e), e);
         }
     }
 
@@ -821,7 +821,7 @@ public class EC2InstanceService {
             return response.availabilityZones();
         } catch (Exception e) {
             log.error("Failed to describe availability zones", e);
-            throw new RuntimeException("Failed to list availability zones: " + e.getMessage(), e);
+            throw new RuntimeException("Failed to list availability zones: " + AWSNetworkService.getFriendlyErrorMessage(e), e);
         }
     }
 }
