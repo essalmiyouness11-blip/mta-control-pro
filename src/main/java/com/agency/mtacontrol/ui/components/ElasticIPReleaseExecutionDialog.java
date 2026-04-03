@@ -966,7 +966,10 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
                 isPaused = false;
                 synchronized (pauseLock) { pauseLock.notifyAll(); }
                 if (orchestratorThread != null) orchestratorThread.interrupt();
-                executionConsole.appendWarning("Operation stopped by user");
+                String stopReason = (resilienceController != null && resilienceController.isNetworkPaused())
+                        ? "Operation stopped: Network connection lost"
+                        : "Operation stopped by user";
+                executionConsole.appendWarning(stopReason);
             }
         });
     }
@@ -1071,11 +1074,17 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
 
         completionSummary.getChildren().clear();
 
-        String statusText = allSuccess
-                ? "All " + completed + " IP(s) released successfully"
-                : stopRequested
-                ? "Operation stopped by user"
-                : "Completed with " + failed + " error(s)";
+        String statusText;
+        if (allSuccess) {
+            statusText = "All " + completed + " IP(s) released successfully";
+        } else if (stopRequested) {
+            int notProcessed = total - completed - failed;
+            boolean networkLost = !com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable();
+            statusText = "Stopped — " + (networkLost ? "Network connection lost. " : "")
+                    + completed + " released, " + notProcessed + " pending";
+        } else {
+            statusText = "Completed — " + completed + " released, " + failed + " failed";
+        }
         String statusColor = allSuccess ? AppTheme.SUCCESS : stopRequested ? AppTheme.WARNING : AppTheme.DANGER;
 
         Label summaryHeader = new Label(statusText);
@@ -1100,10 +1109,11 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
                 ToastNotification.success("Released " + completed + " Elastic IP(s)");
             }
         } else if (stopRequested) {
-            executionConsole.appendWarning("Stopped: " + completed + " released, " +
-                    (total - completed - failed) + " not processed");
+            boolean networkLost = !com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable();
+            executionConsole.appendWarning("Stopped" + (networkLost ? " (network lost)" : "") + ": "
+                    + completed + " released, " + (total - completed - failed) + " pending");
         } else {
-            executionConsole.appendError("Finished with errors: " + completed + " released, " +
+            executionConsole.appendError("Completed with errors: " + completed + " released, " +
                     failed + " failed in " + formatDuration(elapsed));
             if (backgroundOperation == null) {
                 ToastNotification.warning("Released " + completed + " IPs, " + failed + " failed");
@@ -1124,7 +1134,7 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
             } else {
                 backgroundOperation.setStatus(OperationStatus.FAILED);
                 backgroundOperation.setMessage(
-                        "Completed with errors: " + completed + " OK, " + failed + " failed");
+                        "Completed: " + completed + " released, " + failed + " failed");
             }
         }
 

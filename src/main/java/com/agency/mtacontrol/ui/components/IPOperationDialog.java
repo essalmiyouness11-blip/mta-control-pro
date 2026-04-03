@@ -838,7 +838,10 @@ public class IPOperationDialog extends Stage {
                 activeServices.values().forEach(SecondaryIPRenewalService::requestStop);
                 synchronized (pauseLock) { pauseLock.notifyAll(); }
                 if (orchestratorThread != null) orchestratorThread.interrupt();
-                executionConsole.appendWarning("Operation stopped by user — " + activeServices.size() + " active instance(s) stopping");
+                String stopReason = (resilienceController != null && resilienceController.isNetworkPaused())
+                        ? "Operation stopped: Network connection lost — "
+                        : "Operation stopped by user — ";
+                executionConsole.appendWarning(stopReason + activeServices.size() + " active instance(s) stopping");
             }
         });
     }
@@ -955,9 +958,17 @@ public class IPOperationDialog extends Stage {
         completionSummary.getChildren().clear();
 
         // Summary header
-        String statusText = allSuccess ? "All operations completed successfully"
-                : stopRequested ? "Operation stopped by user"
-                : "Completed with " + failed + " error(s)";
+        String statusText;
+        if (allSuccess) {
+            statusText = "All operations completed successfully";
+        } else if (stopRequested) {
+            int notProcessed = total - completed - failed;
+            boolean networkLost = !com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable();
+            statusText = "Stopped — " + (networkLost ? "Network connection lost. " : "")
+                    + completed + " completed, " + notProcessed + " pending";
+        } else {
+            statusText = "Completed — " + completed + " success, " + failed + " failed";
+        }
 
         String cardColor = allSuccess ? AppTheme.SUCCESS : stopRequested ? AppTheme.WARNING : AppTheme.DANGER;
         String titleColor = allSuccess ? AppTheme.SUCCESS_DARK : stopRequested ? AppTheme.WARNING_DARK : AppTheme.DANGER_DARK;
@@ -993,9 +1004,12 @@ public class IPOperationDialog extends Stage {
         if (allSuccess) {
             executionConsole.appendSuccess("All operations completed: " + completed + "/" + total + " IPs in " + formatDuration(elapsed));
         } else if (stopRequested) {
-            executionConsole.appendWarning("Stopped by user: " + completed + " success, " + failed + " failed in " + formatDuration(elapsed));
+            int notProcessed = total - completed - failed;
+            boolean networkLost = !com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable();
+            executionConsole.appendWarning("Stopped" + (networkLost ? " (network lost)" : "") + ": "
+                    + completed + " success, " + notProcessed + " pending in " + formatDuration(elapsed));
         } else {
-            executionConsole.appendError("Finished with errors: " + completed + " success, " + failed + " failed in " + formatDuration(elapsed));
+            executionConsole.appendError("Completed with errors: " + completed + " success, " + failed + " failed in " + formatDuration(elapsed));
         }
 
         // Finalize background operation if exists
@@ -1010,7 +1024,7 @@ public class IPOperationDialog extends Stage {
                 backgroundOperation.setMessage("Stopped: " + completed + " completed, " + failed + " failed");
             } else {
                 backgroundOperation.setStatus(OperationStatus.FAILED);
-                backgroundOperation.setMessage("Completed with errors: " + completed + " OK, " + failed + " failed");
+                backgroundOperation.setMessage("Completed: " + completed + " OK, " + failed + " failed");
             }
         }
 

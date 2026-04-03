@@ -648,7 +648,8 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
 
                 for (InstanceIPInfo info : instances) {
                     if (stopRequested.get()) {
-                        updateMessage("Stopped by user");
+                        updateMessage(!com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()
+                                ? "Stopped: Network connection lost" : "Stopped by user");
                         break;
                     }
 

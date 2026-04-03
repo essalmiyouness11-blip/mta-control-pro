@@ -345,7 +345,12 @@ public class DkimCheckerDialog extends BaseDialog<Void> {
                 if (elapsedTimer != null) elapsedTimer.stop();
                 elapsedLabel.setText("Completed in " + elapsed + "s");
 
-                if (stopRequested) appendOutput("--- Check stopped by user ---");
+                if (stopRequested) {
+                    String stopMsg = !com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()
+                            ? "--- Check stopped: Network connection lost ---"
+                            : "--- Check stopped by user ---";
+                    appendOutput(stopMsg);
+                }
 
                 appendOutput("╔══════════════════════════════════════════════════════════╗");
                 appendOutput("║                    RESULTS SUMMARY                        ║");

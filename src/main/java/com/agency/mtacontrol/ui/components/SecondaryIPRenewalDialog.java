@@ -2845,7 +2845,8 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
                     trackedOperation.setEndTime(java.time.LocalDateTime.now());
                     if (result.stopped) {
                         trackedOperation.setStatus(OperationStatus.CANCELLED);
-                        trackedOperation.setMessage("Stopped by user");
+                        trackedOperation.setMessage(!com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()
+                                ? "Stopped: Network connection lost" : "Stopped by user");
                     } else if (result.success) {
                         trackedOperation.setStatus(OperationStatus.COMPLETED);
                         trackedOperation.setMessage("Success: " + result.successCount + "/" + totalIpCount + " IPs renewed");
@@ -2860,9 +2861,11 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
                 appendLog("═══════════════════════════════════════════════════════════════");
 
                 if (result.stopped) {
-                    statusLabel.setText("⏹️ Operation stopped by user");
+                    String stopMsg = !com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()
+                            ? "Operation stopped: Network connection lost" : "Operation stopped by user";
+                    statusLabel.setText("⏹️ " + stopMsg);
                     statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: bold;");
-                    appendLog("⏹️ OPERATION STOPPED BY USER");
+                    appendLog("⏹️ " + stopMsg.toUpperCase());
                     appendLog("   Phase: " + result.currentPhase);
                 } else if (result.success) {
                     statusLabel.setText("✅ Renewal completed successfully!");

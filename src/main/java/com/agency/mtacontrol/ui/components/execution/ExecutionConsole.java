@@ -198,8 +198,8 @@ public class ExecutionConsole extends VBox {
         allEntries.add(entry);
         if (shouldDisplay(entry)) {
             Platform.runLater(() -> {
-                // Group consecutive identical errors: show "×N" count instead of repeating
-                if (level == LogLevel.ERROR && lastErrorMessage != null
+                // Group consecutive identical errors/warnings: show "×N" count instead of repeating
+                if ((level == LogLevel.ERROR || level == LogLevel.WARN) && lastErrorMessage != null
                         && extractErrorCause(message).equals(extractErrorCause(lastErrorMessage))) {
                     consecutiveErrorCount++;
                     if (lastErrorCountText != null) {
@@ -210,8 +210,8 @@ public class ExecutionConsole extends VBox {
                     return;
                 }
 
-                // Reset grouping on non-error or different error
-                if (level == LogLevel.ERROR) {
+                // Reset grouping on non-error/warn or different error/warn
+                if (level == LogLevel.ERROR || level == LogLevel.WARN) {
                     lastErrorMessage = message;
                     consecutiveErrorCount = 1;
                 } else {
@@ -222,10 +222,10 @@ public class ExecutionConsole extends VBox {
 
                 addEntryToFlow(entry);
 
-                // For errors, add a count text that can be updated
-                if (level == LogLevel.ERROR) {
+                // For errors/warnings, add a count text that can be updated
+                if (level == LogLevel.ERROR || level == LogLevel.WARN) {
                     lastErrorCountText = new Text("");
-                    lastErrorCountText.setStyle("-fx-fill: " + COLOR_WARN + "; -fx-font-family: 'Consolas', monospace; -fx-font-size: 12px; -fx-font-weight: bold;");
+                    lastErrorCountText.setStyle("-fx-fill: " + (level == LogLevel.ERROR ? COLOR_ERROR : COLOR_WARN) + "; -fx-font-family: 'Consolas', monospace; -fx-font-size: 12px; -fx-font-weight: bold;");
                     // Insert before the newline (last child is newline Text)
                     int insertIdx = textFlow.getChildren().size() - 1;
                     if (insertIdx >= 0) {

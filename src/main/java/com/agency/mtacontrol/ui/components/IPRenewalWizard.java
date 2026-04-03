@@ -1520,7 +1520,8 @@ public class IPRenewalWizard extends WizardDialog {
             if (result.get() == stopAndClose) {
                 // Stop execution and close
                 stopExecution();
-                ToastNotification.warning("IP renewal stopped by user");
+                ToastNotification.warning(!com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()
+                        ? "IP renewal stopped: Network lost" : "IP renewal stopped by user");
                 return true;
             } else if (result.get() == continueInBg) {
                 // Move to background — operation appears in the docked Operation Center panel
@@ -1760,7 +1761,9 @@ public class IPRenewalWizard extends WizardDialog {
         if (executionThread != null) {
             executionThread.interrupt();
         }
-        executionPanel.logWarning("Execution stop requested by user.");
+        executionPanel.logWarning(!com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()
+                ? "Execution stopped: Network connection lost."
+                : "Execution stop requested by user.");
 
         if (currentOperation != null) {
             OperationManager.getInstance().cancelOperation(currentOperation);
@@ -1781,7 +1784,9 @@ public class IPRenewalWizard extends WizardDialog {
             setNodeVisible(releaseIpsBtn, true);
             setNodeVisible(closeWizardBtn, true);
             closeWizardBtn.setText("Close");
-            setStatusBanner("Execution stopped by user", "#FFFAE6", COLOR_WARNING, FontAwesomeSolid.HAND_PAPER);
+            setStatusBanner(!com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()
+                    ? "Execution stopped: Network connection lost"
+                    : "Execution stopped by user", "#FFFAE6", COLOR_WARNING, FontAwesomeSolid.HAND_PAPER);
             backBtn.setDisable(false);
             cancelBtn.setDisable(false);
             ToastNotification.warning("IP renewal stopped");

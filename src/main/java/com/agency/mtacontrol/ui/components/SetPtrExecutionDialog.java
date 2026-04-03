@@ -1487,7 +1487,10 @@ public class SetPtrExecutionDialog extends Stage {
                 isPaused = false;
                 synchronized (pauseLock) { pauseLock.notifyAll(); }
                 if (orchestratorThread != null) orchestratorThread.interrupt();
-                executionConsole.appendError("Operation stopped by user");
+                String stopReason = (resilienceController != null && resilienceController.isNetworkPaused())
+                        ? "Operation stopped: Network connection lost"
+                        : "Operation stopped by user";
+                executionConsole.appendWarning(stopReason);
             }
         });
     }
@@ -1602,11 +1605,14 @@ public class SetPtrExecutionDialog extends Stage {
         if (allSuccess) {
             statusText = "All PTR records set successfully";
         } else if (stopRequested) {
-            statusText = "Operation stopped by user";
+            int notProcessed = total - completed;
+            boolean networkLost = !com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable();
+            statusText = "Stopped — " + (networkLost ? "Network connection lost. " : "")
+                    + (completed - failed) + " set, " + notProcessed + " pending";
         } else if (failedGroups > 0 && completed == 0) {
             statusText = failedGroups + " group(s) failed — no PTR records set";
         } else {
-            statusText = "Completed with " + (failed + failedGroups) + " error(s)";
+            statusText = "Completed — " + (completed - failed) + " set, " + (failed + failedGroups) + " failed";
         }
 
         String cardColor = allSuccess ? AppTheme.SUCCESS : AppTheme.DANGER;
@@ -1641,8 +1647,13 @@ public class SetPtrExecutionDialog extends Stage {
         if (allSuccess) {
             executionConsole.appendSuccess("All PTR records set: " + (completed - failed) + "/" + total +
                     " IPs in " + formatDuration(elapsed));
+        } else if (stopRequested) {
+            int notProcessed = total - completed;
+            boolean networkLost = !com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable();
+            executionConsole.appendWarning("Stopped" + (networkLost ? " (network lost)" : "") + ": "
+                    + (completed - failed) + " set, " + notProcessed + " pending in " + formatDuration(elapsed));
         } else {
-            executionConsole.appendError("Finished with errors: " + (completed - failed) + " success, " +
+            executionConsole.appendError("Completed with errors: " + (completed - failed) + " success, " +
                     failed + " failed in " + formatDuration(elapsed));
         }
 
@@ -1657,7 +1668,7 @@ public class SetPtrExecutionDialog extends Stage {
                 backgroundOperation.setMessage("Stopped: " + (completed - failed) + " completed, " + failed + " failed");
             } else {
                 backgroundOperation.setStatus(OperationStatus.FAILED);
-                backgroundOperation.setMessage("Completed with errors: " + (completed - failed) + " OK, " + failed + " failed");
+                backgroundOperation.setMessage("Completed: " + (completed - failed) + " OK, " + failed + " failed");
             }
         }
 
