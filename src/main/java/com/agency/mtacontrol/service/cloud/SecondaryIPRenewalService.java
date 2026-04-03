@@ -193,10 +193,19 @@ public class SecondaryIPRenewalService {
             return false;
         }
         if (pauseRequested) {
-            notifyProgress(progressCallback, -1, "⏸️ PAUSED - Click Resume to continue...");
+            boolean networkPause = !com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable();
+            notifyProgress(progressCallback, -1, networkPause
+                    ? "⏸️ PAUSED — Network down, waiting for recovery..."
+                    : "⏸️ PAUSED - Click Resume to continue...");
             synchronized (pauseLock) {
                 while (pauseRequested && !stopRequested) {
-                    pauseLock.wait(1000); // Check every second
+                    pauseLock.wait(5000); // Check every 5 seconds
+                    // Auto-resume if network comes back (only for network-triggered pauses)
+                    if (pauseRequested && networkPause
+                            && com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()) {
+                        notifyProgress(progressCallback, -1, "✅ Network restored — auto-resuming...");
+                        pauseRequested = false;
+                    }
                 }
             }
             if (stopRequested) {
@@ -205,6 +214,18 @@ public class SecondaryIPRenewalService {
             notifyProgress(progressCallback, -1, "▶️ RESUMED - Continuing operation...");
         }
         return true;
+    }
+
+    /**
+     * Triggers auto-pause when network error is detected during parallel tasks.
+     * Called from catch blocks inside parallel execution loops.
+     */
+    private void autoPauseOnNetworkError(ProgressCallback callback, String ipInfo, Exception e) {
+        if (!stopRequested) {
+            log.warn("Network error for {} — triggering auto-pause: {}", ipInfo, e.getMessage());
+            notifyProgress(callback, -1, "⚠️ Network error detected (" + ipInfo + ") — auto-pausing...");
+            requestPause();
+        }
     }
 
     // Convert seconds to milliseconds for internal use
@@ -645,6 +666,10 @@ public class SecondaryIPRenewalService {
                                 if (!stopRequested) Thread.sleep(toMs(batchDelaySeconds));
                             }
                         } catch (Exception e) {
+                            if (com.agency.mtacontrol.service.cloud.AWSNetworkService.isRetryableError(e)) {
+                                autoPauseOnNetworkError(progressCallback, detail.privateIp, e);
+                                return; // Don't mark as failed — will be retried after resume
+                            }
                             detail.error = "Release failed: " + e.getMessage();
                             detail.phase = "RELEASE_FAILED";
                             failedReleases.incrementAndGet();
@@ -841,6 +866,10 @@ public class SecondaryIPRenewalService {
                             if (!stopRequested) Thread.sleep(toMs(batchDelaySeconds));
                         }
                     } catch (Exception e) {
+                        if (com.agency.mtacontrol.service.cloud.AWSNetworkService.isRetryableError(e)) {
+                            autoPauseOnNetworkError(progressCallback, detail.privateIp, e);
+                            return; // Don't mark as failed — will be retried after resume
+                        }
                         detail.error = "Allocation failed: " + e.getMessage();
                         detail.phase = "ALLOCATE_FAILED";
                         allocFailed.incrementAndGet();
@@ -1023,6 +1052,10 @@ public class SecondaryIPRenewalService {
                             if (!stopRequested) Thread.sleep(toMs(batchDelaySeconds));
                         }
                     } catch (Exception e) {
+                        if (com.agency.mtacontrol.service.cloud.AWSNetworkService.isRetryableError(e)) {
+                            autoPauseOnNetworkError(progressCallback, detail.privateIp, e);
+                            return; // Don't mark as failed — will be retried after resume
+                        }
                         detail.error = "Association failed: " + e.getMessage();
                         detail.phase = "ASSOCIATE_FAILED";
                         assocFailed.incrementAndGet();
@@ -1151,6 +1184,10 @@ public class SecondaryIPRenewalService {
                                 if (!stopRequested) Thread.sleep(toMs(batchDelaySeconds));
                             }
                         } catch (Exception e) {
+                            if (com.agency.mtacontrol.service.cloud.AWSNetworkService.isRetryableError(e)) {
+                                autoPauseOnNetworkError(progressCallback, detail.privateIp, e);
+                                return; // Don't mark as failed — will be retried after resume
+                            }
                             detail.error = "PTR failed: " + e.getMessage();
                             detail.phase = "RDNS_FAILED";
                             ptrSetFailed.incrementAndGet();

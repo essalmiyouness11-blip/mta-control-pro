@@ -30,6 +30,10 @@ import javafx.scene.control.*;
 import javafx.scene.control.cell.CheckBoxTableCell;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
+import javafx.scene.shape.Circle;
+import javafx.animation.Timeline;
+import javafx.animation.KeyFrame;
+import javafx.util.Duration;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
 import com.agency.mtacontrol.ui.components.execution.ExecutionPanel;
@@ -1349,7 +1353,29 @@ public class IPRenewalWizard extends WizardDialog {
                 "Release", "Wait", "Allocate", "Associate + DNS", "Propagation", "PTR + SPF");
         executionPanel.hide();
         VBox.setVgrow(executionPanel, Priority.ALWAYS);
-        content.getChildren().add(executionPanel);
+
+        // Network status indicator
+        HBox networkStatusBox = new HBox(6);
+        networkStatusBox.setAlignment(Pos.CENTER_LEFT);
+        networkStatusBox.setPadding(new Insets(4, 8, 4, 8));
+        Circle networkDot = new Circle(5);
+        networkDot.setFill(Color.web("#4CAF50"));
+        Label networkLabel = new Label("Connected");
+        networkLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: #4CAF50;");
+        networkStatusBox.getChildren().addAll(networkDot, networkLabel);
+        networkStatusBox.visibleProperty().bind(executionPanel.visibleProperty());
+        networkStatusBox.managedProperty().bind(executionPanel.managedProperty());
+
+        Timeline networkCheck = new Timeline(new KeyFrame(Duration.seconds(3), evt -> {
+            boolean online = com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable();
+            networkDot.setFill(online ? Color.web("#4CAF50") : Color.web("#F44336"));
+            networkLabel.setText(online ? "Connected" : "Network Down");
+            networkLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + (online ? "#4CAF50" : "#F44336") + ";");
+        }));
+        networkCheck.setCycleCount(Timeline.INDEFINITE);
+        networkCheck.play();
+
+        content.getChildren().addAll(networkStatusBox, executionPanel);
 
         // ── Action Toolbar ──
         executionToolbar = new HBox(10);
@@ -2887,11 +2913,27 @@ public class IPRenewalWizard extends WizardDialog {
             return;
         }
 
+        // Count IPs by their last phase
+        String breakdownText = "";
+        if (lastResult != null && lastResult.details != null) {
+            Map<String, Long> phaseCounts = lastResult.details.stream()
+                .filter(d -> !d.success)
+                .collect(Collectors.groupingBy(d -> d.phase != null ? d.phase : "PENDING", Collectors.counting()));
+
+            StringBuilder breakdown = new StringBuilder("Phase breakdown:\n");
+            for (Map.Entry<String, Long> entry : phaseCounts.entrySet()) {
+                String resumeFrom = getResumePhaseDescription(entry.getKey());
+                breakdown.append("  • ").append(entry.getValue()).append(" IPs at ").append(entry.getKey())
+                         .append(" → ").append(resumeFrom).append("\n");
+            }
+            breakdownText = breakdown.toString();
+        }
+
         Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
         confirm.initOwner(getStage());
         confirm.setTitle("Retry Failed IPs");
         confirm.setHeaderText("Retry " + lastFailedIps.size() + " failed IP(s)?");
-        confirm.setContentText("This will attempt to renew only the IPs that failed in the previous execution.");
+        confirm.setContentText("This will attempt to renew only the IPs that failed in the previous execution.\n\n" + breakdownText);
         confirm.getButtonTypes().setAll(
                 new ButtonType("Retry", ButtonBar.ButtonData.OK_DONE),
                 new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE)
@@ -3002,6 +3044,20 @@ public class IPRenewalWizard extends WizardDialog {
                 executionThread.start();
             }
         });
+    }
+
+    private String getResumePhaseDescription(String phase) {
+        return switch (phase) {
+            case "PENDING", "REMOVING_RDNS" -> "will restart from Phase 1 (RDNS removal)";
+            case "DISASSOCIATING", "RELEASING", "RELEASE_FAILED" -> "will restart from Phase 2 (Release)";
+            case "RELEASED" -> "will resume from Phase 3 (Allocate)";
+            case "ALLOCATING", "ALLOCATE_FAILED" -> "will resume from Phase 3 (Allocate)";
+            case "ALLOCATED" -> "will resume from Phase 4 (Associate)";
+            case "ASSOCIATING", "ASSOCIATE_FAILED" -> "will resume from Phase 4 (Associate)";
+            case "ASSOCIATED" -> "will resume from Phase 6 (PTR + SPF)";
+            case "SETTING_PTR", "RDNS_FAILED" -> "will resume from Phase 6 (PTR + SPF)";
+            default -> "will restart from beginning";
+        };
     }
 
     /**
