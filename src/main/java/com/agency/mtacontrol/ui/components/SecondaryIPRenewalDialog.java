@@ -88,6 +88,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
     private Button backgroundBtn;  // Run in background button
     private boolean isRunning = false;
     private OperationManager.Operation currentOperation;  // Track current operation
+    private com.agency.mtacontrol.service.resilience.ResilientOperationController<String> resilienceController;
 
     public SecondaryIPRenewalDialog(AWSClientFactory clientFactory) {
         this(clientFactory, null);
@@ -435,6 +436,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
     }
 
     private void handleStop() {
+        if (resilienceController != null) resilienceController.gracefulStop();
         renewalService.requestStop();
         statusLabel.setText("⏹️ Stopping...");
         statusLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + AppTheme.DANGER + ";");
@@ -442,6 +444,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
     }
 
     private void handlePause() {
+        if (resilienceController != null) resilienceController.pause();
         renewalService.requestPause();
         statusLabel.setText("⏸️ Pausing...");
         statusLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + AppTheme.WARNING + ";");
@@ -452,6 +455,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
     }
 
     private void handleResume() {
+        if (resilienceController != null) resilienceController.resume();
         renewalService.requestResume();
         statusLabel.setText("▶️ Resuming...");
         statusLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + AppTheme.PRIMARY + ";");
@@ -543,6 +547,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
 
         // ExecutionPanel with phases
         executionPanel = new ExecutionPanel("Release", "Wait", "Allocate", "Associate", "DNS + PTR");
+        executionPanel.enableResilienceBanner();
         executionPanel.setVisible(false);
         executionPanel.setManaged(false);
         VBox.setVgrow(executionPanel, Priority.ALWAYS);
@@ -2758,6 +2763,14 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         executionPanel.setPending(ipsToRenew.size());
         resultArea.clear();
         setControlsRunning(true);
+
+        resilienceController = new com.agency.mtacontrol.service.resilience.ResilientOperationController<>("Secondary IP Renewal");
+        resilienceController.setStatusCallback(msg -> javafx.application.Platform.runLater(() -> executionPanel.logInfo(msg)));
+        if (executionPanel.getNetworkBanner() != null) {
+            executionPanel.getNetworkBanner().bindToController(resilienceController);
+            executionPanel.getNetworkBanner().showConnected();
+        }
+        resilienceController.start();
         statusLabel.setText("🚀 Renewing IPs...");
         statusLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-font-weight: bold;");
 
@@ -2807,6 +2820,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
                 setControlsRunning(false);
                 executionPanel.stopTimer();
                 executionPanel.completeAllPhases();
+                if (resilienceController != null) resilienceController.dispose();
 
                 // Update OperationManager status
                 if (trackedOperation != null) {

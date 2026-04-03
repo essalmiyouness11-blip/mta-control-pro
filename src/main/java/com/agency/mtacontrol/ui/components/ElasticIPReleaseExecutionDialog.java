@@ -103,6 +103,9 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
 
     private final ObservableList<IpQueueEntry> ipQueue = FXCollections.observableArrayList();
 
+    // Resilience controller
+    private com.agency.mtacontrol.service.resilience.ResilientOperationController<String> resilienceController;
+
     // Execution state
     private volatile boolean isRunning = false;
     private volatile boolean isPaused = false;
@@ -393,6 +396,7 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
         );
         ((FontIcon) closeBtn.getGraphic()).setIconColor(javafx.scene.paint.Color.web(AppTheme.TEXT_SECONDARY));
         closeBtn.setOnAction(e -> {
+            if (resilienceController != null) resilienceController.dispose();
             stopElapsedTimer();
             close();
             if (refreshAction != null) {
@@ -450,6 +454,10 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
         stopRequested = false;
         startTimeMs = System.currentTimeMillis();
         startElapsedTimer();
+
+        resilienceController = new com.agency.mtacontrol.service.resilience.ResilientOperationController<>("EIP Release");
+        resilienceController.setStatusCallback(msg -> Platform.runLater(() -> executionConsole.appendInfo(msg)));
+        resilienceController.start();
 
         executionConsole.appendPhase("Starting release workflow for " + ipQueue.size() + " Elastic IP(s)");
 
@@ -867,6 +875,10 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
     // ==================== Pause/Resume/Stop ====================
 
     private void togglePause() {
+        if (resilienceController != null) {
+            if (resilienceController.isPaused()) resilienceController.resume();
+            else resilienceController.pause();
+        }
         if (isPaused) {
             isPaused = false;
             synchronized (pauseLock) { pauseLock.notifyAll(); }
@@ -895,6 +907,7 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
         alert.setHeaderText("Stop Release?");
         alert.showAndWait().ifPresent(bt -> {
             if (bt == ButtonType.YES) {
+                if (resilienceController != null) resilienceController.gracefulStop();
                 stopRequested = true;
                 isPaused = false;
                 synchronized (pauseLock) { pauseLock.notifyAll(); }
@@ -1065,11 +1078,13 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
             if (bt == bgBtn) {
                 moveToBackground();
             } else if (bt == stopBtnType) {
+                if (resilienceController != null) resilienceController.gracefulStop();
                 stopRequested = true;
                 isPaused = false;
                 synchronized (pauseLock) { pauseLock.notifyAll(); }
                 if (orchestratorThread != null) orchestratorThread.interrupt();
                 stopElapsedTimer();
+                if (resilienceController != null) resilienceController.dispose();
                 close();
             }
         });

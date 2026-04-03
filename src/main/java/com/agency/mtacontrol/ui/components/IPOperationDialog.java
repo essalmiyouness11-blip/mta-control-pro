@@ -128,6 +128,9 @@ public class IPOperationDialog extends Stage {
 
     private final ObservableList<InstanceQueueEntry> instanceQueue = FXCollections.observableArrayList();
 
+    // Resilience controller
+    private com.agency.mtacontrol.service.resilience.ResilientOperationController<String> resilienceController;
+
     // Execution state
     private volatile boolean isRunning = false;
     private volatile boolean isPaused = false;
@@ -453,7 +456,7 @@ public class IPOperationDialog extends Stage {
             "-fx-cursor: hand;"
         );
         ((FontIcon) closeBtn.getGraphic()).setIconColor(javafx.scene.paint.Color.web(AppTheme.TEXT_SECONDARY));
-        closeBtn.setOnAction(e -> { stopElapsedTimer(); close(); });
+        closeBtn.setOnAction(e -> { if (resilienceController != null) resilienceController.dispose(); stopElapsedTimer(); close(); });
 
         completionButtons = new HBox(8, copyResultsBtn, retryFailedBtn, closeBtn);
         completionButtons.setAlignment(Pos.CENTER_RIGHT);
@@ -503,6 +506,10 @@ public class IPOperationDialog extends Stage {
         stopRequested = false;
         startTimeMs = System.currentTimeMillis();
         startElapsedTimer();
+
+        resilienceController = new com.agency.mtacontrol.service.resilience.ResilientOperationController<>("IP Operation");
+        resilienceController.setStatusCallback(msg -> Platform.runLater(() -> executionConsole.appendInfo(msg)));
+        resilienceController.start();
 
         String modeLabel = mode == Mode.RENEW ? "renewal" : "release";
         executionConsole.appendPhase("Starting parallel IP " + modeLabel + " for " + instanceQueue.size() + " instance(s)");
@@ -774,6 +781,10 @@ public class IPOperationDialog extends Stage {
     // ==================== Pause/Resume/Stop ====================
 
     private void togglePause() {
+        if (resilienceController != null) {
+            if (resilienceController.isPaused()) resilienceController.resume();
+            else resilienceController.pause();
+        }
         if (isPaused) {
             // Resume
             isPaused = false;
@@ -810,6 +821,7 @@ public class IPOperationDialog extends Stage {
         alert.setHeaderText("Stop " + (mode == Mode.RENEW ? "IP Renewal" : "IP Release") + "?");
         alert.showAndWait().ifPresent(bt -> {
             if (bt == ButtonType.YES) {
+                if (resilienceController != null) resilienceController.gracefulStop();
                 stopRequested = true;
                 isPaused = false;
                 activeServices.values().forEach(SecondaryIPRenewalService::requestStop);
@@ -995,12 +1007,14 @@ public class IPOperationDialog extends Stage {
             if (bt == bgBtn) {
                 moveToBackground();
             } else if (bt == stopBtn) {
+                if (resilienceController != null) resilienceController.gracefulStop();
                 stopRequested = true;
                 isPaused = false;
                 activeServices.values().forEach(SecondaryIPRenewalService::requestStop);
                 synchronized (pauseLock) { pauseLock.notifyAll(); }
                 if (orchestratorThread != null) orchestratorThread.interrupt();
                 stopElapsedTimer();
+                if (resilienceController != null) resilienceController.dispose();
                 close();
             }
         });

@@ -392,7 +392,7 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
                             "Allocating " + current + " of " + allocateCount + "...");
                     currentOperation.logInfo("Allocating IP " + current + "/" + allocateCount);
 
-                    ElasticIPService.AllocationResult result = service.allocateAddress();
+                    ElasticIPService.AllocationResult result = com.agency.mtacontrol.service.resilience.ResilientOperationController.withNetworkCheck(() -> service.allocateAddress());
 
                     if (result.isSuccess()) {
                         successCount++;

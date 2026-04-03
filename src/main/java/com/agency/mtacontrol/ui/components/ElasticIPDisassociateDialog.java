@@ -334,7 +334,7 @@ public class ElasticIPDisassociateDialog extends Dialog<Void> {
 
                 updateProgress(60, "Sending request...");
 
-                OperationResult result = service.disassociateAddress(elasticIp.getAssociationId());
+                OperationResult result = com.agency.mtacontrol.service.resilience.ResilientOperationController.withNetworkCheck(() -> service.disassociateAddress(elasticIp.getAssociationId()));
 
                 updateProgress(100, null);
                 currentOperation.setEndTime(java.time.LocalDateTime.now());

@@ -95,6 +95,9 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
     private Button stopBtn;
     private Button closeBtn;
 
+    // Resilience controller
+    private com.agency.mtacontrol.service.resilience.ResilientOperationController<String> resilienceController;
+
     // State
     private AtomicBoolean isRunning = new AtomicBoolean(false);
     private AtomicBoolean stopRequested = new AtomicBoolean(false);
@@ -352,6 +355,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
         statusLabel.setStyle("-fx-font-weight: bold;");
 
         executionPanel = new ExecutionPanel("Private IPs", "Public IPs");
+        executionPanel.enableResilienceBanner();
         executionPanel.setVisible(false);
         executionPanel.setManaged(false);
         javafx.scene.layout.VBox.setVgrow(executionPanel, javafx.scene.layout.Priority.ALWAYS);
@@ -529,6 +533,14 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
         executionPanel.setManaged(true);
         executionPanel.show();
         executionPanel.startTimer();
+
+        resilienceController = new com.agency.mtacontrol.service.resilience.ResilientOperationController<>("Add Secondary IPs");
+        resilienceController.setStatusCallback(msg -> javafx.application.Platform.runLater(() -> executionPanel.logInfo(msg)));
+        if (executionPanel.getNetworkBanner() != null) {
+            executionPanel.getNetworkBanner().bindToController(resilienceController);
+            executionPanel.getNetworkBanner().showConnected();
+        }
+        resilienceController.start();
         int totalIpsToAdd = selectedForExecution.stream().mapToInt(InstanceIPInfo::getIpsToAdd).sum();
         executionPanel.setTotal(totalIpsToAdd);
         executionPanel.setPending(totalIpsToAdd);
@@ -718,6 +730,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
 
     private void finishExecution() {
         isRunning.set(false);
+        if (resilienceController != null) resilienceController.dispose();
         executionPanel.stopTimer();
         executionPanel.completeAllPhases();
         executeBtn.setDisable(false);
@@ -728,6 +741,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
     }
 
     private void stopExecution() {
+        if (resilienceController != null) resilienceController.gracefulStop();
         stopRequested.set(true);
         statusLabel.setText("Stopping...");
         appendLog("Stop requested - waiting for current operation to complete...");

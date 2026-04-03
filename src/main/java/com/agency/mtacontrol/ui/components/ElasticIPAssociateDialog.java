@@ -415,8 +415,8 @@ public class ElasticIPAssociateDialog extends Dialog<Void> {
 
                 updateProgress(60, "Sending request...");
 
-                ElasticIPService.AssociationResult result = service.associateAddress(
-                        elasticIp.getAllocationId(), instanceId);
+                ElasticIPService.AssociationResult result = com.agency.mtacontrol.service.resilience.ResilientOperationController.withNetworkCheck(() -> service.associateAddress(
+                        elasticIp.getAllocationId(), instanceId));
 
                 updateProgress(100, null);
                 currentOperation.setEndTime(java.time.LocalDateTime.now());
