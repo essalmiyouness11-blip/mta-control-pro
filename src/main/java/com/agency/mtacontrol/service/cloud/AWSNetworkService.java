@@ -48,7 +48,7 @@ public class AWSNetworkService {
 
         } catch (Exception e) {
             log.error("Failed to allocate Elastic IP", e);
-            throw new RuntimeException("IP allocation failed", e);
+            throw new RuntimeException("Allocate failed: " + getFriendlyErrorMessage(e), e);
         }
     }
 
@@ -86,7 +86,7 @@ public class AWSNetworkService {
 
         } catch (Exception e) {
             log.error("Failed to release Elastic IP: {}", allocationId, e);
-            throw new RuntimeException("IP release failed", e);
+            throw new RuntimeException("Release failed: " + getFriendlyErrorMessage(e), e);
         }
     }
 
@@ -109,7 +109,7 @@ public class AWSNetworkService {
 
         } catch (Exception e) {
             log.error("Failed to associate IP {} with {}", allocationId, privateIp, e);
-            throw new RuntimeException("IP association failed", e);
+            throw new RuntimeException("Associate failed: " + getFriendlyErrorMessage(e), e);
         }
     }
 
@@ -127,7 +127,7 @@ public class AWSNetworkService {
 
         } catch (Exception e) {
             log.error("Failed to disassociate IP: {}", associationId, e);
-            throw new RuntimeException("IP disassociation failed", e);
+            throw new RuntimeException("Disassociate failed: " + getFriendlyErrorMessage(e), e);
         }
     }
 
@@ -200,7 +200,7 @@ public class AWSNetworkService {
 
         } catch (Exception e) {
             log.error("Failed to reset rDNS for {}", allocationId, e);
-            throw new RuntimeException("rDNS reset failed", e);
+            throw new RuntimeException("PTR reset failed: " + getFriendlyErrorMessage(e), e);
         }
     }
 
@@ -285,7 +285,7 @@ public class AWSNetworkService {
 
         } catch (Exception e) {
             log.error("Failed to assign secondary IPs to {}", networkInterfaceId, e);
-            throw new RuntimeException("Secondary IP assignment failed", e);
+            throw new RuntimeException("Secondary IP assignment failed: " + getFriendlyErrorMessage(e), e);
         }
     }
 
@@ -304,7 +304,7 @@ public class AWSNetworkService {
 
         } catch (Exception e) {
             log.error("Failed to unassign IPs from {}", networkInterfaceId, e);
-            throw new RuntimeException("Secondary IP unassignment failed", e);
+            throw new RuntimeException("Secondary IP unassignment failed: " + getFriendlyErrorMessage(e), e);
         }
     }
 
@@ -384,7 +384,7 @@ public class AWSNetworkService {
 
         } catch (Exception e) {
             log.error("Failed to release secondary IPs for instance {}", instanceId, e);
-            throw new RuntimeException("Bulk IP release failed", e);
+            throw new RuntimeException("Bulk IP release failed: " + getFriendlyErrorMessage(e), e);
         }
     }
 
@@ -487,19 +487,40 @@ public class AWSNetworkService {
                 case "InvalidParameterValue" -> "Invalid parameter: " + msg;
                 case "AddressLimitExceeded" -> "Elastic IP limit reached for this account";
                 case "InvalidAddress.NotFound" -> "IP address not found (already released?)";
+                case "InvalidAssociationID.NotFound" -> "Association not found (already disassociated?)";
+                case "InvalidAllocationID.NotFound" -> "Allocation not found (already released?)";
+                case "AuthFailure" -> "AWS authentication failed — check credentials";
+                case "InvalidAddress.Locked" -> "IP address is locked — cannot modify";
+                case "InsufficientFreeAddressesInSubnet" -> "No free addresses in subnet";
                 case "InternalError", "ServiceUnavailable" -> "AWS service temporarily unavailable";
                 default -> code + ": " + msg;
             };
         }
-        if (e.getCause() instanceof java.net.UnknownHostException) {
-            return "DNS resolution failed — check internet connection";
+        // Walk cause chain for network exceptions
+        Throwable cause = e;
+        while (cause != null) {
+            if (cause instanceof java.net.UnknownHostException) {
+                return "DNS resolution failed — check internet connection";
+            }
+            if (cause instanceof java.net.SocketTimeoutException) {
+                return "Connection timed out — check network";
+            }
+            if (cause instanceof java.net.SocketException) {
+                return "Network connection lost";
+            }
+            if (cause instanceof java.net.ConnectException) {
+                return "Cannot connect to AWS — check internet";
+            }
+            if (cause instanceof javax.net.ssl.SSLException) {
+                return "SSL/TLS error — check network or proxy";
+            }
+            cause = cause.getCause();
         }
-        if (e.getCause() instanceof java.net.SocketTimeoutException) {
-            return "Connection timed out — check network";
+        // Last resort: return the message, but strip "software.amazon.awssdk" noise
+        String msg = e.getMessage();
+        if (msg != null && msg.length() > 200) {
+            msg = msg.substring(0, 200) + "...";
         }
-        if (e.getCause() instanceof java.net.SocketException) {
-            return "Network connection lost";
-        }
-        return e.getMessage();
+        return msg != null ? msg : "Unknown error";
     }
 }
