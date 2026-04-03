@@ -714,6 +714,19 @@ public class SetPtrExecutionDialog extends Stage {
 
         resilienceController = new com.agency.mtacontrol.service.resilience.ResilientOperationController<>("Set PTR");
         resilienceController.setStatusCallback(msg -> Platform.runLater(() -> executionConsole.appendInfo(msg)));
+        resilienceController.addEventHandler(event -> Platform.runLater(() -> {
+            if (event == com.agency.mtacontrol.service.resilience.ResilientOperationController.ExecutionEvent.NETWORK_DOWN
+                    || event == com.agency.mtacontrol.service.resilience.ResilientOperationController.ExecutionEvent.PAUSED) {
+                isPaused = true;
+                pauseBtn.setText("Resume");
+                ((FontIcon) pauseBtn.getGraphic()).setIconCode(FontAwesomeSolid.PLAY);
+            } else if (event == com.agency.mtacontrol.service.resilience.ResilientOperationController.ExecutionEvent.NETWORK_RESTORED
+                    || event == com.agency.mtacontrol.service.resilience.ResilientOperationController.ExecutionEvent.RESUMED) {
+                isPaused = false;
+                pauseBtn.setText("Pause");
+                ((FontIcon) pauseBtn.getGraphic()).setIconCode(FontAwesomeSolid.PAUSE);
+            }
+        }));
         resilienceController.start();
 
         executionConsole.appendPhase("Starting PTR setup for " + groupQueue.size() +

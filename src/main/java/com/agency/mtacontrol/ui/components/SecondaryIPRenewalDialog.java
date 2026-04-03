@@ -2770,6 +2770,21 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
             executionPanel.getNetworkBanner().bindToController(resilienceController);
             executionPanel.getNetworkBanner().showConnected();
         }
+        resilienceController.addEventHandler(event -> Platform.runLater(() -> {
+            if (event == com.agency.mtacontrol.service.resilience.ResilientOperationController.ExecutionEvent.NETWORK_DOWN
+                    || event == com.agency.mtacontrol.service.resilience.ResilientOperationController.ExecutionEvent.PAUSED) {
+                pauseBtn.setDisable(true);
+                pauseBtn.setVisible(false);
+                resumeBtn.setDisable(false);
+                resumeBtn.setVisible(true);
+            } else if (event == com.agency.mtacontrol.service.resilience.ResilientOperationController.ExecutionEvent.NETWORK_RESTORED
+                    || event == com.agency.mtacontrol.service.resilience.ResilientOperationController.ExecutionEvent.RESUMED) {
+                resumeBtn.setDisable(true);
+                resumeBtn.setVisible(false);
+                pauseBtn.setDisable(false);
+                pauseBtn.setVisible(true);
+            }
+        }));
         resilienceController.start();
         statusLabel.setText("🚀 Renewing IPs...");
         statusLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-font-weight: bold;");

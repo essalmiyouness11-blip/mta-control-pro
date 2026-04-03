@@ -2493,6 +2493,19 @@ public class IPRenewalWizard extends WizardDialog {
             executionPanel.getNetworkBanner().bindToController(resilienceController);
             executionPanel.getNetworkBanner().showConnected();
         }
+        resilienceController.addEventHandler(event -> Platform.runLater(() -> {
+            if (event == ResilientOperationController.ExecutionEvent.NETWORK_DOWN
+                    || event == ResilientOperationController.ExecutionEvent.PAUSED) {
+                isPaused = true;
+                pauseResumeBtn.setText("Resume");
+                ((FontIcon) pauseResumeBtn.getGraphic()).setIconCode(FontAwesomeSolid.PLAY);
+            } else if (event == ResilientOperationController.ExecutionEvent.NETWORK_RESTORED
+                    || event == ResilientOperationController.ExecutionEvent.RESUMED) {
+                isPaused = false;
+                pauseResumeBtn.setText("Pause");
+                ((FontIcon) pauseResumeBtn.getGraphic()).setIconCode(FontAwesomeSolid.PAUSE);
+            }
+        }));
         resilienceController.start();
 
         executionPanel.startTimer();

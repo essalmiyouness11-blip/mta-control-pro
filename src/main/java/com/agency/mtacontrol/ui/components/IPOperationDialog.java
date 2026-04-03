@@ -509,6 +509,21 @@ public class IPOperationDialog extends Stage {
 
         resilienceController = new com.agency.mtacontrol.service.resilience.ResilientOperationController<>("IP Operation");
         resilienceController.setStatusCallback(msg -> Platform.runLater(() -> executionConsole.appendInfo(msg)));
+        resilienceController.addEventHandler(event -> Platform.runLater(() -> {
+            if (event == com.agency.mtacontrol.service.resilience.ResilientOperationController.ExecutionEvent.NETWORK_DOWN
+                    || event == com.agency.mtacontrol.service.resilience.ResilientOperationController.ExecutionEvent.PAUSED) {
+                // Auto-paused — update button to show "Resume"
+                isPaused = true;
+                pauseBtn.setText("Resume");
+                ((FontIcon) pauseBtn.getGraphic()).setIconCode(FontAwesomeSolid.PLAY);
+            } else if (event == com.agency.mtacontrol.service.resilience.ResilientOperationController.ExecutionEvent.NETWORK_RESTORED
+                    || event == com.agency.mtacontrol.service.resilience.ResilientOperationController.ExecutionEvent.RESUMED) {
+                // Auto-resumed — update button back to "Pause"
+                isPaused = false;
+                pauseBtn.setText("Pause");
+                ((FontIcon) pauseBtn.getGraphic()).setIconCode(FontAwesomeSolid.PAUSE);
+            }
+        }));
         resilienceController.start();
 
         String modeLabel = mode == Mode.RENEW ? "renewal" : "release";

@@ -540,6 +540,9 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
             executionPanel.getNetworkBanner().bindToController(resilienceController);
             executionPanel.getNetworkBanner().showConnected();
         }
+        resilienceController.addEventHandler(event -> javafx.application.Platform.runLater(() -> {
+            // No pause button in this dialog — events handled by banner only
+        }));
         resilienceController.start();
         int totalIpsToAdd = selectedForExecution.stream().mapToInt(InstanceIPInfo::getIpsToAdd).sum();
         executionPanel.setTotal(totalIpsToAdd);
