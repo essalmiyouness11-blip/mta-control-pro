@@ -1774,6 +1774,13 @@ public class SecondaryIPRenewalService {
         long delay = calculateBackoffDelay(attempt);
         log.debug("Backoff sleep: {}ms (attempt {})", delay, attempt + 1);
         Thread.sleep(delay);
+
+        // After backoff, check if network is available before retrying
+        if (!com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()) {
+            log.warn("Network down detected during backoff — waiting for recovery");
+            com.agency.mtacontrol.service.NetworkHealthCheck.waitForNetwork(120_000,
+                    msg -> log.info("Network wait: {}", msg));
+        }
     }
 
     private void removeRdns(SecondaryIPInfo ip, RdnsConfiguration rdnsConfig) throws Exception {

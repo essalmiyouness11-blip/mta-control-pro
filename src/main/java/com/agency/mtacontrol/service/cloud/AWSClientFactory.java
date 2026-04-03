@@ -4,11 +4,13 @@ import com.agency.mtacontrol.model.Credentials;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.ec2.Ec2Client;
 import software.amazon.awssdk.services.sts.StsClient;
 import software.amazon.awssdk.services.sts.model.GetCallerIdentityResponse;
 
+import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -75,11 +77,18 @@ public class AWSClientFactory {
      * Callers should NOT close the returned client — it is managed by this factory.
      * Call {@link #close()} to release all cached clients.
      */
+    // Timeout configuration — fail fast on network issues instead of hanging
+    private static final ClientOverrideConfiguration CLIENT_CONFIG = ClientOverrideConfiguration.builder()
+            .apiCallTimeout(Duration.ofSeconds(15))        // Total call timeout
+            .apiCallAttemptTimeout(Duration.ofSeconds(10))  // Per-attempt timeout
+            .build();
+
     public Ec2Client createEc2Client() {
         return ec2ClientCache.computeIfAbsent(region.id(), r ->
                 Ec2Client.builder()
                         .region(region)
                         .credentialsProvider(credentialsProvider)
+                        .overrideConfiguration(CLIENT_CONFIG)
                         .build()
         );
     }
@@ -93,6 +102,7 @@ public class AWSClientFactory {
                 Ec2Client.builder()
                         .region(Region.of(r))
                         .credentialsProvider(credentialsProvider)
+                        .overrideConfiguration(CLIENT_CONFIG)
                         .build()
         );
     }
