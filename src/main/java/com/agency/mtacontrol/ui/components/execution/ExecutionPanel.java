@@ -23,6 +23,7 @@ public class ExecutionPanel extends VBox {
     private final ExecutionStatsBar statsBar;
     private final ExecutionConsole console;
     private final ErrorSummaryPanel errorPanel;
+    private NetworkStatusBanner networkBanner;
 
     /**
      * Create an execution panel with the given phase names.
@@ -41,6 +42,20 @@ public class ExecutionPanel extends VBox {
 
         getChildren().addAll(phaseBar, statsBar, console, errorPanel);
     }
+
+    /**
+     * Enable the network resilience banner above the phase bar.
+     * Call this for dialogs that use ResilientOperationController.
+     */
+    public NetworkStatusBanner enableResilienceBanner() {
+        if (networkBanner == null) {
+            networkBanner = new NetworkStatusBanner();
+            getChildren().add(0, networkBanner);
+        }
+        return networkBanner;
+    }
+
+    public NetworkStatusBanner getNetworkBanner() { return networkBanner; }
 
     // --- Access to sub-components ---
 

@@ -133,6 +133,9 @@ public class MtaControlApp extends Application {
                     } else {
                         s3SyncService = new S3SyncService(appDataDir, syncConfigStore);
                     }
+                    // Start global network health monitor
+                    com.agency.mtacontrol.service.NetworkHealthMonitor.getInstance().start();
+
                 } catch (Exception e) {
                     log.error("Phase 2 initialization failed", e);
                 }

@@ -547,7 +547,8 @@ public class OperationManager {
         PAUSED("Paused", "#ff9900", "⏸"),
         COMPLETED("Completed", "#28a745", "✓"),
         FAILED("Failed", "#dc3545", "✗"),
-        CANCELLED("Cancelled", "#ffc107", "⊘");
+        CANCELLED("Cancelled", "#ffc107", "⊘"),
+        STOPPED("Stopped", "#6c757d", "⏹");
 
         private final String displayName;
         private final String color;
@@ -874,7 +875,7 @@ public class OperationManager {
 
         public boolean isFinished() {
             OperationStatus s = status.get();
-            return s == OperationStatus.COMPLETED || s == OperationStatus.FAILED || s == OperationStatus.CANCELLED;
+            return s == OperationStatus.COMPLETED || s == OperationStatus.FAILED || s == OperationStatus.CANCELLED || s == OperationStatus.STOPPED;
         }
 
         /**

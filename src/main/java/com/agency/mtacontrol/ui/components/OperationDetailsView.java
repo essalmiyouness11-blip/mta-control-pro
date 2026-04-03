@@ -469,6 +469,7 @@ public final class OperationDetailsView {
             case COMPLETED -> FontAwesomeSolid.CHECK_CIRCLE;
             case FAILED -> FontAwesomeSolid.EXCLAMATION_CIRCLE;
             case CANCELLED -> FontAwesomeSolid.BAN;
+            case STOPPED -> FontAwesomeSolid.STOP_CIRCLE;
         };
         FontIcon icon = new FontIcon(iconType);
         icon.setIconColor(Color.web(status.getColor()));
