@@ -24,8 +24,8 @@ import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * Collapsible error summary panel that auto-shows when errors occur.
@@ -163,8 +163,8 @@ public class ErrorSummaryPanel extends VBox {
             errorCountBadge.setText(String.valueOf(errors.size()));
             headerLabel.setText(errors.size() + " Error" + (errors.size() > 1 ? "s" : ""));
 
-            // Add to list
-            errorListBox.getChildren().add(createErrorRow(entry));
+            // Rebuild grouped display
+            rebuildGroupedDisplay();
 
             // Auto-show on first error
             if (!isVisible()) {
@@ -251,42 +251,116 @@ public class ErrorSummaryPanel extends VBox {
         footerBar.setManaged(expanded);
     }
 
-    private HBox createErrorRow(ErrorEntry entry) {
-        HBox row = new HBox(6);
-        row.setAlignment(Pos.CENTER_LEFT);
-        row.setPadding(new Insets(4, 8, 4, 8));
-        row.setStyle(
-            "-fx-background-color: " + AppTheme.DANGER_BG + ";" +
-            "-fx-background-radius: 4;"
-        );
+    /**
+     * Rebuild the error list grouped by cause.
+     * e.g., "Network connection lost (×12)" instead of 12 separate rows.
+     */
+    private void rebuildGroupedDisplay() {
+        errorListBox.getChildren().clear();
 
-        FontIcon icon = new FontIcon(FontAwesomeSolid.TIMES_CIRCLE);
-        icon.setIconSize(11);
-        icon.setIconColor(Color.web(AppTheme.DANGER));
-
-        Label timeLabel = new Label("[" + entry.time.format(TIME_FMT) + "]");
-        timeLabel.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-size: 10px; -fx-font-family: 'Consolas';");
-
-        Label msgLabel = new Label(entry.message);
-        msgLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER_DARK + "; -fx-font-size: 11px;");
-        msgLabel.setWrapText(true);
-        HBox.setHgrow(msgLabel, Priority.ALWAYS);
-
-        row.getChildren().addAll(icon, timeLabel, msgLabel);
-
-        if (entry.context != null) {
-            Label ctxLabel = new Label(entry.context);
-            ctxLabel.setStyle(
-                "-fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";" +
-                "-fx-font-size: 9px;" +
-                "-fx-background-color: " + AppTheme.BG_TERTIARY + ";" +
-                "-fx-padding: 1 4;" +
-                "-fx-background-radius: 3;"
-            );
-            row.getChildren().add(1, ctxLabel); // After icon
+        // Group errors by normalized message
+        Map<String, List<ErrorEntry>> grouped = new LinkedHashMap<>();
+        for (ErrorEntry e : errors) {
+            String key = normalizeErrorMessage(e.message);
+            grouped.computeIfAbsent(key, k -> new ArrayList<>()).add(e);
         }
 
-        return row;
+        for (Map.Entry<String, List<ErrorEntry>> group : grouped.entrySet()) {
+            List<ErrorEntry> entries = group.getValue();
+            ErrorEntry first = entries.get(0);
+            int count = entries.size();
+
+            VBox groupBox = new VBox(4);
+            groupBox.setPadding(new Insets(6, 8, 6, 8));
+            groupBox.setStyle("-fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 6;");
+
+            // Header: icon + message + count badge
+            HBox header = new HBox(6);
+            header.setAlignment(Pos.CENTER_LEFT);
+
+            FontIcon icon = new FontIcon(FontAwesomeSolid.TIMES_CIRCLE);
+            icon.setIconSize(12);
+            icon.setIconColor(Color.web(AppTheme.DANGER));
+
+            Label msgLabel = new Label(first.message);
+            msgLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER_DARK + "; -fx-font-size: 11px; -fx-font-weight: 600;");
+            msgLabel.setWrapText(true);
+            HBox.setHgrow(msgLabel, Priority.ALWAYS);
+
+            header.getChildren().addAll(icon, msgLabel);
+
+            if (count > 1) {
+                Label countBadge = new Label("×" + count);
+                countBadge.setStyle("-fx-background-color: " + AppTheme.DANGER + "; -fx-text-fill: white; " +
+                        "-fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 1 6; -fx-background-radius: 8;");
+                header.getChildren().add(countBadge);
+            }
+
+            groupBox.getChildren().add(header);
+
+            // Suggested action
+            String suggestion = suggestAction(first.message);
+            if (suggestion != null) {
+                Label actionLabel = new Label("💡 " + suggestion);
+                actionLabel.setStyle("-fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-font-size: 10px; -fx-padding: 0 0 0 18;");
+                actionLabel.setWrapText(true);
+                groupBox.getChildren().add(actionLabel);
+            }
+
+            // Affected items (show contexts, max 5)
+            if (count > 1) {
+                List<String> contexts = entries.stream()
+                        .map(e -> e.context)
+                        .filter(Objects::nonNull)
+                        .limit(5)
+                        .collect(Collectors.toList());
+                if (!contexts.isEmpty()) {
+                    String affected = "Affected: " + String.join(", ", contexts);
+                    if (count > 5) affected += " + " + (count - 5) + " more";
+                    Label affectedLabel = new Label(affected);
+                    affectedLabel.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-size: 9px; " +
+                            "-fx-font-family: 'Consolas', monospace; -fx-padding: 0 0 0 18;");
+                    affectedLabel.setWrapText(true);
+                    groupBox.getChildren().add(affectedLabel);
+                }
+            }
+
+            errorListBox.getChildren().add(groupBox);
+        }
+    }
+
+    /**
+     * Normalize error message for grouping — strip IPs, IDs, timestamps.
+     */
+    private String normalizeErrorMessage(String msg) {
+        if (msg == null) return "";
+        return msg.replaceAll("\\d+\\.\\d+\\.\\d+\\.\\d+", "IP")
+                  .replaceAll("eipalloc-[a-f0-9]+", "ID")
+                  .replaceAll("eipassoc-[a-f0-9]+", "ID")
+                  .replaceAll("i-[a-f0-9]+", "ID")
+                  .replaceAll("\\[\\d{2}:\\d{2}:\\d{2}]", "")
+                  .trim();
+    }
+
+    /**
+     * Suggest a fix action based on the error message.
+     */
+    private String suggestAction(String error) {
+        if (error == null) return null;
+        String lower = error.toLowerCase();
+        if (lower.contains("network") || lower.contains("connection lost") || lower.contains("dns resolution"))
+            return "Check your internet connection and retry";
+        if (lower.contains("permission denied") || lower.contains("unauthorized") || lower.contains("auth"))
+            return "Check IAM policy permissions for this operation";
+        if (lower.contains("limit") || lower.contains("exceeded"))
+            return "Request a limit increase from AWS Support";
+        if (lower.contains("not found") || lower.contains("already released") || lower.contains("already disassociated"))
+            return "Resource may have been modified externally — refresh and retry";
+        if (lower.contains("timeout") || lower.contains("timed out"))
+            return "AWS service may be slow — wait and retry";
+        if (lower.contains("throttl") || lower.contains("rate"))
+            return "AWS rate limit hit — reduce concurrent operations or wait";
+        return null;
     }
 
     private record ErrorEntry(LocalTime time, String message, String context) {}
