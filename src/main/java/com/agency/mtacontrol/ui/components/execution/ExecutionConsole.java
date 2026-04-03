@@ -189,12 +189,50 @@ public class ExecutionConsole extends VBox {
 
     // --- Public API ---
 
+    private String lastErrorMessage = null;
+    private int consecutiveErrorCount = 0;
+    private Text lastErrorCountText = null;
+
     public void appendLog(LogLevel level, String message) {
         LogEntry entry = new LogEntry(level, message);
         allEntries.add(entry);
         if (shouldDisplay(entry)) {
             Platform.runLater(() -> {
+                // Group consecutive identical errors: show "×N" count instead of repeating
+                if (level == LogLevel.ERROR && lastErrorMessage != null
+                        && extractErrorCause(message).equals(extractErrorCause(lastErrorMessage))) {
+                    consecutiveErrorCount++;
+                    if (lastErrorCountText != null) {
+                        lastErrorCountText.setText(" (×" + consecutiveErrorCount + ")");
+                    }
+                    // Don't add a new line — just update the count
+                    lineCountLabel.setText(lineCount + " lines (" + consecutiveErrorCount + " grouped)");
+                    return;
+                }
+
+                // Reset grouping on non-error or different error
+                if (level == LogLevel.ERROR) {
+                    lastErrorMessage = message;
+                    consecutiveErrorCount = 1;
+                } else {
+                    lastErrorMessage = null;
+                    consecutiveErrorCount = 0;
+                    lastErrorCountText = null;
+                }
+
                 addEntryToFlow(entry);
+
+                // For errors, add a count text that can be updated
+                if (level == LogLevel.ERROR) {
+                    lastErrorCountText = new Text("");
+                    lastErrorCountText.setStyle("-fx-fill: " + COLOR_WARN + "; -fx-font-family: 'Consolas', monospace; -fx-font-size: 12px; -fx-font-weight: bold;");
+                    // Insert before the newline (last child is newline Text)
+                    int insertIdx = textFlow.getChildren().size() - 1;
+                    if (insertIdx >= 0) {
+                        textFlow.getChildren().add(insertIdx, lastErrorCountText);
+                    }
+                }
+
                 lineCount++;
                 lineCountLabel.setText(lineCount + " lines");
                 if (autoScroll) {
@@ -202,6 +240,22 @@ public class ExecutionConsole extends VBox {
                 }
             });
         }
+    }
+
+    /**
+     * Extract the error "cause" part for grouping — strips IP addresses and instance names
+     * so "1.2.3.4 — Release failed: connection reset" and "5.6.7.8 — Release failed: connection reset"
+     * are grouped together.
+     */
+    private String extractErrorCause(String message) {
+        if (message == null) return "";
+        // Remove IP addresses (xxx.xxx.xxx.xxx)
+        String cause = message.replaceAll("\\d+\\.\\d+\\.\\d+\\.\\d+", "IP");
+        // Remove allocation IDs
+        cause = cause.replaceAll("eipalloc-[a-f0-9]+", "ID");
+        // Remove instance IDs
+        cause = cause.replaceAll("i-[a-f0-9]+", "ID");
+        return cause.trim();
     }
 
     public void appendInfo(String message) {

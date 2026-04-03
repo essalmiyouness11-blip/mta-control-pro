@@ -20,7 +20,7 @@ import java.util.Map;
  * Live statistics bar showing execution metrics in a horizontal row of cards.
  * Updates in real-time during execution.
  */
-public class ExecutionStatsBar extends HBox {
+public class ExecutionStatsBar extends VBox {
 
     private static final String KEY_TOTAL = "total";
     private static final String KEY_SUCCESS = "success";
@@ -30,16 +30,54 @@ public class ExecutionStatsBar extends HBox {
     private static final String KEY_ETA = "eta";
 
     private final Map<String, StatCard> cards = new LinkedHashMap<>();
+    private final HBox cardsRow = new HBox(8);
+    private final HBox progressBar = new HBox(0);
+    private final Region successSegment = new Region();
+    private final Region failedSegment = new Region();
+    private final Region pendingSegment = new Region();
+    private final Label percentLabel = new Label("");
     private Timeline elapsedTimer;
     private LocalDateTime startTime;
     private int trackedTotal = 0;
     private int trackedCompleted = 0;
+    private int trackedFailed = 0;
 
     public ExecutionStatsBar() {
         getStyleClass().add("execution-stats-bar");
-        setSpacing(8);
+        setSpacing(6);
         setAlignment(Pos.CENTER_LEFT);
-        setPadding(new Insets(8, 0, 8, 0));
+        setPadding(new Insets(8, 0, 4, 0));
+
+        cardsRow.setAlignment(Pos.CENTER_LEFT);
+
+        // Segmented progress bar (green + red + grey)
+        successSegment.setStyle("-fx-background-color: " + AppTheme.SUCCESS + "; -fx-background-radius: 4 0 0 4;");
+        successSegment.setMinHeight(6);
+        successSegment.setMaxHeight(6);
+        successSegment.setPrefWidth(0);
+
+        failedSegment.setStyle("-fx-background-color: " + AppTheme.DANGER + ";");
+        failedSegment.setMinHeight(6);
+        failedSegment.setMaxHeight(6);
+        failedSegment.setPrefWidth(0);
+
+        pendingSegment.setStyle("-fx-background-color: " + AppTheme.BORDER + "; -fx-background-radius: 0 4 4 0;");
+        pendingSegment.setMinHeight(6);
+        pendingSegment.setMaxHeight(6);
+        HBox.setHgrow(pendingSegment, Priority.ALWAYS);
+
+        progressBar.getChildren().addAll(successSegment, failedSegment, pendingSegment);
+        progressBar.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-background-radius: 4;");
+        progressBar.setMinHeight(6);
+        progressBar.setMaxHeight(6);
+
+        percentLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-weight: 600;");
+
+        HBox progressRow = new HBox(8, progressBar, percentLabel);
+        progressRow.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(progressBar, Priority.ALWAYS);
+
+        getChildren().addAll(cardsRow, progressRow);
     }
 
     /**
@@ -63,7 +101,7 @@ public class ExecutionStatsBar extends HBox {
         StatCard card = new StatCard(label, initialValue, color);
         cards.put(key, card);
         HBox.setHgrow(card, Priority.ALWAYS);
-        getChildren().add(card);
+        cardsRow.getChildren().add(card);
     }
 
     // --- Update API ---
@@ -79,10 +117,28 @@ public class ExecutionStatsBar extends HBox {
         updateStat(key, String.valueOf(value));
     }
 
-    public void setTotal(int total) { this.trackedTotal = total; updateStat(KEY_TOTAL, total); }
-    public void setSuccess(int success) { this.trackedCompleted = success; updateStat(KEY_SUCCESS, success); }
-    public void setFailed(int failed) { updateStat(KEY_FAILED, failed); }
-    public void setPending(int pending) { updateStat(KEY_PENDING, pending); }
+    public void setTotal(int total) { this.trackedTotal = total; updateStat(KEY_TOTAL, total); updateProgressBar(); }
+    public void setSuccess(int success) { this.trackedCompleted = success; updateStat(KEY_SUCCESS, success); updateProgressBar(); }
+    public void setFailed(int failed) { this.trackedFailed = failed; updateStat(KEY_FAILED, failed); updateProgressBar(); }
+    public void setPending(int pending) { updateStat(KEY_PENDING, pending); updateProgressBar(); }
+
+    private void updateProgressBar() {
+        Platform.runLater(() -> {
+            if (trackedTotal <= 0) {
+                percentLabel.setText("");
+                return;
+            }
+            double successPct = (double) trackedCompleted / trackedTotal;
+            double failedPct = (double) trackedFailed / trackedTotal;
+            double totalWidth = progressBar.getWidth() > 0 ? progressBar.getWidth() : 400;
+
+            successSegment.setPrefWidth(totalWidth * successPct);
+            failedSegment.setPrefWidth(totalWidth * failedPct);
+
+            int pct = (int) ((trackedCompleted + trackedFailed) * 100.0 / trackedTotal);
+            percentLabel.setText(pct + "%");
+        });
+    }
     public void setElapsed(String elapsed) { updateStat(KEY_ELAPSED, elapsed); }
     public void setEta(String eta) { updateStat(KEY_ETA, eta); }
 
