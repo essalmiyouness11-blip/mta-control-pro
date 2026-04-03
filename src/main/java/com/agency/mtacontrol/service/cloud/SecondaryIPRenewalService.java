@@ -58,6 +58,7 @@ public class SecondaryIPRenewalService {
     // Control flags for Stop/Pause/Resume
     private volatile boolean stopRequested = false;
     private volatile boolean pauseRequested = false;
+    private volatile boolean networkPauseOccurred = false; // Set when auto-pause triggers during a phase
     private final Object pauseLock = new Object();
 
     // Configurable delay settings (stored in seconds)
@@ -167,6 +168,7 @@ public class SecondaryIPRenewalService {
      */
     public void resetControlFlags() {
         this.stopRequested = false;
+        this.networkPauseOccurred = false;
         this.pauseRequested = false;
     }
 
@@ -224,8 +226,29 @@ public class SecondaryIPRenewalService {
         if (!stopRequested) {
             log.warn("Network error for {} — triggering auto-pause: {}", ipInfo, e.getMessage());
             notifyProgress(callback, -1, "⚠️ Network error detected (" + ipInfo + ") — auto-pausing...");
+            networkPauseOccurred = true;
             requestPause();
         }
+    }
+
+    /**
+     * After a phase completes, check if network pause occurred during it.
+     * If so, wait for resume then return true (caller should retry the phase).
+     * Returns false if no retry needed.
+     */
+    private boolean shouldRetryPhaseAfterNetworkPause(ProgressCallback callback) throws InterruptedException {
+        if (networkPauseOccurred && !stopRequested) {
+            notifyProgress(callback, -1, "⏸ Phase had network errors — waiting for network recovery to retry...");
+            // Wait for the pause to resolve (either auto-resume or user resume)
+            if (!checkPauseAndStop(callback)) {
+                return false; // Stop requested during pause
+            }
+            // Network recovered — clear flag and signal retry
+            networkPauseOccurred = false;
+            notifyProgress(callback, -1, "🔄 Retrying phase after network recovery...");
+            return true;
+        }
+        return false;
     }
 
     // Convert seconds to milliseconds for internal use
@@ -884,6 +907,36 @@ public class SecondaryIPRenewalService {
 
             CompletableFuture.allOf(allocFutures.toArray(new CompletableFuture[0])).join();
 
+            // Retry failed allocations after network recovery
+            if (shouldRetryPhaseAfterNetworkPause(progressCallback)) {
+                notifyProgress(progressCallback, 42, "🔄 Retrying Phase 3 allocations after network recovery...");
+                ensureNetworkAvailable(progressCallback);
+                List<CompletableFuture<Void>> retryFutures = new ArrayList<>();
+                for (SecondaryIPInfo ip : ipsToRenew) {
+                    IPRenewalDetail detail = detailMap.get(ip.privateIp);
+                    if (detail != null && "ALLOCATE_FAILED".equals(detail.phase)) {
+                        retryFutures.add(CompletableFuture.runAsync(() -> {
+                            try {
+                                detail.phase = "ALLOCATING";
+                                IpAllocation alloc = networkService.allocateElasticIpWithAntiStickiness(3);
+                                detail.newPublicIp = alloc.getPublicIp();
+                                detail.newAllocationId = alloc.getAllocationId();
+                                detail.phase = "ALLOCATED";
+                                allocSuccess.incrementAndGet();
+                                allocFailed.decrementAndGet();
+                                notifyProgress(progressCallback, -1, "✅ Retry Alloc OK | " + ip.privateIp + " → " + alloc.getPublicIp());
+                            } catch (Exception e) {
+                                detail.error = "Retry alloc failed: " + e.getMessage();
+                                notifyProgress(progressCallback, -1, "❌ Retry Alloc FAILED | " + ip.privateIp);
+                            }
+                        }, executorService));
+                    }
+                }
+                if (!retryFutures.isEmpty()) {
+                    CompletableFuture.allOf(retryFutures.toArray(new CompletableFuture[0])).join();
+                }
+            }
+
             notifyProgress(progressCallback, 50,
                     "✅ PHASE 3a COMPLETE | Allocated: " + allocSuccess.get() + "/" + totalAlloc +
                             (allocFailed.get() > 0 ? " | ❌ Failed: " + allocFailed.get() : ""));
@@ -1069,6 +1122,37 @@ public class SecondaryIPRenewalService {
 
             // --- Wait for ALL tasks: RDNS A records + SPF A records + Association ---
             CompletableFuture.allOf(rdnsDnsFuture, spfDnsFuture, assocFuture).join();
+
+            // Check if network pause occurred during Phase 4 — retry failed items
+            if (shouldRetryPhaseAfterNetworkPause(progressCallback)) {
+                // Re-run association for IPs that failed due to network
+                notifyProgress(progressCallback, 52, "🔄 Retrying Phase 4 associations after network recovery...");
+                ensureNetworkAvailable(progressCallback);
+                List<CompletableFuture<Void>> retryFutures = new ArrayList<>();
+                for (SecondaryIPInfo ip : ipsToRenew) {
+                    IPRenewalDetail detail = detailMap.get(ip.privateIp);
+                    if (detail != null && "ASSOCIATE_FAILED".equals(detail.phase) && detail.newAllocationId != null) {
+                        retryFutures.add(CompletableFuture.runAsync(() -> {
+                            try {
+                                detail.phase = "ASSOCIATING";
+                                String assocId = networkService.associateElasticIp(
+                                        detail.newAllocationId, ip.networkInterfaceId, ip.privateIp);
+                                detail.newAssociationId = assocId;
+                                detail.phase = "ASSOCIATED";
+                                assocSuccess.incrementAndGet();
+                                assocFailed.decrementAndGet();
+                                notifyProgress(progressCallback, -1, "✅ Retry OK | " + ip.privateIp + " → " + detail.newPublicIp);
+                            } catch (Exception e) {
+                                detail.error = "Retry failed: " + e.getMessage();
+                                notifyProgress(progressCallback, -1, "❌ Retry FAILED | " + ip.privateIp + " - " + e.getMessage());
+                            }
+                        }, executorService));
+                    }
+                }
+                if (!retryFutures.isEmpty()) {
+                    CompletableFuture.allOf(retryFutures.toArray(new CompletableFuture[0])).join();
+                }
+            }
 
             notifyProgress(progressCallback, 65, "✅ PHASE 4 COMPLETE | Associated: " + assocSuccess.get() + "/" + totalAssoc +
                     " | RDNS A: " + aRecordSuccess.get() + " ok, " + aRecordFailed.get() + " failed" +
