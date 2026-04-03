@@ -363,11 +363,12 @@ public class ElasticIPDisassociateDialog extends Dialog<Void> {
                 updateProgress(100, null);
                 currentOperation.setEndTime(java.time.LocalDateTime.now());
                 currentOperation.setStatus(OperationStatus.FAILED);
-                currentOperation.setMessage("Error: " + e.getMessage());
+                String friendlyMsg = com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e);
+                currentOperation.setMessage("Error: " + friendlyMsg);
                 currentOperation.logError("Exception: " + e.getMessage());
-                currentOperation.addError(e.getMessage());
+                currentOperation.addError(friendlyMsg);
                 Platform.runLater(() -> {
-                    onExecutionComplete(false, e.getMessage());
+                    onExecutionComplete(false, friendlyMsg);
                     ToastNotification.error("Disassociation failed");
                 });
             }

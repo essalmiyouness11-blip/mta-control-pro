@@ -284,7 +284,7 @@ public class DnsPropagationDialog extends Dialog<Void> {
 
             } catch (Exception e) {
                 Platform.runLater(() -> {
-                    showError("Check failed: " + e.getMessage());
+                    showError("Check failed: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e));
                     setCheckingState(false);
                 });
             }

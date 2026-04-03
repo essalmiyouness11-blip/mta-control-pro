@@ -2623,7 +2623,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
                 Platform.runLater(() -> {
                     statusLabel.setText("Load failed");
                     statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: bold;");
-                    resultArea.setText("Error loading instances: " + e.getMessage());
+                    resultArea.setText("Error loading instances: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e));
                 });
             }
         });
@@ -3049,7 +3049,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
                     spfFailCount++;
                 }
             } catch (Exception e) {
-                appendLog("   ❌ Error creating SPF: " + e.getMessage());
+                appendLog("   ❌ Error creating SPF: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e));
                 spfFailCount++;
             }
 
@@ -3070,7 +3070,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
                         dmarcFailCount++;
                     }
                 } catch (Exception e) {
-                    appendLog("   ❌ Error creating DMARC: " + e.getMessage());
+                    appendLog("   ❌ Error creating DMARC: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e));
                     dmarcFailCount++;
                 }
             }
@@ -3499,7 +3499,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
                     delayConfig.maxConcurrentOperations, delayConfig.batchDelaySeconds, delayConfig.releaseWaitSeconds);
         } catch (Exception e) {
             log.error("Failed to save timing defaults", e);
-            showError("Save Failed", "Could not save settings: " + e.getMessage());
+            showError("Save Failed", "Could not save settings: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e));
         }
     }
 

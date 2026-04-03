@@ -890,8 +890,9 @@ public class SetPtrExecutionDialog extends Stage {
                                 "[" + name + "] DNS provider connection test returned false — will attempt anyway"));
                     }
                 } catch (Exception e) {
+                    String friendlyMsg = com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e);
                     Platform.runLater(() -> executionConsole.appendWarning(
-                            "[" + name + "] DNS pre-flight check skipped: " + e.getMessage()));
+                            "[" + name + "] DNS pre-flight check skipped: " + friendlyMsg));
                 }
 
                 // Domain creation — DeSec-only
@@ -1086,15 +1087,16 @@ public class SetPtrExecutionDialog extends Stage {
             return true;
         } catch (Exception e) {
             // Mark all as failed
+            String friendlyMsg = com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e);
             for (IpResult r : ipResults) {
                 r.setDnsStatus(DnsStatus.FAILED);
-                r.setErrorMessage("Wildcard failed: " + e.getMessage());
+                r.setErrorMessage("Wildcard failed: " + friendlyMsg);
             }
             Platform.runLater(() -> {
-                executionConsole.appendError("[" + name + "] Wildcard batch failed: " + e.getMessage());
-                errorSummaryPanel.addError("Wildcard failed: " + e.getMessage(), name);
+                executionConsole.appendError("[" + name + "] Wildcard batch failed: " + friendlyMsg);
+                errorSummaryPanel.addError("Wildcard failed: " + friendlyMsg, name);
             });
-            logToBackground("[" + name + "] Wildcard failed: " + e.getMessage(), true);
+            logToBackground("[" + name + "] Wildcard failed: " + friendlyMsg, true);
         }
         return false;
     }
@@ -1186,8 +1188,9 @@ public class SetPtrExecutionDialog extends Stage {
                     failedFromChunks.addAll(chunk);
                     int done = chunksCompleted.incrementAndGet();
                     entry.setPhase("Chunked batches " + done + "/" + chunks.size());
+                    String friendlyMsg = com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e);
                     Platform.runLater(() -> executionConsole.appendWarning(
-                            "[" + name + "] Chunk failed (" + chunk.size() + " records): " + e.getMessage()));
+                            "[" + name + "] Chunk failed (" + chunk.size() + " records): " + friendlyMsg));
                 } finally {
                     if (isDeSec) dnsRateLimiter.release();
                 }
@@ -1230,16 +1233,17 @@ public class SetPtrExecutionDialog extends Stage {
                                 "[" + name + "] " + rec.subdomain() + "." + fullDomain + " -> " + rec.result().publicIp));
                     } catch (Exception e) {
                         String errMsg = e.getMessage();
+                        String friendlyMsg = com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e);
                         boolean ipNotAllowed = isDeSec && errMsg != null && errMsg.contains("not allowed");
                         rec.result().setDnsStatus(ipNotAllowed ? DnsStatus.SKIPPED : DnsStatus.FAILED);
-                        rec.result().setErrorMessage(ipNotAllowed ? "IP not allowed by DeSec" : "DNS: " + errMsg);
+                        rec.result().setErrorMessage(ipNotAllowed ? "IP not allowed by DeSec" : "DNS: " + friendlyMsg);
                         totalFailed.incrementAndGet();
                         int done = totalCreated.get() + totalFailed.get();
                         entry.setPhase("A records " + done + "/" + totalRecords);
                         Platform.runLater(() -> executionConsole.appendWarning(
                                 "[" + name + "] " + (ipNotAllowed ? "Skipped (IP not allowed): " : "Failed: ") +
                                 rec.subdomain() + " (" + rec.result().publicIp + ")" +
-                                (ipNotAllowed ? "" : " — " + errMsg)));
+                                (ipNotAllowed ? "" : " — " + friendlyMsg)));
                     } finally {
                         if (isDeSec) dnsRateLimiter.release();
                     }
@@ -1306,8 +1310,9 @@ public class SetPtrExecutionDialog extends Stage {
                         "[" + entry.getGroupName() + "] DNS not yet propagated — PTR may fail"));
             }
         } catch (Exception e) {
+            String friendlyMsg = com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e);
             Platform.runLater(() -> executionConsole.appendWarning(
-                    "[" + entry.getGroupName() + "] DNS verification failed: " + e.getMessage()));
+                    "[" + entry.getGroupName() + "] DNS verification failed: " + friendlyMsg));
         } finally {
             dnsVerifier.shutdown();
         }
@@ -1376,8 +1381,9 @@ public class SetPtrExecutionDialog extends Stage {
                         stopRequested = true;
                         return;
                     }
+                    String friendlyMsg = com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e);
                     ipResult.setPtrStatus(PtrStatus.FAILED);
-                    ipResult.setErrorMessage(e.getMessage());
+                    ipResult.setErrorMessage(friendlyMsg);
                     int errCount = errors.incrementAndGet();
                     failedIPsAll.incrementAndGet();
                     entry.setErrorCount(errCount);
@@ -1387,10 +1393,10 @@ public class SetPtrExecutionDialog extends Stage {
                     entry.setProgress(50.0 + (50.0 * done / total));
 
                     Platform.runLater(() -> {
-                        executionConsole.appendError("[" + name + "] " + ipResult.publicIp + ": " + e.getMessage());
-                        errorSummaryPanel.addError(e.getMessage(), name + " / " + ipResult.publicIp);
+                        executionConsole.appendError("[" + name + "] " + ipResult.publicIp + ": " + friendlyMsg);
+                        errorSummaryPanel.addError(friendlyMsg, name + " / " + ipResult.publicIp);
                     });
-                    logToBackground("[" + name + "] " + ipResult.publicIp + ": " + e.getMessage(), true);
+                    logToBackground("[" + name + "] " + ipResult.publicIp + ": " + friendlyMsg, true);
                 }
             }));
         }

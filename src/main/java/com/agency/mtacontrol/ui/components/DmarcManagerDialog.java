@@ -283,7 +283,8 @@ public class DmarcManagerDialog extends BaseDialog<Void> {
                 });
             } catch (Exception e) {
                 log.error("Error loading domains from {}", provider, e);
-                Platform.runLater(() -> showStatus("Error loading domains: " + e.getMessage(), false));
+                String friendlyMsg = com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e);
+                Platform.runLater(() -> showStatus("Error loading domains: " + friendlyMsg, false));
             }
         });
     }

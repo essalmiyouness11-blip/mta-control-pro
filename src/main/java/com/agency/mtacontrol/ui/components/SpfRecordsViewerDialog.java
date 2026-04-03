@@ -430,7 +430,7 @@ public class SpfRecordsViewerDialog extends Dialog<Void> {
             } catch (Exception e) {
                 log.error("Failed to load SPF groups", e);
                 Platform.runLater(() -> {
-                    statusLabel.setText("Error loading SPF groups: " + e.getMessage());
+                    statusLabel.setText("Error loading SPF groups: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e));
                     loadingIndicator.setVisible(false);
                 });
             }
@@ -575,7 +575,7 @@ public class SpfRecordsViewerDialog extends Dialog<Void> {
             return "Not found";
         } catch (Exception e) {
             log.warn("DNS lookup failed for {}: {}", domain, e.getMessage());
-            return "Error: " + e.getMessage();
+            return "Error: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e);
         }
     }
 

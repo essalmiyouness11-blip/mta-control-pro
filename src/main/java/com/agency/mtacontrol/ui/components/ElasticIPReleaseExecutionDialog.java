@@ -551,6 +551,7 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
                     }
                     // PTR reset failure is non-critical — continue with release
                     String msg = e.getMessage() != null ? e.getMessage() : "";
+                    String friendlyMsg = com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e);
                     if (msg.contains("does not have") || msg.contains("not associated")
                             || msg.contains("rDNS reset failed")) {
                         entry.setPhase("No PTR to reset");
@@ -562,10 +563,10 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
                         Platform.runLater(() ->
                                 executionConsole.appendWarning(
                                         entry.getPublicIp() + " — PTR reset failed (non-critical): " +
-                                                e.getMessage()));
+                                                friendlyMsg));
                     }
                     logToBackground(entry.getPublicIp() +
-                            ": PTR reset skipped: " + e.getMessage(), false);
+                            ": PTR reset skipped: " + friendlyMsg, false);
                 }
             }));
         }
@@ -652,19 +653,20 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
                         stopRequested = true;
                         return;
                     }
-                    entry.getInfo().error = "Disassociate failed: " + e.getMessage();
+                    String friendlyMsg = com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e);
+                    entry.getInfo().error = "Disassociate failed: " + friendlyMsg;
                     entry.setStatus(ReleasePhase.FAILED);
                     entry.setPhase("Disassociate failed");
                     failedCount.incrementAndGet();
 
                     Platform.runLater(() -> {
                         executionConsole.appendError(
-                                entry.getPublicIp() + " — Disassociate failed: " + e.getMessage());
+                                entry.getPublicIp() + " — Disassociate failed: " + friendlyMsg);
                         errorSummaryPanel.addError(
-                                "Disassociate failed: " + e.getMessage(), entry.getPublicIp());
+                                "Disassociate failed: " + friendlyMsg, entry.getPublicIp());
                     });
                     logToBackground(entry.getPublicIp() +
-                            ": Disassociate failed: " + e.getMessage(), true);
+                            ": Disassociate failed: " + friendlyMsg, true);
                 }
             }));
         }
@@ -1273,7 +1275,7 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
                                     return;
                                 }
                                 entry.getInfo().error =
-                                        "Disassociate retry failed: " + e.getMessage();
+                                        "Disassociate retry failed: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e);
                                 entry.setStatus(ReleasePhase.FAILED);
                                 entry.setPhase("Disassociate retry failed");
                                 failedCount.incrementAndGet();
