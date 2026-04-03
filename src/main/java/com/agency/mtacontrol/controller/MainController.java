@@ -2444,8 +2444,10 @@ public class MainController {
         // Update the account context bar
         updateAccountContextBar();
 
-        // Show which account is now active
-        ToastNotification.info("Switched to: " + (newAccount != null ? newAccount.getDisplayName() : "None"));
+        // Show which account is now active (suppress on initial load)
+        if (oldAccount != null && newAccount != null) {
+            ToastNotification.info("Switched to: " + newAccount.getDisplayName());
+        }
 
         // Navigate to dashboard — views will use restored cached data or trigger fresh discovery
         if (contentArea != null && contentArea.getScene() != null) {

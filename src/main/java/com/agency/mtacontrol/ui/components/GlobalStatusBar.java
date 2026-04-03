@@ -192,6 +192,9 @@ public class GlobalStatusBar extends HBox {
 
         // Listen to operation events
         setupOperationListeners();
+
+        // Initialize values immediately (avoid showing "0 MB" and "00:00:00")
+        updateStatus();
     }
 
     private Separator createSeparator() {
@@ -288,10 +291,21 @@ public class GlobalStatusBar extends HBox {
         if (sessionManager == null || !sessionManager.isConfigured()) {
             sessionLabel.setText("");
             sessionIcon.setVisible(false);
+            sessionDot.setVisible(false);
             return;
         }
 
         sessionIcon.setVisible(true);
+        sessionDot.setVisible(true);
+
+        if (!sessionManager.hasActiveSession()) {
+            // No session ever started — show neutral status, not "Expired"
+            sessionIcon.setIconColor(Color.web(COLOR_MUTED));
+            sessionDot.setFill(Color.web(COLOR_MUTED));
+            sessionLabel.setText("No session");
+            sessionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_MUTED + ";");
+            return;
+        }
 
         if (!sessionManager.isSessionValid()) {
             sessionIcon.setIconColor(Color.web(COLOR_ERROR));
