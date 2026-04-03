@@ -510,6 +510,9 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
                 entry.setPhase("Resetting PTR...");
 
                 try {
+                    if (!com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()) {
+                        stopRequested = true; return;
+                    }
                     awsRateLimiter.acquire();
                     try {
                         networkService.resetReverseDns(entry.getAllocationId());
@@ -607,6 +610,9 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
                 entry.setPhase("Disassociating...");
 
                 try {
+                    if (!com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()) {
+                        stopRequested = true; return;
+                    }
                     awsRateLimiter.acquire();
                     try {
                         networkService.disassociateElasticIp(entry.getInfo().associationId);
@@ -830,6 +836,13 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
                 entry.setPhase("Releasing...");
 
                 try {
+                    // Check network BEFORE making API call — prevents doomed calls
+                    if (!com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()) {
+                        Platform.runLater(() -> executionConsole.appendWarning(
+                                entry.getPublicIp() + " — Network down, skipping (will retry)"));
+                        stopRequested = true;
+                        return;
+                    }
                     awsRateLimiter.acquire();
                     try {
                         if (stopRequested) return; // Re-check after acquiring semaphore
