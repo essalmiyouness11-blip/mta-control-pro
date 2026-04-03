@@ -447,24 +447,29 @@ public class AWSNetworkService {
      * Permanent errors: invalid parameters, authorization failures.
      */
     public static boolean isRetryableError(Exception e) {
-        if (e instanceof software.amazon.awssdk.core.exception.SdkClientException) {
-            // Network/connection errors are always retryable
-            return true;
-        }
-        if (e instanceof Ec2Exception ec2Ex) {
-            String errorCode = ec2Ex.awsErrorDetails() != null ? ec2Ex.awsErrorDetails().errorCode() : "";
-            return switch (errorCode) {
-                case "RequestLimitExceeded", "Throttling", "ThrottlingException",
-                     "InternalError", "InternalFailure", "ServiceUnavailable",
-                     "Unavailable", "RequestTimeout", "EC2ThrottledException" -> true;
-                default -> false;
-            };
-        }
-        if (e.getCause() instanceof java.net.SocketException ||
-            e.getCause() instanceof java.net.UnknownHostException ||
-            e.getCause() instanceof java.net.SocketTimeoutException ||
-            e.getCause() instanceof java.io.IOException) {
-            return true;
+        // Walk the full cause chain — errors are often wrapped in RuntimeException
+        Throwable current = e;
+        while (current != null) {
+            if (current instanceof software.amazon.awssdk.core.exception.SdkClientException) {
+                return true; // Network/connection errors
+            }
+            if (current instanceof Ec2Exception ec2Ex) {
+                String errorCode = ec2Ex.awsErrorDetails() != null ? ec2Ex.awsErrorDetails().errorCode() : "";
+                return switch (errorCode) {
+                    case "RequestLimitExceeded", "Throttling", "ThrottlingException",
+                         "InternalError", "InternalFailure", "ServiceUnavailable",
+                         "Unavailable", "RequestTimeout", "EC2ThrottledException" -> true;
+                    default -> false;
+                };
+            }
+            if (current instanceof java.net.SocketException ||
+                current instanceof java.net.UnknownHostException ||
+                current instanceof java.net.SocketTimeoutException ||
+                current instanceof java.net.ConnectException ||
+                current instanceof javax.net.ssl.SSLException) {
+                return true;
+            }
+            current = current.getCause();
         }
         return false;
     }

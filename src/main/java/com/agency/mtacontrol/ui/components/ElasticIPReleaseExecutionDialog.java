@@ -832,6 +832,7 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
                 try {
                     awsRateLimiter.acquire();
                     try {
+                        if (stopRequested) return; // Re-check after acquiring semaphore
                         networkService.releaseElasticIp(entry.getAllocationId());
                         entry.getInfo().released = true;
                         entry.setStatus(ReleasePhase.COMPLETED);
