@@ -869,13 +869,9 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
                     // Network error — stop immediately, don't flood with errors
                     if (isNetworkError) {
                         if (!stopRequested) {
-                            Platform.runLater(() -> {
+                            Platform.runLater(() ->
                                 executionConsole.appendWarning(
-                                        "⚠ Network/AWS error: " + rootCause + " — stopping operation");
-                                if (executionPanel != null && executionPanel.getNetworkBanner() != null) {
-                                    executionPanel.getNetworkBanner().showNetworkDown();
-                                }
-                            });
+                                        "⚠ Network/AWS error: " + rootCause + " — stopping operation"));
                         }
                         stopRequested = true;
                         return;
