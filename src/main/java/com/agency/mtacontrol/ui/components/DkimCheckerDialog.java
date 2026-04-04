@@ -311,7 +311,17 @@ public class DkimCheckerDialog extends BaseDialog<Void> {
                 if (stopRequested) return;
                 String serverIp = server.getPrimaryPublicIp();
                 String serverName = server.getDisplayName();
-                Credentials.SshCredentials serverCreds = createServerSshCredentials(sshCreds, serverIp);
+
+                // Try vault-resolved per-server credentials first, fall back to manual template
+                Credentials.SshCredentials serverCreds = null;
+                if (vaultService != null && vaultService.getCurrentVault() != null) {
+                    try {
+                        serverCreds = SshCredentialResolver.resolveCredentials(vaultService.getCurrentVault(), server);
+                    } catch (Exception ignored) {}
+                }
+                if (serverCreds == null) {
+                    serverCreds = createServerSshCredentials(sshCreds, serverIp);
+                }
 
                 appendOutput("━━━ [" + (idx + 1) + "/" + selectedServers.size() + "] " + serverName + " (" + serverIp + ") ━━━");
 

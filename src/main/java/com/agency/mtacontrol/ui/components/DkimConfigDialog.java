@@ -1,6 +1,7 @@
 package com.agency.mtacontrol.ui.components;
 
 import com.agency.mtacontrol.model.Credentials;
+import com.agency.mtacontrol.model.DkimKeyRecord;
 import com.agency.mtacontrol.model.Server;
 import com.agency.mtacontrol.model.Vault;
 import com.agency.mtacontrol.security.VaultService;
@@ -1223,6 +1224,27 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
                                 if (dkimResult.success) {
                                     successCount.incrementAndGet();
                                     op.logSuccess(serverName + ": configured (" + dkimResult.vmtasConfigured + " VMTAs)");
+
+                                    // Save generated key to vault
+                                    try {
+                                        DkimKeyRecord record = new DkimKeyRecord();
+                                        record.setDomain(domain);
+                                        record.setSelector(finalSharedKey.selector);
+                                        record.setServerId(server.getId());
+                                        record.setServerName(serverName);
+                                        record.setKeySize(dkimConfig.keySize);
+                                        record.setPublicKey(finalSharedKey.publicKeyBase64);
+                                        record.setPrivateKeyPath(finalSharedKey.privateKeyPath);
+                                        record.setDnsRecord(finalSharedKey.dnsRecord);
+                                        record.setStatus("ACTIVE");
+
+                                        Vault vault = vaultService.getCurrentVault();
+                                        if (vault != null) {
+                                            vault.addDkimKey(record);
+                                        }
+                                    } catch (Exception ex) {
+                                        log.warn("Failed to save DKIM key record for {}", serverName, ex);
+                                    }
                                 } else {
                                     failedCount.incrementAndGet();
                                     op.logError(serverName + ": deployment failed");
@@ -1243,6 +1265,9 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
                     } catch (Exception e) {
                         op.logError("Deployment error: " + ErrorSuggestionEngine.friendly(e));
                     }
+
+                    // Persist all accumulated DKIM key records to vault
+                    try { vaultService.saveCurrentVault(); } catch (Exception ex) { log.warn("Vault save failed after DKIM deployment", ex); }
 
                     // Phase 4: DNS records
                     if (addToDns && !allKeys.isEmpty()) {

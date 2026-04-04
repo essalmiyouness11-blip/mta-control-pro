@@ -48,6 +48,9 @@ public class Vault {
     // Cloud accounts (AWS, Azure, GCP)
     private List<CloudAccountData> cloudAccounts = new ArrayList<>();
 
+    // DKIM key records
+    private List<DkimKeyRecord> dkimKeys = new ArrayList<>();
+
     public Vault() {
         this.createdAt = Instant.now();
         this.lastModifiedAt = Instant.now();
@@ -140,6 +143,26 @@ public class Vault {
 
     public void setCloudAccounts(List<CloudAccountData> cloudAccounts) {
         this.cloudAccounts = cloudAccounts;
+        markModified();
+    }
+
+    public List<DkimKeyRecord> getDkimKeys() {
+        if (dkimKeys == null) dkimKeys = new ArrayList<>();
+        return dkimKeys;
+    }
+
+    public void setDkimKeys(List<DkimKeyRecord> dkimKeys) {
+        this.dkimKeys = dkimKeys;
+        markModified();
+    }
+
+    public void addDkimKey(DkimKeyRecord key) {
+        getDkimKeys().add(key);
+        markModified();
+    }
+
+    public void removeDkimKey(String keyId) {
+        getDkimKeys().removeIf(k -> k.getId().equals(keyId));
         markModified();
     }
 

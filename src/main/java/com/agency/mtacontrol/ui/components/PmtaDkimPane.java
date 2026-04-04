@@ -31,6 +31,8 @@ import org.kordamp.ikonli.javafx.FontIcon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.agency.mtacontrol.model.DkimKeyRecord;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -101,6 +103,9 @@ public class PmtaDkimPane extends VBox {
         setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
 
         buildUI();
+
+        // Load previously saved DKIM keys from vault
+        loadSavedDkimKeys();
     }
 
     // ==================== UI Construction ====================
@@ -560,6 +565,9 @@ public class PmtaDkimPane extends VBox {
                         hideEmptyState();
                     }
 
+                    // Persist discovered keys to vault
+                    saveScanResultsToVault();
+
                     ToastNotification.show(
                             "DKIM scan complete: " + allKeys.size() + " keys found across " + totalServers + " servers",
                             ToastNotification.Type.SUCCESS, 4000);
@@ -885,6 +893,69 @@ public class PmtaDkimPane extends VBox {
             }
         }
         return null;
+    }
+
+    // ==================== Vault Persistence ====================
+
+    private void loadSavedDkimKeys() {
+        if (vaultService == null || vaultService.getCurrentVault() == null) return;
+        List<DkimKeyRecord> savedKeys = vaultService.getCurrentVault().getDkimKeys();
+        if (savedKeys != null && !savedKeys.isEmpty()) {
+            // Populate keyList from saved records so the table shows data before a scan
+            List<DkimKeyInfo> restored = new ArrayList<>();
+            for (DkimKeyRecord rec : savedKeys) {
+                DkimKeyInfo info = new DkimKeyInfo();
+                info.server = rec.getServerName() != null ? rec.getServerName() : "";
+                info.serverIp = "";
+                info.provider = "";
+                info.domain = rec.getDomain() != null ? rec.getDomain() : "";
+                info.selector = rec.getSelector() != null ? rec.getSelector() : "";
+                info.keyPath = rec.getPrivateKeyPath() != null ? rec.getPrivateKeyPath() : "";
+                info.keySize = rec.getKeySize();
+                info.keyFileExists = "ACTIVE".equals(rec.getStatus());
+                info.signingEnabled = "ACTIVE".equals(rec.getStatus());
+                info.status = "ACTIVE".equals(rec.getStatus()) ? "Valid" : rec.getStatus();
+                info.errorMessage = null;
+                restored.add(info);
+            }
+            Platform.runLater(() -> {
+                keyList.setAll(restored);
+                updateSummaryCards();
+                if (!restored.isEmpty()) {
+                    hideEmptyState();
+                }
+            });
+        }
+    }
+
+    private void saveScanResultsToVault() {
+        try {
+            Vault vault = vaultService.getCurrentVault();
+            if (vault == null) return;
+
+            // Clear old scan results and replace with new
+            vault.getDkimKeys().clear();
+            for (DkimKeyInfo key : keyList) {
+                DkimKeyRecord record = new DkimKeyRecord();
+                record.setDomain(key.domain);
+                record.setSelector(key.selector);
+                record.setServerId(null); // server ID not available from scan
+                record.setServerName(key.server);
+                record.setKeySize(key.keySize);
+                record.setPrivateKeyPath(key.keyPath);
+                if (key.keyFileExists && key.signingEnabled) {
+                    record.setStatus("ACTIVE");
+                } else if (!key.keyFileExists) {
+                    record.setStatus("FAILED");
+                } else {
+                    record.setStatus("PENDING_DNS");
+                }
+                vault.addDkimKey(record);
+            }
+            vaultService.saveCurrentVault();
+        } catch (Exception ex) {
+            log.warn("Failed to save DKIM scan results to vault", ex);
+        }
     }
 
     // ==================== Inner Classes ====================
