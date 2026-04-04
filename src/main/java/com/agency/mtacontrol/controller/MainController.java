@@ -545,7 +545,7 @@ public class MainController {
                 }
 
                 vault.setAwsConfig(awsConfig);
-                vaultService.saveCurrentVault();
+                try { vaultService.saveCurrentVault(); } catch (Exception saveEx) { ToastNotification.error("Save failed: " + saveEx.getMessage()); return; }
                 log.info("Saved AWS config to vault (credentialMode={})", awsConfig.getCredentialMode());
 
                 // Update CloudAccountRegistry with new config
@@ -2719,7 +2719,7 @@ public class MainController {
 
         // Header
         HBox header = new HBox(12);
-        header.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        header.setAlignment(Pos.CENTER_LEFT);
         FontIcon sshIcon = new FontIcon(FontAwesomeSolid.KEY);
         sshIcon.setIconSize(24);
         sshIcon.setIconColor(Color.web(AppTheme.PRIMARY));
@@ -2757,57 +2757,48 @@ public class MainController {
             createSshStatCard("No Credentials", String.valueOf(noCredsCount), noCredsCount > 0 ? AppTheme.DANGER : AppTheme.NEUTRAL)
         );
 
-        // Toolbar
-        HBox toolbar = new HBox(8);
-        toolbar.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        // ===== TabPane with 3 tabs =====
+        TabPane tabPane = new TabPane();
+        tabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        tabPane.setStyle("-fx-background-color: transparent;");
+        VBox.setVgrow(tabPane, Priority.ALWAYS);
 
-        Button configureBtn = new Button("Configure Credentials");
-        FontIcon configIcon = new FontIcon(FontAwesomeSolid.COG);
-        configIcon.setIconSize(12); configIcon.setIconColor(Color.WHITE);
-        configureBtn.setGraphic(configIcon);
-        configureBtn.setStyle(AppTheme.buttonStyle(AppTheme.PRIMARY, "white"));
-        PermissionGuard.guard(configureBtn, Permission.SSH_MANAGE, "manage SSH credentials", () -> {
-            new SshCredentialManagerDialog(vaultService, getAllCombinedServers()).showAndWait();
-            // Refresh after dialog closes
-            showSshCredentialManager();
-        });
+        // --- TAB 1: All Servers ---
+        Tab allServersTab = new Tab("All Servers");
+        allServersTab.setGraphic(createTabIcon(FontAwesomeSolid.SERVER));
+        VBox allServersContent = new VBox(12);
+        allServersContent.setPadding(new Insets(16));
+        allServersContent.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
 
-        Button testAllBtn = new Button("Test All Connections");
-        FontIcon testIcon = new FontIcon(FontAwesomeSolid.PLUG);
-        testIcon.setIconSize(12); testIcon.setIconColor(Color.WHITE);
-        testAllBtn.setGraphic(testIcon);
-        testAllBtn.setStyle(AppTheme.buttonStyle(AppTheme.SUCCESS, "white"));
-        testAllBtn.setOnAction(e -> testAllSshConnections(allSvrs, sshTable));
-
-        toolbar.getChildren().addAll(configureBtn, testAllBtn);
-
-        // Server credential status table
-        TableView<SshServerRow> sshTable = new TableView<>();
-        sshTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
-        sshTable.setPrefHeight(400);
-        VBox.setVgrow(sshTable, Priority.ALWAYS);
+        // Server table
+        TableView<SshServerRow> serverTable = new TableView<>();
+        this.sshTable = serverTable;
+        serverTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
+        serverTable.setPrefHeight(300);
+        serverTable.getSelectionModel().setSelectionMode(SelectionMode.SINGLE);
+        VBox.setVgrow(serverTable, Priority.ALWAYS);
 
         TableColumn<SshServerRow, String> nameCol = new TableColumn<>("Server");
-        nameCol.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().name));
+        nameCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().name));
         nameCol.setPrefWidth(120);
 
         TableColumn<SshServerRow, String> ipCol = new TableColumn<>("IP Address");
-        ipCol.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().ip));
+        ipCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().ip));
 
         TableColumn<SshServerRow, String> provCol = new TableColumn<>("Provider");
-        provCol.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().provider));
+        provCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().provider));
         provCol.setPrefWidth(80);
 
         TableColumn<SshServerRow, String> userCol = new TableColumn<>("Username");
-        userCol.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().username));
+        userCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().username));
 
         TableColumn<SshServerRow, String> authCol = new TableColumn<>("Auth");
-        authCol.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().authType));
+        authCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().authType));
         authCol.setPrefWidth(80);
 
         TableColumn<SshServerRow, String> sourceCol = new TableColumn<>("Source");
-        sourceCol.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().source));
-        sourceCol.setCellFactory(col -> new javafx.scene.control.TableCell<>() {
+        sourceCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().source));
+        sourceCol.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
                 if (empty || item == null) { setText(null); setStyle(""); return; }
@@ -2823,9 +2814,9 @@ public class MainController {
         });
 
         TableColumn<SshServerRow, String> statusCol = new TableColumn<>("Status");
-        statusCol.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().status));
+        statusCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().status));
         statusCol.setPrefWidth(80);
-        statusCol.setCellFactory(col -> new javafx.scene.control.TableCell<>() {
+        statusCol.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
                 if (empty || item == null) { setText(null); setStyle(""); return; }
@@ -2840,12 +2831,14 @@ public class MainController {
             }
         });
 
-        sshTable.getColumns().addAll(nameCol, ipCol, provCol, userCol, authCol, sourceCol, statusCol);
+        serverTable.getColumns().addAll(nameCol, ipCol, provCol, userCol, authCol, sourceCol, statusCol);
 
         // Populate table
-        javafx.collections.ObservableList<SshServerRow> sshRows = javafx.collections.FXCollections.observableArrayList();
-        for (Server s : allSvrs) {
+        ObservableList<SshServerRow> sshRows = FXCollections.observableArrayList();
+        for (int i = 0; i < allSvrs.size(); i++) {
+            Server s = allSvrs.get(i);
             SshServerRow row = new SshServerRow();
+            row.server = s;
             row.name = s.getDisplayName();
             row.ip = s.getPrimaryPublicIp() != null ? s.getPrimaryPublicIp() : "";
             row.provider = s.getProvider() != null ? s.getProvider().name() : "";
@@ -2870,17 +2863,533 @@ public class MainController {
             }
             sshRows.add(row);
         }
-        sshTable.setItems(sshRows);
+        serverTable.setItems(sshRows);
 
-        sshPane.getChildren().addAll(header, statsRow, toolbar, sshTable);
+        // Toolbar below table
+        HBox toolbar = new HBox(8);
+        toolbar.setAlignment(Pos.CENTER_LEFT);
 
-        ScrollPane scroll = new ScrollPane(sshPane);
-        scroll.setFitToWidth(true);
-        scroll.setStyle("-fx-background-color: transparent;");
-        setContent(new StackPane(scroll));
+        Button testSelectedBtn = new Button("Test Selected");
+        FontIcon testSelIcon = new FontIcon(FontAwesomeSolid.PLUG);
+        testSelIcon.setIconSize(12); testSelIcon.setIconColor(Color.WHITE);
+        testSelectedBtn.setGraphic(testSelIcon);
+        testSelectedBtn.setStyle(AppTheme.buttonStyle(AppTheme.SUCCESS, "white"));
+        testSelectedBtn.setOnAction(e -> {
+            SshServerRow selected = serverTable.getSelectionModel().getSelectedItem();
+            if (selected == null || selected.server == null) {
+                ToastNotification.warning("Please select a server first");
+                return;
+            }
+            var resolvedCred = com.agency.mtacontrol.service.ssh.SshCredentialResolver.resolve(vault, selected.server);
+            if (resolvedCred == null || resolvedCred.getCredentials() == null) {
+                ToastNotification.error("No credentials configured for " + selected.name);
+                return;
+            }
+            CompletableFuture.runAsync(() -> {
+                var result = new com.agency.mtacontrol.service.ssh.SshConnectionService().testConnection(resolvedCred.getCredentials());
+                Platform.runLater(() -> {
+                    if (result.connected) {
+                        selected.status = "OK";
+                        serverTable.refresh();
+                        ToastNotification.success("SSH connection OK to " + selected.name);
+                    } else {
+                        ToastNotification.error("SSH failed: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(new Exception(result.error)));
+                    }
+                });
+            });
+        });
+
+        Button removeOverrideBtn = new Button("Remove Override");
+        FontIcon removeIcon = new FontIcon(FontAwesomeSolid.TRASH);
+        removeIcon.setIconSize(12); removeIcon.setIconColor(Color.WHITE);
+        removeOverrideBtn.setGraphic(removeIcon);
+        removeOverrideBtn.setStyle(AppTheme.buttonStyle(AppTheme.DANGER, "white"));
+        removeOverrideBtn.setOnAction(e -> {
+            SshServerRow selected = serverTable.getSelectionModel().getSelectedItem();
+            if (selected == null || selected.server == null) {
+                ToastNotification.warning("Please select a server first");
+                return;
+            }
+            Server srv = selected.server;
+            vault.removeCredentialsIf(c -> c instanceof Credentials.SshCredentials ssh
+                    && srv.getId() != null && srv.getId().equals(ssh.getServerId()));
+            try { vaultService.saveCurrentVault(); } catch (Exception saveEx) { ToastNotification.error("Save failed: " + saveEx.getMessage()); return; }
+            ToastNotification.success("Removed per-server override for " + selected.name);
+            showSshCredentialManager();
+        });
+
+        Button testAllBtn = new Button("Test All Connections");
+        FontIcon testAllIcon = new FontIcon(FontAwesomeSolid.PLUG);
+        testAllIcon.setIconSize(12); testAllIcon.setIconColor(Color.WHITE);
+        testAllBtn.setGraphic(testAllIcon);
+        testAllBtn.setStyle(AppTheme.buttonStyle(AppTheme.PRIMARY, "white"));
+        testAllBtn.setOnAction(e -> testAllSshConnections(allSvrs, serverTable));
+
+        toolbar.getChildren().addAll(testSelectedBtn, removeOverrideBtn, testAllBtn);
+
+        // Inline credential form (shown when row selected)
+        VBox inlineForm = new VBox(12);
+        inlineForm.setPadding(new Insets(16));
+        inlineForm.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() +
+                "; -fx-border-radius: 8; -fx-background-radius: 8;");
+        inlineForm.setVisible(false);
+        inlineForm.setManaged(false);
+
+        Label formTitle = new Label("Select a server to configure credentials");
+        formTitle.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+
+        // Form fields
+        TextField srvUsernameField = new TextField();
+        srvUsernameField.setPromptText("SSH Username");
+        TextField srvPortField = new TextField("22");
+        srvPortField.setPromptText("Port");
+        srvPortField.setPrefWidth(80);
+        ComboBox<String> srvAuthCombo = new ComboBox<>();
+        srvAuthCombo.getItems().addAll("SSH Key", "Password");
+        srvAuthCombo.setValue("SSH Key");
+
+        // Key section
+        VBox srvKeySection = new VBox(8);
+        TextArea srvKeyArea = new TextArea();
+        srvKeyArea.setPromptText("Paste private key content or browse for file...");
+        srvKeyArea.setPrefRowCount(4);
+        srvKeyArea.setStyle("-fx-font-family: monospace; -fx-font-size: 11px;");
+        Button srvBrowseBtn = new Button("Browse...");
+        srvBrowseBtn.setStyle(AppTheme.buttonStyle(AppTheme.NEUTRAL, AppTheme.textPrimary()));
+        srvBrowseBtn.setOnAction(ev -> {
+            javafx.stage.FileChooser fc = new javafx.stage.FileChooser();
+            fc.setTitle("Select Private Key File");
+            fc.getExtensionFilters().addAll(
+                new javafx.stage.FileChooser.ExtensionFilter("Key Files", "*.pem", "*.key", "*.ppk"),
+                new javafx.stage.FileChooser.ExtensionFilter("All Files", "*.*"));
+            java.io.File file = fc.showOpenDialog(sshPane.getScene().getWindow());
+            if (file != null) {
+                try { srvKeyArea.setText(java.nio.file.Files.readString(file.toPath())); }
+                catch (Exception ex) { ToastNotification.error("Failed to read key: " + ex.getMessage()); }
+            }
+        });
+        PasswordField srvPassphraseField = new PasswordField();
+        srvPassphraseField.setPromptText("Key passphrase (if encrypted)");
+        HBox keyBrowseRow = new HBox(8, srvKeyArea, srvBrowseBtn);
+        HBox.setHgrow(srvKeyArea, Priority.ALWAYS);
+        keyBrowseRow.setAlignment(Pos.TOP_LEFT);
+        srvKeySection.getChildren().addAll(new Label("Private Key:"), keyBrowseRow, srvPassphraseField);
+
+        // Password section
+        VBox srvPasswordSection = new VBox(8);
+        PasswordField srvPasswordField = new PasswordField();
+        srvPasswordField.setPromptText("SSH Password");
+        srvPasswordSection.getChildren().addAll(new Label("Password:"), srvPasswordField);
+        srvPasswordSection.setVisible(false);
+        srvPasswordSection.setManaged(false);
+
+        srvAuthCombo.setOnAction(ev -> {
+            boolean isKey = "SSH Key".equals(srvAuthCombo.getValue());
+            srvKeySection.setVisible(isKey); srvKeySection.setManaged(isKey);
+            srvPasswordSection.setVisible(!isKey); srvPasswordSection.setManaged(!isKey);
+        });
+
+        // Form field row
+        HBox formFieldsRow = new HBox(12,
+                new VBox(4, new Label("Username:"), srvUsernameField),
+                new VBox(4, new Label("Port:"), srvPortField),
+                new VBox(4, new Label("Auth Type:"), srvAuthCombo));
+        formFieldsRow.setAlignment(Pos.CENTER_LEFT);
+
+        // Save + Test buttons
+        Button saveOverrideBtn = new Button("Save Override");
+        saveOverrideBtn.setStyle(AppTheme.buttonStyle(AppTheme.PRIMARY, "white"));
+        Button testConnBtn = new Button("Test Connection");
+        testConnBtn.setStyle(AppTheme.buttonStyle(AppTheme.SUCCESS, "white"));
+        HBox formButtons = new HBox(8, saveOverrideBtn, testConnBtn);
+        formButtons.setAlignment(Pos.CENTER_LEFT);
+
+        inlineForm.getChildren().addAll(formTitle, formFieldsRow, srvKeySection, srvPasswordSection, formButtons);
+
+        // Wire up table selection to populate form
+        serverTable.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
+            if (newVal == null || newVal.server == null) {
+                inlineForm.setVisible(false);
+                inlineForm.setManaged(false);
+                return;
+            }
+            inlineForm.setVisible(true);
+            inlineForm.setManaged(true);
+            formTitle.setText("Credentials for " + newVal.name);
+
+            // Pre-populate with resolved credentials
+            var resolvedCred = com.agency.mtacontrol.service.ssh.SshCredentialResolver.resolve(vault, newVal.server);
+            if (resolvedCred != null && resolvedCred.getCredentials() != null) {
+                var cred = resolvedCred.getCredentials();
+                srvUsernameField.setText(cred.getUsername() != null ? cred.getUsername() : "");
+                srvPortField.setText(String.valueOf(cred.getPort()));
+                boolean isKey = "key".equalsIgnoreCase(cred.getAuthType());
+                srvAuthCombo.setValue(isKey ? "SSH Key" : "Password");
+                srvKeySection.setVisible(isKey); srvKeySection.setManaged(isKey);
+                srvPasswordSection.setVisible(!isKey); srvPasswordSection.setManaged(!isKey);
+                if (isKey) {
+                    srvKeyArea.setText(cred.getPrivateKey() != null ? cred.getPrivateKey() : "");
+                    srvPassphraseField.setText(cred.getPassphrase() != null ? cred.getPassphrase() : "");
+                } else {
+                    srvPasswordField.setText(cred.getPassword() != null ? cred.getPassword() : "");
+                }
+            } else {
+                srvUsernameField.clear(); srvPortField.setText("22");
+                srvAuthCombo.setValue("SSH Key");
+                srvKeySection.setVisible(true); srvKeySection.setManaged(true);
+                srvPasswordSection.setVisible(false); srvPasswordSection.setManaged(false);
+                srvKeyArea.clear(); srvPassphraseField.clear(); srvPasswordField.clear();
+            }
+        });
+
+        // Save Override action
+        saveOverrideBtn.setOnAction(ev -> {
+            SshServerRow selected = serverTable.getSelectionModel().getSelectedItem();
+            if (selected == null || selected.server == null) { ToastNotification.warning("No server selected"); return; }
+            Server selectedServer = selected.server;
+            boolean isKey = "SSH Key".equals(srvAuthCombo.getValue());
+
+            Credentials.SshCredentials creds = new Credentials.SshCredentials();
+            creds.setServerId(selectedServer.getId());
+            creds.setHost(selectedServer.getPrimaryPublicIp());
+            try { creds.setPort(Integer.parseInt(srvPortField.getText())); } catch (NumberFormatException ex) { creds.setPort(22); }
+            creds.setUsername(srvUsernameField.getText());
+            creds.setAuthType(isKey ? "key" : "password");
+            if (isKey) { creds.setPrivateKey(srvKeyArea.getText()); creds.setPassphrase(srvPassphraseField.getText()); }
+            else { creds.setPassword(srvPasswordField.getText()); }
+
+            vault.removeCredentialsIf(c -> c instanceof Credentials.SshCredentials ssh
+                    && selectedServer.getId() != null && selectedServer.getId().equals(ssh.getServerId()));
+            vault.addCredential(creds);
+            try { vaultService.saveCurrentVault(); } catch (Exception saveEx) { ToastNotification.error("Save failed: " + saveEx.getMessage()); return; }
+            ToastNotification.success("SSH credentials saved for " + selectedServer.getDisplayName());
+            showSshCredentialManager();
+        });
+
+        // Test Connection action (per-server)
+        testConnBtn.setOnAction(ev -> {
+            SshServerRow selected = serverTable.getSelectionModel().getSelectedItem();
+            if (selected == null || selected.server == null) { ToastNotification.warning("No server selected"); return; }
+            boolean isKey = "SSH Key".equals(srvAuthCombo.getValue());
+
+            Credentials.SshCredentials creds = new Credentials.SshCredentials();
+            creds.setHost(selected.server.getPrimaryPublicIp());
+            try { creds.setPort(Integer.parseInt(srvPortField.getText())); } catch (NumberFormatException ex) { creds.setPort(22); }
+            creds.setUsername(srvUsernameField.getText());
+            creds.setAuthType(isKey ? "key" : "password");
+            if (isKey) { creds.setPrivateKey(srvKeyArea.getText()); creds.setPassphrase(srvPassphraseField.getText()); }
+            else { creds.setPassword(srvPasswordField.getText()); }
+
+            CompletableFuture.runAsync(() -> {
+                var result = new com.agency.mtacontrol.service.ssh.SshConnectionService().testConnection(creds);
+                Platform.runLater(() -> {
+                    if (result.connected) ToastNotification.success("SSH connection OK");
+                    else ToastNotification.error("SSH failed: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(new Exception(result.error)));
+                });
+            });
+        });
+
+        allServersContent.getChildren().addAll(serverTable, toolbar, inlineForm);
+        ScrollPane allServersScroll = new ScrollPane(allServersContent);
+        allServersScroll.setFitToWidth(true);
+        allServersScroll.setStyle("-fx-background-color: transparent;");
+        allServersTab.setContent(allServersScroll);
+
+        // --- TAB 2: Global Default ---
+        Tab globalTab = new Tab("Global Default");
+        globalTab.setGraphic(createTabIcon(FontAwesomeSolid.GLOBE));
+        VBox globalContent = new VBox(16);
+        globalContent.setPadding(new Insets(16));
+        globalContent.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
+
+        Label globalInfo = new Label("Applied to all servers without provider or per-server overrides");
+        globalInfo.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-style: italic;");
+
+        Label globalTitle = new Label("Global SSH Default Credentials");
+        globalTitle.setStyle("-fx-font-size: 16px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+
+        TextField globalUsernameField = new TextField();
+        globalUsernameField.setPromptText("SSH Username");
+        TextField globalPortField = new TextField("22");
+        globalPortField.setPromptText("Port");
+        globalPortField.setPrefWidth(80);
+        ComboBox<String> globalAuthCombo = new ComboBox<>();
+        globalAuthCombo.getItems().addAll("SSH Key", "Password");
+        globalAuthCombo.setValue("SSH Key");
+
+        VBox globalKeySection = buildSshKeySection(sshPane);
+        TextArea globalKeyArea = (TextArea) globalKeySection.lookup(".text-area");
+        PasswordField globalPassphraseField = (PasswordField) globalKeySection.lookup(".password-field");
+
+        VBox globalPasswordSection = new VBox(8);
+        PasswordField globalPasswordField = new PasswordField();
+        globalPasswordField.setPromptText("SSH Password");
+        globalPasswordSection.getChildren().addAll(new Label("Password:"), globalPasswordField);
+        globalPasswordSection.setVisible(false);
+        globalPasswordSection.setManaged(false);
+
+        globalAuthCombo.setOnAction(ev -> {
+            boolean isKey = "SSH Key".equals(globalAuthCombo.getValue());
+            globalKeySection.setVisible(isKey); globalKeySection.setManaged(isKey);
+            globalPasswordSection.setVisible(!isKey); globalPasswordSection.setManaged(!isKey);
+        });
+
+        // Pre-populate global defaults
+        Credentials.SshCredentials globalCreds = vault.getGlobalSshCredentials();
+        if (globalCreds != null) {
+            globalUsernameField.setText(globalCreds.getUsername() != null ? globalCreds.getUsername() : "");
+            globalPortField.setText(String.valueOf(globalCreds.getPort()));
+            boolean isKey = "key".equalsIgnoreCase(globalCreds.getAuthType());
+            globalAuthCombo.setValue(isKey ? "SSH Key" : "Password");
+            globalKeySection.setVisible(isKey); globalKeySection.setManaged(isKey);
+            globalPasswordSection.setVisible(!isKey); globalPasswordSection.setManaged(!isKey);
+            if (isKey) {
+                if (globalKeyArea != null) globalKeyArea.setText(globalCreds.getPrivateKey() != null ? globalCreds.getPrivateKey() : "");
+                if (globalPassphraseField != null) globalPassphraseField.setText(globalCreds.getPassphrase() != null ? globalCreds.getPassphrase() : "");
+            } else {
+                globalPasswordField.setText(globalCreds.getPassword() != null ? globalCreds.getPassword() : "");
+            }
+        }
+
+        HBox globalFieldsRow = new HBox(12,
+                new VBox(4, new Label("Username:"), globalUsernameField),
+                new VBox(4, new Label("Port:"), globalPortField),
+                new VBox(4, new Label("Auth Type:"), globalAuthCombo));
+        globalFieldsRow.setAlignment(Pos.CENTER_LEFT);
+
+        // Test host for global
+        TextField globalTestHost = new TextField();
+        globalTestHost.setPromptText("Host/IP to test connection");
+        HBox globalTestRow = new HBox(8, new Label("Test Host:"), globalTestHost);
+        globalTestRow.setAlignment(Pos.CENTER_LEFT);
+
+        Button saveGlobalBtn = new Button("Save Global Default");
+        saveGlobalBtn.setStyle(AppTheme.buttonStyle(AppTheme.PRIMARY, "white"));
+        Button testGlobalBtn = new Button("Test Connection");
+        testGlobalBtn.setStyle(AppTheme.buttonStyle(AppTheme.SUCCESS, "white"));
+        HBox globalButtons = new HBox(8, saveGlobalBtn, testGlobalBtn);
+        globalButtons.setAlignment(Pos.CENTER_LEFT);
+
+        saveGlobalBtn.setOnAction(ev -> {
+            boolean isKey = "SSH Key".equals(globalAuthCombo.getValue());
+            Credentials.SshCredentials creds = new Credentials.SshCredentials();
+            try { creds.setPort(Integer.parseInt(globalPortField.getText())); } catch (NumberFormatException ex) { creds.setPort(22); }
+            creds.setUsername(globalUsernameField.getText());
+            creds.setAuthType(isKey ? "key" : "password");
+            if (isKey) {
+                if (globalKeyArea != null) creds.setPrivateKey(globalKeyArea.getText());
+                if (globalPassphraseField != null) creds.setPassphrase(globalPassphraseField.getText());
+            } else {
+                creds.setPassword(globalPasswordField.getText());
+            }
+            vault.setGlobalSshCredentials(creds);
+            try { vaultService.saveCurrentVault(); } catch (Exception saveEx) { ToastNotification.error("Save failed: " + saveEx.getMessage()); return; }
+            ToastNotification.success("Global SSH default credentials saved");
+            showSshCredentialManager();
+        });
+
+        testGlobalBtn.setOnAction(ev -> {
+            String testHost = globalTestHost.getText();
+            if (testHost == null || testHost.isBlank()) { ToastNotification.warning("Enter a host/IP to test"); return; }
+            boolean isKey = "SSH Key".equals(globalAuthCombo.getValue());
+            Credentials.SshCredentials creds = new Credentials.SshCredentials();
+            creds.setHost(testHost.trim());
+            try { creds.setPort(Integer.parseInt(globalPortField.getText())); } catch (NumberFormatException ex) { creds.setPort(22); }
+            creds.setUsername(globalUsernameField.getText());
+            creds.setAuthType(isKey ? "key" : "password");
+            if (isKey) {
+                if (globalKeyArea != null) creds.setPrivateKey(globalKeyArea.getText());
+                if (globalPassphraseField != null) creds.setPassphrase(globalPassphraseField.getText());
+            } else {
+                creds.setPassword(globalPasswordField.getText());
+            }
+            CompletableFuture.runAsync(() -> {
+                var result = new com.agency.mtacontrol.service.ssh.SshConnectionService().testConnection(creds);
+                Platform.runLater(() -> {
+                    if (result.connected) ToastNotification.success("SSH connection OK to " + testHost);
+                    else ToastNotification.error("SSH failed: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(new Exception(result.error)));
+                });
+            });
+        });
+
+        globalContent.getChildren().addAll(globalTitle, globalInfo, globalFieldsRow, globalKeySection, globalPasswordSection, globalTestRow, globalButtons);
+        ScrollPane globalScroll = new ScrollPane(globalContent);
+        globalScroll.setFitToWidth(true);
+        globalScroll.setStyle("-fx-background-color: transparent;");
+        globalTab.setContent(globalScroll);
+
+        // --- TAB 3: Provider Defaults ---
+        Tab providerTab = new Tab("Provider Defaults");
+        providerTab.setGraphic(createTabIcon(FontAwesomeSolid.CLOUD));
+        VBox providerContent = new VBox(20);
+        providerContent.setPadding(new Insets(16));
+        providerContent.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
+
+        // Build a card for each provider: AWS, Azure, Manual
+        com.agency.mtacontrol.model.CloudProvider[] providers = {
+            com.agency.mtacontrol.model.CloudProvider.AWS,
+            com.agency.mtacontrol.model.CloudProvider.AZURE,
+            com.agency.mtacontrol.model.CloudProvider.MANUAL
+        };
+        String[] defaultUsers = {"ec2-user", "azureuser", "root"};
+        FontAwesomeSolid[] provIcons = {FontAwesomeSolid.CLOUD, FontAwesomeSolid.CLOUD, FontAwesomeSolid.SERVER};
+        String[] provColors = {AppTheme.ACCENT, AppTheme.INFO, AppTheme.NEUTRAL};
+
+        for (int pi = 0; pi < providers.length; pi++) {
+            com.agency.mtacontrol.model.CloudProvider provider = providers[pi];
+            String defaultUser = defaultUsers[pi];
+
+            VBox provCard = new VBox(12);
+            provCard.setPadding(new Insets(16));
+            provCard.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + provColors[pi] +
+                    " " + AppTheme.border() + " " + AppTheme.border() + " " + provColors[pi] +
+                    "; -fx-border-width: 1 1 1 3; -fx-border-radius: 8; -fx-background-radius: 8;");
+
+            HBox provHeader = new HBox(8);
+            provHeader.setAlignment(Pos.CENTER_LEFT);
+            FontIcon provIcon = new FontIcon(provIcons[pi]);
+            provIcon.setIconSize(18);
+            provIcon.setIconColor(Color.web(provColors[pi]));
+            Label provLabel = new Label(provider.getDisplayName() + " Default");
+            provLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+            provHeader.getChildren().addAll(provIcon, provLabel);
+
+            TextField provUsernameField = new TextField();
+            provUsernameField.setPromptText("Username (default: " + defaultUser + ")");
+            TextField provPortField = new TextField("22");
+            provPortField.setPrefWidth(80);
+            ComboBox<String> provAuthCombo = new ComboBox<>();
+            provAuthCombo.getItems().addAll("SSH Key", "Password");
+            provAuthCombo.setValue("SSH Key");
+
+            VBox provKeySection = buildSshKeySection(sshPane);
+            TextArea provKeyArea = (TextArea) provKeySection.lookup(".text-area");
+            PasswordField provPassphraseField = (PasswordField) provKeySection.lookup(".password-field");
+
+            VBox provPasswordSection = new VBox(8);
+            PasswordField provPasswordField = new PasswordField();
+            provPasswordField.setPromptText("SSH Password");
+            provPasswordSection.getChildren().addAll(new Label("Password:"), provPasswordField);
+            provPasswordSection.setVisible(false);
+            provPasswordSection.setManaged(false);
+
+            provAuthCombo.setOnAction(ev -> {
+                boolean isKey = "SSH Key".equals(provAuthCombo.getValue());
+                provKeySection.setVisible(isKey); provKeySection.setManaged(isKey);
+                provPasswordSection.setVisible(!isKey); provPasswordSection.setManaged(!isKey);
+            });
+
+            // Pre-populate
+            Credentials.SshCredentials providerCreds = vault.getProviderSshDefault(provider);
+            if (providerCreds != null) {
+                provUsernameField.setText(providerCreds.getUsername() != null ? providerCreds.getUsername() : "");
+                provPortField.setText(String.valueOf(providerCreds.getPort()));
+                boolean isKey = "key".equalsIgnoreCase(providerCreds.getAuthType());
+                provAuthCombo.setValue(isKey ? "SSH Key" : "Password");
+                provKeySection.setVisible(isKey); provKeySection.setManaged(isKey);
+                provPasswordSection.setVisible(!isKey); provPasswordSection.setManaged(!isKey);
+                if (isKey) {
+                    if (provKeyArea != null) provKeyArea.setText(providerCreds.getPrivateKey() != null ? providerCreds.getPrivateKey() : "");
+                    if (provPassphraseField != null) provPassphraseField.setText(providerCreds.getPassphrase() != null ? providerCreds.getPassphrase() : "");
+                } else {
+                    provPasswordField.setText(providerCreds.getPassword() != null ? providerCreds.getPassword() : "");
+                }
+            } else {
+                provUsernameField.setText(defaultUser);
+            }
+
+            HBox provFieldsRow = new HBox(12,
+                    new VBox(4, new Label("Username:"), provUsernameField),
+                    new VBox(4, new Label("Port:"), provPortField),
+                    new VBox(4, new Label("Auth Type:"), provAuthCombo));
+            provFieldsRow.setAlignment(Pos.CENTER_LEFT);
+
+            Button saveProvBtn = new Button("Save " + provider.getDisplayName() + " Default");
+            saveProvBtn.setStyle(AppTheme.buttonStyle(AppTheme.PRIMARY, "white"));
+            saveProvBtn.setOnAction(ev -> {
+                boolean isKey = "SSH Key".equals(provAuthCombo.getValue());
+                Credentials.SshCredentials creds = new Credentials.SshCredentials();
+                try { creds.setPort(Integer.parseInt(provPortField.getText())); } catch (NumberFormatException ex) { creds.setPort(22); }
+                creds.setUsername(provUsernameField.getText().isBlank() ? defaultUser : provUsernameField.getText());
+                creds.setAuthType(isKey ? "key" : "password");
+                if (isKey) {
+                    if (provKeyArea != null) creds.setPrivateKey(provKeyArea.getText());
+                    if (provPassphraseField != null) creds.setPassphrase(provPassphraseField.getText());
+                } else {
+                    creds.setPassword(provPasswordField.getText());
+                }
+                vault.setProviderSshDefault(provider, creds);
+                try { vaultService.saveCurrentVault(); } catch (Exception saveEx) { ToastNotification.error("Save failed: " + saveEx.getMessage()); return; }
+                ToastNotification.success(provider.getDisplayName() + " SSH default saved");
+                showSshCredentialManager();
+            });
+
+            HBox provButtons = new HBox(8, saveProvBtn);
+            provButtons.setAlignment(Pos.CENTER_LEFT);
+
+            provCard.getChildren().addAll(provHeader, provFieldsRow, provKeySection, provPasswordSection, provButtons);
+            providerContent.getChildren().add(provCard);
+        }
+
+        ScrollPane providerScroll = new ScrollPane(providerContent);
+        providerScroll.setFitToWidth(true);
+        providerScroll.setStyle("-fx-background-color: transparent;");
+        providerTab.setContent(providerScroll);
+
+        // Assemble tabs
+        tabPane.getTabs().addAll(allServersTab, globalTab, providerTab);
+
+        sshPane.getChildren().addAll(header, statsRow, tabPane);
+
+        setContent(new StackPane(sshPane));
+    }
+
+    /** Creates a reusable SSH key section with TextArea, Browse button, and passphrase field. */
+    private VBox buildSshKeySection(VBox parentPane) {
+        VBox keySection = new VBox(8);
+        TextArea keyArea = new TextArea();
+        keyArea.setPromptText("Paste private key content or browse for file...");
+        keyArea.setPrefRowCount(4);
+        keyArea.setStyle("-fx-font-family: monospace; -fx-font-size: 11px;");
+        keyArea.getStyleClass().add("text-area"); // for lookup
+
+        Button browseBtn = new Button("Browse...");
+        browseBtn.setStyle(AppTheme.buttonStyle(AppTheme.NEUTRAL, AppTheme.textPrimary()));
+        browseBtn.setOnAction(ev -> {
+            javafx.stage.FileChooser fc = new javafx.stage.FileChooser();
+            fc.setTitle("Select Private Key File");
+            fc.getExtensionFilters().addAll(
+                new javafx.stage.FileChooser.ExtensionFilter("Key Files", "*.pem", "*.key", "*.ppk"),
+                new javafx.stage.FileChooser.ExtensionFilter("All Files", "*.*"));
+            java.io.File file = fc.showOpenDialog(parentPane.getScene() != null ? parentPane.getScene().getWindow() : null);
+            if (file != null) {
+                try { keyArea.setText(java.nio.file.Files.readString(file.toPath())); }
+                catch (Exception ex) { ToastNotification.error("Failed to read key: " + ex.getMessage()); }
+            }
+        });
+
+        PasswordField passphraseField = new PasswordField();
+        passphraseField.setPromptText("Key passphrase (if encrypted)");
+        passphraseField.getStyleClass().add("password-field"); // for lookup
+
+        HBox keyBrowseRow = new HBox(8, keyArea, browseBtn);
+        HBox.setHgrow(keyArea, Priority.ALWAYS);
+        keyBrowseRow.setAlignment(Pos.TOP_LEFT);
+
+        keySection.getChildren().addAll(new Label("Private Key:"), keyBrowseRow, passphraseField);
+        return keySection;
+    }
+
+    /** Creates a small icon for tab headers. */
+    private FontIcon createTabIcon(FontAwesomeSolid icon) {
+        FontIcon fi = new FontIcon(icon);
+        fi.setIconSize(14);
+        fi.setIconColor(Color.web(AppTheme.textSecondary()));
+        return fi;
     }
 
     private static class SshServerRow {
+        Server server;
         String name, ip, provider, username, authType, source, status;
     }
 
@@ -7995,10 +8504,10 @@ public class MainController {
                 if (vault != null) {
                     vault.addManualServer(server);
                     try {
-                        vaultService.saveCurrentVault();
+                        try { vaultService.saveCurrentVault(); } catch (Exception saveEx) { ToastNotification.error("Save failed: " + saveEx.getMessage()); return; }
                         refreshAction.run();
                         ToastNotification.success("Server added: " + server.getLabel());
-                    } catch (java.io.IOException ex) {
+                    } catch (Exception ex) {
                         log.error("Failed to save vault", ex);
                         ToastNotification.error("Failed to save: " + ex.getMessage());
                     }
@@ -8014,10 +8523,10 @@ public class MainController {
                 dialog.initOwner(root.getScene().getWindow());
                 dialog.showAndWait().ifPresent(updatedServer -> {
                     try {
-                        vaultService.saveCurrentVault();
+                        try { vaultService.saveCurrentVault(); } catch (Exception saveEx) { ToastNotification.error("Save failed: " + saveEx.getMessage()); return; }
                         refreshAction.run();
                         ToastNotification.success("Server updated: " + updatedServer.getLabel());
-                    } catch (java.io.IOException ex) {
+                    } catch (Exception ex) {
                         log.error("Failed to save vault", ex);
                         ToastNotification.error("Failed to save: " + ex.getMessage());
                     }
@@ -8034,10 +8543,10 @@ public class MainController {
                     if (vault != null) {
                         vault.getManualServers().remove(selected);
                         try {
-                            vaultService.saveCurrentVault();
+                            try { vaultService.saveCurrentVault(); } catch (Exception saveEx) { ToastNotification.error("Save failed: " + saveEx.getMessage()); return; }
                             refreshAction.run();
                             ToastNotification.success("Server deleted: " + selected.getLabel());
-                        } catch (java.io.IOException ex) {
+                        } catch (Exception ex) {
                             log.error("Failed to save vault", ex);
                             ToastNotification.error("Failed to save: " + ex.getMessage());
                         }
@@ -11524,7 +12033,7 @@ public class MainController {
         }
         vault.addCredential(credentials);
         try {
-            vaultService.saveCurrentVault();
+            try { vaultService.saveCurrentVault(); } catch (Exception saveEx) { ToastNotification.error("Save failed: " + saveEx.getMessage()); return; }
             log.info("Saved credentials: {}", credentials.getLabel());
             if (onComplete != null) {
                 onComplete.run();
@@ -11540,7 +12049,7 @@ public class MainController {
      */
     private void updateCredentialInVault(Runnable onComplete) {
         try {
-            vaultService.saveCurrentVault();
+            try { vaultService.saveCurrentVault(); } catch (Exception saveEx) { ToastNotification.error("Save failed: " + saveEx.getMessage()); return; }
             log.info("Updated credential in vault");
             if (onComplete != null) {
                 onComplete.run();
@@ -11562,7 +12071,7 @@ public class MainController {
             if (vault != null) {
                 vault.removeCredential(credentials);
                 try {
-                    vaultService.saveCurrentVault();
+                    try { vaultService.saveCurrentVault(); } catch (Exception saveEx) { ToastNotification.error("Save failed: " + saveEx.getMessage()); return; }
                     log.info("Removed {} credentials: {}", provider, accountName);
                     if (onComplete != null) {
                         onComplete.run();
@@ -11795,7 +12304,7 @@ public class MainController {
                     if (vault != null) {
                         vault.removeCredential(selected.credentials);
                         try {
-                            vaultService.saveCurrentVault();
+                            try { vaultService.saveCurrentVault(); } catch (Exception saveEx) { ToastNotification.error("Save failed: " + saveEx.getMessage()); return; }
                             refreshAccounts.run();
                         } catch (Exception ex) {
                             showError("Failed to save vault: " + ex.getMessage());
@@ -12089,7 +12598,7 @@ public class MainController {
             com.agency.mtacontrol.model.Vault vault = vaultService.getCurrentVault();
             if (vault != null) {
                 vault.addCredential(creds);
-                vaultService.saveCurrentVault();
+                try { vaultService.saveCurrentVault(); } catch (Exception saveEx) { ToastNotification.error("Save failed: " + saveEx.getMessage()); return; }
 
                 if (onComplete != null) {
                     Platform.runLater(onComplete);
@@ -12154,7 +12663,7 @@ public class MainController {
             if (!newDomain.isEmpty()) {
                 handleDomainSetup(credentials.getApiToken(), newDomain, credentials, () -> {
                     try {
-                        vaultService.saveCurrentVault();
+                        try { vaultService.saveCurrentVault(); } catch (Exception saveEx) { ToastNotification.error("Save failed: " + saveEx.getMessage()); return; }
                         if (onComplete != null) {
                             onComplete.run();
                         }
@@ -12523,7 +13032,7 @@ public class MainController {
                 var vault = vaultService.getCurrentVault();
                 if (vault != null && vault.getSettings() != null) {
                     vault.getSettings().setAutoLockMinutes(minutes);
-                    vaultService.saveCurrentVault();
+                    try { vaultService.saveCurrentVault(); } catch (Exception saveEx) { ToastNotification.error("Save failed: " + saveEx.getMessage()); return; }
                     ToastNotification.success("Auto-lock timeout updated");
                 }
             } catch (Exception ex) {
@@ -13415,7 +13924,7 @@ public class MainController {
                         LicenseManager.getInstance(licDataDir).revokeLicense(selected.getId());
                         vaultService.getCurrentVault().getSettings().setRevokedLicenseIds(
                                 LicenseManager.getInstance(licDataDir).exportRevokedIds());
-                        vaultService.saveCurrentVault();
+                        try { vaultService.saveCurrentVault(); } catch (Exception saveEx) { ToastNotification.error("Save failed: " + saveEx.getMessage()); return; }
                         ToastNotification.success("License revoked for " + selected.getUsername());
                         UserSession.getInstance().audit(UserSession.AuditAction.LICENSE_REVOKE,
                                 "Revoked license for: " + selected.getUsername());
