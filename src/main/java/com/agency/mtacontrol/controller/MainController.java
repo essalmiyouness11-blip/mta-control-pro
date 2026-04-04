@@ -2815,6 +2815,18 @@ public class MainController {
             }
         });
 
+        TableColumn<SshServerRow, String> profileCol = new TableColumn<>("Profile");
+        profileCol.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().profileName));
+        profileCol.setPrefWidth(100);
+        profileCol.setCellFactory(col -> new javafx.scene.control.TableCell<SshServerRow, String>() {
+            @Override protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null || item.isEmpty()) { setText("\u2014"); setStyle("-fx-text-fill: " + AppTheme.textTertiary() + ";"); return; }
+                setText(item);
+                setStyle("-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-font-weight: 600; -fx-font-size: 11px;");
+            }
+        });
+
         TableColumn<SshServerRow, String> statusCol = new TableColumn<>("Status");
         statusCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().status));
         statusCol.setPrefWidth(80);
@@ -2833,7 +2845,7 @@ public class MainController {
             }
         });
 
-        serverTable.getColumns().addAll(nameCol, ipCol, provCol, userCol, authCol, sourceCol, statusCol);
+        serverTable.getColumns().addAll(nameCol, ipCol, provCol, userCol, authCol, sourceCol, profileCol, statusCol);
 
         // Populate table
         ObservableList<SshServerRow> sshRows = FXCollections.observableArrayList();
@@ -2864,9 +2876,40 @@ public class MainController {
                 row.source = "None";
                 row.status = "None";
             }
+            // Populate profile name
+            String assignedPid = vault != null ? vault.getAssignedProfileId(s.getId()) : null;
+            if (assignedPid == null && s.getDisplayName() != null) assignedPid = vault.getAssignedProfileId(s.getDisplayName());
+            if (assignedPid != null) {
+                SshCredentialProfile prof = vault.findSshProfile(assignedPid);
+                row.profileName = prof != null ? prof.getName() : "";
+            } else {
+                row.profileName = "";
+            }
             sshRows.add(row);
         }
-        serverTable.setItems(sshRows);
+        // Search/filter field
+        TextField searchField = new TextField();
+        searchField.setPromptText("Search servers...");
+        searchField.setPrefWidth(300);
+        searchField.setStyle("-fx-background-radius: 8; -fx-border-radius: 8;");
+
+        javafx.collections.transformation.FilteredList<SshServerRow> filteredRows =
+            new javafx.collections.transformation.FilteredList<>(sshRows, p -> true);
+        searchField.textProperty().addListener((obs, old, val) -> {
+            filteredRows.setPredicate(row -> {
+                if (val == null || val.isBlank()) return true;
+                String lower = val.toLowerCase();
+                return (row.name != null && row.name.toLowerCase().contains(lower)) ||
+                       (row.ip != null && row.ip.toLowerCase().contains(lower)) ||
+                       (row.provider != null && row.provider.toLowerCase().contains(lower)) ||
+                       (row.profileName != null && row.profileName.toLowerCase().contains(lower));
+            });
+        });
+        serverTable.setItems(filteredRows);
+
+        // Row count label
+        Label rowCount = new Label(sshRows.size() + " servers");
+        rowCount.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
 
         // Toolbar below table
         HBox toolbar = new HBox(8);
@@ -2928,7 +2971,38 @@ public class MainController {
         testAllBtn.setStyle(AppTheme.buttonStyle(AppTheme.PRIMARY, "white"));
         testAllBtn.setOnAction(e -> testAllSshConnections(allSvrs, serverTable));
 
-        toolbar.getChildren().addAll(testSelectedBtn, removeOverrideBtn, testAllBtn);
+        Button bulkAssignBtn = new Button("Assign Profile to All");
+        bulkAssignBtn.setStyle(AppTheme.buttonStyle(AppTheme.ACCENT, "white"));
+        bulkAssignBtn.setOnAction(e -> {
+            List<String> profileNames = new ArrayList<>();
+            profileNames.add("\u2014 None \u2014");
+            if (vault != null) {
+                for (SshCredentialProfile p : vault.getSshProfiles()) {
+                    profileNames.add(p.getName());
+                }
+            }
+            javafx.scene.control.ChoiceDialog<String> dialog = new javafx.scene.control.ChoiceDialog<>("\u2014 None \u2014", profileNames);
+            dialog.setTitle("Bulk Profile Assignment");
+            dialog.setHeaderText("Assign a profile to ALL servers");
+            dialog.setContentText("Profile:");
+            dialog.showAndWait().ifPresent(choice -> {
+                if ("\u2014 None \u2014".equals(choice)) return;
+                for (SshCredentialProfile p : vault.getSshProfiles()) {
+                    if (p.getName().equals(choice)) {
+                        for (Server s : allSvrs) {
+                            if (s.getId() != null) vault.assignProfileToServer(s.getId(), p.getId());
+                            if (s.getDisplayName() != null) vault.assignProfileToServer(s.getDisplayName(), p.getId());
+                        }
+                        try { vaultService.saveCurrentVault(); } catch (Exception ex) { return; }
+                        ToastNotification.success("Profile '" + choice + "' assigned to all servers");
+                        showSshCredentialManager();
+                        break;
+                    }
+                }
+            });
+        });
+
+        toolbar.getChildren().addAll(testSelectedBtn, removeOverrideBtn, testAllBtn, bulkAssignBtn);
 
         // Inline credential form (shown when row selected)
         VBox inlineForm = new VBox(12);
@@ -3057,7 +3131,24 @@ public class MainController {
         HBox formButtons = new HBox(8, saveOverrideBtn, testConnBtn);
         formButtons.setAlignment(Pos.CENTER_LEFT);
 
-        inlineForm.getChildren().addAll(formTitle, formFieldsRow, srvKeySection, srvPasswordSection, profileRow, formButtons);
+        // Collapsible form body
+        VBox credFormBody = new VBox(12, formFieldsRow, srvKeySection, srvPasswordSection, profileRow, formButtons);
+        credFormBody.setVisible(true);
+        credFormBody.setManaged(true);
+
+        Button collapseBtn = new Button("\u25bc Hide Details");
+        collapseBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + AppTheme.textTertiary() +
+            "; -fx-font-size: 11px; -fx-cursor: hand;");
+        collapseBtn.setOnAction(ev -> {
+            credFormBody.setVisible(!credFormBody.isVisible());
+            credFormBody.setManaged(!credFormBody.isManaged());
+            collapseBtn.setText(credFormBody.isVisible() ? "\u25bc Hide Details" : "\u25b6 Show Details");
+        });
+
+        HBox formHeader = new HBox(8, formTitle, collapseBtn);
+        formHeader.setAlignment(Pos.CENTER_LEFT);
+
+        inlineForm.getChildren().addAll(formHeader, credFormBody);
 
         // Wire up table selection to populate form
         serverTable.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
@@ -3154,7 +3245,9 @@ public class MainController {
             });
         });
 
-        allServersContent.getChildren().addAll(serverTable, toolbar, inlineForm);
+        HBox searchBar = new HBox(12, searchField, rowCount);
+        searchBar.setAlignment(Pos.CENTER_LEFT);
+        allServersContent.getChildren().addAll(searchBar, serverTable, toolbar, inlineForm);
         ScrollPane allServersScroll = new ScrollPane(allServersContent);
         allServersScroll.setFitToWidth(true);
         allServersScroll.setStyle("-fx-background-color: transparent;");
@@ -3633,7 +3726,7 @@ public class MainController {
 
     private static class SshServerRow {
         Server server;
-        String name, ip, provider, username, authType, source, status;
+        String name, ip, provider, username, authType, source, status, profileName;
     }
 
     private VBox createSshStatCard(String label, String value, String color) {
