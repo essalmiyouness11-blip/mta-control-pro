@@ -907,8 +907,14 @@ public class PmtaDkimPane extends VBox {
     // ==================== Export Keys ====================
 
     private void exportKeys() {
-        if (keyList.isEmpty()) {
-            ToastNotification.show("No keys to export. Run a scan first.", ToastNotification.Type.WARNING, 3000);
+        // Only export servers that actually have DKIM keys
+        List<DkimKeyInfo> keysToExport = keyList.stream()
+                .filter(k -> k.keyFileExists && k.domain != null && !k.domain.isEmpty())
+                .collect(Collectors.toList());
+
+        if (keysToExport.isEmpty()) {
+            ToastNotification.show("No DKIM keys to export. Generate or scan keys first.",
+                    ToastNotification.Type.WARNING, 3000);
             return;
         }
 
@@ -926,13 +932,13 @@ public class PmtaDkimPane extends VBox {
             Operation op = opHolder[0];
                     { int _r = 0; while (op == null && _r++ < 50) { try { Thread.sleep(10); } catch (InterruptedException ignored) {} op = opHolder[0]; } }
                     if (op == null) { log.error("Failed to obtain Operation reference"); return OperationResult.failure("Internal error"); }
-            int totalKeys = keyList.size();
+            int totalKeys = keysToExport.size();
             AtomicInteger exported = new AtomicInteger(0);
             AtomicInteger failed = new AtomicInteger(0);
 
-            op.logInfo("Exporting " + totalKeys + " DKIM keys to " + exportPath);
+            op.logInfo("Exporting " + totalKeys + " DKIM key(s) to " + exportPath);
 
-            for (DkimKeyInfo keyInfo : keyList) {
+            for (DkimKeyInfo keyInfo : keysToExport) {
                 if (op.isCancellationRequested()) break;
 
                 if (!keyInfo.keyFileExists) {
