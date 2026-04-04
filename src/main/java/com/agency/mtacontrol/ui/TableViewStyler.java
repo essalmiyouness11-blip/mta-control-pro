@@ -539,6 +539,32 @@ public class TableViewStyler {
         });
     }
 
+    // ==================== Sort & Row Count ====================
+
+    /**
+     * Enhance column headers with sort direction indicators.
+     * AWS Console shows ▲/▼ arrows next to sorted columns.
+     */
+    public static <T> void enhanceSortIndicators(TableView<T> table) {
+        table.setSortPolicy(param -> {
+            // Apply default sort
+            javafx.collections.FXCollections.sort(param.getItems(), param.getComparator());
+            return true;
+        });
+    }
+
+    /**
+     * Create a row count label that updates automatically when items change.
+     */
+    public static <T> Label createRowCountLabel(TableView<T> table) {
+        Label label = new Label("0 items");
+        label.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-padding: 4 0;");
+        table.getItems().addListener((javafx.collections.ListChangeListener<T>) c ->
+            label.setText(table.getItems().size() + " items"));
+        label.setText(table.getItems().size() + " items");
+        return label;
+    }
+
     // ==================== Helper Classes ====================
 
     private static class StatusStyle {

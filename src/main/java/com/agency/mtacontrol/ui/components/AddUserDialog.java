@@ -271,6 +271,34 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
         grid.add(pwdLabel, 0, row);
         grid.add(passwordField, 1, row++);
 
+        // Password strength indicator
+        ProgressBar strengthBar = new ProgressBar(0);
+        strengthBar.setPrefWidth(200);
+        strengthBar.setPrefHeight(4);
+        strengthBar.setMaxHeight(4);
+        Label strengthLabel = new Label("");
+        strengthLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+
+        passwordField.textProperty().addListener((obs, old, newVal) -> {
+            double strength = calculatePasswordStrength(newVal);
+            strengthBar.setProgress(strength);
+            if (strength < 0.3) {
+                strengthLabel.setText("Weak");
+                strengthLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.DANGER + ";");
+            } else if (strength < 0.7) {
+                strengthLabel.setText("Fair");
+                strengthLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.WARNING + ";");
+            } else {
+                strengthLabel.setText("Strong");
+                strengthLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.SUCCESS + ";");
+            }
+        });
+
+        HBox strengthBox = new HBox(8, strengthBar, strengthLabel);
+        strengthBox.setAlignment(Pos.CENTER_LEFT);
+        grid.add(new Label(""), 0, row);
+        grid.add(strengthBox, 1, row++);
+
         // Confirm Password
         Label confirmLabel = new Label("Confirm Password *");
         confirmLabel.setStyle("-fx-font-weight: bold;");
@@ -848,6 +876,18 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
             log.warn("Failed to generate license for vault user", e);
             ToastNotification.warning("User created but license generation failed");
         }
+    }
+
+    private double calculatePasswordStrength(String password) {
+        if (password == null || password.isEmpty()) return 0;
+        double score = 0;
+        if (password.length() >= 8) score += 0.2;
+        if (password.length() >= 12) score += 0.1;
+        if (password.matches(".*[A-Z].*")) score += 0.2;
+        if (password.matches(".*[a-z].*")) score += 0.1;
+        if (password.matches(".*\\d.*")) score += 0.2;
+        if (password.matches(".*[!@#$%^&*()_+\\-=\\[\\]{};':\"\\\\|,.<>/?].*")) score += 0.2;
+        return Math.min(1.0, score);
     }
 
     private void showError(String message) {

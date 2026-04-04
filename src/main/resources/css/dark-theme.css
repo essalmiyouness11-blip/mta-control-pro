@@ -759,6 +759,16 @@
     -fx-background-color: #6E7681;
 }
 
+/* ===== Dark Mode - Scroll Pane ===== */
+.dark-mode .scroll-pane {
+    -fx-background-color: #0D1117;
+    -fx-background: #0D1117;
+}
+
+.dark-mode .scroll-pane .viewport {
+    -fx-background-color: #0D1117;
+}
+
 /* ===== Dark Mode - Separator ===== */
 .dark-mode .separator .line {
     -fx-border-color: #30363D;
