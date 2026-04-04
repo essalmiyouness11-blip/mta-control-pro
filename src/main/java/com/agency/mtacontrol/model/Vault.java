@@ -51,6 +51,11 @@ public class Vault {
     // DKIM key records
     private List<DkimKeyRecord> dkimKeys = new ArrayList<>();
 
+    // SSH credential profiles (named, reusable credential sets)
+    private List<SshCredentialProfile> sshProfiles = new ArrayList<>();
+    // Server → profile assignment: serverId → profileId
+    private java.util.Map<String, String> serverProfileAssignments = new java.util.HashMap<>();
+
     public Vault() {
         this.createdAt = Instant.now();
         this.lastModifiedAt = Instant.now();
@@ -164,6 +169,61 @@ public class Vault {
     public void removeDkimKey(String keyId) {
         getDkimKeys().removeIf(k -> k.getId().equals(keyId));
         markModified();
+    }
+
+    // SSH Profiles
+
+    public List<SshCredentialProfile> getSshProfiles() {
+        if (sshProfiles == null) sshProfiles = new ArrayList<>();
+        return sshProfiles;
+    }
+
+    public void setSshProfiles(List<SshCredentialProfile> profiles) {
+        this.sshProfiles = profiles;
+        markModified();
+    }
+
+    public void addSshProfile(SshCredentialProfile profile) {
+        getSshProfiles().add(profile);
+        markModified();
+    }
+
+    public void removeSshProfile(String profileId) {
+        getSshProfiles().removeIf(p -> p.getId().equals(profileId));
+        // Also remove assignments for this profile
+        getServerProfileAssignments().values().removeIf(pid -> pid.equals(profileId));
+        markModified();
+    }
+
+    public SshCredentialProfile findSshProfile(String profileId) {
+        if (profileId == null) return null;
+        return getSshProfiles().stream()
+                .filter(p -> profileId.equals(p.getId()))
+                .findFirst().orElse(null);
+    }
+
+    public java.util.Map<String, String> getServerProfileAssignments() {
+        if (serverProfileAssignments == null) serverProfileAssignments = new java.util.HashMap<>();
+        return serverProfileAssignments;
+    }
+
+    public void setServerProfileAssignments(java.util.Map<String, String> assignments) {
+        this.serverProfileAssignments = assignments;
+        markModified();
+    }
+
+    public void assignProfileToServer(String serverId, String profileId) {
+        getServerProfileAssignments().put(serverId, profileId);
+        markModified();
+    }
+
+    public void removeProfileAssignment(String serverId) {
+        getServerProfileAssignments().remove(serverId);
+        markModified();
+    }
+
+    public String getAssignedProfileId(String serverId) {
+        return getServerProfileAssignments().get(serverId);
     }
 
     // Helper methods

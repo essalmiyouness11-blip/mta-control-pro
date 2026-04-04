@@ -2,6 +2,7 @@ package com.agency.mtacontrol.service.ssh;
 
 import com.agency.mtacontrol.model.Credentials;
 import com.agency.mtacontrol.model.Server;
+import com.agency.mtacontrol.model.SshCredentialProfile;
 import com.agency.mtacontrol.model.Vault;
 
 /**
@@ -19,6 +20,7 @@ public final class SshCredentialResolver {
 
     public enum ResolutionSource {
         SERVER_ID("Per-server"),
+        PROFILE("Profile"),
         LABEL_MAP("Label mapping"),
         HOST_IP("Host/IP match"),
         PROVIDER_DEFAULT("Provider default"),
@@ -68,6 +70,29 @@ public final class SshCredentialResolver {
             if (cred != null) {
                 ensureHost(cred, serverHost);
                 return new ResolvedCredentials(cred, ResolutionSource.SERVER_ID);
+            }
+        }
+
+        // Step 1.5: Profile assignment — check if server has a named profile assigned
+        if (server.getId() != null) {
+            String profileId = vault.getAssignedProfileId(server.getId());
+            if (profileId != null) {
+                SshCredentialProfile profile = vault.findSshProfile(profileId);
+                if (profile != null && profile.isConfigured()) {
+                    Credentials.SshCredentials cred = profile.toCredentials(serverHost);
+                    return new ResolvedCredentials(cred, ResolutionSource.PROFILE);
+                }
+            }
+        }
+        // Also check by display name for profile assignment
+        if (server.getDisplayName() != null) {
+            String profileId = vault.getAssignedProfileId(server.getDisplayName());
+            if (profileId != null) {
+                SshCredentialProfile profile = vault.findSshProfile(profileId);
+                if (profile != null && profile.isConfigured()) {
+                    Credentials.SshCredentials cred = profile.toCredentials(serverHost);
+                    return new ResolvedCredentials(cred, ResolutionSource.PROFILE);
+                }
             }
         }
 

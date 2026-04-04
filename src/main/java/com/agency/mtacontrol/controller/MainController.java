@@ -5,6 +5,7 @@ import com.agency.mtacontrol.model.Credentials;
 import com.agency.mtacontrol.model.IpAllocation;
 import com.agency.mtacontrol.model.Server;
 import com.agency.mtacontrol.model.User;
+import com.agency.mtacontrol.model.SshCredentialProfile;
 import com.agency.mtacontrol.model.Vault;
 import com.agency.mtacontrol.ui.components.InstanceDetailsDialog;
 import com.agency.mtacontrol.security.SessionManager;
@@ -2805,6 +2806,7 @@ public class MainController {
                 setText(item);
                 String color = switch (item) {
                     case "Per-Server" -> AppTheme.SUCCESS;
+                    case "Profile" -> AppTheme.PRIMARY;
                     case "Provider" -> AppTheme.ACCENT;
                     case "Global" -> AppTheme.INFO;
                     default -> AppTheme.DANGER;
@@ -2850,6 +2852,7 @@ public class MainController {
                 row.authType = cred.getAuthType() != null ? cred.getAuthType() : "";
                 String src = resolved.getSource() != null ? resolved.getSource().name() : "";
                 row.source = src.contains("SERVER") ? "Per-Server" :
+                             src.contains("PROFILE") ? "Profile" :
                              src.contains("PROVIDER") ? "Provider" :
                              src.contains("GLOBAL") ? "Global" :
                              src.contains("HOST") ? "Host Match" :
@@ -2996,6 +2999,43 @@ public class MainController {
                 new VBox(4, new Label("Auth Type:"), srvAuthCombo));
         formFieldsRow.setAlignment(Pos.CENTER_LEFT);
 
+        // Profile assignment
+        Label profileLabel = new Label("Assign Profile:");
+        profileLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        ComboBox<String> profileCombo = new ComboBox<>();
+        profileCombo.getItems().add("\u2014 None \u2014");
+        if (vault != null) {
+            for (SshCredentialProfile p : vault.getSshProfiles()) {
+                profileCombo.getItems().add(p.getName() + " (" + p.getUsername() + ")");
+            }
+        }
+        profileCombo.setValue("\u2014 None \u2014");
+
+        Button assignBtn = new Button("Assign Profile");
+        assignBtn.setStyle(AppTheme.buttonStyle(AppTheme.ACCENT, "white"));
+        assignBtn.setOnAction(ev -> {
+            SshServerRow selRow = serverTable.getSelectionModel().getSelectedItem();
+            if (selRow == null || selRow.server == null) { ToastNotification.warning("No server selected"); return; }
+            String selected = profileCombo.getValue();
+            if (selected == null || "\u2014 None \u2014".equals(selected)) {
+                vault.removeProfileAssignment(selRow.server.getId());
+            } else {
+                for (SshCredentialProfile p : vault.getSshProfiles()) {
+                    String display = p.getName() + " (" + p.getUsername() + ")";
+                    if (display.equals(selected)) {
+                        vault.assignProfileToServer(selRow.server.getId(), p.getId());
+                        break;
+                    }
+                }
+            }
+            try { vaultService.saveCurrentVault(); } catch (Exception saveEx) { ToastNotification.error("Save failed: " + saveEx.getMessage()); return; }
+            ToastNotification.success("Profile assignment updated");
+            showSshCredentialManager();
+        });
+
+        HBox profileRow = new HBox(8, profileLabel, profileCombo, assignBtn);
+        profileRow.setAlignment(Pos.CENTER_LEFT);
+
         // Save + Test buttons
         Button saveOverrideBtn = new Button("Save Override");
         saveOverrideBtn.setStyle(AppTheme.buttonStyle(AppTheme.PRIMARY, "white"));
@@ -3004,7 +3044,7 @@ public class MainController {
         HBox formButtons = new HBox(8, saveOverrideBtn, testConnBtn);
         formButtons.setAlignment(Pos.CENTER_LEFT);
 
-        inlineForm.getChildren().addAll(formTitle, formFieldsRow, srvKeySection, srvPasswordSection, formButtons);
+        inlineForm.getChildren().addAll(formTitle, formFieldsRow, srvKeySection, srvPasswordSection, profileRow, formButtons);
 
         // Wire up table selection to populate form
         serverTable.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
@@ -3039,6 +3079,18 @@ public class MainController {
                 srvKeySection.setVisible(true); srvKeySection.setManaged(true);
                 srvPasswordSection.setVisible(false); srvPasswordSection.setManaged(false);
                 srvKeyArea.clear(); srvPassphraseField.clear(); srvPasswordField.clear();
+            }
+            // Pre-select profile assignment
+            String currentProfileId = vault != null ? vault.getAssignedProfileId(newVal.server.getId()) : null;
+            if (currentProfileId != null) {
+                SshCredentialProfile assigned = vault.findSshProfile(currentProfileId);
+                if (assigned != null) {
+                    profileCombo.setValue(assigned.getName() + " (" + assigned.getUsername() + ")");
+                } else {
+                    profileCombo.setValue("\u2014 None \u2014");
+                }
+            } else {
+                profileCombo.setValue("\u2014 None \u2014");
             }
         });
 
@@ -3336,8 +3388,14 @@ public class MainController {
         providerScroll.setStyle("-fx-background-color: transparent;");
         providerTab.setContent(providerScroll);
 
+        // --- TAB 4: SSH Profiles ---
+        Tab profilesTab = new Tab("SSH Profiles");
+        profilesTab.setClosable(false);
+        profilesTab.setGraphic(createTabIcon(FontAwesomeSolid.ID_CARD));
+        profilesTab.setContent(buildSshProfilesTab(vault, sshPane));
+
         // Assemble tabs
-        tabPane.getTabs().addAll(allServersTab, globalTab, providerTab);
+        tabPane.getTabs().addAll(allServersTab, globalTab, providerTab, profilesTab);
 
         sshPane.getChildren().addAll(header, statsRow, tabPane);
 
@@ -3386,6 +3444,178 @@ public class MainController {
         fi.setIconSize(14);
         fi.setIconColor(Color.web(AppTheme.textSecondary()));
         return fi;
+    }
+
+    private javafx.scene.Node buildSshProfilesTab(Vault vault, VBox parentPane) {
+        VBox content = new VBox(16);
+        content.setPadding(new Insets(16));
+        content.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
+
+        // Toolbar
+        HBox toolbar = new HBox(8);
+        toolbar.setAlignment(Pos.CENTER_LEFT);
+        Button addBtn = new Button("+ New Profile");
+        addBtn.setStyle(AppTheme.buttonStyle(AppTheme.SUCCESS, "white"));
+        toolbar.getChildren().add(addBtn);
+
+        // Profile cards
+        VBox profileList = new VBox(12);
+
+        if (vault != null) {
+            for (SshCredentialProfile profile : vault.getSshProfiles()) {
+                profileList.getChildren().add(buildProfileCard(profile, vault, parentPane));
+            }
+        }
+
+        if (profileList.getChildren().isEmpty()) {
+            Label empty = new Label("No SSH profiles created yet. Click '+ New Profile' to get started.");
+            empty.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-style: italic;");
+            profileList.getChildren().add(empty);
+        }
+
+        // Add profile action
+        addBtn.setOnAction(e -> {
+            if (vault == null) { ToastNotification.error("No vault available"); return; }
+            SshCredentialProfile newProfile = new SshCredentialProfile("New Profile", "root");
+            vault.addSshProfile(newProfile);
+            try { vaultService.saveCurrentVault(); } catch (Exception ex) {
+                ToastNotification.error("Save failed: " + ex.getMessage()); return;
+            }
+            showSshCredentialManager();
+        });
+
+        ScrollPane scroll = new ScrollPane(profileList);
+        scroll.setFitToWidth(true);
+        scroll.setStyle("-fx-background-color: transparent;");
+        VBox.setVgrow(scroll, Priority.ALWAYS);
+
+        content.getChildren().addAll(toolbar, scroll);
+        return content;
+    }
+
+    private VBox buildProfileCard(SshCredentialProfile profile, Vault vault, VBox parentPane) {
+        VBox card = new VBox(10);
+        card.setPadding(new Insets(16));
+        card.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() +
+            "; -fx-border-radius: 8; -fx-background-radius: 8;");
+
+        // Header: name + delete button
+        HBox header = new HBox(8);
+        header.setAlignment(Pos.CENTER_LEFT);
+
+        TextField nameField = new TextField(profile.getName());
+        nameField.setStyle("-fx-font-size: 15px; -fx-font-weight: 600;");
+        nameField.setPrefWidth(250);
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        // Server count badge
+        long assignedCount = vault.getServerProfileAssignments().values().stream()
+            .filter(pid -> profile.getId().equals(pid)).count();
+        Label countBadge = new Label(assignedCount + " server(s)");
+        countBadge.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; " +
+            "-fx-padding: 2 8; -fx-background-radius: 10; -fx-font-size: 10px;");
+
+        Button deleteBtn = new Button("Delete");
+        deleteBtn.setStyle("-fx-background-color: " + AppTheme.DANGER + "; -fx-text-fill: white; " +
+            "-fx-font-size: 11px; -fx-padding: 4 10; -fx-background-radius: 4;");
+        deleteBtn.setOnAction(e -> {
+            vault.removeSshProfile(profile.getId());
+            try { vaultService.saveCurrentVault(); } catch (Exception ex) {
+                ToastNotification.error("Save failed: " + ex.getMessage()); return;
+            }
+            ToastNotification.success("Profile '" + profile.getName() + "' deleted");
+            showSshCredentialManager();
+        });
+
+        header.getChildren().addAll(nameField, spacer, countBadge, deleteBtn);
+
+        // Form fields: Username, Port, Auth Type
+        HBox formRow = new HBox(12);
+        formRow.setAlignment(Pos.CENTER_LEFT);
+
+        TextField userField = new TextField(profile.getUsername() != null ? profile.getUsername() : "root");
+        userField.setPromptText("Username");
+        userField.setPrefWidth(150);
+
+        TextField portField = new TextField(String.valueOf(profile.getPort()));
+        portField.setPromptText("Port");
+        portField.setPrefWidth(60);
+
+        ComboBox<String> authCombo = new ComboBox<>();
+        authCombo.getItems().addAll("SSH Key", "Password");
+        authCombo.setValue("key".equals(profile.getAuthType()) ? "SSH Key" : "Password");
+
+        formRow.getChildren().addAll(
+            new Label("Username:"), userField, new Label("Port:"), portField, new Label("Auth:"), authCombo);
+
+        // Key section
+        VBox keySection = new VBox(8);
+        TextArea keyArea = new TextArea(profile.getPrivateKey() != null ? profile.getPrivateKey() : "");
+        keyArea.setPromptText("Paste private key or browse...");
+        keyArea.setPrefRowCount(3);
+        keyArea.setStyle("-fx-font-family: monospace; -fx-font-size: 11px;");
+
+        Button browseBtn = new Button("Browse...");
+        browseBtn.setStyle(AppTheme.buttonStyle(AppTheme.NEUTRAL, AppTheme.textPrimary()));
+        browseBtn.setOnAction(ev -> {
+            javafx.stage.FileChooser fc = new javafx.stage.FileChooser();
+            fc.setTitle("Select Private Key");
+            fc.getExtensionFilters().addAll(
+                new javafx.stage.FileChooser.ExtensionFilter("Key Files", "*.pem", "*.key", "*.ppk"),
+                new javafx.stage.FileChooser.ExtensionFilter("All Files", "*.*"));
+            java.io.File file = fc.showOpenDialog(parentPane.getScene() != null ? parentPane.getScene().getWindow() : null);
+            if (file != null) {
+                try { keyArea.setText(java.nio.file.Files.readString(file.toPath())); } catch (Exception ex) {
+                    ToastNotification.error("Failed to read key: " + ex.getMessage());
+                }
+            }
+        });
+
+        PasswordField passphraseField = new PasswordField();
+        passphraseField.setPromptText("Key passphrase (if encrypted)");
+        passphraseField.setText(profile.getPassphrase() != null ? profile.getPassphrase() : "");
+
+        HBox keyBrowseRow = new HBox(8, keyArea, browseBtn);
+        HBox.setHgrow(keyArea, Priority.ALWAYS);
+        keyBrowseRow.setAlignment(Pos.TOP_LEFT);
+        keySection.getChildren().addAll(new Label("Private Key:"), keyBrowseRow, passphraseField);
+
+        // Password section
+        PasswordField passwordField = new PasswordField();
+        passwordField.setPromptText("SSH Password");
+        passwordField.setText(profile.getPassword() != null ? profile.getPassword() : "");
+        VBox passwordSection = new VBox(4, new Label("Password:"), passwordField);
+
+        boolean isKey = "SSH Key".equals(authCombo.getValue());
+        keySection.setVisible(isKey); keySection.setManaged(isKey);
+        passwordSection.setVisible(!isKey); passwordSection.setManaged(!isKey);
+        authCombo.setOnAction(ev -> {
+            boolean k = "SSH Key".equals(authCombo.getValue());
+            keySection.setVisible(k); keySection.setManaged(k);
+            passwordSection.setVisible(!k); passwordSection.setManaged(!k);
+        });
+
+        // Save button
+        Button saveBtn = new Button("Save Profile");
+        saveBtn.setStyle(AppTheme.buttonStyle(AppTheme.PRIMARY, "white"));
+        saveBtn.setOnAction(e -> {
+            profile.setName(nameField.getText());
+            profile.setUsername(userField.getText());
+            try { profile.setPort(Integer.parseInt(portField.getText())); } catch (Exception ex) { profile.setPort(22); }
+            profile.setAuthType("SSH Key".equals(authCombo.getValue()) ? "key" : "password");
+            profile.setPrivateKey(keyArea.getText());
+            profile.setPassphrase(passphraseField.getText());
+            profile.setPassword(passwordField.getText());
+            try { vaultService.saveCurrentVault(); } catch (Exception ex) {
+                ToastNotification.error("Save failed: " + ex.getMessage()); return;
+            }
+            ToastNotification.success("Profile '" + profile.getName() + "' saved");
+        });
+
+        card.getChildren().addAll(header, formRow, keySection, passwordSection, saveBtn);
+        return card;
     }
 
     private static class SshServerRow {
