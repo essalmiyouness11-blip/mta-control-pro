@@ -2523,6 +2523,9 @@ public class MainController {
         breadcrumbNav.setPath("PMTA Management", "DKIM & Signing");
         if (cachedPmtaDkimPane == null) {
             cachedPmtaDkimPane = new PmtaDkimPane(vaultService, getAllCombinedServers());
+        } else {
+            // Refresh server list in case discovery completed since last view
+            cachedPmtaDkimPane.refreshServers(getAllCombinedServers());
         }
         setContent(cachedPmtaDkimPane);
     }

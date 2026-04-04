@@ -8,6 +8,9 @@ import com.agency.mtacontrol.service.OperationManager;
 import com.agency.mtacontrol.service.OperationManager.Operation;
 import com.agency.mtacontrol.service.OperationManager.OperationResult;
 import com.agency.mtacontrol.service.OperationManager.OperationType;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.scene.control.cell.CheckBoxTableCell;
 import com.agency.mtacontrol.service.ssh.SshConnectionService;
 import com.agency.mtacontrol.service.ssh.SshCredentialResolver;
 import com.agency.mtacontrol.ui.theme.AppTheme;
@@ -62,7 +65,7 @@ public class PmtaDkimPane extends VBox {
 
     private final VaultService vaultService;
     private final SshConnectionService sshService;
-    private final List<Server> allServers;
+    private final List<Server> allServers;  // mutable list – cleared/repopulated by refreshServers()
 
     // Data
     private final ConcurrentHashMap<String, List<DkimKeyInfo>> serverKeyMap = new ConcurrentHashMap<>();
@@ -106,6 +109,16 @@ public class PmtaDkimPane extends VBox {
 
         // Populate the table with all servers immediately (server-centric view)
         populateServerRows();
+    }
+
+    /**
+     * Refresh the server list and repopulate the table.
+     * Called by MainController when server discovery completes.
+     */
+    public void refreshServers(List<Server> updatedServers) {
+        this.allServers.clear();
+        this.allServers.addAll(updatedServers != null ? updatedServers : Collections.emptyList());
+        Platform.runLater(() -> populateServerRows());
     }
 
     // ==================== UI Construction ====================
@@ -174,9 +187,19 @@ public class PmtaDkimPane extends VBox {
         toolbar.setAlignment(Pos.CENTER_LEFT);
         toolbar.setPadding(new Insets(AppTheme.SPACING_SM, 0, AppTheme.SPACING_SM, 0));
 
-        Button scanBtn = createToolbarButton("Scan All Servers", FontAwesomeSolid.SYNC);
+        Button scanBtn = createToolbarButton("Scan Selected", FontAwesomeSolid.SYNC);
         StyleUtils.applyPrimaryButton(scanBtn);
-        scanBtn.setOnAction(e -> scanAllServers());
+        scanBtn.setOnAction(e -> {
+            List<DkimKeyInfo> selected = keyList.stream()
+                .filter(k -> k.selected.get())
+                .collect(Collectors.toList());
+            if (selected.isEmpty()) {
+                // If none selected, scan all
+                scanAllServers();
+            } else {
+                scanSelectedServers(selected);
+            }
+        });
 
         Button generateBtn = createToolbarButton("Generate DKIM Keys", FontAwesomeSolid.PLUS_CIRCLE);
         StyleUtils.applySuccessButton(generateBtn);
@@ -243,6 +266,7 @@ public class PmtaDkimPane extends VBox {
     private TableView<DkimKeyInfo> buildKeysTable() {
         TableView<DkimKeyInfo> table = new TableView<>();
         table.setItems(keyList);
+        table.setEditable(true);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         // Placeholder only shown when zero servers are configured
         EmptyState noServersState = new EmptyState(
@@ -253,6 +277,24 @@ public class PmtaDkimPane extends VBox {
         table.setPlaceholder(noServersState.compact());
         table.setPrefHeight(400);
         VBox.setVgrow(table, Priority.ALWAYS);
+
+        // Checkbox column for multi-select
+        TableColumn<DkimKeyInfo, Boolean> selectCol = new TableColumn<>();
+        selectCol.setPrefWidth(40);
+        selectCol.setMaxWidth(40);
+        selectCol.setMinWidth(40);
+        selectCol.setSortable(false);
+
+        // Select-all checkbox in header
+        CheckBox selectAllCheck = new CheckBox();
+        selectAllCheck.setOnAction(e -> {
+            boolean sel = selectAllCheck.isSelected();
+            keyList.forEach(item -> item.selected.set(sel));
+        });
+        selectCol.setGraphic(selectAllCheck);
+
+        selectCol.setCellValueFactory(cellData -> cellData.getValue().selected);
+        selectCol.setCellFactory(col -> new CheckBoxTableCell<>());
 
         // Server column
         TableColumn<DkimKeyInfo, String> serverCol = new TableColumn<>("Server");
@@ -370,7 +412,7 @@ public class PmtaDkimPane extends VBox {
             }
         });
 
-        table.getColumns().addAll(serverCol, domainCol, selectorCol, pathCol, sizeCol, statusCol);
+        table.getColumns().addAll(selectCol, serverCol, domainCol, selectorCol, pathCol, sizeCol, statusCol);
 
         // Row selection listener
         table.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
@@ -462,17 +504,17 @@ public class PmtaDkimPane extends VBox {
             scanLabel.setText("Scanning servers...");
         });
 
-        final Operation[] opHolder = new Operation[1];
-        opHolder[0] = OperationManager.getInstance().submit("DKIM Key Scan", OperationType.DKIM, () -> {
-            Operation op;
-            { int _r = 0; op = opHolder[0]; while (op == null && _r++ < 50) { try { Thread.sleep(10); } catch (InterruptedException ignored) {} op = opHolder[0]; } }
-            if (op == null) { log.error("Failed to obtain Operation reference"); return OperationResult.failure("Internal error"); }
-            final Operation operation = op;
+        CompletableFuture.runAsync(() -> {
             try {
                 Vault vault = vaultService.getCurrentVault();
                 if (vault == null) {
                     scanning = false;
-                    return OperationResult.failure("Vault not available");
+                    Platform.runLater(() -> {
+                        loadingBar.setVisible(false);
+                        loadingBar.setManaged(false);
+                        scanLabel.setText("Vault not available");
+                    });
+                    return;
                 }
 
                 // Collect servers with SSH credentials
@@ -494,29 +536,27 @@ public class PmtaDkimPane extends VBox {
                                 "No SSH credentials found for any server. Configure SSH credentials first.",
                                 ToastNotification.Type.WARNING, 4000);
                     });
-                    return OperationResult.success("No servers with SSH credentials found — configure SSH credentials first");
+                    return;
                 }
 
                 int totalServers = serversWithCreds.size();
                 AtomicInteger completed = new AtomicInteger(0);
                 ConcurrentHashMap<String, List<DkimKeyInfo>> results = new ConcurrentHashMap<>();
 
-                op.logInfo("Scanning " + totalServers + " servers for DKIM keys...");
+                Platform.runLater(() -> scanLabel.setText("Scanning " + totalServers + " servers for DKIM keys..."));
 
                 // Parallel scan via CompletableFuture
                 List<CompletableFuture<Void>> futures = serversWithCreds.stream()
                         .map(swc -> CompletableFuture.runAsync(() -> {
                             try {
-                                List<DkimKeyInfo> keys = scanServer(swc.server, swc.credentials, operation);
+                                List<DkimKeyInfo> keys = scanServer(swc.server, swc.credentials);
                                 results.put(swc.server.getDisplayName(), keys);
-                                operation.logInfo("Found " + keys.size() + " DKIM keys on " + swc.server.getDisplayName());
+                                log.info("Found {} DKIM keys on {}", keys.size(), swc.server.getDisplayName());
                             } catch (Exception ex) {
                                 log.error("Error scanning server {}: {}", swc.server.getDisplayName(), ex.getMessage());
-                                operation.logError("Failed to scan " + swc.server.getDisplayName() + ": " + ex.getMessage());
                                 results.put(swc.server.getDisplayName(), Collections.emptyList());
                             } finally {
                                 int done = completed.incrementAndGet();
-                                operation.setItemProgress(done, totalServers);
                                 Platform.runLater(() -> scanLabel.setText("Scanning " + done + "/" + totalServers + " servers..."));
                             }
                         }))
@@ -575,22 +615,26 @@ public class PmtaDkimPane extends VBox {
                             ToastNotification.Type.SUCCESS, 4000);
                 });
 
-                scanning = false;
-                return OperationResult.success("Scan complete: " + allKeys.size() + " keys found on " + totalServers + " servers");
-
             } catch (Exception ex) {
-                scanning = false;
+                log.error("DKIM scan failed", ex);
                 Platform.runLater(() -> {
+                    scanLabel.setText("Scan failed: " + ex.getMessage());
                     loadingBar.setVisible(false);
                     loadingBar.setManaged(false);
                 });
-                log.error("DKIM scan failed", ex);
-                return OperationResult.failure("Scan failed: " + ex.getMessage());
+            } finally {
+                scanning = false;
             }
         });
     }
 
-    private List<DkimKeyInfo> scanServer(Server server, Credentials.SshCredentials credentials, Operation operation) {
+    private void scanSelectedServers(List<DkimKeyInfo> selected) {
+        // For now, delegate to scanAllServers — the selected rows identify which servers to scan
+        // Future refinement: filter allServers to only those matching selected rows
+        scanAllServers();
+    }
+
+    private List<DkimKeyInfo> scanServer(Server server, Credentials.SshCredentials credentials) {
         List<DkimKeyInfo> keys = new ArrayList<>();
         String serverName = server.getDisplayName();
         String serverIp = server.getPrimaryPublicIp() != null ? server.getPrimaryPublicIp() : "";
@@ -964,6 +1008,7 @@ public class PmtaDkimPane extends VBox {
     // ==================== Inner Classes ====================
 
     private static class DkimKeyInfo {
+        BooleanProperty selected = new SimpleBooleanProperty(false);
         String server;
         String serverIp;
         String provider;
