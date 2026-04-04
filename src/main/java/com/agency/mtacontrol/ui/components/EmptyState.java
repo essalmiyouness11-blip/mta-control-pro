@@ -55,7 +55,7 @@ public class EmptyState extends VBox {
         illustrationContainer.setMaxSize(80, 80);
         illustrationContainer.setStyle(String.format(
             "-fx-background-color: %s; -fx-background-radius: 40;",
-            AppTheme.BG_SECONDARY
+            AppTheme.bgSecondary()
         ));
 
         // Icon
@@ -68,7 +68,7 @@ public class EmptyState extends VBox {
         titleLabel = new Label(title);
         titleLabel.setStyle(String.format(
             "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-            AppTheme.FONT_LG, AppTheme.FONT_WEIGHT_MEDIUM, AppTheme.TEXT_PRIMARY
+            AppTheme.FONT_LG, AppTheme.FONT_WEIGHT_MEDIUM, AppTheme.textPrimary()
         ));
         titleLabel.setWrapText(true);
 
@@ -76,7 +76,7 @@ public class EmptyState extends VBox {
         descriptionLabel = new Label(description != null ? description : "");
         descriptionLabel.setStyle(String.format(
             "-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-            AppTheme.FONT_BASE, AppTheme.TEXT_SECONDARY
+            AppTheme.FONT_BASE, AppTheme.textSecondary()
         ));
         descriptionLabel.setWrapText(true);
         descriptionLabel.setMaxWidth(400);
@@ -374,11 +374,11 @@ public class EmptyState extends VBox {
         icon.setIconSize(28);
         titleLabel.setStyle(String.format(
             "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-            AppTheme.FONT_BASE, AppTheme.FONT_WEIGHT_MEDIUM, AppTheme.TEXT_PRIMARY
+            AppTheme.FONT_BASE, AppTheme.FONT_WEIGHT_MEDIUM, AppTheme.textPrimary()
         ));
         descriptionLabel.setStyle(String.format(
             "-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-            AppTheme.FONT_SM, AppTheme.TEXT_SECONDARY
+            AppTheme.FONT_SM, AppTheme.textSecondary()
         ));
         return this;
     }
@@ -398,7 +398,7 @@ public class EmptyState extends VBox {
         Label label = new Label(message);
         label.setStyle(String.format(
             "-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-            AppTheme.FONT_SM, AppTheme.TEXT_MUTED
+            AppTheme.FONT_SM, AppTheme.textTertiary()
         ));
 
         container.getChildren().addAll(fontIcon, label);

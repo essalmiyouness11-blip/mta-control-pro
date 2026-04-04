@@ -80,17 +80,49 @@ public final class AppTheme {
     public static final String BORDER_MEDIUM = "#CBD5E1";
     public static final String BORDER_FOCUS = "#93C5FD";
 
-    // ==================== Dark Mode Colors ====================
+    // ==================== Dark Mode Colors (GitHub Dark theme) ====================
     public static final String DARK_BG = "#0D1117";
     public static final String DARK_SURFACE = "#161B22";
     public static final String DARK_SURFACE_ELEVATED = "#21262D";
+    public static final String DARK_SURFACE_HOVER = "#1C2128";
+    public static final String DARK_BG_SECONDARY = "#161B22";
+    public static final String DARK_BG_TERTIARY = "#21262D";
     public static final String DARK_BORDER = "#30363D";
     public static final String DARK_TEXT = "#C9D1D9";
     public static final String DARK_TEXT_SECONDARY = "#8B949E";
+    public static final String DARK_TEXT_TERTIARY = "#6E7681";
+    public static final String DARK_TEXT_MUTED = "#484F58";
     public static final String DARK_PRIMARY = "#58A6FF";
     public static final String DARK_SUCCESS = "#3FB950";
     public static final String DARK_WARNING = "#D29922";
     public static final String DARK_DANGER = "#F85149";
+    public static final String DARK_INFO = "#58A6FF";
+    public static final String DARK_NEUTRAL = "#484F58";
+    public static final String DARK_NEUTRAL_LIGHT = "#30363D";
+    public static final String DARK_ACCENT = "#79C0FF";
+
+    // ==================== Theme-Aware Getters ====================
+    // These return the correct color based on current dark/light mode
+
+    private static boolean isDark() {
+        try { return com.agency.mtacontrol.ui.ThemeManager.getInstance().isDarkMode(); }
+        catch (Exception e) { return false; }
+    }
+
+    public static String textPrimary() { return isDark() ? DARK_TEXT : TEXT_PRIMARY; }
+    public static String textSecondary() { return isDark() ? DARK_TEXT_SECONDARY : TEXT_SECONDARY; }
+    public static String textTertiary() { return isDark() ? DARK_TEXT_TERTIARY : TEXT_TERTIARY; }
+    public static String surface() { return isDark() ? DARK_SURFACE : SURFACE; }
+    public static String surfaceElevated() { return isDark() ? DARK_SURFACE_ELEVATED : SURFACE_ELEVATED; }
+    public static String bgPrimary() { return isDark() ? DARK_BG : BG_PRIMARY; }
+    public static String bgSecondary() { return isDark() ? DARK_BG_SECONDARY : BG_SECONDARY; }
+    public static String border() { return isDark() ? DARK_BORDER : BORDER; }
+    public static String primary() { return isDark() ? DARK_PRIMARY : PRIMARY; }
+    public static String success() { return isDark() ? DARK_SUCCESS : SUCCESS; }
+    public static String warning() { return isDark() ? DARK_WARNING : WARNING; }
+    public static String danger() { return isDark() ? DARK_DANGER : DANGER; }
+    public static String info() { return isDark() ? DARK_INFO : INFO; }
+    public static String neutral() { return isDark() ? DARK_NEUTRAL : NEUTRAL; }
 
     // ==================== Spacing ====================
     public static final double SPACING_NONE = 0;

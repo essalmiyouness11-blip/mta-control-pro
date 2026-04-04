@@ -96,19 +96,19 @@ public class MetricCard extends VBox {
         // Title
         titleLabel = new Label(title.toUpperCase());
         titleLabel.getStyleClass().addAll("title", "metric-title");
-        titleLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-letter-spacing: 0.5;");
+        titleLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-letter-spacing: 0.5; -fx-text-fill: " + AppTheme.textSecondary() + ";");
 
         // Value
         String displayValue = (initialValue == null || initialValue.equals("-")) ? "--" : initialValue;
         valueLabel = new Label(displayValue);
         valueLabel.getStyleClass().addAll("value", "metric-value");
-        valueLabel.setStyle("-fx-font-size: 32px; -fx-font-weight: bold;");
+        valueLabel.setStyle("-fx-font-size: 32px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         this.currentValue = initialValue != null ? initialValue : "-";
 
         // Subtitle
         subtitleLabel = new Label(subtitle != null ? subtitle : "");
         subtitleLabel.getStyleClass().add("metric-subtitle");
-        subtitleLabel.setStyle("-fx-font-size: 11px;");
+        subtitleLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         subtitleLabel.setVisible(subtitle != null && !subtitle.isEmpty());
         subtitleLabel.setManaged(subtitle != null && !subtitle.isEmpty());
 
@@ -160,7 +160,7 @@ public class MetricCard extends VBox {
     public void setValue(String value, boolean animate) {
         if (value == null) value = "-";
         String displayValue = value.equals("-") ? "--" : value;
-        String valueColor = displayValue.equals("--") ? AppTheme.TEXT_TERTIARY : AppTheme.TEXT_PRIMARY;
+        String valueColor = displayValue.equals("--") ? AppTheme.textTertiary() : AppTheme.textPrimary();
 
         if (animate && !value.equals(currentValue)) {
             FadeTransition fadeOut = new FadeTransition(Duration.millis(100), valueLabel);
@@ -273,7 +273,8 @@ public class MetricCard extends VBox {
     }
 
     private String buildStyle(String shadow) {
-        return "-fx-border-width: 0 0 0 4; -fx-border-color: " + accentColor + "; " +
+        return "-fx-background-color: " + AppTheme.surface() + "; " +
+                "-fx-border-width: 0 0 0 4; -fx-border-color: " + accentColor + "; " +
                 "-fx-effect: " + shadow + ";";
     }
 

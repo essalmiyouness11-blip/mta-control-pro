@@ -61,17 +61,17 @@ public class ExecutionStatsBar extends VBox {
         failedSegment.setMaxHeight(6);
         failedSegment.setPrefWidth(0);
 
-        pendingSegment.setStyle("-fx-background-color: " + AppTheme.BORDER + "; -fx-background-radius: 0 4 4 0;");
+        pendingSegment.setStyle("-fx-background-color: " + AppTheme.border() + "; -fx-background-radius: 0 4 4 0;");
         pendingSegment.setMinHeight(6);
         pendingSegment.setMaxHeight(6);
         HBox.setHgrow(pendingSegment, Priority.ALWAYS);
 
         progressBar.getChildren().addAll(successSegment, failedSegment, pendingSegment);
-        progressBar.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-background-radius: 4;");
+        progressBar.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-background-radius: 4;");
         progressBar.setMinHeight(6);
         progressBar.setMaxHeight(6);
 
-        percentLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-weight: 600;");
+        percentLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-weight: 600;");
 
         HBox progressRow = new HBox(8, progressBar, percentLabel);
         progressRow.setAlignment(Pos.CENTER_LEFT);
@@ -234,8 +234,8 @@ public class ExecutionStatsBar extends VBox {
             setPadding(new Insets(8, 12, 8, 12));
             setMinWidth(70);
             setStyle(
-                "-fx-background-color: " + AppTheme.SURFACE + ";" +
-                "-fx-border-color: " + AppTheme.BORDER + ";" +
+                "-fx-background-color: " + AppTheme.surface() + ";" +
+                "-fx-border-color: " + AppTheme.border() + ";" +
                 "-fx-border-radius: 8;" +
                 "-fx-background-radius: 8;" +
                 "-fx-border-width: 1;" +
@@ -244,20 +244,20 @@ public class ExecutionStatsBar extends VBox {
             );
 
             // Left accent border
-            setStyle(getStyle() + "-fx-border-color: " + accentColor + " " + AppTheme.BORDER + " " + AppTheme.BORDER + " " + accentColor + ";" +
+            setStyle(getStyle() + "-fx-border-color: " + accentColor + " " + AppTheme.border() + " " + AppTheme.border() + " " + accentColor + ";" +
                      "-fx-border-width: 1 1 1 3;");
 
             valueLabel = new Label(initialValue);
             valueLabel.setStyle(
                 "-fx-font-size: 18px;" +
                 "-fx-font-weight: 600;" +
-                "-fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";"
+                "-fx-text-fill: " + AppTheme.textPrimary() + ";"
             );
 
             titleLabel = new Label(title);
             titleLabel.setStyle(
                 "-fx-font-size: 10px;" +
-                "-fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";" +
+                "-fx-text-fill: " + AppTheme.textSecondary() + ";" +
                 "-fx-font-weight: normal;"
             );
 

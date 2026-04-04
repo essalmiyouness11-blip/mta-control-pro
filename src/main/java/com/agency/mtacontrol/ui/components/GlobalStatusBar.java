@@ -72,7 +72,7 @@ public class GlobalStatusBar extends HBox {
         getStyleClass().add("global-status-bar");
         setMinHeight(28);
         setMaxHeight(28);
-        setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 1 0 0 0;");
+        setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 1 0 0 0;");
 
         // Operations indicator
         operationsIcon = new FontIcon(FontAwesomeSolid.TASKS);
@@ -114,7 +114,7 @@ public class GlobalStatusBar extends HBox {
         memoryIcon.setIconColor(Color.web(COLOR_MUTED));
 
         memoryLabel = new Label("0 MB");
-        memoryLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        memoryLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         memoryLabel.setTooltip(new Tooltip("Memory usage"));
 
         memBar = new ProgressBar(0);
@@ -375,7 +375,7 @@ public class GlobalStatusBar extends HBox {
     public void showMessage(String message) {
         Platform.runLater(() -> {
             lastActionLabel.setText(message);
-            lastActionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+            lastActionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         });
     }
 

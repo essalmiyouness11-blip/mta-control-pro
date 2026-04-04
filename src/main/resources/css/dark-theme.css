@@ -1412,3 +1412,59 @@
     -fx-border-color: #58A6FF;
     -fx-background-color: #0D2244;
 }
+
+/* ===== Dark Mode Fixes for Inline-Style Overrides ===== */
+
+/* Force dark text on table cells (overrides Java inline styles) */
+.dark-mode .table-view .table-cell .label {
+    -fx-text-fill: #C9D1D9 !important;
+}
+
+/* MetricCard values and labels */
+.dark-mode .metric-card .label {
+    -fx-text-fill: #C9D1D9 !important;
+}
+
+/* Empty state text */
+.dark-mode .empty-state .label {
+    -fx-text-fill: #8B949E !important;
+}
+
+.dark-mode .empty-state {
+    -fx-background-color: #161B22 !important;
+}
+
+/* Card content in dark mode */
+.dark-mode .card-content {
+    -fx-background-color: #161B22;
+}
+
+/* Section headers with !important to override inline styles */
+.dark-mode .page-title {
+    -fx-text-fill: #C9D1D9 !important;
+}
+
+.dark-mode .page-subtitle {
+    -fx-text-fill: #8B949E !important;
+}
+
+/* Status badges in dark mode */
+.dark-mode .status-badge {
+    -fx-border-color: #30363D;
+}
+
+/* Workflow automation panel */
+.dark-mode .workflow-panel {
+    -fx-background-color: #0D1117;
+}
+
+/* Execution stats bar cards */
+.dark-mode .execution-stats-bar .exec-stat-card {
+    -fx-background-color: #161B22;
+    -fx-border-color: #30363D;
+}
+
+/* Error summary panel header */
+.dark-mode .error-summary-panel {
+    -fx-background-color: #161B22;
+}
