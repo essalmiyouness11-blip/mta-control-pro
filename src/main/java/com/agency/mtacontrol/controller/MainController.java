@@ -2713,8 +2713,7 @@ public class MainController {
         selectNavItem(sshCredentialsNav);
         breadcrumbNav.setPath("Operations", "SSH Credentials");
 
-        // Embed SSH manager as a pane instead of a floating dialog
-        VBox sshPane = new VBox(20);
+        VBox sshPane = new VBox(16);
         sshPane.setPadding(new Insets(24));
         sshPane.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
 
@@ -2726,57 +2725,226 @@ public class MainController {
         sshIcon.setIconColor(Color.web(AppTheme.PRIMARY));
         VBox titleBox = new VBox(4);
         Label title = new Label("SSH Credential Manager");
-        title.setStyle("-fx-font-size: 20px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
-        Label subtitle = new Label("Configure SSH access for all your servers with hierarchical credential resolution");
+        title.setStyle("-fx-font-size: 22px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        Label subtitle = new Label("Manage SSH access for all your servers");
         subtitle.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         titleBox.getChildren().addAll(title, subtitle);
         header.getChildren().addAll(sshIcon, titleBox);
 
-        // Open manager button
-        Button openManagerBtn = new Button("Open SSH Manager");
-        AppTheme.styleButton(openManagerBtn, AppTheme.ButtonType.PRIMARY);
-        PermissionGuard.guard(openManagerBtn, Permission.SSH_MANAGE, "manage SSH credentials", () -> {
+        // Summary cards
+        List<Server> allSvrs = getAllCombinedServers();
+        com.agency.mtacontrol.model.Vault vault = vaultService.getCurrentVault();
+
+        long perServerCount = 0, providerCount = 0, globalCount = 0, noCredsCount = 0;
+        for (Server s : allSvrs) {
+            var resolved = com.agency.mtacontrol.service.ssh.SshCredentialResolver.resolve(vault, s);
+            if (resolved == null || resolved.getCredentials() == null) noCredsCount++;
+            else {
+                String src = resolved.getSource() != null ? resolved.getSource().name() : "";
+                if (src.contains("SERVER")) perServerCount++;
+                else if (src.contains("PROVIDER")) providerCount++;
+                else if (src.contains("GLOBAL")) globalCount++;
+                else noCredsCount++;
+            }
+        }
+
+        FlowPane statsRow = new FlowPane(12, 12);
+        statsRow.getChildren().addAll(
+            createSshStatCard("Total Servers", String.valueOf(allSvrs.size()), AppTheme.PRIMARY),
+            createSshStatCard("Per-Server", String.valueOf(perServerCount), AppTheme.SUCCESS),
+            createSshStatCard("Provider Default", String.valueOf(providerCount), AppTheme.ACCENT),
+            createSshStatCard("Global Default", String.valueOf(globalCount), AppTheme.INFO),
+            createSshStatCard("No Credentials", String.valueOf(noCredsCount), noCredsCount > 0 ? AppTheme.DANGER : AppTheme.NEUTRAL)
+        );
+
+        // Toolbar
+        HBox toolbar = new HBox(8);
+        toolbar.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+
+        Button configureBtn = new Button("Configure Credentials");
+        FontIcon configIcon = new FontIcon(FontAwesomeSolid.COG);
+        configIcon.setIconSize(12); configIcon.setIconColor(Color.WHITE);
+        configureBtn.setGraphic(configIcon);
+        configureBtn.setStyle(AppTheme.buttonStyle(AppTheme.PRIMARY, "white"));
+        PermissionGuard.guard(configureBtn, Permission.SSH_MANAGE, "manage SSH credentials", () -> {
             new SshCredentialManagerDialog(vaultService, getAllCombinedServers()).showAndWait();
+            // Refresh after dialog closes
+            showSshCredentialManager();
         });
 
-        // Quick info cards
-        FlowPane infoCards = new FlowPane(16, 16);
+        Button testAllBtn = new Button("Test All Connections");
+        FontIcon testIcon = new FontIcon(FontAwesomeSolid.PLUG);
+        testIcon.setIconSize(12); testIcon.setIconColor(Color.WHITE);
+        testAllBtn.setGraphic(testIcon);
+        testAllBtn.setStyle(AppTheme.buttonStyle(AppTheme.SUCCESS, "white"));
+        testAllBtn.setOnAction(e -> testAllSshConnections(allSvrs, sshTable));
 
-        VBox globalCard = createQuickInfoCard("Global Default",
-            "Default SSH credentials applied to all servers unless overridden",
-            FontAwesomeSolid.GLOBE, AppTheme.PRIMARY);
-        VBox providerCard = createQuickInfoCard("Provider Defaults",
-            "Per-provider SSH settings (AWS, Azure, Manual)",
-            FontAwesomeSolid.CLOUD, AppTheme.ACCENT);
-        VBox serverCard = createQuickInfoCard("Per-Server",
-            "Override credentials for specific servers",
-            FontAwesomeSolid.SERVER, AppTheme.SUCCESS);
+        toolbar.getChildren().addAll(configureBtn, testAllBtn);
 
-        infoCards.getChildren().addAll(globalCard, providerCard, serverCard);
+        // Server credential status table
+        TableView<SshServerRow> sshTable = new TableView<>();
+        sshTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
+        sshTable.setPrefHeight(400);
+        VBox.setVgrow(sshTable, Priority.ALWAYS);
 
-        // Resolution order
-        VBox resolutionCard = new VBox(12);
-        resolutionCard.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() +
-            "; -fx-border-radius: 12; -fx-background-radius: 12; -fx-padding: 20; -fx-effect: " + AppTheme.SHADOW_SM + ";");
-        Label resTitle = new Label("Credential Resolution Order");
-        resTitle.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
-        Label resText = new Label(
-            "1. Per-Server credentials (highest priority)\n" +
-            "2. Label-based matching\n" +
-            "3. Host/IP matching\n" +
-            "4. Provider default (AWS/Azure/Manual)\n" +
-            "5. Global default (lowest priority)");
-        resText.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
-        resText.setWrapText(true);
-        resolutionCard.getChildren().addAll(resTitle, resText);
+        TableColumn<SshServerRow, String> nameCol = new TableColumn<>("Server");
+        nameCol.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().name));
+        nameCol.setPrefWidth(120);
 
-        sshPane.getChildren().addAll(header, openManagerBtn, infoCards, resolutionCard);
+        TableColumn<SshServerRow, String> ipCol = new TableColumn<>("IP Address");
+        ipCol.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().ip));
 
-        ScrollPane scroll2 = new ScrollPane(sshPane);
-        scroll2.setFitToWidth(true);
-        scroll2.setStyle("-fx-background-color: transparent;");
-        StackPane wrapper2 = new StackPane(scroll2);
-        setContent(wrapper2);
+        TableColumn<SshServerRow, String> provCol = new TableColumn<>("Provider");
+        provCol.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().provider));
+        provCol.setPrefWidth(80);
+
+        TableColumn<SshServerRow, String> userCol = new TableColumn<>("Username");
+        userCol.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().username));
+
+        TableColumn<SshServerRow, String> authCol = new TableColumn<>("Auth");
+        authCol.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().authType));
+        authCol.setPrefWidth(80);
+
+        TableColumn<SshServerRow, String> sourceCol = new TableColumn<>("Source");
+        sourceCol.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().source));
+        sourceCol.setCellFactory(col -> new javafx.scene.control.TableCell<>() {
+            @Override protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) { setText(null); setStyle(""); return; }
+                setText(item);
+                String color = switch (item) {
+                    case "Per-Server" -> AppTheme.SUCCESS;
+                    case "Provider" -> AppTheme.ACCENT;
+                    case "Global" -> AppTheme.INFO;
+                    default -> AppTheme.DANGER;
+                };
+                setStyle("-fx-text-fill: " + color + "; -fx-font-weight: 600; -fx-font-size: 11px;");
+            }
+        });
+
+        TableColumn<SshServerRow, String> statusCol = new TableColumn<>("Status");
+        statusCol.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().status));
+        statusCol.setPrefWidth(80);
+        statusCol.setCellFactory(col -> new javafx.scene.control.TableCell<>() {
+            @Override protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) { setText(null); setStyle(""); return; }
+                setText(item);
+                String color = switch (item) {
+                    case "OK" -> AppTheme.SUCCESS;
+                    case "Configured" -> AppTheme.PRIMARY;
+                    case "None" -> AppTheme.DANGER;
+                    default -> AppTheme.NEUTRAL;
+                };
+                setStyle("-fx-text-fill: " + color + "; -fx-font-weight: 600; -fx-font-size: 11px;");
+            }
+        });
+
+        sshTable.getColumns().addAll(nameCol, ipCol, provCol, userCol, authCol, sourceCol, statusCol);
+
+        // Populate table
+        javafx.collections.ObservableList<SshServerRow> sshRows = javafx.collections.FXCollections.observableArrayList();
+        for (Server s : allSvrs) {
+            SshServerRow row = new SshServerRow();
+            row.name = s.getDisplayName();
+            row.ip = s.getPrimaryPublicIp() != null ? s.getPrimaryPublicIp() : "";
+            row.provider = s.getProvider() != null ? s.getProvider().name() : "";
+
+            var resolved = com.agency.mtacontrol.service.ssh.SshCredentialResolver.resolve(vault, s);
+            if (resolved != null && resolved.getCredentials() != null) {
+                var cred = resolved.getCredentials();
+                row.username = cred.getUsername() != null ? cred.getUsername() : "";
+                row.authType = cred.getAuthType() != null ? cred.getAuthType() : "";
+                String src = resolved.getSource() != null ? resolved.getSource().name() : "";
+                row.source = src.contains("SERVER") ? "Per-Server" :
+                             src.contains("PROVIDER") ? "Provider" :
+                             src.contains("GLOBAL") ? "Global" :
+                             src.contains("HOST") ? "Host Match" :
+                             src.contains("LABEL") ? "Label Match" : src;
+                row.status = "Configured";
+            } else {
+                row.username = "";
+                row.authType = "";
+                row.source = "None";
+                row.status = "None";
+            }
+            sshRows.add(row);
+        }
+        sshTable.setItems(sshRows);
+
+        sshPane.getChildren().addAll(header, statsRow, toolbar, sshTable);
+
+        ScrollPane scroll = new ScrollPane(sshPane);
+        scroll.setFitToWidth(true);
+        scroll.setStyle("-fx-background-color: transparent;");
+        setContent(new StackPane(scroll));
+    }
+
+    private static class SshServerRow {
+        String name, ip, provider, username, authType, source, status;
+    }
+
+    private VBox createSshStatCard(String label, String value, String color) {
+        VBox card = new VBox(4);
+        card.setAlignment(javafx.geometry.Pos.CENTER);
+        card.setPadding(new Insets(12, 20, 12, 20));
+        card.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + color + " " +
+                AppTheme.border() + " " + AppTheme.border() + " " + color + "; " +
+                "-fx-border-width: 1 1 1 3; -fx-border-radius: 8; -fx-background-radius: 8;");
+        Label valLabel = new Label(value);
+        valLabel.setStyle("-fx-font-size: 20px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        Label nameLabel = new Label(label);
+        nameLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        card.getChildren().addAll(valLabel, nameLabel);
+        return card;
+    }
+
+    private TableView<SshServerRow> sshTable;
+
+    private void testAllSshConnections(List<Server> servers, TableView<SshServerRow> table) {
+        ToastNotification.info("Testing SSH connections for " + servers.size() + " servers...");
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
+            com.agency.mtacontrol.model.Vault vault = vaultService.getCurrentVault();
+            java.util.concurrent.atomic.AtomicInteger ok = new java.util.concurrent.atomic.AtomicInteger(0);
+            java.util.concurrent.atomic.AtomicInteger fail = new java.util.concurrent.atomic.AtomicInteger(0);
+
+            for (int i = 0; i < servers.size(); i++) {
+                Server s = servers.get(i);
+                var resolved = com.agency.mtacontrol.service.ssh.SshCredentialResolver.resolve(vault, s);
+                if (resolved == null || resolved.getCredentials() == null) {
+                    fail.incrementAndGet();
+                    continue;
+                }
+                try {
+                    var result = new com.agency.mtacontrol.service.ssh.SshConnectionService()
+                            .testConnection(resolved.getCredentials());
+                    if (result.connected) {
+                        ok.incrementAndGet();
+                        int idx = i;
+                        Platform.runLater(() -> {
+                            if (idx < table.getItems().size()) {
+                                table.getItems().get(idx).status = "OK";
+                                table.refresh();
+                            }
+                        });
+                    } else {
+                        fail.incrementAndGet();
+                    }
+                } catch (Exception ex) {
+                    fail.incrementAndGet();
+                }
+            }
+
+            int okCount = ok.get(), failCount = fail.get();
+            Platform.runLater(() -> {
+                if (failCount == 0) {
+                    ToastNotification.success("All " + okCount + " SSH connections OK");
+                } else {
+                    ToastNotification.warning(okCount + " OK, " + failCount + " failed");
+                }
+                table.refresh();
+            });
+        });
     }
 
     private VBox createQuickInfoCard(String title, String description, FontAwesomeSolid icon, String color) {
