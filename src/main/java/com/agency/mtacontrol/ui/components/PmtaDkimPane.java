@@ -104,8 +104,8 @@ public class PmtaDkimPane extends VBox {
 
         buildUI();
 
-        // Load previously saved DKIM keys from vault
-        loadSavedDkimKeys();
+        // Populate the table with all servers immediately (server-centric view)
+        populateServerRows();
     }
 
     // ==================== UI Construction ====================
@@ -244,14 +244,13 @@ public class PmtaDkimPane extends VBox {
         TableView<DkimKeyInfo> table = new TableView<>();
         table.setItems(keyList);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
-        // Initial state (no scan yet)
-        EmptyState initialState = new EmptyState(
-            "No DKIM Keys Discovered",
-            "Click 'Scan All Servers' to check DKIM configuration on your servers.",
-            FontAwesomeSolid.KEY
+        // Placeholder only shown when zero servers are configured
+        EmptyState noServersState = new EmptyState(
+            "No Servers Configured",
+            "Add servers to your configuration to manage DKIM keys.",
+            FontAwesomeSolid.SERVER
         );
-        initialState.addPrimaryAction("Scan All Servers", () -> scanAllServers());
-        table.setPlaceholder(initialState.compact());
+        table.setPlaceholder(noServersState.compact());
         table.setPrefHeight(400);
         VBox.setVgrow(table, Priority.ALWAYS);
 
@@ -387,9 +386,11 @@ public class PmtaDkimPane extends VBox {
 
     private StatusBadge createStatusBadge(String status) {
         return switch (status) {
-            case "Valid" -> new StatusBadge("Valid", StatusBadge.Status.SUCCESS, StatusBadge.Style.DOT);
-            case "Missing Key" -> new StatusBadge("Missing Key", StatusBadge.Status.DANGER, StatusBadge.Style.DOT);
-            case "Not Signing" -> new StatusBadge("Not Signing", StatusBadge.Status.WARNING, StatusBadge.Style.DOT);
+            case "Valid", "ACTIVE" -> new StatusBadge("Valid", StatusBadge.Status.SUCCESS, StatusBadge.Style.DOT);
+            case "Missing Key", "FAILED" -> new StatusBadge("Missing Key", StatusBadge.Status.DANGER, StatusBadge.Style.DOT);
+            case "Not Signing", "PENDING_DNS" -> new StatusBadge("Not Signing", StatusBadge.Status.WARNING, StatusBadge.Style.DOT);
+            case "Not Scanned" -> new StatusBadge("Not Scanned", StatusBadge.Status.NEUTRAL, StatusBadge.Style.DOT);
+            case "No Keys" -> new StatusBadge("No Keys", StatusBadge.Status.WARNING, StatusBadge.Style.DOT);
             default -> new StatusBadge(status, StatusBadge.Status.NEUTRAL, StatusBadge.Style.DOT);
         };
     }
@@ -459,16 +460,6 @@ public class PmtaDkimPane extends VBox {
             loadingBar.setVisible(true);
             loadingBar.setManaged(true);
             scanLabel.setText("Scanning servers...");
-
-            // Set scanning placeholder on table
-            VBox scanningPlaceholder = new VBox(12);
-            scanningPlaceholder.setAlignment(Pos.CENTER);
-            ProgressIndicator pi = new ProgressIndicator();
-            pi.setMaxSize(40, 40);
-            Label scanningLabel = new Label("Scanning servers...");
-            scanningLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
-            scanningPlaceholder.getChildren().addAll(pi, scanningLabel);
-            keysTable.setPlaceholder(scanningPlaceholder);
         });
 
         final Operation[] opHolder = new Operation[1];
@@ -498,30 +489,10 @@ public class PmtaDkimPane extends VBox {
                     Platform.runLater(() -> {
                         loadingBar.setVisible(false);
                         loadingBar.setManaged(false);
-                        keyList.clear();
-                        serverKeyMap.clear();
-                        updateSummaryCards();
 
-                        // Show helpful message about configuring SSH
-                        EmptyState noSshState = new EmptyState(
-                                "SSH Credentials Required",
-                                "No SSH credentials found for any server.\nConfigure SSH credentials first to scan DKIM keys.",
-                                FontAwesomeSolid.KEY
-                        );
-                        noSshState.addPrimaryAction("Open SSH Manager", () -> {
-                            try {
-                                new SshCredentialManagerDialog(vaultService, allServers).showAndWait();
-                                // After SSH manager closes, retry scan
-                                scanAllServers();
-                            } catch (Exception ex) {
-                                ToastNotification.error("Failed to open SSH Manager: " + ex.getMessage());
-                            }
-                        });
-                        noSshState.addSecondaryAction("Scan Again", () -> scanAllServers());
-                        keysTable.setVisible(false);
-                        keysTable.setManaged(false);
-                        contentContainer.getChildren().removeIf(n -> n instanceof EmptyState);
-                        contentContainer.getChildren().add(noSshState);
+                        ToastNotification.show(
+                                "No SSH credentials found for any server. Configure SSH credentials first.",
+                                ToastNotification.Type.WARNING, 4000);
                     });
                     return OperationResult.success("No servers with SSH credentials found — configure SSH credentials first");
                 }
@@ -567,23 +538,34 @@ public class PmtaDkimPane extends VBox {
                     loadingBar.setVisible(false);
                     loadingBar.setManaged(false);
 
-                    // Restore initial placeholder for future empty states
-                    EmptyState postScanEmpty = new EmptyState(
-                        "No DKIM Keys Discovered",
-                        "Click 'Scan All Servers' to check DKIM configuration on your servers.",
-                        FontAwesomeSolid.KEY
-                    );
-                    postScanEmpty.addPrimaryAction("Scan All Servers", () -> scanAllServers());
-                    keysTable.setPlaceholder(postScanEmpty.compact());
-
-                    keyList.setAll(allKeys);
-                    updateSummaryCards();
-
-                    if (allKeys.isEmpty()) {
-                        showEmptyState();
-                    } else {
-                        hideEmptyState();
+                    // Update existing server rows with scan results instead of replacing
+                    for (DkimKeyInfo discovered : allKeys) {
+                        for (DkimKeyInfo row : keyList) {
+                            if (row.server.equals(discovered.server)) {
+                                row.domain = discovered.domain;
+                                row.selector = discovered.selector;
+                                row.keySize = discovered.keySize;
+                                row.keyPath = discovered.keyPath;
+                                row.keyFileExists = discovered.keyFileExists;
+                                row.signingEnabled = discovered.signingEnabled;
+                                row.status = discovered.status;
+                                row.errorMessage = discovered.errorMessage;
+                                break;
+                            }
+                        }
                     }
+
+                    // Mark servers that were scanned but had no keys
+                    Set<String> scannedServerNames = results.keySet();
+                    for (DkimKeyInfo row : keyList) {
+                        if (scannedServerNames.contains(row.server) && "Not Scanned".equals(row.status)) {
+                            row.status = "No Keys";
+                        }
+                    }
+
+                    // Force table refresh
+                    keysTable.refresh();
+                    updateSummaryFromTable();
 
                     // Persist discovered keys to vault
                     saveScanResultsToVault();
@@ -695,53 +677,34 @@ public class PmtaDkimPane extends VBox {
 
     // ==================== Summary Cards ====================
 
-    private void updateSummaryCards() {
-        int total = keyList.size();
-        int scanned = serverKeyMap.size();
-        long valid = keyList.stream().filter(k -> k.keyFileExists && k.signingEnabled).count();
-        long issues = keyList.stream().filter(k -> !k.keyFileExists || !k.signingEnabled).count();
+    private void updateSummaryFromTable() {
+        long total = keyList.stream().filter(k -> k.domain != null && !k.domain.isEmpty()).count();
+        long valid = keyList.stream().filter(k -> "Valid".equals(k.status) || "ACTIVE".equals(k.status)).count();
+        long issues = keyList.stream().filter(k -> k.status != null
+                && ("Missing Key".equals(k.status) || "Not Signing".equals(k.status) || "FAILED".equals(k.status))).count();
+        long scanned = keyList.stream().filter(k -> !"Not Scanned".equals(k.status)).count();
 
-        totalKeysCard.setValue(String.valueOf(total));
-        serversCard.setValue(String.valueOf(scanned));
-        validCard.setValue(String.valueOf(valid));
-        issuesCard.setValue(String.valueOf(issues));
+        Platform.runLater(() -> {
+            totalKeysCard.setValue(String.valueOf(total));
+            serversCard.setValue(String.valueOf(scanned));
+            validCard.setValue(String.valueOf(valid));
+            issuesCard.setValue(String.valueOf(issues));
 
-        totalKeysCard.setStatus(total > 0 ? MetricCard.Status.INFO : MetricCard.Status.NEUTRAL);
-        serversCard.setStatus(scanned > 0 ? MetricCard.Status.INFO : MetricCard.Status.NEUTRAL);
-        validCard.setStatus(valid > 0 ? MetricCard.Status.NORMAL : MetricCard.Status.NEUTRAL);
+            totalKeysCard.setStatus(total > 0 ? MetricCard.Status.INFO : MetricCard.Status.NEUTRAL);
+            serversCard.setStatus(scanned > 0 ? MetricCard.Status.INFO : MetricCard.Status.NEUTRAL);
+            validCard.setStatus(valid > 0 ? MetricCard.Status.NORMAL : MetricCard.Status.NEUTRAL);
 
-        if (issues > 0) {
-            issuesCard.setStatus(MetricCard.Status.CRITICAL);
-        } else if (total > 0) {
-            issuesCard.setStatus(MetricCard.Status.NORMAL);
-        } else {
-            issuesCard.setStatus(MetricCard.Status.NEUTRAL);
-        }
+            if (issues > 0) {
+                issuesCard.setStatus(MetricCard.Status.CRITICAL);
+            } else if (total > 0) {
+                issuesCard.setStatus(MetricCard.Status.NORMAL);
+            } else {
+                issuesCard.setStatus(MetricCard.Status.NEUTRAL);
+            }
+        });
     }
 
     // ==================== Empty State ====================
-
-    private void showEmptyState() {
-        EmptyState emptyState = new EmptyState(
-                "No DKIM Keys Found",
-                "No DKIM keys were discovered on your servers. Generate new keys to enable DKIM signing.",
-                FontAwesomeSolid.KEY
-        );
-        emptyState.setIconColor(AppTheme.WARNING);
-        emptyState.addPrimaryAction("Generate DKIM Keys", this::openGenerateDialog);
-        emptyState.addSecondaryAction("Scan Again", this::scanAllServers);
-
-        // Replace table content with empty state
-        if (!contentContainer.getChildren().contains(emptyState)) {
-            keysTable.setVisible(false);
-            keysTable.setManaged(false);
-            detailsPane.setVisible(false);
-            detailsPane.setManaged(false);
-            // Remove any previous empty state
-            contentContainer.getChildren().removeIf(n -> n instanceof EmptyState);
-            contentContainer.getChildren().add(emptyState);
-        }
-    }
 
     private void hideEmptyState() {
         contentContainer.getChildren().removeIf(n -> n instanceof EmptyState);
@@ -915,38 +878,58 @@ public class PmtaDkimPane extends VBox {
         return null;
     }
 
-    // ==================== Vault Persistence ====================
+    // ==================== Server Row Population ====================
 
-    private void loadSavedDkimKeys() {
-        if (vaultService == null || vaultService.getCurrentVault() == null) return;
-        List<DkimKeyRecord> savedKeys = vaultService.getCurrentVault().getDkimKeys();
-        if (savedKeys != null && !savedKeys.isEmpty()) {
-            // Populate keyList from saved records so the table shows data before a scan
-            List<DkimKeyInfo> restored = new ArrayList<>();
-            for (DkimKeyRecord rec : savedKeys) {
-                DkimKeyInfo info = new DkimKeyInfo();
-                info.server = rec.getServerName() != null ? rec.getServerName() : "";
-                info.serverIp = "";
-                info.provider = "";
-                info.domain = rec.getDomain() != null ? rec.getDomain() : "";
-                info.selector = rec.getSelector() != null ? rec.getSelector() : "";
-                info.keyPath = rec.getPrivateKeyPath() != null ? rec.getPrivateKeyPath() : "";
-                info.keySize = rec.getKeySize();
-                info.keyFileExists = "ACTIVE".equals(rec.getStatus());
-                info.signingEnabled = "ACTIVE".equals(rec.getStatus());
-                info.status = "ACTIVE".equals(rec.getStatus()) ? "Valid" : rec.getStatus();
-                info.errorMessage = null;
-                restored.add(info);
+    /**
+     * Populate the table with one row per server, enriching with vault data if available.
+     * Called on initialization so the table is never empty (unless there are zero servers).
+     */
+    private void populateServerRows() {
+        keyList.clear();
+
+        for (Server server : allServers) {
+            DkimKeyInfo row = new DkimKeyInfo();
+            row.server = server.getDisplayName();
+            row.serverIp = server.getPrimaryPublicIp() != null ? server.getPrimaryPublicIp() : "";
+            row.provider = server.getProvider() != null ? server.getProvider().name() : "";
+            row.status = "Not Scanned";
+
+            // Check if vault has a saved DKIM key for this server
+            DkimKeyRecord savedKey = findSavedKeyForServer(server);
+            if (savedKey != null) {
+                row.domain = savedKey.getDomain();
+                row.selector = savedKey.getSelector();
+                row.keyPath = savedKey.getPrivateKeyPath() != null ? savedKey.getPrivateKeyPath() : "";
+                row.keySize = savedKey.getKeySize();
+                row.keyFileExists = "ACTIVE".equals(savedKey.getStatus());
+                row.signingEnabled = "ACTIVE".equals(savedKey.getStatus());
+                row.status = "ACTIVE".equals(savedKey.getStatus()) ? "Valid" : savedKey.getStatus();
             }
-            Platform.runLater(() -> {
-                keyList.setAll(restored);
-                updateSummaryCards();
-                if (!restored.isEmpty()) {
-                    hideEmptyState();
-                }
-            });
+
+            keyList.add(row);
         }
+
+        if (allServers.isEmpty()) {
+            keysTable.setVisible(true);
+            keysTable.setManaged(true);
+        } else {
+            hideEmptyState();
+        }
+
+        updateSummaryFromTable();
     }
+
+    private DkimKeyRecord findSavedKeyForServer(Server server) {
+        if (vaultService == null || vaultService.getCurrentVault() == null) return null;
+        List<DkimKeyRecord> dkimKeys = vaultService.getCurrentVault().getDkimKeys();
+        if (dkimKeys == null) return null;
+        return dkimKeys.stream()
+                .filter(k -> server.getDisplayName().equals(k.getServerName())
+                        || (server.getId() != null && server.getId().equals(k.getServerId())))
+                .findFirst().orElse(null);
+    }
+
+    // ==================== Vault Persistence ====================
 
     private void saveScanResultsToVault() {
         try {
