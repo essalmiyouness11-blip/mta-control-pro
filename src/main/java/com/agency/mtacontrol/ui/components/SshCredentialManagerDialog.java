@@ -5,6 +5,7 @@ import com.agency.mtacontrol.model.Credentials;
 import com.agency.mtacontrol.model.Server;
 import com.agency.mtacontrol.model.Vault;
 import com.agency.mtacontrol.security.VaultService;
+import com.agency.mtacontrol.service.ErrorSuggestionEngine;
 import com.agency.mtacontrol.service.ssh.SshConnectionService;
 import com.agency.mtacontrol.service.ssh.SshCredentialResolver;
 import com.agency.mtacontrol.service.ssh.SshCredentialResolver.ResolvedCredentials;
@@ -406,12 +407,18 @@ public class SshCredentialManagerDialog extends BaseDialog<Void> {
         saveBtn.setOnAction(e -> saveProviderDefault(provider, usernameField, portField,
                 authTypeCombo, keyArea, passphraseField, passwordField));
 
+        Button testBtn = new Button("Test Connection...");
+        testBtn.setGraphic(createSmallIcon(FontAwesomeSolid.PLUG));
+        styleSecondaryButton(testBtn);
+        testBtn.setOnAction(e -> testProviderConnection(provider, usernameField, portField,
+                authTypeCombo, keyArea, passphraseField, passwordField));
+
         Button clearBtn = new Button("Clear");
         styleDangerButton(clearBtn);
         clearBtn.setOnAction(e -> clearProviderDefault(provider, usernameField, portField,
                 authTypeCombo, keyArea, passphraseField, passwordField));
 
-        HBox buttonBar = new HBox(10, saveBtn, clearBtn);
+        HBox buttonBar = new HBox(10, saveBtn, testBtn, clearBtn);
         buttonBar.setAlignment(Pos.CENTER_LEFT);
 
         VBox card = createCard(provider.getDisplayName(), formContent, buttonBar);
@@ -485,6 +492,32 @@ public class SshCredentialManagerDialog extends BaseDialog<Void> {
             log.error("Failed to clear provider SSH default for {}", provider, ex);
             ToastNotification.error("Failed to clear: " + ex.getMessage());
         }
+    }
+
+    private void testProviderConnection(CloudProvider provider, TextField usernameField, TextField portField,
+                                         ComboBox<String> authTypeCombo, TextArea keyArea,
+                                         PasswordField passphraseField, PasswordField passwordField) {
+        Optional<String> hostOpt = DialogUtils.showTextInput(
+                "Test Connection", "Enter a test host",
+                "Host or IP address to test " + provider.getDisplayName() + " credentials against:", "");
+        if (hostOpt.isEmpty() || hostOpt.get().isBlank()) return;
+
+        String testHost = hostOpt.get().trim();
+        Credentials.SshCredentials creds = new Credentials.SshCredentials();
+        creds.setHost(testHost);
+        creds.setPort(parsePort(portField.getText()));
+        creds.setUsername(usernameField.getText().trim());
+
+        if ("Password".equals(authTypeCombo.getValue())) {
+            creds.setAuthType("password");
+            creds.setPassword(passwordField.getText());
+        } else {
+            creds.setAuthType("key");
+            creds.setPrivateKey(keyArea.getText());
+            creds.setPassphrase(passphraseField.getText());
+        }
+
+        runConnectionTest(creds, provider.getDisplayName() + " default");
     }
 
     // ==================== Tab 3: Per-Server Credentials ====================
@@ -1022,8 +1055,10 @@ public class SshCredentialManagerDialog extends BaseDialog<Void> {
                 }
             });
         }).exceptionally(ex -> {
-            Platform.runLater(() ->
-                    ToastNotification.error("Connection test error: " + ex.getMessage()));
+            Platform.runLater(() -> {
+                String friendlyMsg = ErrorSuggestionEngine.friendly(ex);
+                ToastNotification.error("Connection test error: " + friendlyMsg);
+            });
             return null;
         });
     }

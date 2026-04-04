@@ -1,6 +1,7 @@
 package com.agency.mtacontrol.service.ssh;
 
 import com.agency.mtacontrol.model.Credentials;
+import com.agency.mtacontrol.service.NetworkHealthCheck;
 import net.schmizz.sshj.SSHClient;
 import net.schmizz.sshj.transport.verification.HostKeyVerifier;
 import net.schmizz.sshj.userauth.keyprovider.KeyProvider;
@@ -8,6 +9,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -266,6 +269,11 @@ public class SshConnectionPool {
     }
 
     private PooledConnection createConnection(Credentials.SshCredentials credentials) throws IOException {
+        // Resilience: Check network availability before attempting SSH connection
+        if (!NetworkHealthCheck.isInternetAvailable()) {
+            throw new IOException("Network unavailable — check your internet connection");
+        }
+
         SSHClient ssh = new SSHClient();
         ssh.setConnectTimeout(connectTimeoutMs);
         ssh.setTimeout(connectTimeoutMs);
@@ -273,14 +281,34 @@ public class SshConnectionPool {
         // TOFU host key verification
         ssh.addHostKeyVerifier(new TofuHostKeyVerifier(credentials.getHost(), credentials.getPort()));
 
-        ssh.connect(credentials.getHost(), credentials.getPort());
+        // Connect with friendly error handling
+        try {
+            ssh.connect(credentials.getHost(), credentials.getPort());
+        } catch (ConnectException e) {
+            ssh.close();
+            throw new IOException("Cannot connect to " + credentials.getHost() + ":" + credentials.getPort()
+                    + " — check if the server is running and the port is correct", e);
+        } catch (SocketTimeoutException e) {
+            ssh.close();
+            throw new IOException("Connection timed out to " + credentials.getHost() + ":" + credentials.getPort()
+                    + " — the server may be unreachable or a firewall is blocking access", e);
+        } catch (net.schmizz.sshj.transport.TransportException e) {
+            ssh.close();
+            throw new IOException("SSH transport error connecting to " + credentials.getHost()
+                    + " — check host address and port", e);
+        }
 
+        // Authenticate with friendly error handling
         try {
             if ("key".equals(credentials.getAuthType())) {
                 authenticateWithKey(ssh, credentials);
             } else {
                 ssh.authPassword(credentials.getUsername(), credentials.getPassword());
             }
+        } catch (net.schmizz.sshj.userauth.UserAuthException e) {
+            ssh.close();
+            throw new IOException("SSH authentication failed for " + credentials.getUsername() + "@"
+                    + credentials.getHost() + " — check username, password, or key", e);
         } catch (Exception e) {
             ssh.close();
             throw new IOException("Authentication failed: " + e.getMessage(), e);

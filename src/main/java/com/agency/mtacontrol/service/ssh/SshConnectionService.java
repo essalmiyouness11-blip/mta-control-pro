@@ -9,7 +9,11 @@ import net.schmizz.sshj.userauth.keyprovider.KeyProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.agency.mtacontrol.service.NetworkHealthCheck;
+
 import java.io.*;
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -564,8 +568,15 @@ public class SshConnectionService {
     /**
      * Create SSH client with credentials.
      * Security: Uses TOFU host key verification instead of accepting all keys.
+     * Resilience: Checks network availability before attempting connection,
+     * and wraps SSH exceptions with user-friendly error messages.
      */
     private SSHClient createClient(Credentials.SshCredentials credentials) throws IOException {
+        // Resilience: Check network availability before attempting SSH connection
+        if (!NetworkHealthCheck.isInternetAvailable()) {
+            throw new IOException("Network unavailable — check your internet connection");
+        }
+
         SSHClient ssh = new SSHClient();
         ssh.setConnectTimeout(DEFAULT_TIMEOUT_SECONDS * 1000);
         ssh.setTimeout(DEFAULT_TIMEOUT_SECONDS * 1000);
@@ -573,16 +584,34 @@ public class SshConnectionService {
         // Security: Use TOFU (Trust On First Use) host key verification
         ssh.addHostKeyVerifier(new SecureHostKeyVerifier(credentials.getHost(), credentials.getPort()));
 
-        // Connect
-        ssh.connect(credentials.getHost(), credentials.getPort());
+        // Connect with friendly error handling
+        try {
+            ssh.connect(credentials.getHost(), credentials.getPort());
+        } catch (ConnectException e) {
+            ssh.close();
+            throw new IOException("Cannot connect to " + credentials.getHost() + ":" + credentials.getPort()
+                    + " — check if the server is running and the port is correct", e);
+        } catch (SocketTimeoutException e) {
+            ssh.close();
+            throw new IOException("Connection timed out to " + credentials.getHost() + ":" + credentials.getPort()
+                    + " — the server may be unreachable or a firewall is blocking access", e);
+        } catch (net.schmizz.sshj.transport.TransportException e) {
+            ssh.close();
+            throw new IOException("SSH transport error connecting to " + credentials.getHost()
+                    + " — check host address and port", e);
+        }
 
-        // Authenticate
+        // Authenticate with friendly error handling
         try {
             if ("key".equals(credentials.getAuthType())) {
                 authenticateWithKey(ssh, credentials);
             } else {
                 authenticateWithPassword(ssh, credentials);
             }
+        } catch (net.schmizz.sshj.userauth.UserAuthException e) {
+            ssh.close();
+            throw new IOException("SSH authentication failed for " + credentials.getUsername() + "@"
+                    + credentials.getHost() + " — check username, password, or key", e);
         } catch (Exception e) {
             ssh.close();
             throw new IOException("Authentication failed: " + e.getMessage(), e);
