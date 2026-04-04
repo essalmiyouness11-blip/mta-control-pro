@@ -931,9 +931,17 @@ public class PmtaDkimPane extends VBox {
     private void populateServerRows() {
         keyList.clear();
 
+        // Track which servers are already added (by name) to avoid duplicates
+        java.util.Set<String> addedServers = new java.util.HashSet<>();
+
+        // Add all known servers from the passed-in server list
         for (Server server : allServers) {
+            String name = server.getDisplayName();
+            if (name == null || addedServers.contains(name)) continue;
+            addedServers.add(name);
+
             DkimKeyInfo row = new DkimKeyInfo();
-            row.server = server.getDisplayName();
+            row.server = name;
             row.serverIp = server.getPrimaryPublicIp() != null ? server.getPrimaryPublicIp() : "";
             row.provider = server.getProvider() != null ? server.getProvider().name() : "";
             row.status = "Not Scanned";
@@ -953,14 +961,43 @@ public class PmtaDkimPane extends VBox {
             keyList.add(row);
         }
 
-        if (allServers.isEmpty()) {
-            keysTable.setVisible(true);
-            keysTable.setManaged(true);
-        } else {
-            hideEmptyState();
+        // Also add servers from vault DKIM keys that aren't in the live server list
+        // (e.g., servers from a previous scan that haven't been discovered yet)
+        if (vaultService != null && vaultService.getCurrentVault() != null) {
+            for (DkimKeyRecord savedKey : vaultService.getCurrentVault().getDkimKeys()) {
+                String serverName = savedKey.getServerName();
+                if (serverName != null && !addedServers.contains(serverName)) {
+                    addedServers.add(serverName);
+                    DkimKeyInfo row = new DkimKeyInfo();
+                    row.server = serverName;
+                    row.serverIp = "";
+                    row.provider = "";
+                    row.domain = savedKey.getDomain();
+                    row.selector = savedKey.getSelector();
+                    row.keyPath = savedKey.getPrivateKeyPath() != null ? savedKey.getPrivateKeyPath() : "";
+                    row.keySize = savedKey.getKeySize();
+                    row.keyFileExists = "ACTIVE".equals(savedKey.getStatus());
+                    row.signingEnabled = "ACTIVE".equals(savedKey.getStatus());
+                    row.status = "ACTIVE".equals(savedKey.getStatus()) ? "Valid" : savedKey.getStatus();
+                    keyList.add(row);
+                }
+            }
+        }
+
+        // Always show table and hide any empty state overlays
+        hideEmptyState();
+        keysTable.setVisible(true);
+        keysTable.setManaged(true);
+
+        // Hide details panel until a server is selected
+        if (detailsPane != null) {
+            detailsPane.setVisible(false);
+            detailsPane.setManaged(false);
         }
 
         updateSummaryFromTable();
+
+        log.info("Populated DKIM table with {} server rows (from {} servers)", keyList.size(), allServers.size());
     }
 
     private DkimKeyRecord findSavedKeyForServer(Server server) {
