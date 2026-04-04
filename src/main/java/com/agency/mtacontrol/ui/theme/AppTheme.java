@@ -269,6 +269,23 @@ public final class AppTheme {
     }
 
     /**
+     * Style for form inputs with error state.
+     */
+    public static String inputErrorStyle() {
+        return "-fx-border-color: " + DANGER + "; -fx-border-width: 2; " +
+               "-fx-background-radius: 8; -fx-border-radius: 8; " +
+               "-fx-effect: dropshadow(gaussian, rgba(239, 68, 68, 0.2), 6, 0, 0, 0);";
+    }
+
+    /**
+     * Style for form inputs with success state.
+     */
+    public static String inputSuccessStyle() {
+        return "-fx-border-color: " + SUCCESS + "; -fx-border-width: 2; " +
+               "-fx-background-radius: 8; -fx-border-radius: 8;";
+    }
+
+    /**
      * Generate focused input field style string.
      */
     public static String inputFocusedStyle() {

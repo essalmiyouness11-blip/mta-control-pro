@@ -75,6 +75,7 @@ public class LoginController {
     private TextField actUsernameField;
     private PasswordField actPasswordField;
     private Label actErrorLabel;
+    private Button activateBtn;
 
     // Brute-force protection
     private static final int MAX_FAILED_ATTEMPTS = 5;
@@ -339,6 +340,10 @@ public class LoginController {
         passwordField.setPromptText("Enter your password");
         passwordField.setOnAction(e -> handleLogin());
 
+        // Reset error styling on input
+        usernameField.textProperty().addListener((o, old, n) -> usernameField.setStyle(""));
+        passwordField.textProperty().addListener((o, old, n) -> passwordField.setStyle(""));
+
         accountForm.getChildren().addAll(usernameLabel, usernameField, passwordLabel, passwordField);
 
         if (needsMigration) {
@@ -546,7 +551,7 @@ public class LoginController {
         Label actCodeLabel = new Label("Activation Code");
         actCodeLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
         activationCodeArea = new TextArea();
-        activationCodeArea.setPromptText("Paste your MTA:... activation code");
+        activationCodeArea.setPromptText("Paste your MTA:... activation code here");
         activationCodeArea.setPrefRowCount(3);
         activationCodeArea.setWrapText(true);
 
@@ -565,10 +570,14 @@ public class LoginController {
         actErrorLabel.setVisible(false);
         actErrorLabel.setWrapText(true);
 
-        Button activateBtn = new Button("Activate & Sign In");
+        activateBtn = new Button("Activate & Sign In");
         activateBtn.getStyleClass().addAll("button", "button-primary");
         activateBtn.setPrefWidth(300);
-        activateBtn.setOnAction(e -> handleActivation());
+        activateBtn.setOnAction(e -> {
+            activateBtn.setDisable(true);
+            activateBtn.setText("Activating...");
+            handleActivation();
+        });
 
         activationForm.getChildren().addAll(actCodeLabel, activationCodeArea,
                 actUserLabel, actUsernameField, actPassLabel, actPasswordField,
@@ -826,6 +835,8 @@ public class LoginController {
             } catch (Exception ex) {
                 log.error("Activation failed", ex);
                 Platform.runLater(() -> {
+                    activateBtn.setDisable(false);
+                    activateBtn.setText("Activate & Sign In");
                     actErrorLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: 500;");
                     actErrorLabel.setText("Activation failed: " + ex.getMessage());
                     actErrorLabel.setVisible(true);
@@ -1077,6 +1088,9 @@ public class LoginController {
     private void showError(String message) {
         errorLabel.setText(message);
         errorLabel.setVisible(true);
+        // Highlight login fields with error style
+        if (usernameField != null) usernameField.setStyle(AppTheme.inputErrorStyle());
+        if (passwordField != null) passwordField.setStyle(AppTheme.inputErrorStyle());
     }
 
     private void clearError() {

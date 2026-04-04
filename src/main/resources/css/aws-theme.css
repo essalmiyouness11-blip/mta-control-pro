@@ -837,9 +837,10 @@
 }
 
 .text-field:focused, .password-field:focused, .text-area:focused {
-    -fx-border-color: #93C5FD;
+    -fx-border-color: #3B82F6;
     -fx-border-width: 2px;
     -fx-background-color: #FFFFFF;
+    -fx-effect: dropshadow(gaussian, rgba(59, 130, 246, 0.3), 8, 0, 0, 0);
 }
 
 .text-field:disabled, .password-field:disabled, .text-area:disabled {
@@ -868,8 +869,9 @@
 }
 
 .combo-box:focused {
-    -fx-border-color: #93C5FD;
+    -fx-border-color: #3B82F6;
     -fx-border-width: 2px;
+    -fx-effect: dropshadow(gaussian, rgba(59, 130, 246, 0.3), 8, 0, 0, 0);
 }
 
 .combo-box .list-cell {
