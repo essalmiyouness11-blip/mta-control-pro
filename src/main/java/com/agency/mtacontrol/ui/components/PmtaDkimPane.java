@@ -501,9 +501,29 @@ public class PmtaDkimPane extends VBox {
                         keyList.clear();
                         serverKeyMap.clear();
                         updateSummaryCards();
-                        showEmptyState();
+
+                        // Show helpful message about configuring SSH
+                        EmptyState noSshState = new EmptyState(
+                                "SSH Credentials Required",
+                                "No SSH credentials found for any server.\nConfigure SSH credentials first to scan DKIM keys.",
+                                FontAwesomeSolid.KEY
+                        );
+                        noSshState.addPrimaryAction("Open SSH Manager", () -> {
+                            try {
+                                new SshCredentialManagerDialog(vaultService, allServers).showAndWait();
+                                // After SSH manager closes, retry scan
+                                scanAllServers();
+                            } catch (Exception ex) {
+                                ToastNotification.error("Failed to open SSH Manager: " + ex.getMessage());
+                            }
+                        });
+                        noSshState.addSecondaryAction("Scan Again", () -> scanAllServers());
+                        keysTable.setVisible(false);
+                        keysTable.setManaged(false);
+                        contentContainer.getChildren().removeIf(n -> n instanceof EmptyState);
+                        contentContainer.getChildren().add(noSshState);
                     });
-                    return OperationResult.success("No servers with SSH credentials found");
+                    return OperationResult.success("No servers with SSH credentials found — configure SSH credentials first");
                 }
 
                 int totalServers = serversWithCreds.size();
