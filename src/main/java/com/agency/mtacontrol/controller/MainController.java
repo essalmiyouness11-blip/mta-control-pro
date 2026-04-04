@@ -1825,7 +1825,7 @@ public class MainController {
         okBtn.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 8 16; -fx-background-radius: 4;");
 
         Button cancelBtn = (Button) dialogPane.lookupButton(ButtonType.CANCEL);
-        cancelBtn.setStyle("-fx-background-color: white; -fx-text-fill: " + AppTheme.textPrimary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4; -fx-padding: 8 16; -fx-background-radius: 4;");
+        cancelBtn.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-text-fill: " + AppTheme.textPrimary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4; -fx-padding: 8 16; -fx-background-radius: 4;");
 
         // Validation
         okBtn.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
@@ -5404,7 +5404,7 @@ public class MainController {
         scrollPane.setFitToWidth(true);
         scrollPane.setPrefWidth(650);
         scrollPane.setPrefHeight(500);
-        scrollPane.setStyle("-fx-background-color: white;");
+        scrollPane.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
 
         dialog.getDialogPane().setContent(scrollPane);
         dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
@@ -6191,7 +6191,7 @@ public class MainController {
 
             // Main container
             VBox mainContainer = new VBox(0);
-            mainContainer.setStyle("-fx-background-color: white;");
+            mainContainer.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
 
             // Professional danger-style gradient header
             VBox header = new VBox(4);
@@ -6217,7 +6217,7 @@ public class MainController {
             // Content area
             VBox content = new VBox(16);
             content.setPadding(new Insets(20));
-            content.setStyle("-fx-background-color: white;");
+            content.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
 
             // Selected IPs card
             VBox ipsCard = new VBox(8);
@@ -10006,7 +10006,7 @@ public class MainController {
         lookupIcon.setIconSize(14);
         lookupIcon.setIconColor(Color.web("#1f2328"));
         lookupBtn.setGraphic(lookupIcon);
-        lookupBtn.setStyle("-fx-background-color: white; -fx-text-fill: " + AppTheme.textPrimary() + "; " +
+        lookupBtn.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-text-fill: " + AppTheme.textPrimary() + "; " +
                 "-fx-background-radius: 6; -fx-padding: 10 16; -fx-font-weight: bold; -fx-cursor: hand; " +
                 "-fx-border-color: " + AppTheme.BORDER_MEDIUM + "; -fx-border-radius: 6;");
         lookupBtn.setOnAction(e -> showDnsLookupDialog());
@@ -10323,7 +10323,7 @@ public class MainController {
 
         // Account status card
         VBox statusCard = new VBox(0);
-        statusCard.setStyle("-fx-background-color: white; -fx-background-radius: 4; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4;");
+        statusCard.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 4; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4;");
 
         HBox statusHeader = new HBox();
         statusHeader.setPadding(new Insets(12));
@@ -10645,7 +10645,7 @@ public class MainController {
 
         // Account status card
         VBox statusCard = new VBox(0);
-        statusCard.setStyle("-fx-background-color: white; -fx-background-radius: 4; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4;");
+        statusCard.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 4; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4;");
 
         HBox statusHeader = new HBox();
         statusHeader.setPadding(new Insets(12));
@@ -10988,7 +10988,7 @@ public class MainController {
 
         // Account status card
         VBox statusCard = new VBox(0);
-        statusCard.setStyle("-fx-background-color: white; -fx-background-radius: 4; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4;");
+        statusCard.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 4; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4;");
 
         HBox statusHeader = new HBox();
         statusHeader.setPadding(new Insets(12));
@@ -11417,7 +11417,7 @@ public class MainController {
         // Account status card
         VBox statusCard = new VBox(0);
         statusCard.getStyleClass().add("card");
-        statusCard.setStyle("-fx-background-color: white; -fx-background-radius: 4; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4;");
+        statusCard.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 4; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4;");
 
         HBox statusHeader = new HBox();
         statusHeader.setPadding(new Insets(12));

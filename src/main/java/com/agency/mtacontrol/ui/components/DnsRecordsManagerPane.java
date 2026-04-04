@@ -413,7 +413,7 @@ public class DnsRecordsManagerPane extends VBox {
 
         searchField = new TextField();
         searchField.setPromptText("Search name or value...");
-        searchField.setStyle("-fx-font-size: 13px; -fx-padding: 8 12; -fx-background-color: white; " +
+        searchField.setStyle("-fx-font-size: 13px; -fx-padding: 8 12; -fx-background-color: " + AppTheme.surface() + "; " +
                 "-fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4; -fx-background-radius: 4;");
         searchField.setPrefWidth(280);
         searchField.textProperty().addListener((obs, o, v) -> applyFilters());

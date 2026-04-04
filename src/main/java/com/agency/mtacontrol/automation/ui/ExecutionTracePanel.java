@@ -56,7 +56,7 @@ public class ExecutionTracePanel extends VBox {
 
     public ExecutionTracePanel() {
         setSpacing(0);
-        setStyle("-fx-background-color: #FFFFFF; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 1 0 0 0;");
+        setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 1 0 0 0;");
         setPrefHeight(250);
         setMinHeight(100);
         setMaxHeight(400);
@@ -75,7 +75,7 @@ public class ExecutionTracePanel extends VBox {
         // Tab pane for different views
         tabPane = new TabPane();
         tabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-        tabPane.setStyle("-fx-background-color: #FFFFFF;");
+        tabPane.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
         VBox.setVgrow(tabPane, Priority.ALWAYS);
 
         // Node Status Tab
@@ -86,7 +86,7 @@ public class ExecutionTracePanel extends VBox {
         nodeScroll.setStyle("-fx-background-color: transparent; -fx-background: #FAFBFC;");
         nodeStatusList = new VBox(2);
         nodeStatusList.setPadding(new Insets(8));
-        nodeStatusList.setStyle("-fx-background-color: #FAFBFC;");
+        nodeStatusList.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
         nodeScroll.setContent(nodeStatusList);
         nodeTab.setContent(nodeScroll);
 
@@ -108,7 +108,7 @@ public class ExecutionTracePanel extends VBox {
         outputScroll.setStyle("-fx-background-color: transparent; -fx-background: #FAFBFC;");
         outputDataPane = new VBox(8);
         outputDataPane.setPadding(new Insets(8));
-        outputDataPane.setStyle("-fx-background-color: #FAFBFC;");
+        outputDataPane.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
         outputScroll.setContent(outputDataPane);
         outputTab.setContent(outputScroll);
 
@@ -121,7 +121,7 @@ public class ExecutionTracePanel extends VBox {
         HBox header = new HBox(12);
         header.setPadding(new Insets(10, 12, 10, 12));
         header.setAlignment(Pos.CENTER_LEFT);
-        header.setStyle("-fx-background-color: #FAFBFC; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
+        header.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
 
         FontIcon icon = new FontIcon(FontAwesomeSolid.PLAY_CIRCLE);
         icon.setIconSize(16);
@@ -154,7 +154,7 @@ public class ExecutionTracePanel extends VBox {
         HBox progressSection = new HBox(12);
         progressSection.setPadding(new Insets(8, 12, 8, 12));
         progressSection.setAlignment(Pos.CENTER_LEFT);
-        progressSection.setStyle("-fx-background-color: #FFFFFF;");
+        progressSection.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
 
         progressBar = new ProgressBar(0);
         progressBar.setPrefWidth(200);
@@ -360,7 +360,7 @@ public class ExecutionTracePanel extends VBox {
             if (item.getOutputData() != null && !item.getOutputData().isEmpty()) {
                 VBox nodeOutput = new VBox(4);
                 nodeOutput.setPadding(new Insets(8));
-                nodeOutput.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4; -fx-background-radius: 4;");
+                nodeOutput.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4; -fx-background-radius: 4;");
 
                 Label nodeLabel = new Label(item.getNodeName());
                 nodeLabel.setFont(Font.font("System", FontWeight.BOLD, 12));
@@ -506,7 +506,7 @@ public class ExecutionTracePanel extends VBox {
             setSpacing(8);
             setPadding(new Insets(6, 10, 6, 10));
             setAlignment(Pos.CENTER_LEFT);
-            setStyle("-fx-background-color: #FFFFFF; -fx-background-radius: 4; -fx-border-color: #EBECF0; -fx-border-radius: 4; -fx-cursor: hand;");
+            setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 4; -fx-border-color: #EBECF0; -fx-border-radius: 4; -fx-cursor: hand;");
 
             // Hover effect
             setOnMouseEntered(e -> setStyle(getStyle().replace("#FFFFFF", "#F4F5F7")));

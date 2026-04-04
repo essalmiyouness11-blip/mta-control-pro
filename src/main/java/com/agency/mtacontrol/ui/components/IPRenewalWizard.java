@@ -211,7 +211,7 @@ public class IPRenewalWizard extends WizardDialog {
         instanceSearchField = new TextField();
         instanceSearchField.setPromptText("Search instances by name or ID...");
         instanceSearchField.setStyle("-fx-font-size: 13px; -fx-padding: 8 12; " +
-                "-fx-background-color: white; -fx-border-color: " + COLOR_BORDER + "; " +
+                "-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + COLOR_BORDER + "; " +
                 "-fx-border-radius: 4; -fx-background-radius: 4;");
         FontIcon searchIcon = new FontIcon(FontAwesomeSolid.SEARCH);
         searchIcon.setIconSize(14);
@@ -261,7 +261,7 @@ public class IPRenewalWizard extends WizardDialog {
         // Instances table - use FilteredList
         instancesTable = new TableView<>(filteredInstancesData);
         instancesTable.setEditable(true);
-        instancesTable.setStyle("-fx-background-color: white; -fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 4;");
+        instancesTable.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 4;");
         instancesTable.setPrefHeight(350);
 
         // Checkbox column
@@ -1327,7 +1327,7 @@ public class IPRenewalWizard extends WizardDialog {
         // ── Time Estimation Card (pre-execution) ──
         estimatedTimeSection = new VBox(8);
         estimatedTimeSection.setPadding(new Insets(14, 16, 14, 16));
-        estimatedTimeSection.setStyle("-fx-background-color: white; -fx-background-radius: 8; " +
+        estimatedTimeSection.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8; " +
                 "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 8;");
 
         HBox timeRow = new HBox(32);
@@ -4035,7 +4035,7 @@ public class IPRenewalWizard extends WizardDialog {
 
     private void styleTextField(TextField field) {
         field.setStyle("-fx-font-size: 13px; -fx-padding: 8 12; " +
-                "-fx-background-color: white; -fx-border-color: " + COLOR_BORDER + "; " +
+                "-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + COLOR_BORDER + "; " +
                 "-fx-border-radius: 4; -fx-background-radius: 4;");
         field.setPrefHeight(36);
     }
@@ -4043,7 +4043,7 @@ public class IPRenewalWizard extends WizardDialog {
     private Button createSmallButton(String text, FontAwesomeSolid icon) {
         Button btn = new Button(text);
         btn.setGraphic(createIcon(icon, 12, COLOR_TEXT_SUBTLE));
-        btn.setStyle("-fx-background-color: white; -fx-text-fill: " + COLOR_TEXT + "; " +
+        btn.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-text-fill: " + COLOR_TEXT + "; " +
                 "-fx-font-size: 12px; -fx-padding: 6 12; -fx-background-radius: 4; " +
                 "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 4;");
         btn.setMinWidth(Region.USE_PREF_SIZE);
@@ -4060,7 +4060,7 @@ public class IPRenewalWizard extends WizardDialog {
     private VBox createSummaryCard(String title, String line1, String line2, FontAwesomeSolid icon, String color) {
         VBox card = new VBox(8);
         card.setPadding(new Insets(16));
-        card.setStyle("-fx-background-color: white; -fx-background-radius: 8; " +
+        card.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8; " +
                 "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 8;");
 
         HBox header = new HBox(10);
@@ -5045,7 +5045,7 @@ public class IPRenewalWizard extends WizardDialog {
         public SpfGroupPanel(String groupName, String subdomain, ObservableList<InstanceRowData> allInstances) {
             super(12);
             setPadding(new Insets(16));
-            setStyle("-fx-background-color: white; -fx-background-radius: 8; " +
+            setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8; " +
                     "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 8;");
 
             selectedInstanceIds = FXCollections.observableArrayList();

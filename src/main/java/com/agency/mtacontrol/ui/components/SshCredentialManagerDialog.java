@@ -518,7 +518,7 @@ public class SshCredentialManagerDialog extends BaseDialog<Void> {
         serverTable = new TableView<>();
         serverTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         serverTable.setPrefHeight(250);
-        serverTable.setStyle("-fx-background-color: white; -fx-border-color: " + AppTheme.border() + "; " +
+        serverTable.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; " +
                 "-fx-border-radius: 4; -fx-background-radius: 4;");
         VBox.setVgrow(serverTable, Priority.ALWAYS);
 
@@ -1060,7 +1060,7 @@ public class SshCredentialManagerDialog extends BaseDialog<Void> {
 
     private void stylePasswordField(PasswordField field) {
         field.setStyle("-fx-font-size: 13px; -fx-padding: 8 12; " +
-                "-fx-background-color: white; -fx-border-color: " + COLOR_BORDER + "; " +
+                "-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + COLOR_BORDER + "; " +
                 "-fx-border-radius: 4; -fx-background-radius: 4;");
         field.setPrefHeight(36);
     }

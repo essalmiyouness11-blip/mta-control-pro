@@ -136,7 +136,7 @@ public class DnsPropagationDialog extends Dialog<Void> {
     private VBox createInputSection() {
         VBox section = new VBox(12);
         section.setPadding(new Insets(16));
-        section.setStyle("-fx-background-color: white; -fx-background-radius: 8; " +
+        section.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8; " +
                 "-fx-border-color: #d0d7de; -fx-border-radius: 8; -fx-border-width: 1;");
 
         // Row 1: Hostname and Record Type
@@ -230,7 +230,7 @@ public class DnsPropagationDialog extends Dialog<Void> {
         HBox section = new HBox(16);
         section.setPadding(new Insets(16));
         section.setAlignment(Pos.CENTER_LEFT);
-        section.setStyle("-fx-background-color: white; -fx-background-radius: 8; " +
+        section.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8; " +
                 "-fx-border-color: #d0d7de; -fx-border-radius: 8; -fx-border-width: 1;");
 
         statusLabel = new Label("Enter a hostname and click 'Check Now' to start");
@@ -387,7 +387,7 @@ public class DnsPropagationDialog extends Dialog<Void> {
     private VBox createRegionSection(String region, List<DnsPropagationService.ResolverResult> results) {
         VBox section = new VBox(8);
         section.setPadding(new Insets(12));
-        section.setStyle("-fx-background-color: white; -fx-background-radius: 8; " +
+        section.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8; " +
                 "-fx-border-color: #d0d7de; -fx-border-radius: 8; -fx-border-width: 1;");
 
         // Region header

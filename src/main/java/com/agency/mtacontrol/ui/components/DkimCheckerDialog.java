@@ -149,7 +149,7 @@ public class DkimCheckerDialog extends BaseDialog<Void> {
         sshPasswordField = new PasswordField();
         sshPasswordField.setPromptText("Password");
         sshPasswordField.setStyle("-fx-font-size: " + AppTheme.FONT_MD + "px; -fx-padding: 8 12; " +
-                "-fx-background-color: white; -fx-border-color: " + AppTheme.border() + "; " +
+                "-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; " +
                 "-fx-border-radius: " + AppTheme.RADIUS_MD + "; -fx-background-radius: " + AppTheme.RADIUS_MD + ";");
         sshPasswordField.setPrefHeight(AppTheme.HEIGHT_INPUT);
 
@@ -160,7 +160,7 @@ public class DkimCheckerDialog extends BaseDialog<Void> {
         sshPassphraseField = new PasswordField();
         sshPassphraseField.setPromptText("Key passphrase (optional)");
         sshPassphraseField.setStyle("-fx-font-size: " + AppTheme.FONT_MD + "px; -fx-padding: 8 12; " +
-                "-fx-background-color: white; -fx-border-color: " + AppTheme.border() + "; " +
+                "-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; " +
                 "-fx-border-radius: " + AppTheme.RADIUS_MD + "; -fx-background-radius: " + AppTheme.RADIUS_MD + ";");
         sshPassphraseField.setPrefHeight(AppTheme.HEIGHT_INPUT);
         sshPassphraseField.setVisible(false);

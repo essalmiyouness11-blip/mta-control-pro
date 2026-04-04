@@ -120,7 +120,7 @@ public class SetupWizardDialog extends Dialog<SetupWizardDialog.SetupResult> {
         HBox navBar = new HBox(16);
         navBar.setAlignment(Pos.CENTER_RIGHT);
         navBar.setPadding(new Insets(16, 24, 16, 24));
-        navBar.setStyle("-fx-background-color: white; -fx-border-color: #dee2e6; -fx-border-width: 1 0 0 0;");
+        navBar.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: #dee2e6; -fx-border-width: 1 0 0 0;");
 
         Button backBtn = new Button("Back");
         backBtn.setStyle("-fx-background-color: #f8f9fa; -fx-border-color: #dee2e6; " +
@@ -261,7 +261,7 @@ public class SetupWizardDialog extends Dialog<SetupWizardDialog.SetupResult> {
     private VBox createModeCard(String title, String description, FontAwesomeSolid icon, RadioButton radioButton) {
         VBox card = new VBox(8);
         card.setPadding(new Insets(16));
-        card.setStyle("-fx-background-color: white; -fx-background-radius: 8; " +
+        card.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8; " +
                 "-fx-border-color: #dee2e6; -fx-border-radius: 8; -fx-cursor: hand;");
         card.setMaxWidth(450);
 
@@ -295,7 +295,7 @@ public class SetupWizardDialog extends Dialog<SetupWizardDialog.SetupResult> {
                 card.setStyle("-fx-background-color: #e8f4fd; -fx-background-radius: 8; " +
                         "-fx-border-color: " + COLOR_PRIMARY + "; -fx-border-radius: 8; -fx-cursor: hand;");
             } else {
-                card.setStyle("-fx-background-color: white; -fx-background-radius: 8; " +
+                card.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8; " +
                         "-fx-border-color: #dee2e6; -fx-border-radius: 8; -fx-cursor: hand;");
             }
         });
@@ -324,7 +324,7 @@ public class SetupWizardDialog extends Dialog<SetupWizardDialog.SetupResult> {
         grid.setHgap(16);
         grid.setVgap(12);
         grid.setPadding(new Insets(20));
-        grid.setStyle("-fx-background-color: white; -fx-background-radius: 8;");
+        grid.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
 
         int row = 0;
 
@@ -380,7 +380,7 @@ public class SetupWizardDialog extends Dialog<SetupWizardDialog.SetupResult> {
         grid.setHgap(16);
         grid.setVgap(12);
         grid.setPadding(new Insets(20));
-        grid.setStyle("-fx-background-color: white; -fx-background-radius: 8;");
+        grid.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
 
         int row = 0;
 

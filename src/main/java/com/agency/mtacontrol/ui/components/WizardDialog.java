@@ -331,7 +331,7 @@ public class WizardDialog {
         indicator.getChildren().addAll(circle, titleLabel);
 
         if (isCurrent) {
-            indicator.setStyle("-fx-background-color: white; -fx-background-radius: 6;");
+            indicator.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 6;");
         }
 
         if (!isFuture) {
@@ -481,7 +481,7 @@ public class WizardDialog {
 
     private Button createSecondaryButton(String text) {
         Button btn = new Button(text);
-        btn.setStyle("-fx-background-color: white; -fx-text-fill: " + COLOR_TEXT + "; " +
+        btn.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-text-fill: " + COLOR_TEXT + "; " +
                 "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
                 "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 4; " +
                 "-fx-padding: 10 20; -fx-cursor: hand;");
@@ -494,7 +494,7 @@ public class WizardDialog {
             }
         });
         btn.setOnMouseExited(e -> btn.setStyle(
-                "-fx-background-color: white; -fx-text-fill: " + COLOR_TEXT + "; " +
+                "-fx-background-color: " + AppTheme.surface() + "; -fx-text-fill: " + COLOR_TEXT + "; " +
                 "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
                 "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 4; " +
                 "-fx-padding: 10 20; -fx-cursor: hand;"));
@@ -503,7 +503,7 @@ public class WizardDialog {
 
     private Button createDangerSecondaryButton(String text) {
         Button btn = new Button(text);
-        btn.setStyle("-fx-background-color: white; -fx-text-fill: " + AppTheme.DANGER + "; " +
+        btn.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-text-fill: " + AppTheme.DANGER + "; " +
                 "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
                 "-fx-border-color: " + AppTheme.DANGER_BG + "; -fx-border-radius: 4; " +
                 "-fx-padding: 10 20; -fx-cursor: hand;");
@@ -516,7 +516,7 @@ public class WizardDialog {
             }
         });
         btn.setOnMouseExited(e -> btn.setStyle(
-                "-fx-background-color: white; -fx-text-fill: " + AppTheme.DANGER + "; " +
+                "-fx-background-color: " + AppTheme.surface() + "; -fx-text-fill: " + AppTheme.DANGER + "; " +
                 "-fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 4; " +
                 "-fx-border-color: " + AppTheme.DANGER_BG + "; -fx-border-radius: 4; " +
                 "-fx-padding: 10 20; -fx-cursor: hand;"));
@@ -559,7 +559,7 @@ public class WizardDialog {
         TextField field = new TextField();
         field.setPromptText(prompt);
         field.setStyle("-fx-font-size: 13px; -fx-padding: 10 12; " +
-                "-fx-background-color: white; -fx-border-color: " + COLOR_BORDER + "; " +
+                "-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + COLOR_BORDER + "; " +
                 "-fx-border-radius: 4; -fx-background-radius: 4;");
         field.setPrefHeight(40);
         return field;

@@ -121,7 +121,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
         dialogPane.getButtonTypes().add(ButtonType.CLOSE);
         dialogPane.setPrefWidth(800);
         dialogPane.setPrefHeight(650);
-        dialogPane.setStyle("-fx-background-color: white;");
+        dialogPane.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
 
         // Hide default close button - we use custom buttons
         Button defaultClose = (Button) dialogPane.lookupButton(ButtonType.CLOSE);
@@ -129,7 +129,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
         defaultClose.setManaged(false);
 
         javafx.scene.layout.VBox container = new javafx.scene.layout.VBox(0);
-        container.setStyle("-fx-background-color: white;");
+        container.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
 
         // Header
         container.getChildren().add(buildHeader());

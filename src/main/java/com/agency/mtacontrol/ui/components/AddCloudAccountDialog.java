@@ -121,7 +121,7 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
         dialogPane.setMinHeight(400);
         dialogPane.setPrefHeight(650);
         dialogPane.setMaxHeight(900);
-        dialogPane.setStyle("-fx-background-color: white;");
+        dialogPane.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
 
         // Style buttons
         Button okButton = (Button) dialogPane.lookupButton(ButtonType.OK);
@@ -143,7 +143,7 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
 
         // Main container
         VBox container = new VBox(0);
-        container.setStyle("-fx-background-color: white;");
+        container.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
 
         // Header stays outside scroll area (always visible)
         header = buildHeader();
@@ -197,7 +197,7 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
     private VBox buildForm() {
         VBox form = new VBox(16);
         form.setPadding(new Insets(24));
-        form.setStyle("-fx-background-color: white;");
+        form.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
 
         // Provider selector (first field)
         VBox providerSection = createFormSection("Cloud Provider", "Select the cloud provider for this account");
@@ -628,18 +628,18 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
     }
 
     private void styleTextField(TextField field) {
-        field.setStyle("-fx-background-color: white; -fx-border-color: " + AppTheme.border() + "; " +
+        field.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; " +
                 "-fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 10; " +
                 "-fx-prompt-text-fill: " + AppTheme.TEXT_PLACEHOLDER + ";");
         field.focusedProperty().addListener((obs, wasFocused, isFocused) -> {
             String accentColor = providerCombo.getValue() == CloudAccount.Provider.AZURE ?
                     COLOR_AZURE_HEADER : COLOR_AWS_ACCENT;
             if (isFocused) {
-                field.setStyle("-fx-background-color: white; -fx-border-color: " + accentColor + "; " +
+                field.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + accentColor + "; " +
                         "-fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 10; -fx-border-width: 2; " +
                         "-fx-prompt-text-fill: " + AppTheme.TEXT_PLACEHOLDER + ";");
             } else {
-                field.setStyle("-fx-background-color: white; -fx-border-color: " + AppTheme.border() + "; " +
+                field.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; " +
                         "-fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 10; " +
                         "-fx-prompt-text-fill: " + AppTheme.TEXT_PLACEHOLDER + ";");
             }
@@ -647,7 +647,7 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
     }
 
     private void styleComboBox(ComboBox<?> combo) {
-        combo.setStyle("-fx-background-color: white; -fx-border-color: " + AppTheme.border() + "; " +
+        combo.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; " +
                 "-fx-border-radius: 8; -fx-background-radius: 8;");
     }
 
@@ -876,7 +876,7 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
     }
 
     private void resetFieldStyle(TextField field) {
-        field.setStyle("-fx-background-color: white; -fx-border-color: " + AppTheme.border() + "; " +
+        field.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; " +
                 "-fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 10; " +
                 "-fx-prompt-text-fill: " + AppTheme.TEXT_PLACEHOLDER + ";");
     }

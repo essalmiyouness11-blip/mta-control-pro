@@ -135,7 +135,7 @@ public class SetPtrDialog extends Dialog<Void> {
         dialogPane.setMinHeight(550);
 
         VBox mainContainer = new VBox(0);
-        mainContainer.setStyle("-fx-background-color: white;");
+        mainContainer.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
 
         // Modern gradient header
         VBox header = createHeader();
@@ -143,11 +143,11 @@ public class SetPtrDialog extends Dialog<Void> {
         // Content area with scroll
         ScrollPane scrollPane = new ScrollPane();
         scrollPane.setFitToWidth(true);
-        scrollPane.setStyle("-fx-background-color: white; -fx-background: white;");
+        scrollPane.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background: " + AppTheme.surface() + ";");
 
         VBox content = new VBox(16);
         content.setPadding(new Insets(20));
-        content.setStyle("-fx-background-color: white;");
+        content.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
 
         // Stats cards showing IP count
         HBox statsRow = createStatsRow();
@@ -275,7 +275,7 @@ public class SetPtrDialog extends Dialog<Void> {
         card.getChildren().addAll(icon, countLabel, textLabel);
 
         // Hover effect
-        card.setOnMouseEntered(e -> card.setStyle("-fx-background-color: white; -fx-background-radius: 8; " +
+        card.setOnMouseEntered(e -> card.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8; " +
                 "-fx-border-color: " + color + "; -fx-border-radius: 8; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.15), 8, 0, 0, 2);"));
         card.setOnMouseExited(e -> card.setStyle("-fx-background-color: " + COLOR_BG_LIGHT + "; -fx-background-radius: 8; " +
                 "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 8;"));
@@ -817,7 +817,7 @@ public class SetPtrDialog extends Dialog<Void> {
         previewTable.setPrefHeight(150);
         previewTable.setMinHeight(120);
         previewTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
-        previewTable.setStyle("-fx-background-color: white; -fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 4;");
+        previewTable.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 4;");
 
         TableColumn<PtrPreviewRow, String> ipCol = new TableColumn<>("IP Address");
         ipCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().ip));
@@ -898,12 +898,12 @@ public class SetPtrDialog extends Dialog<Void> {
     }
 
     private void styleComboBox(ComboBox<?> combo) {
-        combo.setStyle("-fx-background-color: white; -fx-border-color: " + COLOR_BORDER + "; " +
+        combo.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + COLOR_BORDER + "; " +
                 "-fx-border-radius: 4; -fx-background-radius: 4;");
     }
 
     private void styleTextField(TextField field) {
-        field.setStyle("-fx-background-color: white; -fx-border-color: " + COLOR_BORDER + "; " +
+        field.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + COLOR_BORDER + "; " +
                 "-fx-border-radius: 4; -fx-background-radius: 4; -fx-padding: 8;");
     }
 
@@ -912,7 +912,7 @@ public class SetPtrDialog extends Dialog<Void> {
     }
 
     private void styleSpinner(Spinner<?> spinner) {
-        spinner.setStyle("-fx-background-color: white; -fx-border-color: " + COLOR_BORDER + "; " +
+        spinner.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + COLOR_BORDER + "; " +
                 "-fx-border-radius: 4;");
     }
 

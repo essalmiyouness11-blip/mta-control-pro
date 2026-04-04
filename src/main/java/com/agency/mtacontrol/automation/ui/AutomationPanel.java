@@ -40,7 +40,7 @@ public class AutomationPanel extends BorderPane {
     }
 
     private void buildUI() {
-        setStyle("-fx-background-color: #FAFBFC;");
+        setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
 
         // Top header
         setTop(createHeader());
@@ -56,7 +56,7 @@ public class AutomationPanel extends BorderPane {
         HBox header = new HBox(16);
         header.setPadding(new Insets(20, 24, 20, 24));
         header.setAlignment(Pos.CENTER_LEFT);
-        header.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
+        header.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
 
         // Title
         Label title = new Label("Workflow Automation");
@@ -94,7 +94,7 @@ public class AutomationPanel extends BorderPane {
     private VBox createWorkflowList() {
         VBox listPane = new VBox();
         listPane.setPrefWidth(300);
-        listPane.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 1 0 0;");
+        listPane.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 1 0 0;");
 
         // List header
         HBox listHeader = new HBox();

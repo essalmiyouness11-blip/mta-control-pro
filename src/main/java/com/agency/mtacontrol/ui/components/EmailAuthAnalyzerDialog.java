@@ -118,7 +118,7 @@ public class EmailAuthAnalyzerDialog extends Dialog<EmailAuthAnalyzerService.Ema
     private VBox createInputSection() {
         VBox section = new VBox(16);
         section.setStyle(
-            "-fx-background-color: #FFFFFF; " +
+            "-fx-background-color: " + AppTheme.surface() + "; " +
             "-fx-border-color: #D0D7DE; " +
             "-fx-border-radius: 10; " +
             "-fx-background-radius: 10; " +
@@ -279,7 +279,7 @@ public class EmailAuthAnalyzerDialog extends Dialog<EmailAuthAnalyzerService.Ema
         HBox card = new HBox(24);
         card.setAlignment(Pos.CENTER_LEFT);
         card.setStyle(
-            "-fx-background-color: #FFFFFF; " +
+            "-fx-background-color: " + AppTheme.surface() + "; " +
             "-fx-border-color: #D0D7DE; " +
             "-fx-border-radius: 10; " +
             "-fx-background-radius: 10; " +
@@ -554,7 +554,7 @@ public class EmailAuthAnalyzerDialog extends Dialog<EmailAuthAnalyzerService.Ema
     private VBox createSection(String title, FontAwesomeSolid iconType, String iconColor) {
         VBox section = new VBox(12);
         section.setStyle(
-            "-fx-background-color: #FFFFFF; " +
+            "-fx-background-color: " + AppTheme.surface() + "; " +
             "-fx-border-color: #D0D7DE; " +
             "-fx-border-radius: 10; " +
             "-fx-background-radius: 10; " +

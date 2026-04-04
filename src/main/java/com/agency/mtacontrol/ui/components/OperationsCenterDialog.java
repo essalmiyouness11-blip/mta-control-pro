@@ -56,7 +56,7 @@ public class OperationsCenterDialog extends Dialog<Void> {
         dialogPane.setPrefWidth(700);
         dialogPane.setPrefHeight(550);
         dialogPane.getButtonTypes().add(ButtonType.CLOSE);
-        dialogPane.setStyle("-fx-background-color: white;");
+        dialogPane.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
 
         // Main content
         VBox content = new VBox(12);
@@ -101,7 +101,7 @@ public class OperationsCenterDialog extends Dialog<Void> {
 
         ScrollPane scrollPane = new ScrollPane(operationsContainer);
         scrollPane.setFitToWidth(true);
-        scrollPane.setStyle("-fx-background: white; -fx-background-color: white;");
+        scrollPane.setStyle("-fx-background: " + AppTheme.surface() + "; -fx-background-color: " + AppTheme.surface() + ";");
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
 
         // Legend

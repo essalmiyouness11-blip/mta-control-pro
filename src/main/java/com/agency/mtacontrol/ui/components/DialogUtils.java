@@ -340,7 +340,7 @@ public class DialogUtils {
         TextField editor = dialog.getEditor();
         if (editor != null) {
             editor.setStyle("-fx-font-size: 13px; -fx-padding: 8 12; " +
-                    "-fx-background-color: white; -fx-border-color: " + COLOR_BORDER + "; " +
+                    "-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + COLOR_BORDER + "; " +
                     "-fx-border-radius: 4; -fx-background-radius: 4;");
             editor.setPrefHeight(36);
         }

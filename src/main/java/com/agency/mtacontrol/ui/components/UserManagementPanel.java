@@ -662,7 +662,7 @@ public class UserManagementPanel extends Dialog<Void> {
     private VBox createCard(String title, FontAwesomeSolid icon) {
         VBox card = new VBox(12);
         card.setPadding(new Insets(20));
-        card.setStyle("-fx-background-color: white; -fx-background-radius: 8; " +
+        card.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8; " +
                 "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.08), 8, 0, 0, 2);");
 
         HBox header = new HBox(12);

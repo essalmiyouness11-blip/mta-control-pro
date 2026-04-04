@@ -1,4 +1,5 @@
 package com.agency.mtacontrol.ui.components;
+import com.agency.mtacontrol.ui.theme.AppTheme;
 
 import com.agency.mtacontrol.model.TeamSyncConfig;
 import com.agency.mtacontrol.service.sync.S3SyncService;
@@ -67,7 +68,7 @@ public class TeamJoinDialog extends BaseDialog<TeamSyncConfig> {
         passphraseField = new PasswordField();
         passphraseField.setPromptText("Enter the passphrase for this join code");
         passphraseField.setStyle("-fx-font-size: 13px; -fx-padding: 8 12; " +
-                "-fx-background-color: white; -fx-border-color: " + COLOR_BORDER + "; " +
+                "-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + COLOR_BORDER + "; " +
                 "-fx-border-radius: 4; -fx-background-radius: 4;");
         passphraseField.setPrefHeight(36);
         passphraseBox.getChildren().addAll(passphraseLabel, passphraseField);

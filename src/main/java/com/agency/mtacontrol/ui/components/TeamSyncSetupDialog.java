@@ -1,4 +1,5 @@
 package com.agency.mtacontrol.ui.components;
+import com.agency.mtacontrol.ui.theme.AppTheme;
 
 import com.agency.mtacontrol.model.TeamSyncConfig;
 import com.agency.mtacontrol.security.UserService;
@@ -93,7 +94,7 @@ public class TeamSyncSetupDialog extends BaseDialog<TeamSyncConfig> {
         secretKeyField = new PasswordField();
         secretKeyField.setPromptText("Secret access key");
         secretKeyField.setStyle("-fx-font-size: 13px; -fx-padding: 8 12; " +
-                "-fx-background-color: white; -fx-border-color: " + COLOR_BORDER + "; " +
+                "-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + COLOR_BORDER + "; " +
                 "-fx-border-radius: 4; -fx-background-radius: 4;");
         secretKeyField.setPrefHeight(36);
 

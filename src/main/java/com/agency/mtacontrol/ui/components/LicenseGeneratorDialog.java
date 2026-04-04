@@ -150,7 +150,7 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
         grid.setHgap(16);
         grid.setVgap(12);
         grid.setPadding(new Insets(16));
-        grid.setStyle("-fx-background-color: white; -fx-background-radius: 8;");
+        grid.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
 
         int row = 0;
 
@@ -194,7 +194,7 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
         HBox roleBox = new HBox(16);
         roleBox.setAlignment(Pos.CENTER_LEFT);
         roleBox.setPadding(new Insets(16));
-        roleBox.setStyle("-fx-background-color: white; -fx-background-radius: 8;");
+        roleBox.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
 
         Label roleLabel = new Label("Role:");
         roleLabel.setStyle("-fx-font-weight: bold;");
@@ -250,7 +250,7 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
         HBox expirationBox = new HBox(16);
         expirationBox.setAlignment(Pos.CENTER_LEFT);
         expirationBox.setPadding(new Insets(16));
-        expirationBox.setStyle("-fx-background-color: white; -fx-background-radius: 8;");
+        expirationBox.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
 
         Label expLabel = new Label("Expires On:");
         expLabel.setStyle("-fx-font-weight: bold;");
@@ -287,7 +287,7 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
 
         FlowPane addPermsFlow = new FlowPane(10, 10);
         addPermsFlow.setPadding(new Insets(16));
-        addPermsFlow.setStyle("-fx-background-color: white; -fx-background-radius: 8;");
+        addPermsFlow.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
 
         for (Permission perm : Permission.values()) {
             CheckBox cb = new CheckBox(perm.getDisplayName());
@@ -306,7 +306,7 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
 
         FlowPane revokePermsFlow = new FlowPane(10, 10);
         revokePermsFlow.setPadding(new Insets(16));
-        revokePermsFlow.setStyle("-fx-background-color: white; -fx-background-radius: 8;");
+        revokePermsFlow.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
 
         for (Permission perm : Permission.values()) {
             CheckBox cb = new CheckBox(perm.getDisplayName());
@@ -373,7 +373,7 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
 
         VBox machineContent = new VBox(12);
         machineContent.setPadding(new Insets(16));
-        machineContent.setStyle("-fx-background-color: white; -fx-background-radius: 8;");
+        machineContent.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
 
         bindToMachineCheck = new CheckBox("Bind license to specific machine");
         bindToMachineCheck.setStyle("-fx-font-weight: bold;");
@@ -412,7 +412,7 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
         sessionGrid.setHgap(16);
         sessionGrid.setVgap(12);
         sessionGrid.setPadding(new Insets(16));
-        sessionGrid.setStyle("-fx-background-color: white; -fx-background-radius: 8;");
+        sessionGrid.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
 
         Label offlineLabel = new Label("Offline Mode:");
         CheckBox offlineCheck = new CheckBox("Allow offline usage");
@@ -464,7 +464,7 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
         HBox actionBar = new HBox(16);
         actionBar.setAlignment(Pos.CENTER_RIGHT);
         actionBar.setPadding(new Insets(16, 24, 16, 24));
-        actionBar.setStyle("-fx-background-color: white; -fx-border-color: #dee2e6; -fx-border-width: 1 0 0 0;");
+        actionBar.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: #dee2e6; -fx-border-width: 1 0 0 0;");
 
         Button generateBtn = new Button("Generate License");
         generateBtn.setStyle("-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: white; " +

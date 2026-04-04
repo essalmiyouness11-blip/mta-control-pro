@@ -178,14 +178,14 @@ public class NodePalette extends VBox {
     public NodePalette() {
         setSpacing(0);
         setPadding(new Insets(0));
-        setStyle("-fx-background-color: #FFFFFF;");
+        setStyle("-fx-background-color: " + AppTheme.surface() + ";");
         setPrefWidth(280);
         setMinWidth(260);
 
         // Header
         VBox headerBox = new VBox(4);
         headerBox.setPadding(new Insets(16, 16, 12, 16));
-        headerBox.setStyle("-fx-background-color: #FAFBFC; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
+        headerBox.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
 
         Label header = new Label("Node Library");
         header.setFont(Font.font("System", FontWeight.BOLD, 16));
@@ -201,7 +201,7 @@ public class NodePalette extends VBox {
         HBox searchBox = new HBox(8);
         searchBox.setPadding(new Insets(12, 16, 12, 16));
         searchBox.setAlignment(Pos.CENTER_LEFT);
-        searchBox.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
+        searchBox.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
 
         FontIcon searchIcon = new FontIcon(FontAwesomeSolid.SEARCH);
         searchIcon.setIconSize(14);
@@ -238,12 +238,12 @@ public class NodePalette extends VBox {
 
         // Content area with scroll
         contentBox = new VBox(0);
-        contentBox.setStyle("-fx-background-color: #FFFFFF;");
+        contentBox.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
 
         ScrollPane scrollPane = new ScrollPane(contentBox);
         scrollPane.setFitToWidth(true);
         scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        scrollPane.setStyle("-fx-background-color: #FFFFFF; -fx-background: #FFFFFF;");
+        scrollPane.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background: #FFFFFF;");
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
 
         getChildren().addAll(headerBox, searchBox, scrollPane);
@@ -316,7 +316,7 @@ public class NodePalette extends VBox {
         // Nodes container
         VBox nodesContainer = new VBox(6);
         nodesContainer.setPadding(new Insets(8, 12, 12, 12));
-        nodesContainer.setStyle("-fx-background-color: #FFFFFF;");
+        nodesContainer.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
 
         for (NodeTemplate template : templates) {
             nodesContainer.getChildren().add(createNodeItem(template, category));
@@ -343,7 +343,7 @@ public class NodePalette extends VBox {
         item.setPadding(new Insets(10, 14, 10, 14));
 
         String defaultStyle = String.format(
-                "-fx-background-color: #FFFFFF; " +
+                "-fx-background-color: " + AppTheme.surface() + "; " +
                 "-fx-background-radius: 8; " +
                 "-fx-border-color: #E4E6EA; " +
                 "-fx-border-radius: 8; " +

@@ -1,4 +1,5 @@
 package com.agency.mtacontrol.ui.components;
+import com.agency.mtacontrol.ui.theme.AppTheme;
 
 import com.agency.mtacontrol.service.dns.*;
 import com.agency.mtacontrol.ui.TableViewStyler;
@@ -130,7 +131,7 @@ public class DnsHealthDashboard extends VBox {
     private VBox createDomainInputSection() {
         VBox section = new VBox(16);
         section.setStyle(
-            "-fx-background-color: #FFFFFF; " +
+            "-fx-background-color: " + AppTheme.surface() + "; " +
             "-fx-border-color: #D0D7DE; " +
             "-fx-border-radius: 12; " +
             "-fx-background-radius: 12; " +
@@ -258,7 +259,7 @@ public class DnsHealthDashboard extends VBox {
         HBox overview = new HBox(32);
         overview.setAlignment(Pos.CENTER_LEFT);
         overview.setStyle(
-            "-fx-background-color: #FFFFFF; " +
+            "-fx-background-color: " + AppTheme.surface() + "; " +
             "-fx-border-color: #D0D7DE; " +
             "-fx-border-radius: 12; " +
             "-fx-background-radius: 12; " +
@@ -491,7 +492,7 @@ public class DnsHealthDashboard extends VBox {
     private VBox createStatusCard(String title, FontAwesomeSolid iconType, String status) {
         VBox card = new VBox(12);
         card.setStyle(
-            "-fx-background-color: #FFFFFF; " +
+            "-fx-background-color: " + AppTheme.surface() + "; " +
             "-fx-border-color: #D0D7DE; " +
             "-fx-border-radius: 12; " +
             "-fx-background-radius: 12; " +
@@ -622,7 +623,7 @@ public class DnsHealthDashboard extends VBox {
         valueArea.setWrapText(true);
         valueArea.setPrefRowCount(2);
         valueArea.setStyle(
-            "-fx-background-color: #FFFFFF; " +
+            "-fx-background-color: " + AppTheme.surface() + "; " +
             "-fx-border-color: #D0D7DE; " +
             "-fx-border-radius: 6; " +
             "-fx-font-family: 'SF Mono', 'Consolas', monospace; " +
@@ -636,7 +637,7 @@ public class DnsHealthDashboard extends VBox {
     private VBox createRecentActivitySection() {
         VBox section = new VBox(16);
         section.setStyle(
-            "-fx-background-color: #FFFFFF; " +
+            "-fx-background-color: " + AppTheme.surface() + "; " +
             "-fx-border-color: #D0D7DE; " +
             "-fx-border-radius: 12; " +
             "-fx-background-radius: 12; " +

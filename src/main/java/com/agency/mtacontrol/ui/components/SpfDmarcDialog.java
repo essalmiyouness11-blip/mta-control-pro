@@ -645,7 +645,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
 
     private VBox createCard(String title, FontAwesomeSolid iconCode) {
         VBox card = new VBox(0);
-        card.setStyle("-fx-background-color: white; -fx-border-color: " + COLOR_CARD_BORDER + "; " +
+        card.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + COLOR_CARD_BORDER + "; " +
                 "-fx-border-radius: 6; -fx-background-radius: 6;");
 
         // Card header
@@ -673,12 +673,12 @@ public class SpfDmarcDialog extends Dialog<Void> {
     }
 
     private void styleComboBox(ComboBox<?> combo) {
-        combo.setStyle("-fx-background-color: white; -fx-border-color: " + COLOR_CARD_BORDER + "; " +
+        combo.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + COLOR_CARD_BORDER + "; " +
                 "-fx-border-radius: 4; -fx-background-radius: 4;");
     }
 
     private void styleTextField(TextField field) {
-        field.setStyle("-fx-background-color: white; -fx-border-color: " + COLOR_CARD_BORDER + "; " +
+        field.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + COLOR_CARD_BORDER + "; " +
                 "-fx-border-radius: 4; -fx-background-radius: 4;");
     }
 

@@ -65,7 +65,7 @@ public class SpfRecordsViewerDialog extends Dialog<Void> {
         dialogPane.setPrefHeight(650);
         dialogPane.getButtonTypes().addAll(ButtonType.CLOSE);
         dialogPane.setContent(buildContent());
-        dialogPane.setStyle("-fx-background-color: white;");
+        dialogPane.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
 
         setOnShown(e -> loadSpfGroups());
 

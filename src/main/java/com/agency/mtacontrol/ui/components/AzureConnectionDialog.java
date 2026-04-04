@@ -109,7 +109,7 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
         dialogPane.setMinHeight(400);
         dialogPane.setPrefHeight(650);
         dialogPane.setMaxHeight(900);
-        dialogPane.setStyle("-fx-padding: 0; -fx-background-color: white; -fx-background-radius: 8;");
+        dialogPane.setStyle("-fx-padding: 0; -fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
 
         // Hide default close button
         Button closeBtn = (Button) dialogPane.lookupButton(ButtonType.CLOSE);
@@ -118,14 +118,14 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
 
         // Main container
         VBox container = new VBox(0);
-        container.setStyle("-fx-background-color: white; -fx-background-radius: 8;");
+        container.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
 
         // Header stays outside scroll area (always visible)
         container.getChildren().add(buildHeader());
 
         // Main content
         mainContent = new VBox(0);
-        mainContent.setStyle("-fx-background-color: white;");
+        mainContent.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
 
         if (credentialsManager.hasActiveSession()) {
             mainContent.getChildren().add(buildConnectedContent());
@@ -155,7 +155,7 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
 
         // Azure icon box
         StackPane iconBox = new StackPane();
-        iconBox.setStyle("-fx-background-color: white; -fx-background-radius: 6;");
+        iconBox.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 6;");
         iconBox.setMinSize(40, 40);
         iconBox.setMaxSize(40, 40);
 
@@ -393,19 +393,19 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
         clientSecretField.setPrefWidth(300);
         clientSecretField.setMaxWidth(300);
         clientSecretField.setStyle("-fx-font-size: 14px; " +
-                "-fx-background-color: white; -fx-background-radius: 6; " +
+                "-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 6; " +
                 "-fx-border-color: #DDDDDD; -fx-border-radius: 6; -fx-border-width: 1; " +
                 "-fx-padding: 12; -fx-prompt-text-fill: " + AppTheme.TEXT_PLACEHOLDER + ";");
 
         clientSecretField.focusedProperty().addListener((obs, wasFocused, isFocused) -> {
             if (isFocused) {
                 clientSecretField.setStyle("-fx-font-size: 14px; " +
-                        "-fx-background-color: white; -fx-background-radius: 6; " +
+                        "-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 6; " +
                         "-fx-border-color: " + COLOR_AZURE_BLUE + "; -fx-border-radius: 6; -fx-border-width: 2; " +
                         "-fx-padding: 12; -fx-prompt-text-fill: " + AppTheme.TEXT_PLACEHOLDER + ";");
             } else {
                 clientSecretField.setStyle("-fx-font-size: 14px; " +
-                        "-fx-background-color: white; -fx-background-radius: 6; " +
+                        "-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 6; " +
                         "-fx-border-color: #DDDDDD; -fx-border-radius: 6; -fx-border-width: 1; " +
                         "-fx-padding: 12; -fx-prompt-text-fill: " + AppTheme.TEXT_PLACEHOLDER + ";");
             }
@@ -456,7 +456,7 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
         certificatePathField.setPrefWidth(250);
         certificatePathField.setEditable(false);
         certificatePathField.setStyle("-fx-font-size: 12px; " +
-                "-fx-background-color: white; -fx-background-radius: 6; " +
+                "-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 6; " +
                 "-fx-border-color: #DDDDDD; -fx-border-radius: 6; -fx-border-width: 1; " +
                 "-fx-padding: 10; -fx-prompt-text-fill: " + AppTheme.TEXT_PLACEHOLDER + ";");
 
@@ -480,7 +480,7 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
         certificatePasswordField.setPrefWidth(300);
         certificatePasswordField.setMaxWidth(300);
         certificatePasswordField.setStyle("-fx-font-size: 12px; " +
-                "-fx-background-color: white; -fx-background-radius: 6; " +
+                "-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 6; " +
                 "-fx-border-color: #DDDDDD; -fx-border-radius: 6; -fx-border-width: 1; " +
                 "-fx-padding: 10; -fx-prompt-text-fill: " + AppTheme.TEXT_PLACEHOLDER + ";");
 
@@ -557,7 +557,7 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
         managedIdentityClientIdField.setPrefWidth(300);
         managedIdentityClientIdField.setMaxWidth(300);
         managedIdentityClientIdField.setStyle("-fx-font-size: 12px; " +
-                "-fx-background-color: white; -fx-background-radius: 6; " +
+                "-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 6; " +
                 "-fx-border-color: #DDDDDD; -fx-border-radius: 6; -fx-border-width: 1; " +
                 "-fx-padding: 10; -fx-prompt-text-fill: " + AppTheme.TEXT_PLACEHOLDER + ";");
 
@@ -586,7 +586,7 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
         // Device code display
         deviceCodeLabel = new Label("--------");
         deviceCodeLabel.setStyle("-fx-font-size: 28px; -fx-font-weight: bold; -fx-font-family: 'Consolas', monospace; " +
-                "-fx-text-fill: " + COLOR_AZURE_BLUE + "; -fx-background-color: white; " +
+                "-fx-text-fill: " + COLOR_AZURE_BLUE + "; -fx-background-color: " + AppTheme.surface() + "; " +
                 "-fx-padding: 12 24; -fx-background-radius: 6; -fx-border-color: #DDDDDD; -fx-border-radius: 6;");
 
         // Verification URL

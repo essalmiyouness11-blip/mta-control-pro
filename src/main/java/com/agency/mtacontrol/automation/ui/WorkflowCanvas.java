@@ -69,7 +69,7 @@ public class WorkflowCanvas extends Pane {
         setupMouseHandlers();
 
         // Style
-        setStyle("-fx-background-color: #FAFBFC;");
+        setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
     }
 
     private void setupMouseHandlers() {

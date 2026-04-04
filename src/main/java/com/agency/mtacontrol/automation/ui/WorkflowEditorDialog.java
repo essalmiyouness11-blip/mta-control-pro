@@ -67,7 +67,7 @@ public class WorkflowEditorDialog extends Stage {
 
     private void buildUI() {
         BorderPane root = new BorderPane();
-        root.setStyle("-fx-background-color: #FAFBFC;");
+        root.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
 
         // Top toolbar
         root.setTop(createToolbar());
@@ -88,7 +88,7 @@ public class WorkflowEditorDialog extends Stage {
 
         // Wrap canvas in a container
         StackPane canvasContainer = new StackPane(canvas);
-        canvasContainer.setStyle("-fx-background-color: #FAFBFC;");
+        canvasContainer.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
 
         // Execution trace panel at bottom
         executionTracePanel = new ExecutionTracePanel();
@@ -274,7 +274,7 @@ public class WorkflowEditorDialog extends Stage {
             );
         } else {
             baseStyle = String.format(
-                    "-fx-background-color: #FFFFFF; " +
+                    "-fx-background-color: " + AppTheme.surface() + "; " +
                     "-fx-background-radius: 4; " +
                     "-fx-border-color: " + AppTheme.border() + "; " +
                     "-fx-border-radius: 4; " +
@@ -308,7 +308,7 @@ public class WorkflowEditorDialog extends Stage {
         Button btn = new Button(text);
 
         String baseStyle = String.format(
-                "-fx-background-color: #FFFFFF; " +
+                "-fx-background-color: " + AppTheme.surface() + "; " +
                 "-fx-background-radius: 4; " +
                 "-fx-border-color: " + AppTheme.border() + "; " +
                 "-fx-border-radius: 4; " +
@@ -345,7 +345,7 @@ public class WorkflowEditorDialog extends Stage {
         HBox statusBar = new HBox(12);
         statusBar.setPadding(new Insets(8, 16, 8, 16));
         statusBar.setAlignment(Pos.CENTER_LEFT);
-        statusBar.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 1 0 0 0;");
+        statusBar.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 1 0 0 0;");
 
         statusLabel = new Label("Ready");
         statusLabel.setTextFill(Color.web(AppTheme.textSecondary()));

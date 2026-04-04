@@ -174,7 +174,7 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
         HBox typeBox = new HBox(16);
         typeBox.setAlignment(Pos.CENTER_LEFT);
         typeBox.setPadding(new Insets(12));
-        typeBox.setStyle("-fx-background-color: white; -fx-background-radius: 8;");
+        typeBox.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
 
         Label typeLabel = new Label("Create as:");
         typeLabel.setStyle("-fx-font-weight: bold;");
@@ -219,7 +219,7 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
         grid.setHgap(16);
         grid.setVgap(12);
         grid.setPadding(new Insets(16));
-        grid.setStyle("-fx-background-color: white; -fx-background-radius: 8;");
+        grid.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
 
         int row = 0;
 
@@ -258,7 +258,7 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
         grid.setHgap(16);
         grid.setVgap(12);
         grid.setPadding(new Insets(16));
-        grid.setStyle("-fx-background-color: white; -fx-background-radius: 8;");
+        grid.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
 
         int row = 0;
 
@@ -332,7 +332,7 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
         grid.setHgap(16);
         grid.setVgap(12);
         grid.setPadding(new Insets(16));
-        grid.setStyle("-fx-background-color: white; -fx-background-radius: 8;");
+        grid.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
 
         int row = 0;
 
@@ -411,7 +411,7 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
 
         permissionsBox = new VBox(8);
         permissionsBox.setPadding(new Insets(16));
-        permissionsBox.setStyle("-fx-background-color: white; -fx-background-radius: 8;");
+        permissionsBox.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
 
         // Group permissions by category
         Map<String, VBox> categoryBoxes = new HashMap<>();
@@ -478,7 +478,7 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
 
         accountAccessPanel = new VBox(8);
         accountAccessPanel.setPadding(new Insets(16));
-        accountAccessPanel.setStyle("-fx-background-color: white; -fx-background-radius: 8;");
+        accountAccessPanel.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
 
         // Unrestricted toggle
         unrestrictedAccessCheck = new CheckBox("All Accounts (Unrestricted)");
@@ -578,7 +578,7 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
         HBox actionBar = new HBox(16);
         actionBar.setAlignment(Pos.CENTER_RIGHT);
         actionBar.setPadding(new Insets(16, 24, 16, 24));
-        actionBar.setStyle("-fx-background-color: white; -fx-border-color: #dee2e6; -fx-border-width: 1 0 0 0;");
+        actionBar.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: #dee2e6; -fx-border-width: 1 0 0 0;");
 
         Button cancelBtn = new Button("Cancel");
         cancelBtn.setOnAction(e -> {

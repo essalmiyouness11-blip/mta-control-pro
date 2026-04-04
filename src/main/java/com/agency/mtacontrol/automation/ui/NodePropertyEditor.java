@@ -39,7 +39,7 @@ public class NodePropertyEditor extends VBox {
     public NodePropertyEditor() {
         setSpacing(0);
         setPadding(new Insets(0));
-        setStyle("-fx-background-color: #FFFFFF; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 0 1;");
+        setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 0 1;");
         setPrefWidth(320);
         setMinWidth(280);
 
@@ -571,7 +571,7 @@ public class NodePropertyEditor extends VBox {
                 }
                 combo.setValue(currentValue != null ? currentValue.toString() : "");
                 combo.setMaxWidth(Double.MAX_VALUE);
-                combo.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 3;");
+                combo.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 3;");
                 combo.valueProperty().addListener((obs, old, val) -> {
                     node.setConfigValue(field.key(), val);
                     notifyNodeChanged();
@@ -638,7 +638,7 @@ public class NodePropertyEditor extends VBox {
                 combo.setPromptText("Select or enter...");
                 combo.setValue(currentValue != null ? currentValue.toString() : "");
                 combo.setMaxWidth(Double.MAX_VALUE);
-                combo.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 3;");
+                combo.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 3;");
                 combo.valueProperty().addListener((obs, old, val) -> {
                     node.setConfigValue(field.key(), val);
                     notifyNodeChanged();
@@ -650,7 +650,7 @@ public class NodePropertyEditor extends VBox {
 
     private void styleTextField(TextField tf) {
         tf.setStyle(
-                "-fx-background-color: #FFFFFF; " +
+                "-fx-background-color: " + AppTheme.surface() + "; " +
                 "-fx-border-color: " + AppTheme.border() + "; " +
                 "-fx-border-radius: 4; " +
                 "-fx-background-radius: 4; " +
@@ -667,7 +667,7 @@ public class NodePropertyEditor extends VBox {
 
     private void styleTextArea(TextArea ta) {
         ta.setStyle(
-                "-fx-background-color: #FFFFFF; " +
+                "-fx-background-color: " + AppTheme.surface() + "; " +
                 "-fx-border-color: " + AppTheme.border() + "; " +
                 "-fx-border-radius: 4; " +
                 "-fx-background-radius: 4;"

@@ -1,4 +1,5 @@
 package com.agency.mtacontrol.ui.components;
+import com.agency.mtacontrol.ui.theme.AppTheme;
 
 import com.agency.mtacontrol.service.cloud.CloudAccount;
 import com.agency.mtacontrol.service.cloud.common.ServerCreationConfig;
@@ -161,14 +162,14 @@ public class CreateAzureVMDialog extends BaseDialog<ServerCreationConfig> {
         passwordField = new PasswordField();
         passwordField.setPromptText("Min 12 chars, uppercase, lowercase, number, special");
         passwordField.setStyle("-fx-font-size: 13px; -fx-padding: 8 12; " +
-                "-fx-background-color: white; -fx-border-color: " + COLOR_BORDER + "; " +
+                "-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + COLOR_BORDER + "; " +
                 "-fx-border-radius: 4; -fx-background-radius: 4;");
         passwordField.setPrefHeight(36);
 
         confirmPasswordField = new PasswordField();
         confirmPasswordField.setPromptText("Confirm password");
         confirmPasswordField.setStyle("-fx-font-size: 13px; -fx-padding: 8 12; " +
-                "-fx-background-color: white; -fx-border-color: " + COLOR_BORDER + "; " +
+                "-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + COLOR_BORDER + "; " +
                 "-fx-border-radius: 4; -fx-background-radius: 4;");
         confirmPasswordField.setPrefHeight(36);
 

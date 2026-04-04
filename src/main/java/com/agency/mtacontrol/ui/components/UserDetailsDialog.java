@@ -189,7 +189,7 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
         grid.setHgap(16);
         grid.setVgap(12);
         grid.setPadding(new Insets(16));
-        grid.setStyle("-fx-background-color: white; -fx-background-radius: 8;");
+        grid.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
 
         int row = 0;
 
@@ -239,7 +239,7 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
 
         VBox permBox = new VBox(12);
         permBox.setPadding(new Insets(16));
-        permBox.setStyle("-fx-background-color: white; -fx-background-radius: 8;");
+        permBox.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
 
         Label hint = new Label("Permissions are determined by the user's role. " +
                 "Individual permission overrides are available for license-based users.");
@@ -290,7 +290,7 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
         grid.setHgap(16);
         grid.setVgap(8);
         grid.setPadding(new Insets(16));
-        grid.setStyle("-fx-background-color: white; -fx-background-radius: 8;");
+        grid.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
 
         int row = 0;
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("MMM dd, yyyy HH:mm:ss");
@@ -317,7 +317,7 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
 
         FlowPane actionsPane = new FlowPane(12, 12);
         actionsPane.setPadding(new Insets(16));
-        actionsPane.setStyle("-fx-background-color: white; -fx-background-radius: 8;");
+        actionsPane.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
 
         // Reset Password
         Button resetPwdBtn = createActionButton("Reset Password", FontAwesomeSolid.KEY, "#17a2b8");
@@ -361,7 +361,7 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
         HBox actionBar = new HBox(16);
         actionBar.setAlignment(Pos.CENTER_RIGHT);
         actionBar.setPadding(new Insets(16, 24, 20, 24));
-        actionBar.setStyle("-fx-background-color: white; -fx-border-color: #e1e4e8; -fx-border-width: 1 0 0 0;");
+        actionBar.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: #e1e4e8; -fx-border-width: 1 0 0 0;");
 
         Button cancelBtn = new Button("Cancel");
         cancelBtn.setOnAction(e -> {
@@ -612,7 +612,7 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
 
         VBox accessBox = new VBox(8);
         accessBox.setPadding(new Insets(16));
-        accessBox.setStyle("-fx-background-color: white; -fx-background-radius: 8;");
+        accessBox.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
 
         boolean isAdmin = user.getRole() == User.Role.ADMIN;
         boolean canEdit = !isCurrentUser && UserSession.getInstance().isAuthenticated()
