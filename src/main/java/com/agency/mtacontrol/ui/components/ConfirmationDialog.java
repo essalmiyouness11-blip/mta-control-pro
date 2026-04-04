@@ -79,7 +79,7 @@ public class ConfirmationDialog extends Dialog<Boolean> {
         setResizable(false);
 
         DialogPane dialogPane = getDialogPane();
-        dialogPane.setStyle("-fx-background-color: " + AppTheme.SURFACE + ";");
+        dialogPane.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
         dialogPane.setMinWidth(400);
         dialogPane.setMaxWidth(500);
 
@@ -113,14 +113,14 @@ public class ConfirmationDialog extends Dialog<Boolean> {
         Label titleLabel = new Label(title);
         titleLabel.setStyle(String.format(
             "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-            AppTheme.FONT_LG, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.TEXT_PRIMARY
+            AppTheme.FONT_LG, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textPrimary()
         ));
 
         Label messageLabel = new Label(message);
         messageLabel.setWrapText(true);
         messageLabel.setStyle(String.format(
             "-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-            AppTheme.FONT_BASE, AppTheme.TEXT_SECONDARY
+            AppTheme.FONT_BASE, AppTheme.textSecondary()
         ));
 
         textContent.getChildren().addAll(titleLabel, messageLabel);
@@ -136,7 +136,7 @@ public class ConfirmationDialog extends Dialog<Boolean> {
         footer.setPadding(new Insets(AppTheme.SPACING_LG, AppTheme.SPACING_XL, AppTheme.SPACING_XL, AppTheme.SPACING_XL));
         footer.setStyle(String.format(
             "-fx-background-color: %s; -fx-border-color: %s; -fx-border-width: 1 0 0 0;",
-            AppTheme.BG_SECONDARY, AppTheme.BORDER
+            AppTheme.bgSecondary(), AppTheme.border()
         ));
 
         Button cancelBtn = new Button(cancelLabel);
@@ -194,7 +194,7 @@ public class ConfirmationDialog extends Dialog<Boolean> {
         confirmCheckbox = new CheckBox(checkboxText);
         confirmCheckbox.setStyle(String.format(
             "-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-            AppTheme.FONT_MD, AppTheme.TEXT_PRIMARY
+            AppTheme.FONT_MD, AppTheme.textPrimary()
         ));
         contentContainer.getChildren().add(confirmCheckbox);
         return this;
@@ -209,7 +209,7 @@ public class ConfirmationDialog extends Dialog<Boolean> {
         Label promptLabel = new Label(promptText);
         promptLabel.setStyle(String.format(
             "-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-            AppTheme.FONT_SM, AppTheme.TEXT_SECONDARY
+            AppTheme.FONT_SM, AppTheme.textSecondary()
         ));
 
         TextField confirmField = new TextField();

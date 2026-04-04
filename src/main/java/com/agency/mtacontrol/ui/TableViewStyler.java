@@ -28,8 +28,8 @@ public class TableViewStyler {
     public static final String COLOR_PRIMARY_BG = AppTheme.PRIMARY_SUBTLE;
 
     // Text Colors
-    public static final String COLOR_TEXT_PRIMARY = AppTheme.TEXT_PRIMARY;
-    public static final String COLOR_TEXT_SECONDARY = AppTheme.TEXT_SECONDARY;
+    public static final String COLOR_TEXT_PRIMARY = AppTheme.textPrimary();
+    public static final String COLOR_TEXT_SECONDARY = AppTheme.textSecondary();
     public static final String COLOR_TEXT_MUTED = AppTheme.TEXT_MUTED;
     public static final String COLOR_TEXT_LINK = AppTheme.TEXT_LINK;
 
@@ -48,7 +48,7 @@ public class TableViewStyler {
     // Row Colors
     public static final String COLOR_ROW_HOVER = AppTheme.SURFACE_HOVER;
     public static final String COLOR_ROW_SELECTED = AppTheme.PRIMARY_SUBTLE;
-    public static final String COLOR_BORDER = AppTheme.BORDER;
+    public static final String COLOR_BORDER = AppTheme.border();
 
     // ==================== Table Styling ====================
 
@@ -141,7 +141,7 @@ public class TableViewStyler {
 
             {
                 copyIcon.setIconSize(11);
-                copyIcon.setIconColor(Color.web(AppTheme.TEXT_TERTIARY));
+                copyIcon.setIconColor(Color.web(AppTheme.textTertiary()));
                 copyIcon.setCursor(javafx.scene.Cursor.HAND);
                 copyIcon.setVisible(false);
                 copyIcon.setOnMouseClicked(e -> {
@@ -154,14 +154,14 @@ public class TableViewStyler {
                         // Brief visual feedback
                         copyIcon.setIconColor(Color.web(AppTheme.SUCCESS));
                         javafx.animation.PauseTransition reset = new javafx.animation.PauseTransition(javafx.util.Duration.millis(800));
-                        reset.setOnFinished(ev -> copyIcon.setIconColor(Color.web(AppTheme.TEXT_TERTIARY)));
+                        reset.setOnFinished(ev -> copyIcon.setIconColor(Color.web(AppTheme.textTertiary())));
                         reset.play();
                     }
                     e.consume();
                 });
 
                 copyIcon.setOnMouseEntered(e -> copyIcon.setIconColor(Color.web(AppTheme.PRIMARY)));
-                copyIcon.setOnMouseExited(e -> copyIcon.setIconColor(Color.web(AppTheme.TEXT_TERTIARY)));
+                copyIcon.setOnMouseExited(e -> copyIcon.setIconColor(Color.web(AppTheme.textTertiary())));
 
                 container.setAlignment(Pos.CENTER_LEFT);
                 container.getChildren().addAll(textLabel, copyIcon);
@@ -427,7 +427,7 @@ public class TableViewStyler {
                 if (empty || item == null || item.equals("-") || item.isBlank()) {
                     setGraphic(null);
                     setText("Not set");
-                    setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-size: 13px; -fx-font-style: italic;");
+                    setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: 13px; -fx-font-style: italic;");
                 } else {
                     label.setText("\u2713 " + item);
                     label.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.SUCCESS + ";");
@@ -558,7 +558,7 @@ public class TableViewStyler {
      */
     public static <T> Label createRowCountLabel(TableView<T> table) {
         Label label = new Label("0 items");
-        label.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-padding: 4 0;");
+        label.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + "; -fx-padding: 4 0;");
         table.getItems().addListener((javafx.collections.ListChangeListener<T>) c ->
             label.setText(table.getItems().size() + " items"));
         label.setText(table.getItems().size() + " items");

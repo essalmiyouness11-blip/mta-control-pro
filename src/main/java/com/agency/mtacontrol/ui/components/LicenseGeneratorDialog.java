@@ -108,7 +108,7 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
         HBox header = new HBox(16);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(20, 24, 20, 24));
-        header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
+        header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
 
         FontIcon icon = new FontIcon(FontAwesomeSolid.ID_CARD);
         icon.setIconSize(32);
@@ -116,9 +116,9 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
 
         VBox headerText = new VBox(4);
         Label title = new Label("Generate User License");
-        title.setStyle("-fx-font-size: 20px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        title.setStyle("-fx-font-size: 20px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         Label subtitle = new Label("Create a signed license file for a new user");
-        subtitle.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        subtitle.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         headerText.getChildren().addAll(title, subtitle);
 
         Region spacer = new Region();
@@ -128,9 +128,9 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
         VBox machineInfo = new VBox(2);
         machineInfo.setAlignment(Pos.CENTER_RIGHT);
         Label machineLabel = new Label("This Machine ID:");
-        machineLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        machineLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         Label machineValue = new Label(LicenseManager.getMachineId());
-        machineValue.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + "; -fx-font-family: monospace;");
+        machineValue.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textPrimary() + "; -fx-font-family: monospace;");
         machineInfo.getChildren().addAll(machineLabel, machineValue);
 
         header.getChildren().addAll(icon, headerText, spacer, machineInfo);

@@ -74,7 +74,7 @@ public class ServerHealthDashboard extends VBox {
         this.sshConnectionService = new SshConnectionService();
 
         setPadding(new Insets(AppTheme.SPACING_XXL));
-        setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + ";");
+        setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
 
         buildTopBar();
         buildServerSelector();
@@ -95,7 +95,7 @@ public class ServerHealthDashboard extends VBox {
         HBox topBar = new HBox(AppTheme.SPACING_MD);
         topBar.setAlignment(Pos.CENTER_LEFT);
         topBar.setPadding(new Insets(AppTheme.SPACING_MD, AppTheme.SPACING_LG, AppTheme.SPACING_MD, AppTheme.SPACING_LG));
-        topBar.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-background-radius: " +
+        topBar.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: " +
                 AppTheme.RADIUS_XL + "; -fx-effect: " + AppTheme.SHADOW_SM + ";");
 
         // Title with icon
@@ -130,7 +130,7 @@ public class ServerHealthDashboard extends VBox {
         // Auto-refresh controls
         autoRefreshCheckBox = new CheckBox("Auto-refresh");
         autoRefreshCheckBox.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " +
-                AppTheme.TEXT_SECONDARY + ";");
+                AppTheme.textSecondary() + ";");
         autoRefreshCheckBox.selectedProperty().addListener((obs, oldVal, newVal) -> {
             if (newVal) {
                 startAutoRefresh();
@@ -161,7 +161,7 @@ public class ServerHealthDashboard extends VBox {
 
         Label selectorLabel = new Label("SELECT SERVERS");
         selectorLabel.setStyle("-fx-font-size: " + AppTheme.FONT_XS + "px; -fx-font-weight: " +
-                AppTheme.FONT_WEIGHT_SEMIBOLD + "; -fx-text-fill: " + AppTheme.TEXT_TERTIARY +
+                AppTheme.FONT_WEIGHT_SEMIBOLD + "; -fx-text-fill: " + AppTheme.textTertiary() +
                 "; -fx-letter-spacing: 0.5;");
 
         ScrollPane scrollPane = new ScrollPane();
@@ -233,9 +233,9 @@ public class ServerHealthDashboard extends VBox {
         } else {
             pill.setStyle("-fx-background-color: " + AppTheme.BG_TERTIARY + "; -fx-background-radius: " +
                     AppTheme.RADIUS_FULL + "; -fx-cursor: hand;");
-            icon.setIconColor(Color.web(AppTheme.TEXT_SECONDARY));
+            icon.setIconColor(Color.web(AppTheme.textSecondary()));
             label.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-font-weight: " +
-                    AppTheme.FONT_WEIGHT_MEDIUM + "; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+                    AppTheme.FONT_WEIGHT_MEDIUM + "; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         }
     }
 
@@ -300,12 +300,12 @@ public class ServerHealthDashboard extends VBox {
     private void buildDetailsTable() {
         Label tableTitle = new Label("SERVER DETAILS");
         tableTitle.setStyle("-fx-font-size: " + AppTheme.FONT_XS + "px; -fx-font-weight: " +
-                AppTheme.FONT_WEIGHT_SEMIBOLD + "; -fx-text-fill: " + AppTheme.TEXT_TERTIARY +
+                AppTheme.FONT_WEIGHT_SEMIBOLD + "; -fx-text-fill: " + AppTheme.textTertiary() +
                 "; -fx-letter-spacing: 0.5;");
 
         detailsTable = new TableView<>(tableData);
-        detailsTable.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-border-color: " +
-                AppTheme.BORDER + "; -fx-border-radius: " + AppTheme.RADIUS_XL + ";");
+        detailsTable.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " +
+                AppTheme.border() + "; -fx-border-radius: " + AppTheme.RADIUS_XL + ";");
         detailsTable.setFixedCellSize(AppTheme.HEIGHT_TABLE_ROW);
         detailsTable.setPlaceholder(new Label("No server data available. Click 'Refresh All' to fetch metrics."));
         VBox.setVgrow(detailsTable, Priority.ALWAYS);

@@ -115,7 +115,7 @@ public class CloudAccountSelector extends HBox {
         MenuItem headerItem = new MenuItem();
         headerItem.setDisable(true);
         Label headerLabel = new Label("CLOUD ACCOUNTS");
-        headerLabel.setStyle("-fx-font-size: 10px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-letter-spacing: 0.5;");
+        headerLabel.setStyle("-fx-font-size: 10px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.textTertiary() + "; -fx-letter-spacing: 0.5;");
         headerItem.setGraphic(headerLabel);
         menu.getItems().add(headerItem);
         menu.getItems().add(new SeparatorMenuItem());
@@ -232,7 +232,7 @@ public class CloudAccountSelector extends HBox {
         MenuItem item = new MenuItem(label);
         FontIcon icon = new FontIcon(FontAwesomeSolid.CLOUD);
         icon.setIconSize(14);
-        icon.setIconColor(isActive ? Color.web(COLOR_SUCCESS) : Color.web(AppTheme.TEXT_TERTIARY));
+        icon.setIconColor(isActive ? Color.web(COLOR_SUCCESS) : Color.web(AppTheme.textTertiary()));
         item.setGraphic(icon);
 
         item.setOnAction(e -> {

@@ -58,7 +58,7 @@ public class QuickActionButton extends VBox {
 
         // Label
         label = new Label(text);
-        label.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        label.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         label.setWrapText(true);
         label.setAlignment(Pos.CENTER);
 
@@ -172,7 +172,7 @@ public class QuickActionButton extends VBox {
         btn.iconCircle.setMaxSize(36, 36);
         btn.iconCircle.setStyle("-fx-background-color: " + btn.getHoverBg(style) + "; -fx-background-radius: 18;");
         btn.icon.setIconSize(18);
-        btn.label.setStyle("-fx-font-size: 10px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        btn.label.setStyle("-fx-font-size: 10px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         return btn;
     }
 }

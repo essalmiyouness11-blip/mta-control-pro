@@ -156,7 +156,7 @@ public class LoginController {
 
         // Footer with modern styling
         Label versionLabel = new Label("Version " + MtaControlApp.APP_VERSION);
-        versionLabel.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-size: 13px; -fx-font-weight: 500;");
+        versionLabel.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: 13px; -fx-font-weight: 500;");
         BorderPane.setAlignment(versionLabel, Pos.CENTER);
         BorderPane.setMargin(versionLabel, new Insets(0, 0, 20, 0));
         root.setBottom(versionLabel);
@@ -164,21 +164,21 @@ public class LoginController {
 
     private void buildSetupForm() {
         Label headerLabel = new Label("Initial Setup");
-        headerLabel.setStyle("-fx-font-size: 20px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        headerLabel.setStyle("-fx-font-size: 20px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         Label infoLabel = new Label(
                 "This sets up your encrypted vault and creates your admin account. " +
                         "The vault password encrypts all data. Your admin password is your personal login credential.");
         infoLabel.setWrapText(true);
-        infoLabel.setStyle("-fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-font-size: 14px;");
+        infoLabel.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: 14px;");
 
         // --- Vault Encryption Section ---
         Label vaultSectionLabel = new Label("Vault Encryption");
-        vaultSectionLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        vaultSectionLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         Label vaultInfoLabel = new Label("This password encrypts all sensitive data. You won't need to enter it again.");
         vaultInfoLabel.setWrapText(true);
-        vaultInfoLabel.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-size: 12px;");
+        vaultInfoLabel.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: 12px;");
 
         Label masterLabel = new Label("Vault Password");
         masterPasswordField = new PasswordField();
@@ -190,11 +190,11 @@ public class LoginController {
 
         // --- Admin Account Section ---
         Label adminSectionLabel = new Label("Admin Account");
-        adminSectionLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + "; -fx-padding: 8 0 0 0;");
+        adminSectionLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + "; -fx-padding: 8 0 0 0;");
 
         Label adminInfoLabel = new Label("This is your personal login. Team members will have their own credentials.");
         adminInfoLabel.setWrapText(true);
-        adminInfoLabel.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-size: 12px;");
+        adminInfoLabel.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: 12px;");
 
         Label usernameLabel = new Label("Admin Username");
         usernameField = new TextField();
@@ -252,7 +252,7 @@ public class LoginController {
             orSep.setStyle("-fx-padding: 8 0;");
 
             Label orLabel = new Label("Already have a team?");
-            orLabel.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-size: 12px;");
+            orLabel.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: 12px;");
 
             Button joinTeamBtn = new Button("Join Existing Team");
             joinTeamBtn.getStyleClass().addAll("button");
@@ -308,14 +308,14 @@ public class LoginController {
         // ─── Mode toggle: Account | License ───
         HBox modeToggle = new HBox(0);
         modeToggle.setAlignment(Pos.CENTER);
-        modeToggle.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-background-radius: 8; -fx-padding: 3;");
+        modeToggle.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-background-radius: 8; -fx-padding: 3;");
 
         Button accountTab = new Button("Account");
         Button licenseTab = new Button("License File");
-        String activeTabStyle = "-fx-background-color: " + AppTheme.SURFACE + "; -fx-text-fill: " + AppTheme.TEXT_PRIMARY +
+        String activeTabStyle = "-fx-background-color: " + AppTheme.surface() + "; -fx-text-fill: " + AppTheme.textPrimary() +
                 "; -fx-font-size: 13px; -fx-font-weight: 600; -fx-background-radius: 6; -fx-padding: 8 24; -fx-cursor: hand;" +
                 " -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.08), 4, 0, 0, 1);";
-        String inactiveTabStyle = "-fx-background-color: transparent; -fx-text-fill: " + AppTheme.TEXT_TERTIARY +
+        String inactiveTabStyle = "-fx-background-color: transparent; -fx-text-fill: " + AppTheme.textTertiary() +
                 "; -fx-font-size: 13px; -fx-font-weight: 500; -fx-background-radius: 6; -fx-padding: 8 24; -fx-cursor: hand;";
 
         Button activationTab = new Button("Activation");
@@ -329,13 +329,13 @@ public class LoginController {
         VBox accountForm = new VBox(12);
 
         Label usernameLabel = new Label("Username");
-        usernameLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        usernameLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         usernameField = new TextField();
         usernameField.setPromptText("Enter your username");
         usernameField.setPrefWidth(300);
 
         Label passwordLabel = new Label("Password");
-        passwordLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        passwordLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         passwordField = new PasswordField();
         passwordField.setPromptText("Enter your password");
         passwordField.setOnAction(e -> handleLogin());
@@ -349,9 +349,9 @@ public class LoginController {
         if (needsMigration) {
             Label migrationInfo = new Label("Vault password required for first-time setup on this machine.");
             migrationInfo.setWrapText(true);
-            migrationInfo.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-size: 12px;");
+            migrationInfo.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: 12px;");
             Label masterLabel = new Label("Vault Password");
-            masterLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+            masterLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
             masterPasswordField = new PasswordField();
             masterPasswordField.setPromptText("Enter the vault master password");
             masterPasswordField.setOnAction(e -> handleLogin());
@@ -379,7 +379,7 @@ public class LoginController {
         licenseForm.setManaged(false);
 
         Label licFileLabel = new Label("License File");
-        licFileLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        licFileLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         TextField licPathField = new TextField();
         licPathField.setPromptText("Select your .mtakey license file");
@@ -398,13 +398,13 @@ public class LoginController {
         VBox licInfoBox = new VBox(8);
         licInfoBox.setVisible(false);
         licInfoBox.setManaged(false);
-        licInfoBox.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-background-radius: 8; -fx-padding: 12;");
+        licInfoBox.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-background-radius: 8; -fx-padding: 12;");
 
         Label licStatusLabel = new Label();
         Label licUserLabel = new Label();
         Label licRoleLabel = new Label();
         Label licExpiresLabel = new Label();
-        String infoStyle = "-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";";
+        String infoStyle = "-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";";
         licUserLabel.setStyle(infoStyle);
         licRoleLabel.setStyle(infoStyle);
         licExpiresLabel.setStyle(infoStyle);
@@ -549,19 +549,19 @@ public class LoginController {
         activationForm.setManaged(false);
 
         Label actCodeLabel = new Label("Activation Code");
-        actCodeLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        actCodeLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         activationCodeArea = new TextArea();
         activationCodeArea.setPromptText("Paste your MTA:... activation code here");
         activationCodeArea.setPrefRowCount(3);
         activationCodeArea.setWrapText(true);
 
         Label actUserLabel = new Label("Username");
-        actUserLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        actUserLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         actUsernameField = new TextField();
         actUsernameField.setPromptText("Enter your username");
 
         Label actPassLabel = new Label("Password");
-        actPassLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        actPassLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         actPasswordField = new PasswordField();
         actPasswordField.setPromptText("Enter your password");
 
@@ -618,7 +618,7 @@ public class LoginController {
             Separator orSep = new Separator();
             orSep.setStyle("-fx-padding: 8 0;");
             Label orLabel = new Label("or");
-            orLabel.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-size: 12px;");
+            orLabel.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: 12px;");
             Button joinTeamBtn = new Button("Join Team");
             joinTeamBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + AppTheme.PRIMARY + "; " +
                     "-fx-font-size: 13px; -fx-font-weight: 600; -fx-cursor: hand; -fx-padding: 6 0;");

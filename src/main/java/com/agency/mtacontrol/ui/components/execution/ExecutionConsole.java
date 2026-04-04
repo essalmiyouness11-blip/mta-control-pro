@@ -80,13 +80,13 @@ public class ExecutionConsole extends VBox {
         scrollPane.setStyle(
             "-fx-background: " + COLOR_BG + ";" +
             "-fx-background-color: " + COLOR_BG + ";" +
-            "-fx-border-color: " + AppTheme.BORDER + ";" +
+            "-fx-border-color: " + AppTheme.border() + ";" +
             "-fx-border-width: 0 0 1 0;"
         );
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
 
         getChildren().addAll(toolbar, scrollPane);
-        setStyle("-fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 8; -fx-background-radius: 8;");
+        setStyle("-fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 8; -fx-background-radius: 8;");
     }
 
     private HBox buildToolbar() {
@@ -95,7 +95,7 @@ public class ExecutionConsole extends VBox {
         toolbar.setPadding(new Insets(4, 8, 4, 8));
         toolbar.setStyle(
             "-fx-background-color: " + COLOR_BG_TOOLBAR + ";" +
-            "-fx-border-color: " + AppTheme.BORDER + ";" +
+            "-fx-border-color: " + AppTheme.border() + ";" +
             "-fx-border-width: 0 0 1 0;" +
             "-fx-background-radius: 8 8 0 0;"
         );

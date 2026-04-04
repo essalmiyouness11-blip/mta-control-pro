@@ -36,9 +36,9 @@ public class CollapsibleNavSection extends VBox {
     private javafx.scene.control.Tooltip collapsedTooltip;
 
     // Colors (from AppTheme)
-    private static final String COLOR_ICON = AppTheme.TEXT_TERTIARY;
+    private static final String COLOR_ICON = AppTheme.textTertiary();
     private static final String COLOR_ICON_ACTIVE = AppTheme.PRIMARY;
-    private static final String COLOR_TEXT = AppTheme.TEXT_TERTIARY;
+    private static final String COLOR_TEXT = AppTheme.textTertiary();
     private static final String COLOR_BADGE = AppTheme.PRIMARY;
 
     public CollapsibleNavSection(String title, Ikon icon) {
@@ -238,7 +238,7 @@ public class CollapsibleNavSection extends VBox {
             if (lookup(".collapsed-separator") == null) {
                 Region sep = new Region();
                 sep.setMaxHeight(1);
-                sep.setStyle("-fx-background-color: " + AppTheme.BORDER + "; -fx-max-height: 1;");
+                sep.setStyle("-fx-background-color: " + AppTheme.border() + "; -fx-max-height: 1;");
                 sep.getStyleClass().add("collapsed-separator");
                 getChildren().add(sep);
             }

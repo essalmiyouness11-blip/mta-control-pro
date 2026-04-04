@@ -113,7 +113,7 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
         HBox header = new HBox(16);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(20, 24, 20, 24));
-        header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
+        header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
 
         FontIcon icon = new FontIcon(FontAwesomeSolid.USER_PLUS);
         icon.setIconSize(28);
@@ -121,9 +121,9 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
 
         VBox headerText = new VBox(4);
         Label title = new Label("Add New User");
-        title.setStyle("-fx-font-size: 20px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        title.setStyle("-fx-font-size: 20px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         Label subtitle = new Label("Create a new user account with permissions");
-        subtitle.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        subtitle.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         headerText.getChildren().addAll(title, subtitle);
 
         header.getChildren().addAll(icon, headerText);
@@ -277,7 +277,7 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
         strengthBar.setPrefHeight(4);
         strengthBar.setMaxHeight(4);
         Label strengthLabel = new Label("");
-        strengthLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+        strengthLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
 
         passwordField.textProperty().addListener((obs, old, newVal) -> {
             double strength = calculatePasswordStrength(newVal);

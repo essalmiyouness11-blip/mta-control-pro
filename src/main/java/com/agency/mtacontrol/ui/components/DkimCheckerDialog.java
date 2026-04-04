@@ -87,7 +87,7 @@ public class DkimCheckerDialog extends BaseDialog<Void> {
         stopBtn.setOnAction(e -> { stopRequested = true; stopBtn.setDisable(true); stopBtn.setText("Stopping..."); });
 
         copyLogBtn = new Button("Copy Log");
-        copyLogBtn.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-text-fill: " + AppTheme.TEXT_SECONDARY +
+        copyLogBtn.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-text-fill: " + AppTheme.textSecondary() +
             "; -fx-background-radius: 8; -fx-padding: 6 16; -fx-cursor: hand;");
         copyLogBtn.setOnAction(e -> {
             javafx.scene.input.Clipboard clipboard = javafx.scene.input.Clipboard.getSystemClipboard();
@@ -136,11 +136,11 @@ public class DkimCheckerDialog extends BaseDialog<Void> {
         passwordAuthRadio = new RadioButton("Password");
         passwordAuthRadio.setToggleGroup(authGroup);
         passwordAuthRadio.setSelected(true);
-        passwordAuthRadio.setStyle("-fx-font-size: " + AppTheme.FONT_MD + "px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        passwordAuthRadio.setStyle("-fx-font-size: " + AppTheme.FONT_MD + "px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         keyAuthRadio = new RadioButton("Key");
         keyAuthRadio.setToggleGroup(authGroup);
-        keyAuthRadio.setStyle("-fx-font-size: " + AppTheme.FONT_MD + "px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        keyAuthRadio.setStyle("-fx-font-size: " + AppTheme.FONT_MD + "px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         HBox authToggleRow = new HBox(AppTheme.SPACING_LG);
         authToggleRow.setAlignment(Pos.CENTER_LEFT);
@@ -149,7 +149,7 @@ public class DkimCheckerDialog extends BaseDialog<Void> {
         sshPasswordField = new PasswordField();
         sshPasswordField.setPromptText("Password");
         sshPasswordField.setStyle("-fx-font-size: " + AppTheme.FONT_MD + "px; -fx-padding: 8 12; " +
-                "-fx-background-color: white; -fx-border-color: " + AppTheme.BORDER + "; " +
+                "-fx-background-color: white; -fx-border-color: " + AppTheme.border() + "; " +
                 "-fx-border-radius: " + AppTheme.RADIUS_MD + "; -fx-background-radius: " + AppTheme.RADIUS_MD + ";");
         sshPasswordField.setPrefHeight(AppTheme.HEIGHT_INPUT);
 
@@ -160,7 +160,7 @@ public class DkimCheckerDialog extends BaseDialog<Void> {
         sshPassphraseField = new PasswordField();
         sshPassphraseField.setPromptText("Key passphrase (optional)");
         sshPassphraseField.setStyle("-fx-font-size: " + AppTheme.FONT_MD + "px; -fx-padding: 8 12; " +
-                "-fx-background-color: white; -fx-border-color: " + AppTheme.BORDER + "; " +
+                "-fx-background-color: white; -fx-border-color: " + AppTheme.border() + "; " +
                 "-fx-border-radius: " + AppTheme.RADIUS_MD + "; -fx-background-radius: " + AppTheme.RADIUS_MD + ";");
         sshPassphraseField.setPrefHeight(AppTheme.HEIGHT_INPUT);
         sshPassphraseField.setVisible(false);
@@ -232,7 +232,7 @@ public class DkimCheckerDialog extends BaseDialog<Void> {
         VBox.setVgrow(outputArea, Priority.ALWAYS);
 
         elapsedLabel = new Label();
-        elapsedLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+        elapsedLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
         elapsedLabel.setVisible(false);
 
         VBox outputCard = createCard("Check Results", outputArea, elapsedLabel);

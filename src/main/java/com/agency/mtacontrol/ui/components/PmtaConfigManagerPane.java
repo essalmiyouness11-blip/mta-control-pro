@@ -112,7 +112,7 @@ public class PmtaConfigManagerPane extends VBox {
         this.currentModel = new PmtaConfigModel();
 
         setPadding(new Insets(0));
-        setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + ";");
+        setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
 
         buildUI();
     }
@@ -146,12 +146,12 @@ public class PmtaConfigManagerPane extends VBox {
         Label title = new Label("PMTA Config Manager");
         title.setStyle(String.format(
                 "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                AppTheme.FONT_XXL, AppTheme.FONT_WEIGHT_BOLD, AppTheme.TEXT_PRIMARY));
+                AppTheme.FONT_XXL, AppTheme.FONT_WEIGHT_BOLD, AppTheme.textPrimary()));
 
         Label subtitle = new Label("Manage PowerMTA configurations, VMTAs, pools, and domain throttling across your servers");
         subtitle.setStyle(String.format(
                 "-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                AppTheme.FONT_MD, AppTheme.TEXT_SECONDARY));
+                AppTheme.FONT_MD, AppTheme.textSecondary()));
 
         header.getChildren().addAll(title, subtitle);
         return header;
@@ -286,7 +286,7 @@ public class PmtaConfigManagerPane extends VBox {
         overlay.setPadding(new Insets(AppTheme.SPACING_XXL));
         overlay.setStyle(String.format(
                 "-fx-background-color: %s; -fx-background-radius: %.0f;",
-                AppTheme.BG_PRIMARY, AppTheme.RADIUS_LG));
+                AppTheme.bgPrimary(), AppTheme.RADIUS_LG));
 
         ProgressIndicator spinner = new ProgressIndicator();
         spinner.setPrefSize(48, 48);
@@ -294,12 +294,12 @@ public class PmtaConfigManagerPane extends VBox {
         Label loadingLabel = new Label("Loading configuration from server...");
         loadingLabel.setStyle(String.format(
                 "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                AppTheme.FONT_LG, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.TEXT_SECONDARY));
+                AppTheme.FONT_LG, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textSecondary()));
 
         Label detailLabel = new Label("Detecting PMTA version, reading config, parsing directives...");
         detailLabel.setStyle(String.format(
                 "-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                AppTheme.FONT_SM, AppTheme.TEXT_SECONDARY));
+                AppTheme.FONT_SM, AppTheme.textSecondary()));
 
         // Skeleton bars
         VBox skeletonBars = new VBox(AppTheme.SPACING_SM);
@@ -310,7 +310,7 @@ public class PmtaConfigManagerPane extends VBox {
             bar.setMaxWidth(300 + (i % 3) * 80);
             bar.setStyle(String.format(
                     "-fx-background-color: %s; -fx-background-radius: 4;",
-                    AppTheme.BORDER));
+                    AppTheme.border()));
             skeletonBars.getChildren().add(bar);
         }
 
@@ -329,7 +329,7 @@ public class PmtaConfigManagerPane extends VBox {
     private FontIcon createTabIcon(FontAwesomeSolid icon) {
         FontIcon fi = new FontIcon(icon);
         fi.setIconSize(AppTheme.ICON_SM);
-        fi.setIconColor(Color.web(AppTheme.TEXT_SECONDARY));
+        fi.setIconColor(Color.web(AppTheme.textSecondary()));
         return fi;
     }
 
@@ -499,7 +499,7 @@ public class PmtaConfigManagerPane extends VBox {
                 "These presets include connection limits and retry schedules based on industry best practices.");
         info.setWrapText(true);
         info.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                AppTheme.FONT_MD, AppTheme.TEXT_SECONDARY));
+                AppTheme.FONT_MD, AppTheme.textSecondary()));
 
         GridPane grid = new GridPane();
         grid.setHgap(AppTheme.SPACING_MD);
@@ -541,11 +541,11 @@ public class PmtaConfigManagerPane extends VBox {
 
         Label nameLabel = new Label(preset.name());
         nameLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                AppTheme.FONT_MD, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.TEXT_PRIMARY));
+                AppTheme.FONT_MD, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textPrimary()));
 
         Label domainLabel = new Label(preset.getDomain());
         domainLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                AppTheme.FONT_XS, AppTheme.TEXT_SECONDARY));
+                AppTheme.FONT_XS, AppTheme.textSecondary()));
 
         content.getChildren().addAll(nameLabel, domainLabel);
         toggle.setGraphic(content);
@@ -553,7 +553,7 @@ public class PmtaConfigManagerPane extends VBox {
 
         toggle.setStyle(String.format(
                 "-fx-background-color: %s; -fx-border-color: %s; -fx-border-radius: %.0f; -fx-background-radius: %.0f;",
-                AppTheme.SURFACE, AppTheme.BORDER, AppTheme.RADIUS_LG, AppTheme.RADIUS_LG));
+                AppTheme.surface(), AppTheme.border(), AppTheme.RADIUS_LG, AppTheme.RADIUS_LG));
 
         toggle.selectedProperty().addListener((obs, wasSelected, isSelected) -> {
             if (isSelected) {
@@ -564,7 +564,7 @@ public class PmtaConfigManagerPane extends VBox {
             } else {
                 toggle.setStyle(String.format(
                         "-fx-background-color: %s; -fx-border-color: %s; -fx-border-radius: %.0f; -fx-background-radius: %.0f;",
-                        AppTheme.SURFACE, AppTheme.BORDER, AppTheme.RADIUS_LG, AppTheme.RADIUS_LG));
+                        AppTheme.surface(), AppTheme.border(), AppTheme.RADIUS_LG, AppTheme.RADIUS_LG));
             }
         });
 
@@ -631,7 +631,7 @@ public class PmtaConfigManagerPane extends VBox {
         configPreview.setWrapText(false);
         configPreview.setPrefHeight(250);
         configPreview.setStyle("-fx-font-family: 'Consolas', 'Monaco', 'Courier New', monospace; " +
-                "-fx-font-size: 12px; -fx-control-inner-background: " + AppTheme.BG_SECONDARY + ";");
+                "-fx-font-size: 12px; -fx-control-inner-background: " + AppTheme.bgSecondary() + ";");
         VBox.setVgrow(configPreview, Priority.ALWAYS);
 
         previewContainer.getChildren().addAll(previewHeader, configPreview);
@@ -641,7 +641,7 @@ public class PmtaConfigManagerPane extends VBox {
         previewPane.setAnimated(true);
         previewPane.setStyle(String.format(
                 "-fx-background-color: %s; -fx-border-color: %s; -fx-border-radius: %.0f;",
-                AppTheme.SURFACE, AppTheme.BORDER, AppTheme.RADIUS_LG));
+                AppTheme.surface(), AppTheme.border(), AppTheme.RADIUS_LG));
 
         return previewPane;
     }
@@ -959,7 +959,7 @@ public class PmtaConfigManagerPane extends VBox {
 
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-        dialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.SURFACE + ";");
+        dialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.surface() + ";");
 
         dialog.setResultConverter(bt -> {
             if (bt == ButtonType.OK) {
@@ -1035,7 +1035,7 @@ public class PmtaConfigManagerPane extends VBox {
 
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-        dialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.SURFACE + ";");
+        dialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.surface() + ";");
 
         dialog.setResultConverter(bt -> {
             if (bt == ButtonType.OK) {
@@ -1125,7 +1125,7 @@ public class PmtaConfigManagerPane extends VBox {
 
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-        dialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.SURFACE + ";");
+        dialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.surface() + ";");
 
         dialog.setResultConverter(bt -> {
             if (bt == ButtonType.OK) {
@@ -1205,7 +1205,7 @@ public class PmtaConfigManagerPane extends VBox {
 
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-        dialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.SURFACE + ";");
+        dialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.surface() + ";");
 
         dialog.setResultConverter(bt -> {
             if (bt == ButtonType.OK) {
@@ -1293,7 +1293,7 @@ public class PmtaConfigManagerPane extends VBox {
 
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-        dialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.SURFACE + ";");
+        dialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.surface() + ";");
 
         dialog.setResultConverter(bt -> {
             if (bt == ButtonType.OK) {
@@ -1374,7 +1374,7 @@ public class PmtaConfigManagerPane extends VBox {
 
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-        dialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.SURFACE + ";");
+        dialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.surface() + ";");
 
         dialog.setResultConverter(bt -> {
             if (bt == ButtonType.OK) {
@@ -1679,13 +1679,13 @@ public class PmtaConfigManagerPane extends VBox {
                                 outputArea.setEditable(false);
                                 outputArea.setWrapText(true);
                                 outputArea.setStyle("-fx-font-family: 'Consolas', 'Monaco', 'Courier New', monospace; " +
-                                        "-fx-font-size: 12px; -fx-control-inner-background: " + AppTheme.BG_SECONDARY + ";");
+                                        "-fx-font-size: 12px; -fx-control-inner-background: " + AppTheme.bgSecondary() + ";");
                                 VBox.setVgrow(outputArea, Priority.ALWAYS);
 
                                 content.getChildren().addAll(statusLabel, outputArea);
                                 validationDialog.getDialogPane().setContent(content);
                                 validationDialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
-                                validationDialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.SURFACE + ";");
+                                validationDialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.surface() + ";");
                                 validationDialog.showAndWait();
                             });
 
@@ -1718,13 +1718,13 @@ public class PmtaConfigManagerPane extends VBox {
                                 outputArea.setEditable(false);
                                 outputArea.setWrapText(true);
                                 outputArea.setStyle("-fx-font-family: 'Consolas', 'Monaco', 'Courier New', monospace; " +
-                                        "-fx-font-size: 12px; -fx-control-inner-background: " + AppTheme.BG_SECONDARY + ";");
+                                        "-fx-font-size: 12px; -fx-control-inner-background: " + AppTheme.bgSecondary() + ";");
                                 VBox.setVgrow(outputArea, Priority.ALWAYS);
 
                                 content.getChildren().addAll(statusLabel, outputArea);
                                 validationDialog.getDialogPane().setContent(content);
                                 validationDialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
-                                validationDialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.SURFACE + ";");
+                                validationDialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.surface() + ";");
                                 validationDialog.showAndWait();
                             });
 
@@ -1813,7 +1813,7 @@ public class PmtaConfigManagerPane extends VBox {
                                     "Changes: +%d lines added, -%d lines removed",
                                     result.linesAdded, result.linesRemoved));
                             summary.setStyle(String.format("-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                                    AppTheme.FONT_MD, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.TEXT_PRIMARY));
+                                    AppTheme.FONT_MD, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textPrimary()));
 
                             // Side-by-side layout
                             HBox sideBySide = new HBox(AppTheme.SPACING_MD);
@@ -1824,12 +1824,12 @@ public class PmtaConfigManagerPane extends VBox {
                             VBox serverSide = new VBox(AppTheme.SPACING_XS);
                             Label serverHeader = new Label("Server (Current)");
                             serverHeader.setStyle(String.format("-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                                    AppTheme.FONT_SM, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.TEXT_SECONDARY));
+                                    AppTheme.FONT_SM, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textSecondary()));
                             TextArea serverArea = new TextArea(result.currentConfig != null ? result.currentConfig : "");
                             serverArea.setEditable(false);
                             serverArea.setWrapText(false);
                             serverArea.setStyle("-fx-font-family: 'Consolas', 'Monaco', 'Courier New', monospace; " +
-                                    "-fx-font-size: 12px; -fx-control-inner-background: " + AppTheme.BG_SECONDARY + ";");
+                                    "-fx-font-size: 12px; -fx-control-inner-background: " + AppTheme.bgSecondary() + ";");
                             VBox.setVgrow(serverArea, Priority.ALWAYS);
                             HBox.setHgrow(serverSide, Priority.ALWAYS);
                             serverSide.getChildren().addAll(serverHeader, serverArea);
@@ -1838,12 +1838,12 @@ public class PmtaConfigManagerPane extends VBox {
                             VBox localSide = new VBox(AppTheme.SPACING_XS);
                             Label localHeader = new Label("Local (Proposed)");
                             localHeader.setStyle(String.format("-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                                    AppTheme.FONT_SM, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.TEXT_SECONDARY));
+                                    AppTheme.FONT_SM, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textSecondary()));
                             TextArea localArea = new TextArea(result.proposedConfig != null ? result.proposedConfig : "");
                             localArea.setEditable(false);
                             localArea.setWrapText(false);
                             localArea.setStyle("-fx-font-family: 'Consolas', 'Monaco', 'Courier New', monospace; " +
-                                    "-fx-font-size: 12px; -fx-control-inner-background: " + AppTheme.BG_SECONDARY + ";");
+                                    "-fx-font-size: 12px; -fx-control-inner-background: " + AppTheme.bgSecondary() + ";");
                             VBox.setVgrow(localArea, Priority.ALWAYS);
                             HBox.setHgrow(localSide, Priority.ALWAYS);
                             localSide.getChildren().addAll(localHeader, localArea);
@@ -1859,14 +1859,14 @@ public class PmtaConfigManagerPane extends VBox {
                             diffArea.setWrapText(false);
                             diffArea.setPrefHeight(200);
                             diffArea.setStyle("-fx-font-family: 'Consolas', 'Monaco', 'Courier New', monospace; " +
-                                    "-fx-font-size: 12px; -fx-control-inner-background: " + AppTheme.BG_SECONDARY + ";");
+                                    "-fx-font-size: 12px; -fx-control-inner-background: " + AppTheme.bgSecondary() + ";");
                             unifiedDiff.setContent(diffArea);
 
                             diffContent.getChildren().addAll(summary, sideBySide, unifiedDiff);
 
                             diffDialog.getDialogPane().setContent(diffContent);
                             diffDialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
-                            diffDialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.SURFACE + ";");
+                            diffDialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.surface() + ";");
                             diffDialog.showAndWait();
                         });
 
@@ -1945,11 +1945,11 @@ public class PmtaConfigManagerPane extends VBox {
 
                             Label pathLabel = new Label("/etc/pmta/config");
                             pathLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                                    AppTheme.FONT_MD, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.TEXT_PRIMARY));
+                                    AppTheme.FONT_MD, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textPrimary()));
 
                             Label lineCountLabel = new Label("(" + lineCount + " lines)");
                             lineCountLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                                    AppTheme.FONT_SM, AppTheme.TEXT_SECONDARY));
+                                    AppTheme.FONT_SM, AppTheme.textSecondary()));
 
                             Button copyRawBtn = new Button("Copy");
                             FontIcon copyIcon = new FontIcon(FontAwesomeSolid.COPY);
@@ -1970,14 +1970,14 @@ public class PmtaConfigManagerPane extends VBox {
                             rawArea.setEditable(false);
                             rawArea.setWrapText(false);
                             rawArea.setStyle("-fx-font-family: 'Consolas', 'Monaco', 'Courier New', monospace; " +
-                                    "-fx-font-size: 12px; -fx-control-inner-background: " + AppTheme.BG_SECONDARY + ";");
+                                    "-fx-font-size: 12px; -fx-control-inner-background: " + AppTheme.bgSecondary() + ";");
                             VBox.setVgrow(rawArea, Priority.ALWAYS);
 
                             rawContent.getChildren().addAll(headerRow, rawArea);
 
                             rawDialog.getDialogPane().setContent(rawContent);
                             rawDialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
-                            rawDialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.SURFACE + ";");
+                            rawDialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.surface() + ";");
                             rawDialog.showAndWait();
                         });
 

@@ -73,7 +73,7 @@ public final class CellUtils {
                         case "stopped", "failed", "error", "danger" -> AppTheme.DANGER;
                         case "pending", "warning", "starting" -> AppTheme.WARNING_DARK;
                         case "terminated", "cancelled" -> AppTheme.NEUTRAL;
-                        default -> AppTheme.TEXT_PRIMARY;
+                        default -> AppTheme.textPrimary();
                     };
                     setStyle("-fx-text-fill: " + color + "; -fx-font-weight: 600;");
                 }

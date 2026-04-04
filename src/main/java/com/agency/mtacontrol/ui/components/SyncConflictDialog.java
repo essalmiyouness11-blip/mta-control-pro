@@ -34,7 +34,7 @@ public class SyncConflictDialog extends Dialog<ConflictAction> {
         pane.getButtonTypes().add(ButtonType.CLOSE);
         pane.lookupButton(ButtonType.CLOSE).setVisible(false);
         pane.lookupButton(ButtonType.CLOSE).setManaged(false);
-        pane.setStyle("-fx-background-color: " + AppTheme.SURFACE + ";");
+        pane.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
         pane.setPrefWidth(480);
 
         setResultConverter(bt -> null);
@@ -47,8 +47,8 @@ public class SyncConflictDialog extends Dialog<ConflictAction> {
         HBox header = new HBox(12);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(20, 24, 16, 24));
-        header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " +
-                AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
+        header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " +
+                AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
 
         FontIcon conflictIcon = new FontIcon(FontAwesomeSolid.EXCLAMATION_TRIANGLE);
         conflictIcon.setIconSize(28);
@@ -56,9 +56,9 @@ public class SyncConflictDialog extends Dialog<ConflictAction> {
 
         VBox headerText = new VBox(2);
         Label titleLabel = new Label("Sync Conflict Detected");
-        titleLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        titleLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         Label subLabel = new Label("The remote vault has been modified by another team member");
-        subLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        subLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         headerText.getChildren().addAll(titleLabel, subLabel);
 
         header.getChildren().addAll(conflictIcon, headerText);
@@ -92,7 +92,7 @@ public class SyncConflictDialog extends Dialog<ConflictAction> {
         VBox actionsSection = new VBox(10);
 
         Label chooseLabel = new Label("Choose how to resolve:");
-        chooseLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        chooseLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         // Option 1: Pull Remote (Recommended)
         Button pullBtn = new Button("Pull Remote Changes");
@@ -111,7 +111,7 @@ public class SyncConflictDialog extends Dialog<ConflictAction> {
 
         Label pullDesc = new Label("Download the latest remote vault. Your unsaved local changes will be replaced.");
         pullDesc.setWrapText(true);
-        pullDesc.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-padding: 0 0 4 0;");
+        pullDesc.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + "; -fx-padding: 0 0 4 0;");
 
         // Option 2: Force Push (Admin only, with confirmation)
         VBox forceSection = new VBox(4);
@@ -146,7 +146,7 @@ public class SyncConflictDialog extends Dialog<ConflictAction> {
 
             Label forceDesc = new Label("Overwrite the remote vault with your local changes. " + modifiedBy + "'s changes will be lost.");
             forceDesc.setWrapText(true);
-            forceDesc.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-padding: 0 0 0 0;");
+            forceDesc.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + "; -fx-padding: 0 0 0 0;");
 
             forceSection.getChildren().addAll(forceBtn, forceDesc);
         }
@@ -160,10 +160,10 @@ public class SyncConflictDialog extends Dialog<ConflictAction> {
         HBox footer = new HBox(10);
         footer.setAlignment(Pos.CENTER_RIGHT);
         footer.setPadding(new Insets(16, 24, 20, 24));
-        footer.setStyle("-fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 1 0 0 0;");
+        footer.setStyle("-fx-border-color: " + AppTheme.border() + "; -fx-border-width: 1 0 0 0;");
 
         Button offlineBtn = new Button("Work Offline");
-        offlineBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + AppTheme.TEXT_SECONDARY +
+        offlineBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + AppTheme.textSecondary() +
                 "; -fx-font-size: 13px; -fx-cursor: hand; -fx-padding: 8 16;");
         offlineBtn.setOnAction(e -> {
             setResult(null);

@@ -114,15 +114,15 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
         setResizable(true);
 
         DialogPane dialogPane = getDialogPane();
-        dialogPane.setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + ";");
+        dialogPane.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
 
         // Custom flat header
         VBox headerBox = new VBox(4);
-        headerBox.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-padding: 20 24 16 24; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
+        headerBox.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-padding: 20 24 16 24; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
         Label headerTitleLabel = new Label("DKIM Configuration for PowerMTA");
-        headerTitleLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        headerTitleLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         Label headerSubtitleLabel = new Label("Configure DKIM signing for " + this.servers.size() + " server(s)");
-        headerSubtitleLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        headerSubtitleLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         headerBox.getChildren().addAll(headerTitleLabel, headerSubtitleLabel);
         dialogPane.setHeader(headerBox);
 
@@ -189,7 +189,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
 
         Label titleLabel = new Label(title);
         titleLabel.setStyle("-fx-font-size: " + AppTheme.FONT_MD + "px; -fx-font-weight: " +
-                AppTheme.FONT_WEIGHT_BOLD + "; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+                AppTheme.FONT_WEIGHT_BOLD + "; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         card.getChildren().add(titleLabel);
         card.getChildren().addAll(content.getChildren());
@@ -218,7 +218,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
                 (obs, oldVal, newVal) -> updateSshResolutionStatus());
 
         Label hint = new Label("Select servers to configure DKIM. Each server must have PowerMTA installed.");
-        hint.setStyle("-fx-font-size: " + AppTheme.FONT_XS + "px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        hint.setStyle("-fx-font-size: " + AppTheme.FONT_XS + "px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
 
         section.getChildren().addAll(serverListView, hint);
         return section;
@@ -231,7 +231,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
         sshResolutionStatus = new Label();
         sshResolutionStatus.setWrapText(true);
         sshResolutionStatus.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " +
-                AppTheme.TEXT_PRIMARY + ";");
+                AppTheme.textPrimary() + ";");
 
         HBox resolutionRow = new HBox(AppTheme.SPACING_MD);
         resolutionRow.setAlignment(Pos.CENTER_LEFT);
@@ -246,7 +246,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
         // Override checkbox
         overrideSshCheckbox = new CheckBox("Override auto-resolved credentials (enter manually)");
         overrideSshCheckbox.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " +
-                AppTheme.TEXT_SECONDARY + ";");
+                AppTheme.textSecondary() + ";");
         overrideSshCheckbox.setOnAction(e -> {
             manualSshBox.setVisible(overrideSshCheckbox.isSelected());
             manualSshBox.setManaged(overrideSshCheckbox.isSelected());
@@ -267,7 +267,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
     private VBox buildManualSshFields() {
         VBox box = new VBox(AppTheme.SPACING_SM);
         box.setPadding(new Insets(AppTheme.SPACING_SM, 0, 0, AppTheme.SPACING_LG));
-        box.setStyle("-fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 0 3; -fx-padding: 10;");
+        box.setStyle("-fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 0 3; -fx-padding: 10;");
 
         // Saved credentials dropdown
         HBox credRow = new HBox(AppTheme.SPACING_MD);
@@ -275,7 +275,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
 
         VBox credBox = new VBox(AppTheme.SPACING_XS);
         Label credLabel = new Label("Saved Credentials:");
-        credLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        credLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         sshCredentialsCombo = new ComboBox<>();
         sshCredentialsCombo.setPromptText("Select or enter manually");
         sshCredentialsCombo.setPrefWidth(300);
@@ -290,13 +290,13 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
 
         ToggleGroup authGroup = new ToggleGroup();
         passwordAuthRadio = new RadioButton("Password");
-        passwordAuthRadio.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        passwordAuthRadio.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         passwordAuthRadio.setToggleGroup(authGroup);
         passwordAuthRadio.setSelected(true);
         passwordAuthRadio.setOnAction(e -> updateAuthFields());
 
         keyAuthRadio = new RadioButton("SSH Key");
-        keyAuthRadio.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        keyAuthRadio.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         keyAuthRadio.setToggleGroup(authGroup);
         keyAuthRadio.setOnAction(e -> updateAuthFields());
 
@@ -311,14 +311,14 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
 
         VBox portBox = new VBox(AppTheme.SPACING_XS);
         Label portLabel = new Label("Port:");
-        portLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        portLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         sshPortField = new TextField("22");
         sshPortField.setPrefWidth(80);
         portBox.getChildren().addAll(portLabel, sshPortField);
 
         VBox userBox = new VBox(AppTheme.SPACING_XS);
         Label userLabel = new Label("Username:");
-        userLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        userLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         sshUsernameField = new TextField();
         sshUsernameField.setPromptText("root");
         sshUsernameField.setPrefWidth(150);
@@ -329,7 +329,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
         // Password auth
         passwordAuthBox = new VBox(AppTheme.SPACING_XS);
         Label pwLabel = new Label("Password:");
-        pwLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        pwLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         sshPasswordField = new PasswordField();
         sshPasswordField.setPromptText("SSH password");
         sshPasswordField.setPrefWidth(300);
@@ -341,7 +341,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
         keyAuthBox.setManaged(false);
 
         Label keyLabel = new Label("Private Key (PEM):");
-        keyLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        keyLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         sshPrivateKeyArea = new TextArea();
         sshPrivateKeyArea.setPromptText("-----BEGIN RSA PRIVATE KEY-----\n...\n-----END RSA PRIVATE KEY-----");
         sshPrivateKeyArea.setPrefHeight(80);
@@ -350,7 +350,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
         HBox passphraseRow = new HBox(AppTheme.SPACING_MD);
         passphraseRow.setAlignment(Pos.CENTER_LEFT);
         Label passphraseLabel = new Label("Passphrase:");
-        passphraseLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        passphraseLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         sshPassphraseField = new PasswordField();
         sshPassphraseField.setPromptText("Optional");
         sshPassphraseField.setPrefWidth(200);
@@ -371,27 +371,27 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
 
         VBox domainBox = new VBox(AppTheme.SPACING_XS);
         Label domainLabel = new Label("Signing Domain:");
-        domainLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        domainLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         domainField = new TextField(prefs.get("dkim.domain", ""));
         domainField.setPromptText("e.g., example.com");
         domainField.setPrefWidth(200);
         Label domainHelp = new Label("The domain used for DKIM signing (e.g., example.com)");
-        domainHelp.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+        domainHelp.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
         domainBox.getChildren().addAll(domainLabel, domainField, domainHelp);
 
         VBox selectorBox = new VBox(AppTheme.SPACING_XS);
         Label selectorLabel = new Label("DKIM Selector:");
-        selectorLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        selectorLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         selectorField = new TextField(prefs.get("dkim.selector", "mail"));
         selectorField.setPromptText("e.g., mail, dkim2024");
         selectorField.setPrefWidth(150);
         Label selectorHelp = new Label("DNS selector prefix for the DKIM key (default: mail)");
-        selectorHelp.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+        selectorHelp.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
         selectorBox.getChildren().addAll(selectorLabel, selectorField, selectorHelp);
 
         VBox keySizeBox = new VBox(AppTheme.SPACING_XS);
         Label keySizeLabel = new Label("Key Size:");
-        keySizeLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        keySizeLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         keySizeCombo = new ComboBox<>(FXCollections.observableArrayList(1024, 2048, 4096));
         keySizeCombo.setValue(2048);
         keySizeCombo.setPrefWidth(100);
@@ -399,7 +399,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
 
         VBox pmtaVersionBox = new VBox(AppTheme.SPACING_XS);
         Label pmtaLabel = new Label("PowerMTA Version:");
-        pmtaLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        pmtaLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         pmtaVersionCombo = new ComboBox<>(FXCollections.observableArrayList(
                 "5.x (Latest)", "4.5.x", "4.0.x", "3.x (Legacy)"));
         pmtaVersionCombo.setValue("4.5.x");
@@ -412,7 +412,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
         HBox row2 = new HBox(AppTheme.SPACING_LG);
         row2.setAlignment(Pos.CENTER_LEFT);
         useIpBasedSelectorsCheckbox = new CheckBox("Use unique selector per IP (recommended for multiple IPs)");
-        useIpBasedSelectorsCheckbox.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        useIpBasedSelectorsCheckbox.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         useIpBasedSelectorsCheckbox.setOnAction(e -> {
             selectorPrefixField.setDisable(!useIpBasedSelectorsCheckbox.isSelected());
             selectorField.setDisable(useIpBasedSelectorsCheckbox.isSelected());
@@ -420,7 +420,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
 
         VBox prefixBox = new VBox(AppTheme.SPACING_XS);
         Label prefixLabel = new Label("Selector Prefix:");
-        prefixLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        prefixLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         selectorPrefixField = new TextField("dkim");
         selectorPrefixField.setPrefWidth(120);
         selectorPrefixField.setDisable(true);
@@ -433,11 +433,11 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
         row3.setAlignment(Pos.CENTER_LEFT);
 
         backupConfigCheckbox = new CheckBox("Backup existing config");
-        backupConfigCheckbox.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        backupConfigCheckbox.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         backupConfigCheckbox.setSelected(true);
 
         restartPmtaCheckbox = new CheckBox("Restart PowerMTA after configuration");
-        restartPmtaCheckbox.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        restartPmtaCheckbox.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         restartPmtaCheckbox.setSelected(true);
 
         row3.getChildren().addAll(backupConfigCheckbox, restartPmtaCheckbox);
@@ -445,7 +445,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
         // Row 4: Config path (label above)
         VBox row4 = new VBox(4);
         Label configPathLabel = new Label("Config Path");
-        configPathLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 500; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        configPathLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 500; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         pmtaConfigPathField = new TextField();
         pmtaConfigPathField.setPromptText("/etc/pmta/config (default)");
         pmtaConfigPathField.setPrefWidth(250);
@@ -454,7 +454,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
         // Row 5: DKIM Identity (label above)
         VBox row5 = new VBox(4);
         Label identityLabel = new Label("DKIM Identity");
-        identityLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 500; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        identityLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 500; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         dkimIdentityField = new TextField();
         dkimIdentityField.setPromptText("e.g., @mailupdates.org (optional)");
         dkimIdentityField.setPrefWidth(250);
@@ -468,7 +468,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
         VBox section = new VBox(AppTheme.SPACING_SM);
 
         addToDnsCheckbox = new CheckBox("Automatically add DKIM DNS TXT records");
-        addToDnsCheckbox.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        addToDnsCheckbox.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         addToDnsCheckbox.setOnAction(e -> {
             boolean enabled = addToDnsCheckbox.isSelected();
             dnsProviderCombo.setDisable(!enabled);
@@ -489,7 +489,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
 
         VBox providerBox = new VBox(AppTheme.SPACING_XS);
         Label providerLabel = new Label("DNS Provider:");
-        providerLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        providerLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         dnsProviderCombo = new ComboBox<>(FXCollections.observableArrayList("Cloudflare", "DeSec", "GoDaddy", "Namecheap"));
         dnsProviderCombo.setPromptText("Select provider");
         dnsProviderCombo.setPrefWidth(150);
@@ -499,7 +499,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
 
         VBox accountBox = new VBox(AppTheme.SPACING_XS);
         Label accountLabel = new Label("Account:");
-        accountLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        accountLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         dnsAccountCombo = new ComboBox<>();
         dnsAccountCombo.setPromptText("Select account");
         dnsAccountCombo.setPrefWidth(200);
@@ -509,7 +509,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
 
         VBox domainSelectBox = new VBox(AppTheme.SPACING_XS);
         Label domainSelectLabel = new Label("Domain:");
-        domainSelectLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        domainSelectLabel.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         dnsDomainCombo = new ComboBox<>();
         dnsDomainCombo.setPromptText("Select domain");
         dnsDomainCombo.setPrefWidth(200);
@@ -532,7 +532,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
 
         Label dnsTitle = new Label("DNS Records:");
         dnsTitle.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-font-weight: " +
-                AppTheme.FONT_WEIGHT_BOLD + "; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+                AppTheme.FONT_WEIGHT_BOLD + "; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         dnsTitle.setVisible(false);
         dnsTitle.setManaged(false);
 

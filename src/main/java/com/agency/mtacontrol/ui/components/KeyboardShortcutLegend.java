@@ -35,7 +35,7 @@ public class KeyboardShortcutLegend extends StackPane {
         panel.setMaxWidth(520);
         panel.setMaxHeight(500);
         panel.setPadding(new Insets(24));
-        panel.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-background-radius: 12; " +
+        panel.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 12; " +
                 "-fx-effect: " + AppTheme.SHADOW_XL + ";");
         StackPane.setAlignment(panel, Pos.CENTER);
 
@@ -48,13 +48,13 @@ public class KeyboardShortcutLegend extends StackPane {
         keyboardIcon.setIconColor(Color.web(AppTheme.PRIMARY));
 
         Label title = new Label("Keyboard Shortcuts");
-        title.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        title.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         Label closeHint = new Label("Press Esc to close");
-        closeHint.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+        closeHint.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
 
         header.getChildren().addAll(keyboardIcon, title, spacer, closeHint);
 
@@ -94,7 +94,7 @@ public class KeyboardShortcutLegend extends StackPane {
 
         Label sectionTitle = new Label(title);
         sectionTitle.setStyle("-fx-font-size: 11px; -fx-font-weight: 700; -fx-text-fill: " +
-                AppTheme.TEXT_TERTIARY + "; -fx-text-transform: uppercase;");
+                AppTheme.textTertiary() + "; -fx-text-transform: uppercase;");
 
         Region divider = new Region();
         divider.setMinHeight(1);
@@ -120,21 +120,21 @@ public class KeyboardShortcutLegend extends StackPane {
         String[] keyParts = keys.split(" \\+ ");
         for (int i = 0; i < keyParts.length; i++) {
             Label keyLabel = new Label(keyParts[i].trim());
-            keyLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + "; " +
-                    "-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-background-radius: 4; " +
-                    "-fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 4; " +
+            keyLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + "; " +
+                    "-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-background-radius: 4; " +
+                    "-fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4; " +
                     "-fx-padding: 2 8; -fx-min-width: 28; -fx-alignment: center;");
             keyBox.getChildren().add(keyLabel);
 
             if (i < keyParts.length - 1) {
                 Label plus = new Label("+");
-                plus.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+                plus.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
                 keyBox.getChildren().add(plus);
             }
         }
 
         Label descLabel = new Label(description);
-        descLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        descLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
 
         row.getChildren().addAll(keyBox, descLabel);
         return row;

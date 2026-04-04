@@ -129,9 +129,9 @@ public class SshCredentialManagerDialog extends BaseDialog<Void> {
         box.setAlignment(Pos.CENTER);
         FontIcon fi = new FontIcon(icon);
         fi.setIconSize(14);
-        fi.setIconColor(Color.web(AppTheme.TEXT_SECONDARY));
+        fi.setIconColor(Color.web(AppTheme.textSecondary()));
         Label label = new Label(text);
-        label.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        label.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         box.getChildren().addAll(fi, label);
         return box;
     }
@@ -518,7 +518,7 @@ public class SshCredentialManagerDialog extends BaseDialog<Void> {
         serverTable = new TableView<>();
         serverTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         serverTable.setPrefHeight(250);
-        serverTable.setStyle("-fx-background-color: white; -fx-border-color: " + AppTheme.BORDER + "; " +
+        serverTable.setStyle("-fx-background-color: white; -fx-border-color: " + AppTheme.border() + "; " +
                 "-fx-border-radius: 4; -fx-background-radius: 4;");
         VBox.setVgrow(serverTable, Priority.ALWAYS);
 
@@ -615,7 +615,7 @@ public class SshCredentialManagerDialog extends BaseDialog<Void> {
 
     private VBox buildServerDetailPanel() {
         detailResolutionLabel = new Label();
-        detailResolutionLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        detailResolutionLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
 
         detailHostField = createStyledTextField("Host or IP");
         detailUsernameField = createStyledTextField("Username");
@@ -844,7 +844,7 @@ public class SshCredentialManagerDialog extends BaseDialog<Void> {
 
         Label desc = new Label("Select servers and provide SSH credentials to assign to all selected servers.");
         desc.setWrapText(true);
-        desc.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        desc.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
 
         // Server checklist
         ListView<Server> serverListView = new ListView<>(FXCollections.observableArrayList(allServers));
@@ -1085,7 +1085,7 @@ public class SshCredentialManagerDialog extends BaseDialog<Void> {
     private FontIcon createSmallIcon(FontAwesomeSolid icon) {
         FontIcon fi = new FontIcon(icon);
         fi.setIconSize(12);
-        fi.setIconColor(Color.web(AppTheme.TEXT_SECONDARY));
+        fi.setIconColor(Color.web(AppTheme.textSecondary()));
         return fi;
     }
 }

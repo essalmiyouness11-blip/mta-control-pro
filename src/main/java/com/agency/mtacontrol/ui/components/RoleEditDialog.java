@@ -35,7 +35,7 @@ public class RoleEditDialog extends Dialog<RoleConfig> {
         // Header
         VBox header = new VBox(4);
         header.setPadding(new Insets(20, 24, 16, 24));
-        header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
+        header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
 
         HBox titleRow = new HBox(12);
         titleRow.setAlignment(Pos.CENTER_LEFT);
@@ -43,11 +43,11 @@ public class RoleEditDialog extends Dialog<RoleConfig> {
         icon.setIconSize(20);
         icon.setIconColor(Color.web(AppTheme.PRIMARY));
         Label title = new Label(isEdit ? "Edit IAM Role" : "Add IAM Role");
-        title.setStyle("-fx-font-size: 18px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        title.setStyle("-fx-font-size: 18px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         titleRow.getChildren().addAll(icon, title);
 
         Label subtitle = new Label("Configure role ARN, MFA device, and session settings");
-        subtitle.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        subtitle.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         header.getChildren().addAll(titleRow, subtitle);
         pane.setHeader(header);
 
@@ -58,24 +58,24 @@ public class RoleEditDialog extends Dialog<RoleConfig> {
         nameField = new TextField();
         nameField.setPromptText("e.g., Admin, ReadOnly, Operator");
         nameField.setPrefHeight(40);
-        nameField.setStyle("-fx-font-size: 14px; -fx-background-radius: 8; -fx-border-radius: 8; -fx-border-color: " + AppTheme.BORDER + "; -fx-padding: 8 12;");
+        nameField.setStyle("-fx-font-size: 14px; -fx-background-radius: 8; -fx-border-radius: 8; -fx-border-color: " + AppTheme.border() + "; -fx-padding: 8 12;");
 
         roleArnField = new TextField();
         roleArnField.setPromptText("arn:aws:iam::123456789012:role/MyRole");
         roleArnField.setPrefHeight(40);
-        roleArnField.setStyle("-fx-font-size: 14px; -fx-background-radius: 8; -fx-border-radius: 8; -fx-border-color: " + AppTheme.BORDER + "; -fx-padding: 8 12;");
+        roleArnField.setStyle("-fx-font-size: 14px; -fx-background-radius: 8; -fx-border-radius: 8; -fx-border-color: " + AppTheme.border() + "; -fx-padding: 8 12;");
 
         mfaSerialField = new TextField();
         mfaSerialField.setPromptText("arn:aws:iam::123456789012:mfa/username (optional)");
         mfaSerialField.setPrefHeight(40);
-        mfaSerialField.setStyle("-fx-font-size: 14px; -fx-background-radius: 8; -fx-border-radius: 8; -fx-border-color: " + AppTheme.BORDER + "; -fx-padding: 8 12;");
+        mfaSerialField.setStyle("-fx-font-size: 14px; -fx-background-radius: 8; -fx-border-radius: 8; -fx-border-color: " + AppTheme.border() + "; -fx-padding: 8 12;");
 
         // Multi-MFA devices list
         mfaDevicesList = javafx.collections.FXCollections.observableArrayList();
         ListView<RoleConfig.MfaDevice> mfaListView = new ListView<>(mfaDevicesList);
         mfaListView.setPrefHeight(80);
         mfaListView.setMaxHeight(100);
-        mfaListView.setStyle("-fx-background-radius: 8; -fx-border-radius: 8; -fx-border-color: " + AppTheme.BORDER + ";");
+        mfaListView.setStyle("-fx-background-radius: 8; -fx-border-radius: 8; -fx-border-color: " + AppTheme.border() + ";");
         mfaListView.setCellFactory(lv -> new javafx.scene.control.ListCell<>() {
             @Override
             protected void updateItem(RoleConfig.MfaDevice item, boolean empty) {
@@ -119,7 +119,7 @@ public class RoleEditDialog extends Dialog<RoleConfig> {
         externalIdField = new TextField();
         externalIdField.setPromptText("Optional external ID");
         externalIdField.setPrefHeight(40);
-        externalIdField.setStyle("-fx-font-size: 14px; -fx-background-radius: 8; -fx-border-radius: 8; -fx-border-color: " + AppTheme.BORDER + "; -fx-padding: 8 12;");
+        externalIdField.setStyle("-fx-font-size: 14px; -fx-background-radius: 8; -fx-border-radius: 8; -fx-border-color: " + AppTheme.border() + "; -fx-padding: 8 12;");
 
         sessionDurationCombo = new ComboBox<>();
         sessionDurationCombo.getItems().addAll("1 hour", "2 hours", "4 hours", "8 hours", "12 hours");
@@ -128,7 +128,7 @@ public class RoleEditDialog extends Dialog<RoleConfig> {
         sessionDurationCombo.setPrefHeight(40);
 
         defaultCheckBox = new CheckBox("Set as default role");
-        defaultCheckBox.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        defaultCheckBox.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         content.getChildren().addAll(
             createFieldGroup("Role Name *", "A friendly name to identify this role", nameField),
@@ -206,18 +206,18 @@ public class RoleEditDialog extends Dialog<RoleConfig> {
             HBox labelRow = new HBox(2);
             labelRow.setAlignment(Pos.CENTER_LEFT);
             Label l = new Label(baseLabel);
-            l.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+            l.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
             Label asterisk = new Label(" *");
             asterisk.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.DANGER + ";");
             labelRow.getChildren().addAll(l, asterisk);
             Label h = new Label(help);
-            h.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+            h.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
             group.getChildren().addAll(labelRow, h, field);
         } else {
             Label l = new Label(label);
-            l.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+            l.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
             Label h = new Label(help);
-            h.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+            h.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
             group.getChildren().addAll(l, h, field);
         }
         return group;

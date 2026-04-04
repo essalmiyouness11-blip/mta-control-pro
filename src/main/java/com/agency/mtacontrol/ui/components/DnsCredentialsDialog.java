@@ -27,10 +27,10 @@ public class DnsCredentialsDialog extends Dialog<Boolean> {
 
     // AWS-style colors
     private static final String COLOR_PRIMARY = AppTheme.WARNING;
-    private static final String COLOR_HEADER = AppTheme.BG_SECONDARY;
-    private static final String COLOR_TEXT = AppTheme.TEXT_PRIMARY;
+    private static final String COLOR_HEADER = AppTheme.bgSecondary();
+    private static final String COLOR_TEXT = AppTheme.textPrimary();
     private static final String COLOR_TEXT_MUTED = AppTheme.NEUTRAL_DARK;
-    private static final String COLOR_BORDER = AppTheme.BORDER;
+    private static final String COLOR_BORDER = AppTheme.border();
     private static final String COLOR_SUCCESS = AppTheme.SUCCESS_DARK;
     private static final String COLOR_DANGER = AppTheme.DANGER;
     private static final String COLOR_INFO_BG = AppTheme.INFO_BG;
@@ -105,10 +105,10 @@ public class DnsCredentialsDialog extends Dialog<Boolean> {
         dialogPane.setMinHeight(400);
         dialogPane.setPrefHeight(600);
         dialogPane.setMaxHeight(900);
-        dialogPane.setStyle("-fx-padding: 0; -fx-background-color: " + AppTheme.SURFACE + ";");
+        dialogPane.setStyle("-fx-padding: 0; -fx-background-color: " + AppTheme.surface() + ";");
 
         VBox container = new VBox(0);
-        container.setStyle("-fx-background-color: " + AppTheme.SURFACE + ";");
+        container.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
 
         // Header stays outside scroll area (always visible)
         container.getChildren().add(buildHeader());
@@ -130,11 +130,11 @@ public class DnsCredentialsDialog extends Dialog<Boolean> {
         // Style buttons
         Button okBtn = (Button) dialogPane.lookupButton(ButtonType.OK);
         okBtn.setText("Save");
-        okBtn.setStyle("-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + "; " +
+        okBtn.setStyle("-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: " + AppTheme.textPrimary() + "; " +
                 "-fx-font-weight: bold; -fx-padding: 8 24; -fx-background-radius: 8; -fx-cursor: hand;");
 
         Button cancelBtn = (Button) dialogPane.lookupButton(ButtonType.CANCEL);
-        cancelBtn.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-text-fill: " + COLOR_TEXT + "; " +
+        cancelBtn.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-text-fill: " + COLOR_TEXT + "; " +
                 "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 8; " +
                 "-fx-padding: 8 24; -fx-background-radius: 8; -fx-cursor: hand;");
 
@@ -159,7 +159,7 @@ public class DnsCredentialsDialog extends Dialog<Boolean> {
         HBox header = new HBox(12);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(16, 20, 16, 20));
-        header.setStyle("-fx-background-color: " + COLOR_HEADER + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
+        header.setStyle("-fx-background-color: " + COLOR_HEADER + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
 
         // Icon
         StackPane iconBox = new StackPane();
@@ -175,10 +175,10 @@ public class DnsCredentialsDialog extends Dialog<Boolean> {
         // Title
         VBox titleBox = new VBox(2);
         Label titleLabel = new Label(provider.getDisplayName() + " Configuration");
-        titleLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        titleLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         Label subtitleLabel = new Label(provider.getDescription());
-        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
 
         titleBox.getChildren().addAll(titleLabel, subtitleLabel);
         header.getChildren().addAll(iconBox, titleBox);
@@ -351,7 +351,7 @@ public class DnsCredentialsDialog extends Dialog<Boolean> {
         TextField field = new TextField();
         field.setPromptText(prompt);
         field.setStyle("-fx-font-size: 13px; -fx-padding: 8 12; " +
-                "-fx-background-color: " + AppTheme.SURFACE + "; -fx-border-color: " + COLOR_BORDER + "; " +
+                "-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + COLOR_BORDER + "; " +
                 "-fx-border-radius: 8; -fx-background-radius: 8; " +
                 "-fx-prompt-text-fill: " + AppTheme.TEXT_PLACEHOLDER + ";");
         field.setPrefHeight(40);
@@ -366,14 +366,14 @@ public class DnsCredentialsDialog extends Dialog<Boolean> {
 
         if (field instanceof PasswordField) {
             ((PasswordField) field).setStyle("-fx-font-size: 13px; -fx-padding: 8 12; " +
-                    "-fx-background-color: " + AppTheme.SURFACE + "; -fx-border-color: " + COLOR_BORDER + "; " +
+                    "-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + COLOR_BORDER + "; " +
                     "-fx-border-radius: 8; -fx-background-radius: 8; " +
                     "-fx-prompt-text-fill: " + AppTheme.TEXT_PLACEHOLDER + ";");
             ((PasswordField) field).setPrefHeight(40);
         }
 
         Label help = new Label(helpText);
-        help.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        help.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         help.setWrapText(true);
 
         container.getChildren().addAll(label, field, help);

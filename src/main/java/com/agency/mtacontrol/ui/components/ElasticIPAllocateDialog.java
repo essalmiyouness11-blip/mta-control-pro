@@ -38,11 +38,11 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
     private static final String COLOR_PRIMARY = AppTheme.PRIMARY;
     private static final String COLOR_SUCCESS = AppTheme.SUCCESS;
     private static final String COLOR_DANGER = AppTheme.DANGER;
-    private static final String COLOR_BG_DARK = AppTheme.BG_PRIMARY;
-    private static final String COLOR_BG_CARD = AppTheme.SURFACE;
-    private static final String COLOR_BORDER = AppTheme.BORDER;
-    private static final String COLOR_TEXT = AppTheme.TEXT_PRIMARY;
-    private static final String COLOR_TEXT_MUTED = AppTheme.TEXT_SECONDARY;
+    private static final String COLOR_BG_DARK = AppTheme.bgPrimary();
+    private static final String COLOR_BG_CARD = AppTheme.surface();
+    private static final String COLOR_BORDER = AppTheme.border();
+    private static final String COLOR_TEXT = AppTheme.textPrimary();
+    private static final String COLOR_TEXT_MUTED = AppTheme.textSecondary();
     private static final String COLOR_ACCENT = AppTheme.PRIMARY_LIGHT;
 
     private final Supplier<AWSClientFactory> clientFactorySupplier;
@@ -117,7 +117,7 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
         HBox header = new HBox(14);
         header.setPadding(new Insets(20, 24, 20, 24));
         header.setAlignment(Pos.CENTER_LEFT);
-        header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0; -fx-background-radius: 12 12 0 0;");
+        header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0; -fx-background-radius: 12 12 0 0;");
 
         FontIcon headerIcon = new FontIcon(FontAwesomeSolid.PLUS_CIRCLE);
         headerIcon.setIconSize(22);
@@ -125,9 +125,9 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
 
         VBox headerText = new VBox(3);
         Label titleLabel = new Label("Allocate Elastic IP");
-        titleLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        titleLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         Label subtitleLabel = new Label("Request new static IP addresses");
-        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         headerText.getChildren().addAll(titleLabel, subtitleLabel);
 
         header.getChildren().addAll(headerIcon, headerText);
@@ -156,7 +156,7 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
         countSpinner.setPrefWidth(90);
         countSpinner.getStyleClass().add("split-arrows-horizontal");
         countSpinner.setStyle(
-                "-fx-background-color: " + AppTheme.BG_SECONDARY + "; " +
+                "-fx-background-color: " + AppTheme.bgSecondary() + "; " +
                 "-fx-border-color: " + COLOR_BORDER + "; " +
                 "-fx-border-radius: 4; " +
                 "-fx-background-radius: 4;"
@@ -186,7 +186,7 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
                 "Unassociated IPs incur hourly charges.\n" +
                 "Default limit: 5 per region."
         );
-        infoText.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-line-spacing: 2;");
+        infoText.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textSecondary() + "; -fx-line-spacing: 2;");
         infoText.setWrapText(true);
         infoContent.getChildren().add(infoText);
 

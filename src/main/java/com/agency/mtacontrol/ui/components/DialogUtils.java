@@ -34,11 +34,11 @@ public class DialogUtils {
     private static final String COLOR_WARNING = AppTheme.WARNING;
     private static final String COLOR_DANGER = AppTheme.DANGER;
     private static final String COLOR_INFO = AppTheme.INFO;
-    private static final String COLOR_TEXT = AppTheme.TEXT_PRIMARY;
-    private static final String COLOR_TEXT_SUBTLE = AppTheme.TEXT_SECONDARY;
-    private static final String COLOR_BORDER = AppTheme.BORDER;
-    private static final String COLOR_BACKGROUND = AppTheme.SURFACE;
-    private static final String COLOR_BACKGROUND_SUBTLE = AppTheme.BG_SECONDARY;
+    private static final String COLOR_TEXT = AppTheme.textPrimary();
+    private static final String COLOR_TEXT_SUBTLE = AppTheme.textSecondary();
+    private static final String COLOR_BORDER = AppTheme.border();
+    private static final String COLOR_BACKGROUND = AppTheme.surface();
+    private static final String COLOR_BACKGROUND_SUBTLE = AppTheme.bgSecondary();
 
     private DialogUtils() {
         // Utility class

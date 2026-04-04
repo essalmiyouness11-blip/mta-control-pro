@@ -84,7 +84,7 @@ public final class OperationDetailsView {
 
         CheckBox autoScrollCheck = new CheckBox("Auto-scroll");
         autoScrollCheck.setSelected(true);
-        autoScrollCheck.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
+        autoScrollCheck.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
 
         consoleHeader.getChildren().addAll(terminalIcon, consoleTitle, consoleSpacer);
         if (!errorMode) {
@@ -287,7 +287,7 @@ public final class OperationDetailsView {
 
         Label durationLabel = new Label(op.getDuration());
         durationLabel.setId("op-detail-duration");
-        durationLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+        durationLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
 
         statusBox.getChildren().addAll(statusLabel, durationLabel);
 
@@ -338,7 +338,7 @@ public final class OperationDetailsView {
 
         Label phaseLabel = new Label();
         phaseLabel.setId("op-detail-phase");
-        phaseLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-style: italic;");
+        phaseLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-style: italic;");
         String phase = op.getCurrentPhase();
         if (phase != null && !phase.isEmpty()) {
             phaseLabel.setText(phase);

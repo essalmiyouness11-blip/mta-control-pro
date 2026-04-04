@@ -95,7 +95,7 @@ public class PmtaServiceStatusPane extends VBox {
         this.sshService = new SshConnectionService();
 
         setPadding(new Insets(0));
-        setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + ";");
+        setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
 
         buildUI();
 
@@ -162,7 +162,7 @@ public class PmtaServiceStatusPane extends VBox {
         Label titleLabel = new Label("PMTA Service Status");
         titleLabel.setStyle(String.format(
             "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-            AppTheme.FONT_XXXL, AppTheme.FONT_WEIGHT_BOLD, AppTheme.TEXT_PRIMARY
+            AppTheme.FONT_XXXL, AppTheme.FONT_WEIGHT_BOLD, AppTheme.textPrimary()
         ));
 
         FontIcon titleIcon = new FontIcon(FontAwesomeSolid.HEARTBEAT);
@@ -176,7 +176,7 @@ public class PmtaServiceStatusPane extends VBox {
         Label subtitleLabel = new Label("Real-time PowerMTA service health across all managed servers");
         subtitleLabel.setStyle(String.format(
             "-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-            AppTheme.FONT_BASE, AppTheme.TEXT_SECONDARY
+            AppTheme.FONT_BASE, AppTheme.textSecondary()
         ));
 
         header.getChildren().addAll(titleRow, subtitleLabel);
@@ -236,7 +236,7 @@ public class PmtaServiceStatusPane extends VBox {
         reloadAllBtn = new Button("Reload All Configs");
         FontIcon reloadIcon = new FontIcon(FontAwesomeSolid.FILE_ALT);
         reloadIcon.setIconSize(14);
-        reloadIcon.setIconColor(Color.web(AppTheme.TEXT_PRIMARY));
+        reloadIcon.setIconColor(Color.web(AppTheme.textPrimary()));
         reloadAllBtn.setGraphic(reloadIcon);
         StyleUtils.applySecondaryButton(reloadAllBtn);
         reloadAllBtn.setOnAction(e -> reloadAllConfigs());
@@ -248,8 +248,8 @@ public class PmtaServiceStatusPane extends VBox {
         autoRefreshToggle.setGraphic(timerIcon);
         autoRefreshToggle.setStyle(
             "-fx-font-size: 13px; -fx-padding: 6 14; -fx-background-radius: 4; " +
-            "-fx-border-radius: 4; -fx-border-color: " + AppTheme.BORDER + "; " +
-            "-fx-background-color: " + AppTheme.SURFACE + "; -fx-cursor: hand;"
+            "-fx-border-radius: 4; -fx-border-color: " + AppTheme.border() + "; " +
+            "-fx-background-color: " + AppTheme.surface() + "; -fx-cursor: hand;"
         );
         autoRefreshToggle.selectedProperty().addListener((obs, oldVal, newVal) -> {
             if (newVal) {
@@ -264,8 +264,8 @@ public class PmtaServiceStatusPane extends VBox {
                 stopAutoRefresh();
                 autoRefreshToggle.setStyle(
                     "-fx-font-size: 13px; -fx-padding: 6 14; -fx-background-radius: 4; " +
-                    "-fx-border-radius: 4; -fx-border-color: " + AppTheme.BORDER + "; " +
-                    "-fx-background-color: " + AppTheme.SURFACE + "; -fx-cursor: hand;"
+                    "-fx-border-radius: 4; -fx-border-color: " + AppTheme.border() + "; " +
+                    "-fx-background-color: " + AppTheme.surface() + "; -fx-cursor: hand;"
                 );
             }
         });
@@ -280,7 +280,7 @@ public class PmtaServiceStatusPane extends VBox {
         table.setItems(tableData);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         table.setPlaceholder(new Label("No server data available. Click Refresh All to check servers."));
-        table.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-border-color: " + AppTheme.BORDER + "; " +
+        table.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; " +
                        "-fx-border-radius: 8; -fx-background-radius: 8;");
         table.setFixedCellSize(AppTheme.HEIGHT_TABLE_ROW);
 
@@ -454,8 +454,8 @@ public class PmtaServiceStatusPane extends VBox {
         VBox details = new VBox(AppTheme.SPACING_MD);
         details.setPadding(new Insets(AppTheme.SPACING_LG));
         details.setStyle(
-            "-fx-background-color: " + AppTheme.SURFACE + "; " +
-            "-fx-border-color: " + AppTheme.BORDER + "; " +
+            "-fx-background-color: " + AppTheme.surface() + "; " +
+            "-fx-border-color: " + AppTheme.border() + "; " +
             "-fx-border-radius: 8; -fx-background-radius: 8; " +
             "-fx-border-width: 1; -fx-effect: " + AppTheme.SHADOW_SM + ";"
         );
@@ -465,13 +465,13 @@ public class PmtaServiceStatusPane extends VBox {
         Label detailsTitle = new Label("Server Details");
         detailsTitle.setStyle(String.format(
             "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-            AppTheme.FONT_LG, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.TEXT_PRIMARY
+            AppTheme.FONT_LG, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textPrimary()
         ));
 
         Button closeDetailsBtn = new Button();
         FontIcon closeIcon = new FontIcon(FontAwesomeSolid.TIMES);
         closeIcon.setIconSize(14);
-        closeIcon.setIconColor(Color.web(AppTheme.TEXT_SECONDARY));
+        closeIcon.setIconColor(Color.web(AppTheme.textSecondary()));
         closeDetailsBtn.setGraphic(closeIcon);
         closeDetailsBtn.setStyle("-fx-background-color: transparent; -fx-cursor: hand; -fx-padding: 4;");
         closeDetailsBtn.setOnAction(e -> {
@@ -528,7 +528,7 @@ public class PmtaServiceStatusPane extends VBox {
         Label label = new Label(text);
         label.setStyle(String.format(
             "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-            AppTheme.FONT_SM, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.TEXT_SECONDARY
+            AppTheme.FONT_SM, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textSecondary()
         ));
         return label;
     }
@@ -537,7 +537,7 @@ public class PmtaServiceStatusPane extends VBox {
         Label label = new Label(text);
         label.setStyle(String.format(
             "-fx-font-size: %.0fpx; -fx-text-fill: %s; -fx-font-family: 'Courier New', monospace;",
-            AppTheme.FONT_SM, AppTheme.TEXT_PRIMARY
+            AppTheme.FONT_SM, AppTheme.textPrimary()
         ));
         return label;
     }

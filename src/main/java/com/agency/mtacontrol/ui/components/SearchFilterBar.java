@@ -57,7 +57,7 @@ public class SearchFilterBar<T> extends VBox {
         // Main search bar
         HBox searchBox = new HBox(8);
         searchBox.setAlignment(Pos.CENTER_LEFT);
-        searchBox.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 4; -fx-background-radius: 4; -fx-padding: 4 8;");
+        searchBox.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4; -fx-background-radius: 4; -fx-padding: 4 8;");
 
         // Filter icon
         FontIcon filterIcon = new FontIcon(FontAwesomeSolid.FILTER);
@@ -88,7 +88,7 @@ public class SearchFilterBar<T> extends VBox {
 
         // Separator
         Label separator = new Label("|");
-        separator.setStyle("-fx-text-fill: " + AppTheme.BORDER + ";");
+        separator.setStyle("-fx-text-fill: " + AppTheme.border() + ";");
 
         // Search field
         searchField = new TextField();

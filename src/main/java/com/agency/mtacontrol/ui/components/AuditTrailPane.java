@@ -75,7 +75,7 @@ public class AuditTrailPane extends VBox {
 
     public AuditTrailPane() {
         setSpacing(0);
-        setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + ";");
+        setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
 
         // --- Header ---
         Label titleLabel = new Label("Activity Log");
@@ -91,7 +91,7 @@ public class AuditTrailPane extends VBox {
         titleRow.setAlignment(Pos.CENTER_LEFT);
         VBox headerBox = new VBox(AppTheme.SPACING_XXS, titleRow, subtitleLabel);
         headerBox.setPadding(new Insets(AppTheme.SPACING_LG, AppTheme.SPACING_XL, AppTheme.SPACING_MD, AppTheme.SPACING_XL));
-        headerBox.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
+        headerBox.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
 
         // --- Filter bar ---
         typeFilter = new ComboBox<>(FXCollections.observableArrayList(
@@ -114,7 +114,7 @@ public class AuditTrailPane extends VBox {
         searchField.setPrefWidth(200);
         FontIcon searchIcon = new FontIcon(FontAwesomeSolid.SEARCH);
         searchIcon.setIconSize(AppTheme.ICON_SM);
-        searchIcon.setIconColor(AppTheme.color(AppTheme.TEXT_TERTIARY));
+        searchIcon.setIconColor(AppTheme.color(AppTheme.textTertiary()));
 
         Button refreshBtn = new Button("Refresh");
         FontIcon refreshIcon = new FontIcon(FontAwesomeSolid.SYNC_ALT);
@@ -126,7 +126,7 @@ public class AuditTrailPane extends VBox {
         Button exportBtn = new Button("Export CSV");
         FontIcon exportIcon = new FontIcon(FontAwesomeSolid.FILE_EXPORT);
         exportIcon.setIconSize(AppTheme.ICON_SM);
-        exportIcon.setIconColor(AppTheme.color(AppTheme.TEXT_PRIMARY));
+        exportIcon.setIconColor(AppTheme.color(AppTheme.textPrimary()));
         exportBtn.setGraphic(exportIcon);
         AppTheme.styleButton(exportBtn, AppTheme.ButtonType.SECONDARY);
 
@@ -143,12 +143,12 @@ public class AuditTrailPane extends VBox {
                 searchField, spacer, refreshBtn, exportBtn);
         filterBar.setAlignment(Pos.CENTER_LEFT);
         filterBar.setPadding(new Insets(AppTheme.SPACING_MD, AppTheme.SPACING_XL, AppTheme.SPACING_MD, AppTheme.SPACING_XL));
-        filterBar.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
+        filterBar.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
 
         // --- Table ---
         table = new TableView<>(displayedEvents);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
-        table.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-border-color: " + AppTheme.BORDER + ";");
+        table.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + ";");
         table.setFixedCellSize(AppTheme.HEIGHT_TABLE_ROW_COMPACT);
         table.setPlaceholder(new Label("No events found"));
         buildColumns();
@@ -164,7 +164,7 @@ public class AuditTrailPane extends VBox {
         HBox statusBar = new HBox(AppTheme.SPACING_SM, statusLabel, statusSpacer, refreshedLabel);
         statusBar.setAlignment(Pos.CENTER_LEFT);
         statusBar.setPadding(new Insets(AppTheme.SPACING_SM, AppTheme.SPACING_XL, AppTheme.SPACING_SM, AppTheme.SPACING_XL));
-        statusBar.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 1 0 0 0;");
+        statusBar.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 1 0 0 0;");
 
         getChildren().addAll(headerBox, filterBar, table, statusBar);
 

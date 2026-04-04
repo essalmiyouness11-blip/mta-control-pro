@@ -56,7 +56,7 @@ public class ExecutionTracePanel extends VBox {
 
     public ExecutionTracePanel() {
         setSpacing(0);
-        setStyle("-fx-background-color: #FFFFFF; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 1 0 0 0;");
+        setStyle("-fx-background-color: #FFFFFF; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 1 0 0 0;");
         setPrefHeight(250);
         setMinHeight(100);
         setMaxHeight(400);
@@ -121,7 +121,7 @@ public class ExecutionTracePanel extends VBox {
         HBox header = new HBox(12);
         header.setPadding(new Insets(10, 12, 10, 12));
         header.setAlignment(Pos.CENTER_LEFT);
-        header.setStyle("-fx-background-color: #FAFBFC; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
+        header.setStyle("-fx-background-color: #FAFBFC; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
 
         FontIcon icon = new FontIcon(FontAwesomeSolid.PLAY_CIRCLE);
         icon.setIconSize(16);
@@ -129,13 +129,13 @@ public class ExecutionTracePanel extends VBox {
 
         Label titleLabel = new Label("Execution Trace");
         titleLabel.setFont(Font.font("System", FontWeight.BOLD, 13));
-        titleLabel.setTextFill(Color.web(AppTheme.TEXT_PRIMARY));
+        titleLabel.setTextFill(Color.web(AppTheme.textPrimary()));
 
         statusLabel = new Label("Idle");
         statusLabel.setFont(Font.font("System", FontWeight.NORMAL, 12));
-        statusLabel.setTextFill(Color.web(AppTheme.TEXT_SECONDARY));
+        statusLabel.setTextFill(Color.web(AppTheme.textSecondary()));
         statusLabel.setPadding(new Insets(2, 8, 2, 8));
-        statusLabel.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-background-radius: 10;");
+        statusLabel.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-background-radius: 10;");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -164,7 +164,7 @@ public class ExecutionTracePanel extends VBox {
         progressLabel = new Label("0%");
         progressLabel.setMinWidth(50);
         progressLabel.setFont(Font.font("System", FontWeight.BOLD, 12));
-        progressLabel.setTextFill(Color.web(AppTheme.TEXT_PRIMARY));
+        progressLabel.setTextFill(Color.web(AppTheme.textPrimary()));
 
         progressSection.getChildren().addAll(progressBar, progressLabel);
         return progressSection;
@@ -173,7 +173,7 @@ public class ExecutionTracePanel extends VBox {
     private FontIcon createTabIcon(FontAwesomeSolid iconType) {
         FontIcon icon = new FontIcon(iconType);
         icon.setIconSize(12);
-        icon.setIconColor(Color.web(AppTheme.TEXT_SECONDARY));
+        icon.setIconColor(Color.web(AppTheme.textSecondary()));
         return icon;
     }
 
@@ -181,7 +181,7 @@ public class ExecutionTracePanel extends VBox {
         Button btn = new Button(text);
         btn.setStyle(String.format(
                 "-fx-background-color: transparent; " +
-                "-fx-border-color: " + AppTheme.BORDER + "; " +
+                "-fx-border-color: " + AppTheme.border() + "; " +
                 "-fx-border-radius: 3; " +
                 "-fx-text-fill: %s; " +
                 "-fx-font-size: 11; " +
@@ -360,18 +360,18 @@ public class ExecutionTracePanel extends VBox {
             if (item.getOutputData() != null && !item.getOutputData().isEmpty()) {
                 VBox nodeOutput = new VBox(4);
                 nodeOutput.setPadding(new Insets(8));
-                nodeOutput.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 4; -fx-background-radius: 4;");
+                nodeOutput.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4; -fx-background-radius: 4;");
 
                 Label nodeLabel = new Label(item.getNodeName());
                 nodeLabel.setFont(Font.font("System", FontWeight.BOLD, 12));
-                nodeLabel.setTextFill(Color.web(AppTheme.TEXT_PRIMARY));
+                nodeLabel.setTextFill(Color.web(AppTheme.textPrimary()));
 
                 TextArea dataArea = new TextArea(formatOutputData(item.getOutputData()));
                 dataArea.setEditable(false);
                 dataArea.setWrapText(true);
                 dataArea.setPrefRowCount(3);
                 dataArea.setFont(Font.font("Monospace", 10));
-                dataArea.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + ";");
+                dataArea.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + ";");
 
                 nodeOutput.getChildren().addAll(nodeLabel, dataArea);
                 outputDataPane.getChildren().add(nodeOutput);
@@ -380,7 +380,7 @@ public class ExecutionTracePanel extends VBox {
 
         if (outputDataPane.getChildren().isEmpty()) {
             Label emptyLabel = new Label("No output data yet");
-            emptyLabel.setTextFill(Color.web(AppTheme.TEXT_SECONDARY));
+            emptyLabel.setTextFill(Color.web(AppTheme.textSecondary()));
             outputDataPane.getChildren().add(emptyLabel);
         }
     }
@@ -425,7 +425,7 @@ public class ExecutionTracePanel extends VBox {
 
     private void showIdleState() {
         statusLabel.setText("Idle");
-        statusLabel.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-background-radius: 10; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        statusLabel.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-background-radius: 10; -fx-text-fill: " + AppTheme.textSecondary() + ";");
     }
 
     private void toggleExpand() {
@@ -520,15 +520,15 @@ public class ExecutionTracePanel extends VBox {
             // Node name
             nameLabel = new Label(nodeName);
             nameLabel.setFont(Font.font("System", FontWeight.NORMAL, 12));
-            nameLabel.setTextFill(Color.web(AppTheme.TEXT_PRIMARY));
+            nameLabel.setTextFill(Color.web(AppTheme.textPrimary()));
             nameLabel.setMaxWidth(150);
 
             // Type badge
             Label typeLabel = new Label(nodeType);
             typeLabel.setFont(Font.font("System", FontWeight.NORMAL, 9));
-            typeLabel.setTextFill(Color.web(AppTheme.TEXT_SECONDARY));
+            typeLabel.setTextFill(Color.web(AppTheme.textSecondary()));
             typeLabel.setPadding(new Insets(1, 6, 1, 6));
-            typeLabel.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-background-radius: 8;");
+            typeLabel.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-background-radius: 8;");
 
             // Spacer
             Region spacer = new Region();
@@ -537,7 +537,7 @@ public class ExecutionTracePanel extends VBox {
             // Message
             messageLabel = new Label("");
             messageLabel.setFont(Font.font("System", FontWeight.NORMAL, 10));
-            messageLabel.setTextFill(Color.web(AppTheme.TEXT_SECONDARY));
+            messageLabel.setTextFill(Color.web(AppTheme.textSecondary()));
             messageLabel.setMaxWidth(150);
 
             // Duration

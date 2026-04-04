@@ -49,7 +49,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
     private static final Logger log = LoggerFactory.getLogger(AddSecondaryIPsDialog.class);
 
     // AWS Colors
-    private static final String COLOR_HEADER = AppTheme.BG_SECONDARY;
+    private static final String COLOR_HEADER = AppTheme.bgSecondary();
     private static final String COLOR_ACCENT = AppTheme.WARNING;
     private static final String COLOR_SUCCESS = AppTheme.SUCCESS_DARK;
     private static final String COLOR_ERROR = AppTheme.DANGER;
@@ -159,7 +159,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
         // Title
         javafx.scene.layout.VBox titleBox = new javafx.scene.layout.VBox(2);
         Label titleLabel = new Label(mode.getDisplayName());
-        titleLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        titleLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         String subtitle = switch (mode) {
             case ADD_PRIVATE_IPS -> "Add secondary private IPs to selected instances";
@@ -167,7 +167,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
             case RENEW_PRIVATE_IPS -> "Release and reallocate secondary private IPs";
         };
         Label subtitleLabel = new Label(subtitle);
-        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
 
         titleBox.getChildren().addAll(titleLabel, subtitleLabel);
         header.getChildren().addAll(iconBox, titleBox);
@@ -304,7 +304,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
     private javafx.scene.layout.VBox buildConfigSection() {
         javafx.scene.layout.VBox configBox = new javafx.scene.layout.VBox(12);
         configBox.setPadding(new Insets(12));
-        configBox.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-background-radius: 4;");
+        configBox.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-background-radius: 4;");
 
         Label configTitle = new Label("Configuration");
         configTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 13px;");
@@ -341,7 +341,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
 
         // Total operations label
         totalOperationsLabel = new Label("Total operations: 0 private IPs, 0 public IPs");
-        totalOperationsLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        totalOperationsLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         configBox.getChildren().addAll(configTitle, ipsBox, publicIpsBox, totalOperationsLabel);
 
@@ -394,7 +394,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
         stopBtn.setOnAction(e -> stopExecution());
 
         closeBtn = new Button("Close");
-        closeBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-font-weight: bold; -fx-padding: 8 20; -fx-cursor: hand;");
+        closeBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-weight: bold; -fx-padding: 8 20; -fx-cursor: hand;");
         closeBtn.setOnAction(e -> close());
 
         javafx.scene.layout.Region spacer = new javafx.scene.layout.Region();

@@ -56,8 +56,8 @@ public class SpfDmarcDialog extends Dialog<Void> {
     private static final String COLOR_WARNING = AppTheme.WARNING;
     private static final String COLOR_DANGER = AppTheme.DANGER;
     private static final String COLOR_MUTED = AppTheme.NEUTRAL_DARK;
-    private static final String COLOR_CARD_BG = AppTheme.BG_PRIMARY;
-    private static final String COLOR_CARD_BORDER = AppTheme.BORDER;
+    private static final String COLOR_CARD_BG = AppTheme.bgPrimary();
+    private static final String COLOR_CARD_BORDER = AppTheme.border();
 
     private final VaultService vaultService;
     private final List<String> publicIps;
@@ -130,7 +130,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
         dialogPane.setPrefHeight(780);
 
         // Style dialog
-        dialogPane.setStyle("-fx-background-color: " + AppTheme.SURFACE + ";");
+        dialogPane.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
 
         // Auto-save debounce wiring
         autoSaveDebounce.setOnFinished(e -> saveGroupsToVault());
@@ -141,7 +141,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
 
     private VBox buildContent() {
         VBox content = new VBox(0);
-        content.setStyle("-fx-background-color: " + AppTheme.SURFACE + ";");
+        content.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
 
         // Header with gradient
         content.getChildren().add(buildHeader());
@@ -154,11 +154,11 @@ public class SpfDmarcDialog extends Dialog<Void> {
 
         scrollContent = new VBox(16);
         scrollContent.setPadding(new Insets(20));
-        scrollContent.setStyle("-fx-background-color: " + AppTheme.SURFACE + ";");
+        scrollContent.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
 
         // Group mode toggle
         groupModeCheck = new CheckBox("Use Groups \u2014 split IPs into separate SPF/DMARC configurations");
-        groupModeCheck.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        groupModeCheck.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         // Single mode container (existing cards)
         singleModeContainer = new VBox(16);
@@ -235,7 +235,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
         HBox header = new HBox(12);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(20, 24, 20, 24));
-        header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0; -fx-background-radius: 12 12 0 0;");
+        header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0; -fx-background-radius: 12 12 0 0;");
 
         FontIcon icon = new FontIcon(FontAwesomeSolid.SHIELD_ALT);
         icon.setIconSize(28);
@@ -243,10 +243,10 @@ public class SpfDmarcDialog extends Dialog<Void> {
 
         VBox titleBox = new VBox(2);
         Label title = new Label("SPF & DMARC Configuration");
-        title.setStyle("-fx-font-size: 18px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        title.setStyle("-fx-font-size: 18px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         Label subtitle = new Label("Configure email authentication records for " + publicIps.size() + " IP address(es)");
-        subtitle.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        subtitle.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
 
         titleBox.getChildren().addAll(title, subtitle);
 
@@ -343,7 +343,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
         // Enable checkbox
         enableSpfCheckbox = new CheckBox("Enable SPF Record");
         enableSpfCheckbox.setSelected(true);
-        enableSpfCheckbox.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        enableSpfCheckbox.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         enableSpfCheckbox.setOnAction(e -> updatePreview());
 
         GridPane grid = new GridPane();
@@ -370,7 +370,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
         });
 
         useRootCheckbox = new CheckBox("Use @ (root)");
-        useRootCheckbox.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        useRootCheckbox.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         useRootCheckbox.setSelected(true);
         useRootCheckbox.setOnAction(e -> {
             if (useRootCheckbox.isSelected()) spfHostnameField.setText("");
@@ -420,11 +420,11 @@ public class SpfDmarcDialog extends Dialog<Void> {
         optionsBox.setAlignment(Pos.CENTER_LEFT);
 
         includeACheckbox = new CheckBox("a (domain A record)");
-        includeACheckbox.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        includeACheckbox.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         includeACheckbox.setOnAction(e -> updatePreview());
 
         includeMxCheckbox = new CheckBox("mx (MX servers)");
-        includeMxCheckbox.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        includeMxCheckbox.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         includeMxCheckbox.setOnAction(e -> updatePreview());
 
         optionsBox.getChildren().addAll(includeACheckbox, includeMxCheckbox);
@@ -473,7 +473,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
         // Enable checkbox
         enableDmarcCheckbox = new CheckBox("Enable DMARC Record");
         enableDmarcCheckbox.setSelected(true);
-        enableDmarcCheckbox.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        enableDmarcCheckbox.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         enableDmarcCheckbox.setOnAction(e -> updatePreview());
 
         GridPane grid = new GridPane();
@@ -573,7 +573,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
 
         for (String ip : publicIps) {
             Label ipBadge = new Label(ip);
-            ipBadge.setStyle("-fx-background-color: " + AppTheme.BG_TERTIARY + "; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + "; " +
+            ipBadge.setStyle("-fx-background-color: " + AppTheme.BG_TERTIARY + "; -fx-text-fill: " + AppTheme.textPrimary() + "; " +
                     "-fx-padding: 4 8; -fx-background-radius: 4; -fx-font-family: monospace; -fx-font-size: 11px;");
             ipFlow.getChildren().add(ipBadge);
         }
@@ -599,7 +599,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
         copyRecordsButton = new Button("Copy Records");
         FontIcon copyIcon = new FontIcon(FontAwesomeSolid.COPY);
         copyIcon.setIconSize(14);
-        copyIcon.setIconColor(Color.web(AppTheme.TEXT_SECONDARY));
+        copyIcon.setIconColor(Color.web(AppTheme.textSecondary()));
         copyRecordsButton.setGraphic(copyIcon);
         copyRecordsButton.setStyle(AppTheme.buttonOutlineStyle(AppTheme.PRIMARY, AppTheme.PRIMARY));
         copyRecordsButton.setOnAction(e -> copyRecordsToClipboard());
@@ -865,7 +865,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
             spfPreviewLabel.setText(displayName + " TXT \"" + spf + "\"");
         } else {
             spfPreviewLabel.setText("(SPF record disabled)");
-            spfPreviewLabel.setStyle(spfPreviewLabel.getStyle().replace(AppTheme.DARK_PRIMARY, AppTheme.TEXT_SECONDARY));
+            spfPreviewLabel.setStyle(spfPreviewLabel.getStyle().replace(AppTheme.DARK_PRIMARY, AppTheme.textSecondary()));
         }
 
         // DMARC preview
@@ -881,7 +881,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
             dmarcPreviewLabel.setText("_dmarc." + domain + " TXT \"" + dmarc + "\"");
         } else {
             dmarcPreviewLabel.setText("(DMARC record disabled)");
-            dmarcPreviewLabel.setStyle(dmarcPreviewLabel.getStyle().replace(AppTheme.DARK_WARNING, AppTheme.TEXT_SECONDARY));
+            dmarcPreviewLabel.setStyle(dmarcPreviewLabel.getStyle().replace(AppTheme.DARK_WARNING, AppTheme.textSecondary()));
         }
     }
 
@@ -1306,14 +1306,14 @@ public class SpfDmarcDialog extends Dialog<Void> {
         if (result.spfSuccess && spfPreviewLabel != null) {
             Label spfApplied = new Label("SPF: " + spfPreviewLabel.getText());
             spfApplied.setWrapText(true);
-            spfApplied.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + "; -fx-font-family: 'Monospace';");
+            spfApplied.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textPrimary() + "; -fx-font-family: 'Monospace';");
             completionCard.getChildren().add(spfApplied);
         }
 
         if (result.dmarcSuccess && dmarcPreviewLabel != null) {
             Label dmarcApplied = new Label("DMARC: " + dmarcPreviewLabel.getText());
             dmarcApplied.setWrapText(true);
-            dmarcApplied.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + "; -fx-font-family: 'Monospace';");
+            dmarcApplied.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textPrimary() + "; -fx-font-family: 'Monospace';");
             completionCard.getChildren().add(dmarcApplied);
         }
 
@@ -1415,15 +1415,15 @@ public class SpfDmarcDialog extends Dialog<Void> {
     private void addSpfGroupCard(String name, List<String> ips, SpfGroupData saved) {
         VBox card = new VBox(0);
         card.setUserData("spf-group");
-        card.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-border-color: " + AppTheme.BORDER +
+        card.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() +
                 "; -fx-border-radius: 12; -fx-background-radius: 12; -fx-effect: " + AppTheme.SHADOW_XS + ";");
 
         // ─── Header bar ───
         HBox header = new HBox(10);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(12, 16, 12, 16));
-        header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-background-radius: 12 12 0 0; " +
-                "-fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
+        header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-background-radius: 12 12 0 0; " +
+                "-fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
 
         TextField nameField = new TextField(name);
         nameField.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-background-color: transparent; -fx-border-color: transparent; -fx-padding: 0;");
@@ -1439,7 +1439,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
         Button copyBtn = new Button();
         FontIcon copyIcon = new FontIcon(FontAwesomeSolid.COPY);
         copyIcon.setIconSize(12);
-        copyIcon.setIconColor(Color.web(AppTheme.TEXT_TERTIARY));
+        copyIcon.setIconColor(Color.web(AppTheme.textTertiary()));
         copyBtn.setGraphic(copyIcon);
         copyBtn.setStyle("-fx-background-color: transparent; -fx-cursor: hand; -fx-padding: 4;");
         copyBtn.setTooltip(new Tooltip("Copy group config"));
@@ -1463,7 +1463,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
         grid.setHgap(12);
         grid.setVgap(6);
 
-        String labelStyle = "-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";";
+        String labelStyle = "-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textTertiary() + ";";
 
         Label provLabel = new Label("Provider");
         provLabel.setStyle(labelStyle);
@@ -1493,7 +1493,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
         subLabel.setStyle(labelStyle);
         TextField subField = new TextField(saved != null && saved.subdomain != null ? saved.subdomain : name.toLowerCase());
         subField.setPrefHeight(34);
-        subField.setStyle("-fx-background-radius: 8; -fx-border-radius: 8; -fx-border-color: " + AppTheme.BORDER + ";");
+        subField.setStyle("-fx-background-radius: 8; -fx-border-radius: 8; -fx-border-color: " + AppTheme.border() + ";");
         HBox.setHgrow(subField, Priority.ALWAYS);
 
         // Random name button
@@ -1618,7 +1618,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
 
         // ─── IP footer (collapsible) ───
         VBox ipFooterContainer = new VBox(0);
-        ipFooterContainer.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-background-radius: 0 0 12 12;");
+        ipFooterContainer.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-background-radius: 0 0 12 12;");
 
         HBox ipFooter = new HBox(8);
         ipFooter.setAlignment(Pos.CENTER_LEFT);
@@ -1626,10 +1626,10 @@ public class SpfDmarcDialog extends Dialog<Void> {
 
         FontIcon ipIcon = new FontIcon(FontAwesomeSolid.NETWORK_WIRED);
         ipIcon.setIconSize(12);
-        ipIcon.setIconColor(Color.web(AppTheme.TEXT_TERTIARY));
+        ipIcon.setIconColor(Color.web(AppTheme.textTertiary()));
 
         Label ipSummary = new Label(ips.size() + " IP addresses assigned");
-        ipSummary.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        ipSummary.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
 
         Region footerSpacer = new Region();
         HBox.setHgrow(footerSpacer, Priority.ALWAYS);
@@ -1640,9 +1640,9 @@ public class SpfDmarcDialog extends Dialog<Void> {
         ipTags.setPadding(new Insets(4, 16, 10, 16));
         for (String ip : ips) {
             Label tag = new Label(ip);
-            tag.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-text-fill: " + AppTheme.TEXT_PRIMARY +
+            tag.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-text-fill: " + AppTheme.textPrimary() +
                     "; -fx-padding: 2 8; -fx-background-radius: 4; -fx-font-size: 10px; -fx-font-family: 'Consolas', monospace; " +
-                    "-fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 4;");
+                    "-fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4;");
             ipTags.getChildren().add(tag);
         }
 

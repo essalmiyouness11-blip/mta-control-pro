@@ -92,7 +92,7 @@ public class UserManagementPanel extends Dialog<Void> {
         HBox header = new HBox(16);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(20, 24, 20, 24));
-        header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
+        header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
 
         FontIcon icon = new FontIcon(FontAwesomeSolid.USER_SHIELD);
         icon.setIconSize(28);
@@ -100,9 +100,9 @@ public class UserManagementPanel extends Dialog<Void> {
 
         VBox headerText = new VBox(4);
         Label title = new Label("User & Security Management");
-        title.setStyle("-fx-font-size: 20px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        title.setStyle("-fx-font-size: 20px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         Label subtitle = new Label("Manage users, licenses, and security settings");
-        subtitle.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        subtitle.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         headerText.getChildren().addAll(title, subtitle);
 
         Region spacer = new Region();
@@ -115,10 +115,10 @@ public class UserManagementPanel extends Dialog<Void> {
             userBadge.setAlignment(Pos.CENTER_RIGHT);
 
             Label userLabel = new Label(session.getDisplayName());
-            userLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+            userLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
             Label roleLabel = new Label(session.getRole().getDisplayName());
-            roleLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+            roleLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
 
             userBadge.getChildren().addAll(userLabel, roleLabel);
             header.getChildren().addAll(icon, headerText, spacer, userBadge);

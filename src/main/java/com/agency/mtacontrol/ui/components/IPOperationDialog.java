@@ -204,7 +204,7 @@ public class IPOperationDialog extends Stage {
 
     private void buildUI() {
         BorderPane root = new BorderPane();
-        root.setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + ";");
+        root.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
 
         // --- Header ---
         root.setTop(buildHeader());
@@ -253,17 +253,17 @@ public class IPOperationDialog extends Stage {
         icon.setIconColor(javafx.scene.paint.Color.web(AppTheme.PRIMARY));
 
         Label titleLabel = new Label(title);
-        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         int maxConcurrent = (settings != null) ? settings.getGlobalMaxConcurrentAwsCalls() : 15;
         Label subtitleLabel = new Label("Parallel processing | Max " + maxConcurrent + " concurrent AWS calls");
-        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
 
         VBox titleBox = new VBox(2, titleLabel, subtitleLabel);
 
         HBox header = new HBox(12, icon, titleBox);
         header.setAlignment(Pos.CENTER_LEFT);
-        header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0; -fx-padding: 16 24;");
+        header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0; -fx-padding: 16 24;");
 
         return header;
     }
@@ -296,7 +296,7 @@ public class IPOperationDialog extends Stage {
                     Label name = new Label(item);
                     name.setStyle("-fx-font-weight: bold; -fx-font-size: 12px;");
                     Label id = new Label(entry.getInstanceId());
-                    id.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+                    id.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
                     VBox box = new VBox(1, name, id);
                     setGraphic(box);
                 }
@@ -417,7 +417,7 @@ public class IPOperationDialog extends Stage {
         overallProgressBar.setStyle("-fx-accent: " + AppTheme.PRIMARY + ";");
 
         overallStatsLabel = new Label("0% | 0/0 IPs | Elapsed: 0:00");
-        overallStatsLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-min-width: 280;");
+        overallStatsLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + "; -fx-min-width: 280;");
 
         HBox box = new HBox(12, overallProgressBar, overallStatsLabel);
         box.setAlignment(Pos.CENTER_LEFT);
@@ -449,13 +449,13 @@ public class IPOperationDialog extends Stage {
         closeBtn = createActionButton("Close", FontAwesomeSolid.TIMES, AppTheme.NEUTRAL_DARK);
         closeBtn.setStyle(
             "-fx-background-color: transparent;" +
-            "-fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";" +
+            "-fx-text-fill: " + AppTheme.textSecondary() + ";" +
             "-fx-font-size: 12px; -fx-font-weight: bold;" +
             "-fx-padding: 6 14 6 14;" +
             "-fx-background-radius: 4;" +
             "-fx-cursor: hand;"
         );
-        ((FontIcon) closeBtn.getGraphic()).setIconColor(javafx.scene.paint.Color.web(AppTheme.TEXT_SECONDARY));
+        ((FontIcon) closeBtn.getGraphic()).setIconColor(javafx.scene.paint.Color.web(AppTheme.textSecondary()));
         closeBtn.setOnAction(e -> { if (resilienceController != null) resilienceController.dispose(); stopElapsedTimer(); close(); });
 
         completionButtons = new HBox(8, copyResultsBtn, retryFailedBtn, closeBtn);
@@ -475,8 +475,8 @@ public class IPOperationDialog extends Stage {
         HBox buttonBar = new HBox(8, runtimeButtons, spacer, completionButtons);
         buttonBar.setAlignment(Pos.CENTER);
         buttonBar.setPadding(new Insets(12, 16, 12, 16));
-        buttonBar.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; " +
-                "-fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 1 0 0 0;");
+        buttonBar.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; " +
+                "-fx-border-color: " + AppTheme.border() + "; -fx-border-width: 1 0 0 0;");
 
         VBox bottom = new VBox(0, completionSummary, buttonBar);
         return bottom;
@@ -1028,7 +1028,7 @@ public class IPOperationDialog extends Stage {
         Label statsLabel = new Label(String.format(
                 "Total IPs: %d | Success: %d | Failed: %d | Duration: %s",
                 total, completed, failed, formatDuration(elapsed)));
-        statsLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        statsLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
 
         summaryCard.getChildren().addAll(titleRow, statsLabel);
 

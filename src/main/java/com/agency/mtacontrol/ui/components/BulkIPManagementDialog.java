@@ -698,7 +698,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
     private VBox buildPtrOptionsSection() {
         VBox section = new VBox(12);
         section.setPadding(new Insets(12));
-        section.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-background-radius: 4px;");
+        section.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-background-radius: 4px;");
 
         Label titleLabel = new Label("PTR Verification Options");
         titleLabel.setStyle("-fx-font-weight: bold;");

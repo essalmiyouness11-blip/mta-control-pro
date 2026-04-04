@@ -133,7 +133,7 @@ public class DmarcManagerDialog extends BaseDialog<Void> {
 
         Label pctSuffix = new Label("%");
         pctSuffix.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                AppTheme.FONT_MD, AppTheme.TEXT_SECONDARY));
+                AppTheme.FONT_MD, AppTheme.textSecondary()));
 
         HBox pctRow = new HBox(AppTheme.SPACING_SM);
         pctRow.setAlignment(Pos.CENTER_LEFT);
@@ -162,7 +162,7 @@ public class DmarcManagerDialog extends BaseDialog<Void> {
 
         Label riSuffix = new Label("seconds");
         riSuffix.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                AppTheme.FONT_MD, AppTheme.TEXT_SECONDARY));
+                AppTheme.FONT_MD, AppTheme.textSecondary()));
 
         HBox riRow = new HBox(AppTheme.SPACING_SM);
         riRow.setAlignment(Pos.CENTER_LEFT);
@@ -198,7 +198,7 @@ public class DmarcManagerDialog extends BaseDialog<Void> {
                 "-fx-font-size: %.0fpx; -fx-font-family: monospace; " +
                 "-fx-background-color: %s; -fx-border-color: %s; " +
                 "-fx-border-radius: %.0f; -fx-background-radius: %.0f;",
-                AppTheme.FONT_MD, AppTheme.BG_SECONDARY, AppTheme.BORDER,
+                AppTheme.FONT_MD, AppTheme.bgSecondary(), AppTheme.border(),
                 AppTheme.RADIUS_MD, AppTheme.RADIUS_MD));
 
         String domain = dnsDomainCombo.getValue() != null ? dnsDomainCombo.getValue() : "yourdomain.com";

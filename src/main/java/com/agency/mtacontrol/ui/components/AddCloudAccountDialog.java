@@ -31,11 +31,11 @@ import java.util.concurrent.CompletableFuture;
 public class AddCloudAccountDialog extends Dialog<CloudAccount> {
 
     // AWS Colors
-    private static final String COLOR_AWS_HEADER = AppTheme.BG_SECONDARY;
+    private static final String COLOR_AWS_HEADER = AppTheme.bgSecondary();
     private static final String COLOR_AWS_ACCENT = AppTheme.WARNING;
 
     // Azure Colors
-    private static final String COLOR_AZURE_HEADER = AppTheme.BG_SECONDARY;
+    private static final String COLOR_AZURE_HEADER = AppTheme.bgSecondary();
     private static final String COLOR_AZURE_ACCENT = AppTheme.INFO;
 
     private final CloudAccount account;
@@ -167,7 +167,7 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
         HBox headerBox = new HBox(12);
         headerBox.setAlignment(Pos.CENTER_LEFT);
         headerBox.setPadding(new Insets(16, 20, 16, 20));
-        headerBox.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
+        headerBox.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
 
         // Icon
         iconBox = new StackPane();
@@ -183,10 +183,10 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
         // Title
         VBox titleBox = new VBox(2);
         titleLabel = new Label(isEditMode ? "Edit Cloud Account" : "Add Cloud Account");
-        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         Label subtitle = new Label("Configure account credentials and region");
-        subtitle.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        subtitle.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
 
         titleBox.getChildren().addAll(titleLabel, subtitle);
         headerBox.getChildren().addAll(iconBox, titleBox);
@@ -335,7 +335,7 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
         ListView<com.agency.mtacontrol.model.RoleConfig> rolesListView = new ListView<>(rolesList);
         rolesListView.setPrefHeight(120);
         rolesListView.setMaxHeight(160);
-        rolesListView.setStyle("-fx-background-radius: 8; -fx-border-radius: 8; -fx-border-color: " + AppTheme.BORDER + ";");
+        rolesListView.setStyle("-fx-background-radius: 8; -fx-border-radius: 8; -fx-border-color: " + AppTheme.border() + ";");
         rolesListView.setCellFactory(lv -> new ListCell<>() {
             @Override
             protected void updateItem(com.agency.mtacontrol.model.RoleConfig item, boolean empty) {
@@ -352,12 +352,12 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
                     roleIcon.setIconColor(javafx.scene.paint.Color.web(AppTheme.PRIMARY));
 
                     Label nameLabel = new Label(item.getDisplayName());
-                    nameLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+                    nameLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
                     String arnShort = item.getRoleArn() != null && item.getRoleArn().length() > 30 ?
                         "..." + item.getRoleArn().substring(item.getRoleArn().length() - 25) : (item.getRoleArn() != null ? item.getRoleArn() : "");
                     Label arnLabel = new Label(arnShort);
-                    arnLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+                    arnLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
 
                     javafx.scene.layout.Region spacer = new javafx.scene.layout.Region();
                     HBox.setHgrow(spacer, javafx.scene.layout.Priority.ALWAYS);
@@ -589,7 +589,7 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
 
             // Update header styling
             if (isAws) {
-                header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
+                header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
                 iconBox.setStyle("-fx-background-color: " + AppTheme.WARNING_BG + "; -fx-background-radius: 6;");
                 titleLabel.setText(isEditMode ? "Edit AWS Account" : "Add AWS Account");
 
@@ -597,7 +597,7 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
                 okButton.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; " +
                         "-fx-font-weight: 600; -fx-padding: 8 24; -fx-background-radius: 8;");
             } else if (isAzure) {
-                header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
+                header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
                 iconBox.setStyle("-fx-background-color: " + AppTheme.INFO_BG + "; -fx-background-radius: 6;");
                 titleLabel.setText(isEditMode ? "Edit Azure Account" : "Add Azure Account");
 
@@ -618,17 +618,17 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
         VBox section = new VBox(6);
 
         Label labelNode = new Label(label);
-        labelNode.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        labelNode.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         Label hintNode = new Label(hint);
-        hintNode.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        hintNode.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
 
         section.getChildren().addAll(labelNode, hintNode);
         return section;
     }
 
     private void styleTextField(TextField field) {
-        field.setStyle("-fx-background-color: white; -fx-border-color: " + AppTheme.BORDER + "; " +
+        field.setStyle("-fx-background-color: white; -fx-border-color: " + AppTheme.border() + "; " +
                 "-fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 10; " +
                 "-fx-prompt-text-fill: " + AppTheme.TEXT_PLACEHOLDER + ";");
         field.focusedProperty().addListener((obs, wasFocused, isFocused) -> {
@@ -639,7 +639,7 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
                         "-fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 10; -fx-border-width: 2; " +
                         "-fx-prompt-text-fill: " + AppTheme.TEXT_PLACEHOLDER + ";");
             } else {
-                field.setStyle("-fx-background-color: white; -fx-border-color: " + AppTheme.BORDER + "; " +
+                field.setStyle("-fx-background-color: white; -fx-border-color: " + AppTheme.border() + "; " +
                         "-fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 10; " +
                         "-fx-prompt-text-fill: " + AppTheme.TEXT_PLACEHOLDER + ";");
             }
@@ -647,7 +647,7 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
     }
 
     private void styleComboBox(ComboBox<?> combo) {
-        combo.setStyle("-fx-background-color: white; -fx-border-color: " + AppTheme.BORDER + "; " +
+        combo.setStyle("-fx-background-color: white; -fx-border-color: " + AppTheme.border() + "; " +
                 "-fx-border-radius: 8; -fx-background-radius: 8;");
     }
 
@@ -876,7 +876,7 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
     }
 
     private void resetFieldStyle(TextField field) {
-        field.setStyle("-fx-background-color: white; -fx-border-color: " + AppTheme.BORDER + "; " +
+        field.setStyle("-fx-background-color: white; -fx-border-color: " + AppTheme.border() + "; " +
                 "-fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 10; " +
                 "-fx-prompt-text-fill: " + AppTheme.TEXT_PLACEHOLDER + ";");
     }

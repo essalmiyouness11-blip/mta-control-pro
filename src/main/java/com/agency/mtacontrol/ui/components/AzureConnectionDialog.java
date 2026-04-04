@@ -378,7 +378,7 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
     private VBox buildSecretInputCard() {
         VBox secretCard = new VBox(16);
         secretCard.setAlignment(Pos.CENTER);
-        secretCard.setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + "; -fx-background-radius: 8; -fx-padding: 24; " +
+        secretCard.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + "; -fx-background-radius: 8; -fx-padding: 24; " +
                 "-fx-border-color: #E0E0E0; -fx-border-radius: 8; -fx-border-width: 1;");
         secretCard.setMaxWidth(Double.MAX_VALUE);
 
@@ -430,7 +430,7 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
     private VBox buildCertificateInputCard() {
         VBox certCard = new VBox(16);
         certCard.setAlignment(Pos.CENTER);
-        certCard.setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + "; -fx-background-radius: 8; -fx-padding: 24; " +
+        certCard.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + "; -fx-background-radius: 8; -fx-padding: 24; " +
                 "-fx-border-color: #E0E0E0; -fx-border-radius: 8; -fx-border-width: 1;");
         certCard.setMaxWidth(Double.MAX_VALUE);
 

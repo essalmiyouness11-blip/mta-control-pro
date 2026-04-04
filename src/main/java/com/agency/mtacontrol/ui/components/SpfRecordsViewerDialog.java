@@ -121,7 +121,7 @@ public class SpfRecordsViewerDialog extends Dialog<Void> {
         notSetFilter.setToggleGroup(filterGroup);
         allFilter.setSelected(true);
 
-        String filterBtnStyle = "-fx-background-color: " + AppTheme.SURFACE + "; -fx-border-color: " + AppTheme.BORDER +
+        String filterBtnStyle = "-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() +
             "; -fx-border-radius: 4; -fx-background-radius: 4; -fx-padding: 4 12; -fx-font-size: 12px; -fx-cursor: hand;";
         String filterBtnSelectedStyle = "-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; " +
             "-fx-border-color: " + AppTheme.PRIMARY + "; -fx-border-radius: 4; -fx-background-radius: 4; -fx-padding: 4 12; -fx-font-size: 12px;";
@@ -352,7 +352,7 @@ public class SpfRecordsViewerDialog extends Dialog<Void> {
         HBox legend = new HBox(20);
         legend.setAlignment(Pos.CENTER_LEFT);
         legend.setPadding(new Insets(12));
-        legend.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-background-radius: 6;");
+        legend.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-background-radius: 6;");
 
         legend.getChildren().addAll(
                 createLegendItem(FontAwesomeSolid.CHECK_CIRCLE, COLOR_SUCCESS, "Match — DNS matches expected"),
@@ -638,13 +638,13 @@ public class SpfRecordsViewerDialog extends Dialog<Void> {
 
         VBox content = new VBox(12);
         content.setPadding(new Insets(20));
-        content.setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + ";");
+        content.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
 
         // Header with group name and status badge
         HBox header = new HBox(12);
         header.setAlignment(Pos.CENTER_LEFT);
         Label titleLabel = new Label(row.groupName.get());
-        titleLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        titleLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         Label statusBadge = new Label(row.matchStatus.get());
         String badgeColor = switch (row.matchStatus.get()) {
@@ -666,20 +666,20 @@ public class SpfRecordsViewerDialog extends Dialog<Void> {
 
         // Expected vs Actual comparison
         Label expectedLabel = new Label("Expected SPF Record:");
-        expectedLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        expectedLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         TextArea expectedText = new TextArea(row.expectedSpf.get());
         expectedText.setEditable(false);
         expectedText.setWrapText(true);
         expectedText.setPrefRowCount(3);
-        expectedText.setStyle("-fx-font-family: 'Monospace'; -fx-font-size: 12px; -fx-background-color: " + AppTheme.BG_SECONDARY + ";");
+        expectedText.setStyle("-fx-font-family: 'Monospace'; -fx-font-size: 12px; -fx-background-color: " + AppTheme.bgSecondary() + ";");
 
         Label actualLabel = new Label("Actual DNS Record:");
-        actualLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        actualLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         TextArea actualText = new TextArea(row.actualSpf.get() != null ? row.actualSpf.get() : "No record found");
         actualText.setEditable(false);
         actualText.setWrapText(true);
         actualText.setPrefRowCount(3);
-        actualText.setStyle("-fx-font-family: 'Monospace'; -fx-font-size: 12px; -fx-background-color: " + AppTheme.BG_SECONDARY + ";");
+        actualText.setStyle("-fx-font-family: 'Monospace'; -fx-font-size: 12px; -fx-background-color: " + AppTheme.bgSecondary() + ";");
 
         content.getChildren().addAll(header, new Separator(), details,
             expectedLabel, expectedText, actualLabel, actualText);
@@ -694,9 +694,9 @@ public class SpfRecordsViewerDialog extends Dialog<Void> {
         HBox row = new HBox(8);
         row.setAlignment(Pos.CENTER_LEFT);
         Label l = new Label(label + ":");
-        l.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-min-width: 120;");
+        l.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textSecondary() + "; -fx-min-width: 120;");
         Label v = new Label(value);
-        v.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        v.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         row.getChildren().addAll(l, v);
         return row;
     }

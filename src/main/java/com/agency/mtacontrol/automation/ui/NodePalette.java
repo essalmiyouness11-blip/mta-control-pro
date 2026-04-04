@@ -185,15 +185,15 @@ public class NodePalette extends VBox {
         // Header
         VBox headerBox = new VBox(4);
         headerBox.setPadding(new Insets(16, 16, 12, 16));
-        headerBox.setStyle("-fx-background-color: #FAFBFC; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
+        headerBox.setStyle("-fx-background-color: #FAFBFC; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
 
         Label header = new Label("Node Library");
         header.setFont(Font.font("System", FontWeight.BOLD, 16));
-        header.setTextFill(Color.web(AppTheme.TEXT_PRIMARY));
+        header.setTextFill(Color.web(AppTheme.textPrimary()));
 
         Label subtitle = new Label("Drag nodes to canvas to build workflow");
         subtitle.setFont(Font.font("System", 11));
-        subtitle.setTextFill(Color.web(AppTheme.TEXT_SECONDARY));
+        subtitle.setTextFill(Color.web(AppTheme.textSecondary()));
 
         headerBox.getChildren().addAll(header, subtitle);
 
@@ -201,16 +201,16 @@ public class NodePalette extends VBox {
         HBox searchBox = new HBox(8);
         searchBox.setPadding(new Insets(12, 16, 12, 16));
         searchBox.setAlignment(Pos.CENTER_LEFT);
-        searchBox.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
+        searchBox.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
 
         FontIcon searchIcon = new FontIcon(FontAwesomeSolid.SEARCH);
         searchIcon.setIconSize(14);
-        searchIcon.setIconColor(Color.web(AppTheme.TEXT_SECONDARY));
+        searchIcon.setIconColor(Color.web(AppTheme.textSecondary()));
 
         searchField = new TextField();
         searchField.setPromptText("Search nodes...");
         searchField.setStyle(
-                "-fx-background-color: " + AppTheme.BG_SECONDARY + "; " +
+                "-fx-background-color: " + AppTheme.bgSecondary() + "; " +
                 "-fx-background-radius: 4; " +
                 "-fx-border-color: transparent; " +
                 "-fx-border-radius: 4; " +
@@ -290,7 +290,7 @@ public class NodePalette extends VBox {
                 "-fx-background-color: %s; " +
                 "-fx-border-color: %s; " +
                 "-fx-border-width: 0 0 0 4;",
-                AppTheme.BG_SECONDARY, category.getColor()
+                AppTheme.bgSecondary(), category.getColor()
         ));
 
         // Category icon
@@ -302,11 +302,11 @@ public class NodePalette extends VBox {
         VBox titleBox = new VBox(2);
         Label titleLabel = new Label(category.getDisplayName());
         titleLabel.setFont(Font.font("System", FontWeight.BOLD, 13));
-        titleLabel.setTextFill(Color.web(AppTheme.TEXT_PRIMARY));
+        titleLabel.setTextFill(Color.web(AppTheme.textPrimary()));
 
         Label countLabel = new Label(templates.size() + " nodes");
         countLabel.setFont(Font.font("System", 10));
-        countLabel.setTextFill(Color.web(AppTheme.TEXT_SECONDARY));
+        countLabel.setTextFill(Color.web(AppTheme.textSecondary()));
 
         titleBox.getChildren().addAll(titleLabel, countLabel);
         HBox.setHgrow(titleBox, Priority.ALWAYS);
@@ -371,11 +371,11 @@ public class NodePalette extends VBox {
         VBox textBox = new VBox(3);
         Label nameLabel = new Label(template.name);
         nameLabel.setFont(Font.font("System", FontWeight.BOLD, 12));
-        nameLabel.setTextFill(Color.web(AppTheme.TEXT_PRIMARY));
+        nameLabel.setTextFill(Color.web(AppTheme.textPrimary()));
 
         Label descLabel = new Label(template.description);
         descLabel.setFont(Font.font("System", FontWeight.NORMAL, 10));
-        descLabel.setTextFill(Color.web(AppTheme.TEXT_SECONDARY));
+        descLabel.setTextFill(Color.web(AppTheme.textSecondary()));
         descLabel.setWrapText(true);
         descLabel.setMaxWidth(180);
 

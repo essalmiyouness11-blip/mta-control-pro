@@ -59,7 +59,7 @@ public class ErrorSummaryPanel extends VBox {
         headerBar.setPadding(new Insets(8, 12, 8, 12));
         headerBar.setStyle(
             "-fx-background-color: " + AppTheme.DANGER_BG + ";" +
-            "-fx-border-color: " + AppTheme.DANGER + " " + AppTheme.DANGER + " " + AppTheme.BORDER + " " + AppTheme.DANGER + ";" +
+            "-fx-border-color: " + AppTheme.DANGER + " " + AppTheme.DANGER + " " + AppTheme.border() + " " + AppTheme.DANGER + ";" +
             "-fx-border-width: 1 1 0 3;" +
             "-fx-background-radius: 6 6 0 0;" +
             "-fx-border-radius: 6 6 0 0;" +
@@ -96,18 +96,18 @@ public class ErrorSummaryPanel extends VBox {
         // --- Error list ---
         errorListBox = new VBox(2);
         errorListBox.setPadding(new Insets(8));
-        errorListBox.setStyle("-fx-background-color: " + AppTheme.SURFACE + ";");
+        errorListBox.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
 
         errorScrollPane = new ScrollPane(errorListBox);
         errorScrollPane.setFitToWidth(true);
         errorScrollPane.setPrefHeight(120);
         errorScrollPane.setMaxHeight(200);
         errorScrollPane.setStyle(
-            "-fx-background: " + AppTheme.SURFACE + ";" +
-            "-fx-background-color: " + AppTheme.SURFACE + ";" +
-            "-fx-border-color: " + AppTheme.BORDER + ";" +
+            "-fx-background: " + AppTheme.surface() + ";" +
+            "-fx-background-color: " + AppTheme.surface() + ";" +
+            "-fx-border-color: " + AppTheme.border() + ";" +
             "-fx-border-width: 0 1 0 3;" +
-            "-fx-border-color: transparent " + AppTheme.BORDER + " transparent " + AppTheme.DANGER + ";"
+            "-fx-border-color: transparent " + AppTheme.border() + " transparent " + AppTheme.DANGER + ";"
         );
         errorScrollPane.setVisible(false);
         errorScrollPane.setManaged(false);
@@ -117,10 +117,10 @@ public class ErrorSummaryPanel extends VBox {
         footerBar.setAlignment(Pos.CENTER_RIGHT);
         footerBar.setPadding(new Insets(6, 12, 6, 12));
         footerBar.setStyle(
-            "-fx-background-color: " + AppTheme.BG_SECONDARY + ";" +
-            "-fx-border-color: " + AppTheme.BORDER + ";" +
+            "-fx-background-color: " + AppTheme.bgSecondary() + ";" +
+            "-fx-border-color: " + AppTheme.border() + ";" +
             "-fx-border-width: 1 1 1 3;" +
-            "-fx-border-color: " + AppTheme.BORDER + " " + AppTheme.BORDER + " " + AppTheme.BORDER + " " + AppTheme.DANGER + ";" +
+            "-fx-border-color: " + AppTheme.border() + " " + AppTheme.border() + " " + AppTheme.border() + " " + AppTheme.DANGER + ";" +
             "-fx-background-radius: 0 0 6 6;" +
             "-fx-border-radius: 0 0 6 6;"
         );
@@ -302,7 +302,7 @@ public class ErrorSummaryPanel extends VBox {
             String suggestion = suggestAction(first.message);
             if (suggestion != null) {
                 Label actionLabel = new Label("💡 " + suggestion);
-                actionLabel.setStyle("-fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-font-size: 10px; -fx-padding: 0 0 0 18;");
+                actionLabel.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: 10px; -fx-padding: 0 0 0 18;");
                 actionLabel.setWrapText(true);
                 groupBox.getChildren().add(actionLabel);
             }
@@ -318,7 +318,7 @@ public class ErrorSummaryPanel extends VBox {
                     String affected = "Affected: " + String.join(", ", contexts);
                     if (count > 5) affected += " + " + (count - 5) + " more";
                     Label affectedLabel = new Label(affected);
-                    affectedLabel.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-size: 9px; " +
+                    affectedLabel.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: 9px; " +
                             "-fx-font-family: 'Consolas', monospace; -fx-padding: 0 0 0 18;");
                     affectedLabel.setWrapText(true);
                     groupBox.getChildren().add(affectedLabel);

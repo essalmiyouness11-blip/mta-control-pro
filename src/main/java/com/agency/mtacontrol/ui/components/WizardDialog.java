@@ -30,11 +30,11 @@ public class WizardDialog {
     // Colors
     private static final String COLOR_PRIMARY = AppTheme.PRIMARY;
     private static final String COLOR_SUCCESS = AppTheme.SUCCESS;
-    private static final String COLOR_TEXT = AppTheme.TEXT_PRIMARY;
-    private static final String COLOR_TEXT_SUBTLE = AppTheme.TEXT_SECONDARY;
-    private static final String COLOR_BORDER = AppTheme.BORDER;
-    private static final String COLOR_BACKGROUND = AppTheme.SURFACE;
-    private static final String COLOR_BACKGROUND_SUBTLE = AppTheme.BG_SECONDARY;
+    private static final String COLOR_TEXT = AppTheme.textPrimary();
+    private static final String COLOR_TEXT_SUBTLE = AppTheme.textSecondary();
+    private static final String COLOR_BORDER = AppTheme.border();
+    private static final String COLOR_BACKGROUND = AppTheme.surface();
+    private static final String COLOR_BACKGROUND_SUBTLE = AppTheme.bgSecondary();
 
     private final Stage stage;
     private final List<WizardStep> steps = new ArrayList<>();

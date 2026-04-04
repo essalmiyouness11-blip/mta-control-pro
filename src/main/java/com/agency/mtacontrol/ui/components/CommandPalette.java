@@ -51,8 +51,8 @@ public class CommandPalette extends Popup {
         setAutoHide(true);
 
         VBox container = new VBox();
-        container.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-background-radius: 16; " +
-            "-fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 16; " +
+        container.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 16; " +
+            "-fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 16; " +
             "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.12), 30, 0, 0, 5);");
         container.setPrefWidth(500);
         container.setMaxHeight(400);
@@ -60,10 +60,10 @@ public class CommandPalette extends Popup {
         searchField = new TextField();
         searchField.setPromptText("Type a command or search...");
         searchField.setStyle("-fx-font-size: 15px; -fx-padding: 12 16; -fx-background-color: transparent; " +
-            "-fx-border-color: transparent transparent " + AppTheme.BORDER + " transparent; -fx-border-width: 0 0 1 0;");
+            "-fx-border-color: transparent transparent " + AppTheme.border() + " transparent; -fx-border-width: 0 0 1 0;");
 
         Label hintLabel = new Label("Use arrows to navigate, Enter to select, Esc to close");
-        hintLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-padding: 4 16;");
+        hintLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + "; -fx-padding: 4 16;");
 
         resultsList = new VBox();
         ScrollPane scrollPane = new ScrollPane(resultsList);
@@ -123,7 +123,7 @@ public class CommandPalette extends Popup {
                 currentCategory = cmd.category;
                 Label catLabel = new Label(currentCategory.toUpperCase());
                 catLabel.setStyle("-fx-font-size: 10px; -fx-font-weight: 700; -fx-text-fill: " +
-                    AppTheme.TEXT_TERTIARY + "; -fx-padding: 8 16 4 16;");
+                    AppTheme.textTertiary() + "; -fx-padding: 8 16 4 16;");
                 resultsList.getChildren().add(catLabel);
             }
 
@@ -133,10 +133,10 @@ public class CommandPalette extends Popup {
 
             FontIcon icon = new FontIcon(cmd.icon);
             icon.setIconSize(14);
-            icon.setIconColor(Color.web(AppTheme.TEXT_SECONDARY));
+            icon.setIconColor(Color.web(AppTheme.textSecondary()));
 
             Label nameLabel = new Label(cmd.name);
-            nameLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+            nameLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
             Region spacer = new Region();
             HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -145,8 +145,8 @@ public class CommandPalette extends Popup {
 
             if (cmd.shortcut != null) {
                 Label shortcutLabel = new Label(cmd.shortcut);
-                shortcutLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY +
-                    "; -fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-padding: 2 6; -fx-background-radius: 4;");
+                shortcutLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.textTertiary() +
+                    "; -fx-background-color: " + AppTheme.bgSecondary() + "; -fx-padding: 2 6; -fx-background-radius: 4;");
                 row.getChildren().add(shortcutLabel);
             }
 
@@ -163,7 +163,7 @@ public class CommandPalette extends Popup {
 
         if (filtered.isEmpty()) {
             Label noResults = new Label("No matching commands");
-            noResults.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-padding: 20;");
+            noResults.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textTertiary() + "; -fx-padding: 20;");
             noResults.setAlignment(Pos.CENTER);
             resultsList.getChildren().add(noResults);
         }

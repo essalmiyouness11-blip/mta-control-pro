@@ -57,9 +57,9 @@ public class SetPtrDialog extends Dialog<Void> {
     private static final String COLOR_ERROR = AppTheme.DANGER;
     private static final String COLOR_WARNING = AppTheme.WARNING;
     private static final String COLOR_BG_DARK = AppTheme.BG_DARK;
-    private static final String COLOR_BG_LIGHT = AppTheme.BG_PRIMARY;
-    private static final String COLOR_BORDER = AppTheme.BORDER;
-    private static final String COLOR_TEXT_MUTED = AppTheme.TEXT_SECONDARY;
+    private static final String COLOR_BG_LIGHT = AppTheme.bgPrimary();
+    private static final String COLOR_BORDER = AppTheme.border();
+    private static final String COLOR_TEXT_MUTED = AppTheme.textSecondary();
 
     // Services
     private final VaultService vaultService;
@@ -213,7 +213,7 @@ public class SetPtrDialog extends Dialog<Void> {
     private VBox createHeader() {
         VBox header = new VBox(4);
         header.setPadding(new Insets(20, 24, 16, 24));
-        header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0; -fx-background-radius: 12 12 0 0;");
+        header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0; -fx-background-radius: 12 12 0 0;");
 
         HBox titleRow = new HBox(12);
         titleRow.setAlignment(Pos.CENTER_LEFT);
@@ -224,10 +224,10 @@ public class SetPtrDialog extends Dialog<Void> {
 
         VBox titleBox = new VBox(2);
         Label titleLabel = new Label("Configure Reverse DNS (PTR)");
-        titleLabel.setStyle("-fx-text-fill: " + AppTheme.TEXT_PRIMARY + "; -fx-font-size: 18px; -fx-font-weight: 600;");
+        titleLabel.setStyle("-fx-text-fill: " + AppTheme.textPrimary() + "; -fx-font-size: 18px; -fx-font-weight: 600;");
 
         Label subtitleLabel = new Label(selectedIps.size() + " Elastic IP(s) selected");
-        subtitleLabel.setStyle("-fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-font-size: 13px;");
+        subtitleLabel.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: 13px;");
 
         titleBox.getChildren().addAll(titleLabel, subtitleLabel);
         titleRow.getChildren().addAll(icon, titleBox);
@@ -289,7 +289,7 @@ public class SetPtrDialog extends Dialog<Void> {
         row.setPadding(new Insets(4, 0, 4, 0));
 
         groupModeCheck = new CheckBox("Use Groups");
-        groupModeCheck.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        groupModeCheck.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         groupModeCheck.setSelected(false);
 
         Label groupModeDesc = new Label("Create groups with different DNS configs — assign instances to each group");
@@ -622,7 +622,7 @@ public class SetPtrDialog extends Dialog<Void> {
 
         // Wildcard checkbox
         singleWildcardCheck = new CheckBox("Use wildcard A record (*.domain)");
-        singleWildcardCheck.setStyle("-fx-font-size: 11px; -fx-padding: 4 0 0 8; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        singleWildcardCheck.setStyle("-fx-font-size: 11px; -fx-padding: 4 0 0 8; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         singleWildcardCheck.setSelected(false);
         singleWildcardCheck.setTooltip(new Tooltip("Batch all IPs into a single wildcard record"));
 
@@ -908,7 +908,7 @@ public class SetPtrDialog extends Dialog<Void> {
     }
 
     private void styleRadioButton(RadioButton rb) {
-        rb.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        rb.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
     }
 
     private void styleSpinner(Spinner<?> spinner) {
@@ -1460,7 +1460,7 @@ public class SetPtrDialog extends Dialog<Void> {
             super(AppTheme.SPACING_MD);
             setPadding(new Insets(AppTheme.SPACING_LG));
             setStyle(String.format("-fx-background-color: %s; -fx-background-radius: %.0f; -fx-border-color: %s; -fx-border-radius: %.0f;",
-                    AppTheme.SURFACE, AppTheme.RADIUS_XL, AppTheme.BORDER, AppTheme.RADIUS_XL));
+                    AppTheme.surface(), AppTheme.RADIUS_XL, AppTheme.border(), AppTheme.RADIUS_XL));
 
             selectedInstanceIds = javafx.collections.FXCollections.observableArrayList();
 
@@ -1477,7 +1477,7 @@ public class SetPtrDialog extends Dialog<Void> {
 
             Label groupLabel = new Label("Group:");
             groupLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                    AppTheme.FONT_SM, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.TEXT_PRIMARY));
+                    AppTheme.FONT_SM, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textPrimary()));
 
             groupNameField = new TextField(groupName);
             groupNameField.setStyle(String.format("-fx-font-size: %.0fpx; -fx-font-weight: %s;",
@@ -1510,7 +1510,7 @@ public class SetPtrDialog extends Dialog<Void> {
             Label provLabel = new Label("Provider:");
             provLabel.setMinWidth(100);
             provLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                    AppTheme.FONT_SM, AppTheme.TEXT_PRIMARY));
+                    AppTheme.FONT_SM, AppTheme.textPrimary()));
 
             providerCombo = new ComboBox<>();
             providerCombo.getItems().addAll("DeSec", "Cloudflare", "Namecheap", "GoDaddy");
@@ -1526,7 +1526,7 @@ public class SetPtrDialog extends Dialog<Void> {
             Label accLabel = new Label("DNS Account:");
             accLabel.setMinWidth(100);
             accLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                    AppTheme.FONT_SM, AppTheme.TEXT_PRIMARY));
+                    AppTheme.FONT_SM, AppTheme.textPrimary()));
 
             accountCombo = new ComboBox<>();
             accountCombo.setPromptText("Select account");
@@ -1569,7 +1569,7 @@ public class SetPtrDialog extends Dialog<Void> {
             // Domain selection label
             Label domainLabel = new Label("Domain Selection");
             domainLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                    AppTheme.FONT_SM, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.TEXT_PRIMARY));
+                    AppTheme.FONT_SM, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textPrimary()));
 
             // Domain toggle group
             domainToggle = new ToggleGroup();
@@ -1581,7 +1581,7 @@ public class SetPtrDialog extends Dialog<Void> {
             useExistingRb = new RadioButton("Use existing domain");
             useExistingRb.setToggleGroup(domainToggle);
             useExistingRb.setSelected(true);
-            useExistingRb.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;", AppTheme.FONT_SM, AppTheme.TEXT_PRIMARY));
+            useExistingRb.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;", AppTheme.FONT_SM, AppTheme.textPrimary()));
             useExistingRb.setMinWidth(160);
 
             existingDomainCombo = new ComboBox<>();
@@ -1598,7 +1598,7 @@ public class SetPtrDialog extends Dialog<Void> {
 
             createNewRb = new RadioButton("Create new domain");
             createNewRb.setToggleGroup(domainToggle);
-            createNewRb.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;", AppTheme.FONT_SM, AppTheme.TEXT_PRIMARY));
+            createNewRb.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;", AppTheme.FONT_SM, AppTheme.textPrimary()));
             createNewRb.setMinWidth(160);
 
             newDomainField = new TextField();
@@ -1622,7 +1622,7 @@ public class SetPtrDialog extends Dialog<Void> {
 
             Label dedynSuffix = new Label(".dedyn.io");
             dedynSuffix.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                    AppTheme.FONT_SM, AppTheme.TEXT_SECONDARY));
+                    AppTheme.FONT_SM, AppTheme.textSecondary()));
 
             newRow.getChildren().addAll(createNewRb, newDomainField, randomNewDomainBtn, dedynSuffix);
 
@@ -1649,7 +1649,7 @@ public class SetPtrDialog extends Dialog<Void> {
 
             manualDomainRb = new RadioButton("Manual domain");
             manualDomainRb.setToggleGroup(domainToggle);
-            manualDomainRb.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;", AppTheme.FONT_SM, AppTheme.TEXT_PRIMARY));
+            manualDomainRb.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;", AppTheme.FONT_SM, AppTheme.textPrimary()));
             manualDomainRb.setMinWidth(160);
 
             manualDomainField = new TextField();
@@ -1674,7 +1674,7 @@ public class SetPtrDialog extends Dialog<Void> {
 
             Label manualHint = new Label("(DNS managed externally)");
             manualHint.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                    AppTheme.FONT_XXS, AppTheme.TEXT_TERTIARY));
+                    AppTheme.FONT_XXS, AppTheme.textTertiary()));
 
             manualRow.getChildren().addAll(manualDomainRb, manualDomainField, randomManualBtn, manualHint);
 
@@ -1706,7 +1706,7 @@ public class SetPtrDialog extends Dialog<Void> {
 
             // Wildcard checkbox
             wildcardCheck = new CheckBox("Use wildcard A record (*.domain)");
-            wildcardCheck.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;", AppTheme.FONT_XS, AppTheme.TEXT_PRIMARY));
+            wildcardCheck.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;", AppTheme.FONT_XS, AppTheme.textPrimary()));
             wildcardCheck.setSelected(false);
             wildcardCheck.setTooltip(new Tooltip("Batch all IPs into a single wildcard record"));
 
@@ -1722,7 +1722,7 @@ public class SetPtrDialog extends Dialog<Void> {
             Label patLabel = new Label("Pattern:");
             patLabel.setMinWidth(70);
             patLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                    AppTheme.FONT_SM, AppTheme.TEXT_PRIMARY));
+                    AppTheme.FONT_SM, AppTheme.textPrimary()));
 
             patternField = new TextField("mail-{ip_last}");
             patternField.setPrefWidth(220);
@@ -1733,7 +1733,7 @@ public class SetPtrDialog extends Dialog<Void> {
 
             Label idxLabel = new Label("Start Index:");
             idxLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                    AppTheme.FONT_SM, AppTheme.TEXT_PRIMARY));
+                    AppTheme.FONT_SM, AppTheme.textPrimary()));
 
             startIndexSpinner = new Spinner<>(1, 10000, 1);
             startIndexSpinner.setEditable(true);
@@ -1744,7 +1744,7 @@ public class SetPtrDialog extends Dialog<Void> {
             // Preview label
             Label rdnsPreviewLabel = new Label("Preview: mail-123.example.com");
             rdnsPreviewLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-font-style: italic; -fx-text-fill: %s;",
-                    AppTheme.FONT_XS, AppTheme.TEXT_SECONDARY));
+                    AppTheme.FONT_XS, AppTheme.textSecondary()));
 
             // Update preview when pattern/domain changes
             Runnable updatePreview = () -> {
@@ -1764,7 +1764,7 @@ public class SetPtrDialog extends Dialog<Void> {
 
             Label patternDesc = new Label("Variables: {ip_last} = last octet, {index} = sequential number, {random} = random word");
             patternDesc.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                    AppTheme.FONT_XXS, AppTheme.TEXT_TERTIARY));
+                    AppTheme.FONT_XXS, AppTheme.textTertiary()));
 
             patternSection.getChildren().addAll(patternRow, rdnsPreviewLabel, patternDesc);
 
@@ -1838,7 +1838,7 @@ public class SetPtrDialog extends Dialog<Void> {
 
             Label countLabel = new Label("0 instance(s), 0 IP(s)");
             countLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                    AppTheme.FONT_XS, AppTheme.TEXT_TERTIARY));
+                    AppTheme.FONT_XS, AppTheme.textTertiary()));
             selectedInstanceIds.addListener((javafx.collections.ListChangeListener<String>) c -> {
                 long ipCount = selectedInstanceIds.stream()
                     .mapToLong(id -> ipsByInstance.getOrDefault(id, List.of()).size())

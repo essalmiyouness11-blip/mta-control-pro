@@ -39,11 +39,11 @@ public abstract class BaseDialog<R> extends Dialog<R> {
     protected static final String COLOR_DANGER = AppTheme.DANGER;
     protected static final String COLOR_INFO = AppTheme.INFO;
     protected static final String COLOR_NEUTRAL = AppTheme.NEUTRAL;
-    protected static final String COLOR_TEXT = AppTheme.TEXT_PRIMARY;
-    protected static final String COLOR_TEXT_SUBTLE = AppTheme.TEXT_SECONDARY;
-    protected static final String COLOR_BORDER = AppTheme.BORDER;
-    protected static final String COLOR_BACKGROUND = AppTheme.SURFACE;
-    protected static final String COLOR_BACKGROUND_SUBTLE = AppTheme.BG_SECONDARY;
+    protected static final String COLOR_TEXT = AppTheme.textPrimary();
+    protected static final String COLOR_TEXT_SUBTLE = AppTheme.textSecondary();
+    protected static final String COLOR_BORDER = AppTheme.border();
+    protected static final String COLOR_BACKGROUND = AppTheme.surface();
+    protected static final String COLOR_BACKGROUND_SUBTLE = AppTheme.bgSecondary();
 
     public BaseDialog() {
         this("Dialog", null, DialogType.DEFAULT);
@@ -282,7 +282,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
         TextField field = new TextField();
         field.setPromptText(promptText);
         field.setStyle("-fx-font-size: 14px; -fx-padding: 8 12; " +
-                "-fx-background-color: " + AppTheme.SURFACE + "; -fx-border-color: " + COLOR_BORDER + "; " +
+                "-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + COLOR_BORDER + "; " +
                 "-fx-border-radius: 8; -fx-background-radius: 8;");
         field.setPrefHeight(40);
         return field;
@@ -293,7 +293,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
      */
     protected <T> ComboBox<T> createStyledComboBox() {
         ComboBox<T> combo = new ComboBox<>();
-        combo.setStyle("-fx-font-size: 14px; -fx-background-color: " + AppTheme.SURFACE + "; " +
+        combo.setStyle("-fx-font-size: 14px; -fx-background-color: " + AppTheme.surface() + "; " +
                 "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 8; -fx-background-radius: 8;");
         combo.setPrefHeight(40);
         combo.setMaxWidth(Double.MAX_VALUE);
@@ -336,7 +336,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
         TextArea area = new TextArea();
         area.setPromptText(promptText);
         area.setStyle("-fx-font-size: 13px; -fx-font-family: monospace; " +
-                "-fx-background-color: " + AppTheme.SURFACE + "; -fx-border-color: " + COLOR_BORDER + "; " +
+                "-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + COLOR_BORDER + "; " +
                 "-fx-border-radius: 8; -fx-background-radius: 8;");
         area.setPrefRowCount(rows);
         area.setWrapText(true);
@@ -396,14 +396,14 @@ public abstract class BaseDialog<R> extends Dialog<R> {
         row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
 
         Label label = new Label(labelText);
-        label.setStyle("-fx-font-size: 13px; -fx-font-weight: 500; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        label.setStyle("-fx-font-size: 13px; -fx-font-weight: 500; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         label.setMinWidth(120);
 
         row.getChildren().addAll(label, field);
         HBox.setHgrow(field, javafx.scene.layout.Priority.ALWAYS);
 
         Label help = new Label(helpText);
-        help.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-padding: 0 0 0 128;");
+        help.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + "; -fx-padding: 0 0 0 128;");
         help.setWrapText(true);
 
         container.getChildren().addAll(row, help);
@@ -537,7 +537,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
     protected VBox createCard(String title, Ikon icon, Node... content) {
         VBox card = new VBox(12);
         card.setPadding(new Insets(16));
-        card.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-background-radius: 12; " +
+        card.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 12; " +
                 "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 12;");
 
         if (title != null && !title.isEmpty()) {
@@ -567,8 +567,8 @@ public abstract class BaseDialog<R> extends Dialog<R> {
     protected VBox createFormSection(String title, String description, Node... content) {
         VBox section = new VBox(12);
         section.setStyle(
-            "-fx-background-color: " + AppTheme.SURFACE + ";" +
-            "-fx-border-color: " + AppTheme.BORDER + ";" +
+            "-fx-background-color: " + AppTheme.surface() + ";" +
+            "-fx-border-color: " + AppTheme.border() + ";" +
             "-fx-border-radius: 12;" +
             "-fx-background-radius: 12;" +
             "-fx-padding: 20;" +
@@ -577,12 +577,12 @@ public abstract class BaseDialog<R> extends Dialog<R> {
 
         VBox headerBox = new VBox(4);
         Label titleLabel = new Label(title);
-        titleLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        titleLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         headerBox.getChildren().add(titleLabel);
 
         if (description != null && !description.isEmpty()) {
             Label descLabel = new Label(description);
-            descLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+            descLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
             descLabel.setWrapText(true);
             headerBox.getChildren().add(descLabel);
         }
@@ -612,8 +612,8 @@ public abstract class BaseDialog<R> extends Dialog<R> {
     protected VBox createFormSection(String title, Ikon icon, String description, Node... content) {
         VBox section = new VBox(12);
         section.setStyle(
-            "-fx-background-color: " + AppTheme.SURFACE + ";" +
-            "-fx-border-color: " + AppTheme.BORDER + ";" +
+            "-fx-background-color: " + AppTheme.surface() + ";" +
+            "-fx-border-color: " + AppTheme.border() + ";" +
             "-fx-border-radius: 12;" +
             "-fx-background-radius: 12;" +
             "-fx-padding: 20;" +
@@ -633,13 +633,13 @@ public abstract class BaseDialog<R> extends Dialog<R> {
         }
 
         Label titleLabel = new Label(title);
-        titleLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        titleLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         titleRow.getChildren().add(titleLabel);
         headerBox.getChildren().add(titleRow);
 
         if (description != null && !description.isEmpty()) {
             Label descLabel = new Label(description);
-            descLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+            descLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
             descLabel.setWrapText(true);
             headerBox.getChildren().add(descLabel);
         }
@@ -810,7 +810,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
         row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
 
         Label label = new Label(labelText);
-        label.setStyle("-fx-font-size: 13px; -fx-font-weight: 500; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        label.setStyle("-fx-font-size: 13px; -fx-font-weight: 500; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         javafx.scene.layout.Region spacer = new javafx.scene.layout.Region();
         HBox.setHgrow(spacer, javafx.scene.layout.Priority.ALWAYS);
@@ -851,7 +851,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
      */
     protected Label createRequiredLabel(String text) {
         Label label = new Label(text + " ");
-        label.setStyle("-fx-font-size: 13px; -fx-font-weight: 500; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        label.setStyle("-fx-font-size: 13px; -fx-font-weight: 500; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         javafx.scene.text.Text asterisk = new javafx.scene.text.Text("*");
         asterisk.setStyle("-fx-fill: " + AppTheme.DANGER + "; -fx-font-size: 14px; -fx-font-weight: bold;");
@@ -892,7 +892,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
         TextField field = createStyledTextField(prompt);
 
         Label counter = new Label("0/" + maxLength);
-        counter.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+        counter.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
         counter.setAlignment(javafx.geometry.Pos.CENTER_RIGHT);
         counter.setMaxWidth(Double.MAX_VALUE);
 
@@ -905,7 +905,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
             } else if (len > maxLength * 0.9) {
                 counter.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.WARNING + ";");
             } else {
-                counter.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+                counter.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
             }
         });
 

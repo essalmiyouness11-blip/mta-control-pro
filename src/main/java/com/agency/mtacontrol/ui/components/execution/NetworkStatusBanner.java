@@ -95,7 +95,7 @@ public class NetworkStatusBanner extends HBox {
     // ─── State Methods ───
 
     public void showConnected() {
-        setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-background-radius: 6;");
+        setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-background-radius: 6;");
         statusIcon.setIconCode(FontAwesomeSolid.WIFI);
         statusIcon.setIconColor(Color.web(AppTheme.SUCCESS));
         statusDot.setFill(Color.web(AppTheme.SUCCESS));

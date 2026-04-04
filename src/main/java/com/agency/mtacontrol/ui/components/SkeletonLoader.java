@@ -162,14 +162,14 @@ public class SkeletonLoader extends StackPane {
         VBox container = new VBox(0);
         container.setStyle(String.format(
             "-fx-background-color: %s; -fx-border-color: %s; -fx-border-radius: %.0fpx; -fx-background-radius: %.0fpx;",
-            AppTheme.SURFACE, AppTheme.BORDER, AppTheme.RADIUS_XL, AppTheme.RADIUS_XL
+            AppTheme.surface(), AppTheme.border(), AppTheme.RADIUS_XL, AppTheme.RADIUS_XL
         ));
 
         // Header row
         HBox header = createTableRow(columns, true);
         header.setStyle(String.format(
             "-fx-background-color: %s; -fx-padding: 16; -fx-border-color: %s; -fx-border-width: 0 0 1 0;",
-            AppTheme.BG_SECONDARY, AppTheme.BORDER
+            AppTheme.bgSecondary(), AppTheme.border()
         ));
         container.getChildren().add(header);
 

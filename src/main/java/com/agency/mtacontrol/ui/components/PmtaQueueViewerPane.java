@@ -133,7 +133,7 @@ public class PmtaQueueViewerPane extends VBox {
         this.sshConnectionService = new SshConnectionService();
 
         setPadding(new Insets(0));
-        setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + ";");
+        setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
 
         VBox outerContent = new VBox(AppTheme.SPACING_LG);
         outerContent.setPadding(new Insets(AppTheme.SPACING_XXL));
@@ -185,14 +185,14 @@ public class PmtaQueueViewerPane extends VBox {
         Label titleLabel = new Label("PMTA Queue Viewer");
         titleLabel.setStyle(String.format(
                 "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                AppTheme.FONT_XXXL, AppTheme.FONT_WEIGHT_BOLD, AppTheme.TEXT_PRIMARY));
+                AppTheme.FONT_XXXL, AppTheme.FONT_WEIGHT_BOLD, AppTheme.textPrimary()));
 
         titleRow.getChildren().addAll(icon, titleLabel);
 
         Label subtitleLabel = new Label("Real-time mail queue monitoring across all PMTA servers");
         subtitleLabel.setStyle(String.format(
                 "-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                AppTheme.FONT_BASE, AppTheme.TEXT_SECONDARY));
+                AppTheme.FONT_BASE, AppTheme.textSecondary()));
 
         headerBox.getChildren().addAll(titleRow, subtitleLabel);
         getChildren().add(headerBox);
@@ -227,13 +227,13 @@ public class PmtaQueueViewerPane extends VBox {
         FlowPane toolbar = new FlowPane(AppTheme.SPACING_SM, AppTheme.SPACING_SM);
         toolbar.setAlignment(Pos.CENTER_LEFT);
         toolbar.setPadding(new Insets(AppTheme.SPACING_SM, AppTheme.SPACING_LG, AppTheme.SPACING_SM, AppTheme.SPACING_LG));
-        toolbar.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-background-radius: " +
+        toolbar.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: " +
                 AppTheme.RADIUS_XL + "; -fx-effect: " + AppTheme.SHADOW_SM + ";");
 
         // Server filter
         Label filterLabel = new Label("Server:");
         filterLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s; -fx-font-weight: %s;",
-                AppTheme.FONT_SM, AppTheme.TEXT_SECONDARY, AppTheme.FONT_WEIGHT_MEDIUM));
+                AppTheme.FONT_SM, AppTheme.textSecondary(), AppTheme.FONT_WEIGHT_MEDIUM));
 
         serverFilterCombo = new ComboBox<>();
         serverFilterCombo.setPrefWidth(180);
@@ -288,7 +288,7 @@ public class PmtaQueueViewerPane extends VBox {
         queueTable.setPlaceholder(new Label("No queue data available"));
         queueTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         VBox.setVgrow(queueTable, Priority.ALWAYS);
-        queueTable.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-background-radius: " +
+        queueTable.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: " +
                 AppTheme.RADIUS_XL + ";");
 
         // Server column
@@ -438,17 +438,17 @@ public class PmtaQueueViewerPane extends VBox {
         HBox statusBar = new HBox(AppTheme.SPACING_MD);
         statusBar.setAlignment(Pos.CENTER_LEFT);
         statusBar.setPadding(new Insets(AppTheme.SPACING_SM, AppTheme.SPACING_LG, AppTheme.SPACING_SM, AppTheme.SPACING_LG));
-        statusBar.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-background-radius: " +
+        statusBar.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: " +
                 AppTheme.RADIUS_LG + "; -fx-border-color: " + AppTheme.BORDER_LIGHT +
                 "; -fx-border-radius: " + AppTheme.RADIUS_LG + "; -fx-border-width: 1;");
 
         FontIcon statusIcon = new FontIcon(FontAwesomeSolid.INFO_CIRCLE);
         statusIcon.setIconSize(AppTheme.ICON_SM);
-        statusIcon.setIconColor(Color.web(AppTheme.TEXT_TERTIARY));
+        statusIcon.setIconColor(Color.web(AppTheme.textTertiary()));
 
         lastRefreshLabel = new Label("Last refreshed: never");
         lastRefreshLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                AppTheme.FONT_SM, AppTheme.TEXT_TERTIARY));
+                AppTheme.FONT_SM, AppTheme.textTertiary()));
 
         Separator sep = new Separator();
         sep.setOrientation(javafx.geometry.Orientation.VERTICAL);
@@ -456,7 +456,7 @@ public class PmtaQueueViewerPane extends VBox {
 
         statusLabel = new Label("Ready");
         statusLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                AppTheme.FONT_SM, AppTheme.TEXT_TERTIARY));
+                AppTheme.FONT_SM, AppTheme.textTertiary()));
 
         statusBar.getChildren().addAll(statusIcon, lastRefreshLabel, sep, statusLabel);
         contentContainer.getChildren().add(statusBar);

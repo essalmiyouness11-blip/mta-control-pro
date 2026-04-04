@@ -56,15 +56,15 @@ public class AutomationPanel extends BorderPane {
         HBox header = new HBox(16);
         header.setPadding(new Insets(20, 24, 20, 24));
         header.setAlignment(Pos.CENTER_LEFT);
-        header.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
+        header.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
 
         // Title
         Label title = new Label("Workflow Automation");
         title.setFont(Font.font("System", FontWeight.BOLD, 20));
-        title.setTextFill(Color.web(AppTheme.TEXT_PRIMARY));
+        title.setTextFill(Color.web(AppTheme.textPrimary()));
 
         Label subtitle = new Label("Create and manage automated workflows");
-        subtitle.setTextFill(Color.web(AppTheme.TEXT_SECONDARY));
+        subtitle.setTextFill(Color.web(AppTheme.textSecondary()));
 
         VBox titleBox = new VBox(4, title, subtitle);
 
@@ -76,8 +76,8 @@ public class AutomationPanel extends BorderPane {
         newButton.setOnAction(e -> createNewWorkflow());
 
         MenuButton templateButton = new MenuButton("From Template");
-        templateButton.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-background-radius: 3; " +
-                "-fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 3; -fx-padding: 8 16;");
+        templateButton.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-background-radius: 3; " +
+                "-fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 3; -fx-padding: 8 16;");
 
         // Populate templates
         for (var template : WorkflowTemplates.getAllTemplates()) {
@@ -94,17 +94,17 @@ public class AutomationPanel extends BorderPane {
     private VBox createWorkflowList() {
         VBox listPane = new VBox();
         listPane.setPrefWidth(300);
-        listPane.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 1 0 0;");
+        listPane.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 1 0 0;");
 
         // List header
         HBox listHeader = new HBox();
         listHeader.setPadding(new Insets(12, 16, 12, 16));
         listHeader.setAlignment(Pos.CENTER_LEFT);
-        listHeader.setStyle("-fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
+        listHeader.setStyle("-fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
 
         Label listTitle = new Label("Workflows");
         listTitle.setFont(Font.font("System", FontWeight.SEMI_BOLD, 14));
-        listTitle.setTextFill(Color.web(AppTheme.TEXT_PRIMARY));
+        listTitle.setTextFill(Color.web(AppTheme.textPrimary()));
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -150,7 +150,7 @@ public class AutomationPanel extends BorderPane {
 
         Label icon = new Label("No workflow selected");
         icon.setFont(Font.font("System", FontWeight.SEMI_BOLD, 18));
-        icon.setTextFill(Color.web(AppTheme.TEXT_SECONDARY));
+        icon.setTextFill(Color.web(AppTheme.textSecondary()));
 
         Label hint = new Label("Select a workflow from the list or create a new one");
         hint.setTextFill(Color.web("#97A0AF"));
@@ -169,7 +169,7 @@ public class AutomationPanel extends BorderPane {
 
         selectedWorkflowLabel = new Label(workflow.getName());
         selectedWorkflowLabel.setFont(Font.font("System", FontWeight.BOLD, 24));
-        selectedWorkflowLabel.setTextFill(Color.web(AppTheme.TEXT_PRIMARY));
+        selectedWorkflowLabel.setTextFill(Color.web(AppTheme.textPrimary()));
 
         Label statusBadge = createStatusBadge(workflow);
 
@@ -191,10 +191,10 @@ public class AutomationPanel extends BorderPane {
         VBox descBox = new VBox(8);
         Label descLabel = new Label("Description");
         descLabel.setFont(Font.font("System", FontWeight.SEMI_BOLD, 12));
-        descLabel.setTextFill(Color.web(AppTheme.TEXT_SECONDARY));
+        descLabel.setTextFill(Color.web(AppTheme.textSecondary()));
 
         Label description = new Label(workflow.getDescription() != null ? workflow.getDescription() : "No description");
-        description.setTextFill(Color.web(AppTheme.TEXT_PRIMARY));
+        description.setTextFill(Color.web(AppTheme.textPrimary()));
         description.setWrapText(true);
 
         descBox.getChildren().addAll(descLabel, description);
@@ -225,10 +225,10 @@ public class AutomationPanel extends BorderPane {
         VBox previewBox = new VBox(8);
         Label previewLabel = new Label("Workflow Preview");
         previewLabel.setFont(Font.font("System", FontWeight.SEMI_BOLD, 12));
-        previewLabel.setTextFill(Color.web(AppTheme.TEXT_SECONDARY));
+        previewLabel.setTextFill(Color.web(AppTheme.textSecondary()));
 
         VBox nodeList = new VBox(4);
-        nodeList.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-background-radius: 4; -fx-padding: 12;");
+        nodeList.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-background-radius: 4; -fx-padding: 12;");
 
         for (var node : workflow.getNodes()) {
             HBox nodeRow = new HBox(8);
@@ -239,7 +239,7 @@ public class AutomationPanel extends BorderPane {
                     "-fx-text-fill: white; -fx-padding: 2 6; -fx-background-radius: 3;");
 
             Label nodeName = new Label(node.getName());
-            nodeName.setTextFill(Color.web(AppTheme.TEXT_PRIMARY));
+            nodeName.setTextFill(Color.web(AppTheme.textPrimary()));
 
             Label nodeType = new Label("(" + node.getNodeType() + ")");
             nodeType.setTextFill(Color.web("#97A0AF"));
@@ -262,10 +262,10 @@ public class AutomationPanel extends BorderPane {
     private void addInfoRow(GridPane grid, int row, String label, String value) {
         Label labelNode = new Label(label);
         labelNode.setFont(Font.font("System", FontWeight.SEMI_BOLD, 12));
-        labelNode.setTextFill(Color.web(AppTheme.TEXT_SECONDARY));
+        labelNode.setTextFill(Color.web(AppTheme.textSecondary()));
 
         Label valueNode = new Label(value);
-        valueNode.setTextFill(Color.web(AppTheme.TEXT_PRIMARY));
+        valueNode.setTextFill(Color.web(AppTheme.textPrimary()));
 
         grid.add(labelNode, 0, row);
         grid.add(valueNode, 1, row);
@@ -428,7 +428,7 @@ public class AutomationPanel extends BorderPane {
 
                 Label name = new Label(workflow.getName());
                 name.setFont(Font.font("System", FontWeight.SEMI_BOLD, 13));
-                name.setTextFill(Color.web(AppTheme.TEXT_PRIMARY));
+                name.setTextFill(Color.web(AppTheme.textPrimary()));
 
                 Region spacer = new Region();
                 HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -436,14 +436,14 @@ public class AutomationPanel extends BorderPane {
                 Label status = new Label(workflow.isEnabled() ? "ON" : "OFF");
                 status.setStyle(workflow.isEnabled() ?
                         "-fx-background-color: #36B37E20; -fx-text-fill: #36B37E; -fx-padding: 2 6; -fx-background-radius: 3; -fx-font-size: 9;" :
-                        "-fx-background-color: #6B778C20; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-padding: 2 6; -fx-background-radius: 3; -fx-font-size: 9;");
+                        "-fx-background-color: #6B778C20; -fx-text-fill: " + AppTheme.textSecondary() + "; -fx-padding: 2 6; -fx-background-radius: 3; -fx-font-size: 9;");
 
                 header.getChildren().addAll(name, spacer, status);
 
                 Label info = new Label(String.format("%d nodes | %s",
                         workflow.getNodes().size(),
                         workflow.getTrigger() != null ? workflow.getTrigger().getType().getDisplayName() : "No trigger"));
-                info.setTextFill(Color.web(AppTheme.TEXT_SECONDARY));
+                info.setTextFill(Color.web(AppTheme.textSecondary()));
                 info.setFont(Font.font("System", 11));
 
                 content.getChildren().addAll(header, info);
@@ -452,7 +452,7 @@ public class AutomationPanel extends BorderPane {
                 setText(null);
 
                 // Hover effect
-                setOnMouseEntered(e -> setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + ";"));
+                setOnMouseEntered(e -> setStyle("-fx-background-color: " + AppTheme.bgSecondary() + ";"));
                 setOnMouseExited(e -> setStyle("-fx-background-color: transparent;"));
             }
         }

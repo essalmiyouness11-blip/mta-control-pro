@@ -101,7 +101,7 @@ public class DnsRecordsManagerPane extends VBox {
     public DnsRecordsManagerPane(VaultService vaultService) {
         this.recordService = new DnsRecordService(vaultService, new DnsAuditService());
 
-        setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + ";");
+        setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
         setSpacing(0);
 
         buildUI();
@@ -118,11 +118,11 @@ public class DnsRecordsManagerPane extends VBox {
         Region sep = new Region();
         sep.setMinHeight(1);
         sep.setMaxHeight(1);
-        sep.setStyle("-fx-background-color: " + AppTheme.BORDER + ";");
+        sep.setStyle("-fx-background-color: " + AppTheme.border() + ";");
 
         // SplitPane: sidebar | records panel
         SplitPane splitPane = new SplitPane();
-        splitPane.setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + ";");
+        splitPane.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
 
         VBox sidebar = buildProviderSidebar();
         sidebar.setMinWidth(220);
@@ -149,9 +149,9 @@ public class DnsRecordsManagerPane extends VBox {
 
         VBox headerText = new VBox(4);
         Label title = new Label("DNS Records Manager");
-        title.setStyle("-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        title.setStyle("-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         Label subtitle = new Label("Manage DNS records across all configured providers");
-        subtitle.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        subtitle.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         headerText.getChildren().addAll(title, subtitle);
 
         header.getChildren().addAll(headerIcon, headerText);
@@ -162,16 +162,16 @@ public class DnsRecordsManagerPane extends VBox {
 
     private VBox buildProviderSidebar() {
         VBox sidebar = new VBox(0);
-        sidebar.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 1 0 0;");
+        sidebar.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 1 0 0;");
 
         // Search field
         domainSearchField = new TextField();
         domainSearchField.setPromptText("Search domains...");
-        domainSearchField.setStyle("-fx-font-size: 13px; -fx-padding: 8 12; -fx-background-color: " + AppTheme.BG_SECONDARY + "; " +
-                "-fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 4; -fx-background-radius: 4;");
+        domainSearchField.setStyle("-fx-font-size: 13px; -fx-padding: 8 12; -fx-background-color: " + AppTheme.bgSecondary() + "; " +
+                "-fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4; -fx-background-radius: 4;");
         FontIcon searchIcon = new FontIcon(FontAwesomeSolid.SEARCH);
         searchIcon.setIconSize(12);
-        searchIcon.setIconColor(Color.web(AppTheme.TEXT_TERTIARY));
+        searchIcon.setIconColor(Color.web(AppTheme.textTertiary()));
 
         HBox searchBox = new HBox(8);
         searchBox.setAlignment(Pos.CENTER_LEFT);
@@ -217,20 +217,20 @@ public class DnsRecordsManagerPane extends VBox {
             HBox providerHeader = new HBox(8);
             providerHeader.setAlignment(Pos.CENTER_LEFT);
             providerHeader.setPadding(new Insets(10, 12, 6, 12));
-            providerHeader.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-cursor: hand;");
+            providerHeader.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-cursor: hand;");
 
             // Expand/collapse chevron
             boolean showExpanded = isSearching || group.expanded;
             FontIcon chevron = new FontIcon(showExpanded ? FontAwesomeSolid.CHEVRON_DOWN : FontAwesomeSolid.CHEVRON_RIGHT);
             chevron.setIconSize(10);
-            chevron.setIconColor(Color.web(AppTheme.TEXT_TERTIARY));
+            chevron.setIconColor(Color.web(AppTheme.textTertiary()));
 
             FontIcon provIcon = new FontIcon(group.icon);
             provIcon.setIconSize(14);
             provIcon.setIconColor(Color.web(group.iconColor));
 
             Label provLabel = new Label(group.providerName);
-            provLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+            provLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.textSecondary() + ";");
 
             Region spacer = new Region();
             HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -249,7 +249,7 @@ public class DnsRecordsManagerPane extends VBox {
                 providerHeader.setOnMouseEntered(e ->
                         providerHeader.setStyle("-fx-background-color: " + AppTheme.BG_TERTIARY + "; -fx-cursor: hand;"));
                 providerHeader.setOnMouseExited(e ->
-                        providerHeader.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-cursor: hand;"));
+                        providerHeader.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-cursor: hand;"));
             }
 
             sidebarContent.getChildren().add(providerHeader);
@@ -270,14 +270,14 @@ public class DnsRecordsManagerPane extends VBox {
 
             FontIcon emptyIcon = new FontIcon(FontAwesomeSolid.EXCLAMATION_CIRCLE);
             emptyIcon.setIconSize(32);
-            emptyIcon.setIconColor(Color.web(AppTheme.TEXT_TERTIARY));
+            emptyIcon.setIconColor(Color.web(AppTheme.textTertiary()));
 
             Label emptyLabel = new Label("No DNS providers configured");
-            emptyLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-text-alignment: center;");
+            emptyLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textSecondary() + "; -fx-text-alignment: center;");
             emptyLabel.setWrapText(true);
 
             Label hintLabel = new Label("Add DNS credentials in the Vault to get started");
-            hintLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-text-alignment: center;");
+            hintLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textTertiary() + "; -fx-text-alignment: center;");
             hintLabel.setWrapText(true);
 
             emptyBox.getChildren().addAll(emptyIcon, emptyLabel, hintLabel);
@@ -301,7 +301,7 @@ public class DnsRecordsManagerPane extends VBox {
             domainLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.PRIMARY + ";");
         } else {
             domainRow.setStyle("-fx-cursor: hand;");
-            domainLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+            domainLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
             domainRow.setOnMouseEntered(e ->
                     domainRow.setStyle("-fx-cursor: hand; -fx-background-color: " + AppTheme.SURFACE_HOVER + "; -fx-background-radius: 4;"));
             domainRow.setOnMouseExited(e ->
@@ -313,7 +313,7 @@ public class DnsRecordsManagerPane extends VBox {
         // Record count badge if loaded
         if (entry.loaded && entry.recordCount > 0) {
             Label countLabel = new Label(String.valueOf(entry.recordCount));
-            countLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-padding: 1 6; " +
+            countLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.textTertiary() + "; -fx-padding: 1 6; " +
                     "-fx-background-color: " + AppTheme.BG_TERTIARY + "; -fx-background-radius: 10;");
             domainRow.getChildren().add(countLabel);
         }
@@ -326,7 +326,7 @@ public class DnsRecordsManagerPane extends VBox {
 
     private VBox buildRecordsPanel() {
         VBox panel = new VBox(0);
-        panel.setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + ";");
+        panel.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
 
         // Toolbar
         HBox toolbar = buildToolbar();
@@ -372,7 +372,7 @@ public class DnsRecordsManagerPane extends VBox {
         toolSep.setMinWidth(1);
         toolSep.setMaxWidth(1);
         toolSep.setMinHeight(24);
-        toolSep.setStyle("-fx-background-color: " + AppTheme.BORDER + ";");
+        toolSep.setStyle("-fx-background-color: " + AppTheme.border() + ";");
 
         deleteSelectedBtn = createToolbarButton("Delete Selected", FontAwesomeSolid.TRASH_ALT, false);
         deleteSelectedBtn.setDisable(true);
@@ -397,7 +397,7 @@ public class DnsRecordsManagerPane extends VBox {
         filterBar.setPadding(new Insets(0, 16, 8, 16));
 
         Label typeLabel = new Label("Type:");
-        typeLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        typeLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         typeFilter = new ComboBox<>();
         typeFilter.setStyle("-fx-font-size: 13px;");
@@ -414,7 +414,7 @@ public class DnsRecordsManagerPane extends VBox {
         searchField = new TextField();
         searchField.setPromptText("Search name or value...");
         searchField.setStyle("-fx-font-size: 13px; -fx-padding: 8 12; -fx-background-color: white; " +
-                "-fx-border-color: " + AppTheme.BORDER + "; -fx-border-radius: 4; -fx-background-radius: 4;");
+                "-fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4; -fx-background-radius: 4;");
         searchField.setPrefWidth(280);
         searchField.textProperty().addListener((obs, o, v) -> applyFilters());
 
@@ -682,10 +682,10 @@ public class DnsRecordsManagerPane extends VBox {
         HBox statusBar = new HBox(16);
         statusBar.setAlignment(Pos.CENTER_LEFT);
         statusBar.setPadding(new Insets(8, 16, 8, 16));
-        statusBar.setStyle("-fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 1 0 0 0; -fx-background-color: " + AppTheme.BG_SECONDARY + ";");
+        statusBar.setStyle("-fx-border-color: " + AppTheme.border() + "; -fx-border-width: 1 0 0 0; -fx-background-color: " + AppTheme.bgSecondary() + ";");
 
         statusLabel = new Label("Select a domain to view DNS records");
-        statusLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        statusLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
 
         statusBar.getChildren().add(statusLabel);
         return statusBar;
@@ -1189,7 +1189,7 @@ public class DnsRecordsManagerPane extends VBox {
         btn.setGraphic(fi);
         btn.setTooltip(new Tooltip(tooltip));
         btn.setStyle("-fx-background-color: transparent; -fx-padding: 4 6; -fx-cursor: hand;");
-        btn.setOnMouseEntered(e -> btn.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-padding: 4 6; -fx-cursor: hand; -fx-background-radius: 4;"));
+        btn.setOnMouseEntered(e -> btn.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-padding: 4 6; -fx-cursor: hand; -fx-background-radius: 4;"));
         btn.setOnMouseExited(e -> btn.setStyle("-fx-background-color: transparent; -fx-padding: 4 6; -fx-cursor: hand;"));
         return btn;
     }

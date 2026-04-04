@@ -67,11 +67,11 @@ public class IPRenewalWizard extends WizardDialog {
     private static final String COLOR_SUCCESS = AppTheme.SUCCESS;
     private static final String COLOR_WARNING = AppTheme.WARNING;
     private static final String COLOR_DANGER = AppTheme.DANGER;
-    private static final String COLOR_TEXT = AppTheme.TEXT_PRIMARY;
+    private static final String COLOR_TEXT = AppTheme.textPrimary();
     private static final String COLOR_TEXT_SUBTLE = AppTheme.NEUTRAL;
-    private static final String COLOR_BORDER = AppTheme.BORDER;
-    private static final String COLOR_BACKGROUND = AppTheme.SURFACE;
-    private static final String COLOR_BACKGROUND_SUBTLE = AppTheme.BG_SECONDARY;
+    private static final String COLOR_BORDER = AppTheme.border();
+    private static final String COLOR_BACKGROUND = AppTheme.surface();
+    private static final String COLOR_BACKGROUND_SUBTLE = AppTheme.bgSecondary();
 
     private final AWSClientFactory clientFactory;
     private final SecondaryIPRenewalService renewalService;
@@ -4347,7 +4347,7 @@ public class IPRenewalWizard extends WizardDialog {
             super(AppTheme.SPACING_MD);
             setPadding(new Insets(AppTheme.SPACING_LG));
             setStyle(String.format("-fx-background-color: %s; -fx-background-radius: %.0f; -fx-border-color: %s; -fx-border-radius: %.0f;",
-                    AppTheme.SURFACE, AppTheme.RADIUS_XL, AppTheme.BORDER, AppTheme.RADIUS_XL));
+                    AppTheme.surface(), AppTheme.RADIUS_XL, AppTheme.border(), AppTheme.RADIUS_XL));
 
             selectedInstanceIds = FXCollections.observableArrayList();
 
@@ -4357,7 +4357,7 @@ public class IPRenewalWizard extends WizardDialog {
 
             Label groupLabel = new Label("Group:");
             groupLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                    AppTheme.FONT_SM, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.TEXT_PRIMARY));
+                    AppTheme.FONT_SM, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textPrimary()));
 
             groupNameField = new TextField(groupName);
             groupNameField.setStyle(String.format("-fx-font-size: %.0fpx; -fx-font-weight: %s;",
@@ -4374,7 +4374,7 @@ public class IPRenewalWizard extends WizardDialog {
             saveGroupBtn.setOnAction(e -> saveGroupConfig());
 
             Button loadGroupBtn = new Button();
-            loadGroupBtn.setGraphic(createIcon(FontAwesomeSolid.FOLDER_OPEN, 12, AppTheme.TEXT_SECONDARY));
+            loadGroupBtn.setGraphic(createIcon(FontAwesomeSolid.FOLDER_OPEN, 12, AppTheme.textSecondary()));
             loadGroupBtn.setStyle("-fx-background-color: transparent; -fx-cursor: hand;");
             loadGroupBtn.setTooltip(new Tooltip("Load saved group configuration"));
             loadGroupBtn.setOnAction(e -> loadGroupConfig(allInstances));
@@ -4399,7 +4399,7 @@ public class IPRenewalWizard extends WizardDialog {
             Label provLabel = new Label("Provider:");
             provLabel.setMinWidth(100);
             provLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                    AppTheme.FONT_SM, AppTheme.TEXT_PRIMARY));
+                    AppTheme.FONT_SM, AppTheme.textPrimary()));
 
             groupDnsProviderCombo = new ComboBox<>();
             groupDnsProviderCombo.getItems().addAll("DeSec", "Cloudflare", "Namecheap", "GoDaddy");
@@ -4414,7 +4414,7 @@ public class IPRenewalWizard extends WizardDialog {
 
             Label accLabel = new Label("Account:");
             accLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                    AppTheme.FONT_SM, AppTheme.TEXT_PRIMARY));
+                    AppTheme.FONT_SM, AppTheme.textPrimary()));
 
             groupDnsAccountCombo = new ComboBox<>();
             groupDnsAccountCombo.setPromptText("Select account");
@@ -4434,7 +4434,7 @@ public class IPRenewalWizard extends WizardDialog {
             // Domain selection label
             Label domainLabel = new Label("Domain Selection");
             domainLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                    AppTheme.FONT_SM, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.TEXT_PRIMARY));
+                    AppTheme.FONT_SM, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textPrimary()));
 
             // Domain toggle group
             ToggleGroup domainToggle = new ToggleGroup();
@@ -4446,7 +4446,7 @@ public class IPRenewalWizard extends WizardDialog {
             useExistingDomainRb = new RadioButton("Use existing domain");
             useExistingDomainRb.setToggleGroup(domainToggle);
             useExistingDomainRb.setSelected(true);
-            useExistingDomainRb.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;", AppTheme.FONT_SM, AppTheme.TEXT_PRIMARY));
+            useExistingDomainRb.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;", AppTheme.FONT_SM, AppTheme.textPrimary()));
             useExistingDomainRb.setMinWidth(160);
 
             groupDnsDomainCombo = new ComboBox<>();
@@ -4463,7 +4463,7 @@ public class IPRenewalWizard extends WizardDialog {
 
             createNewDomainRb = new RadioButton("Create new domain");
             createNewDomainRb.setToggleGroup(domainToggle);
-            createNewDomainRb.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;", AppTheme.FONT_SM, AppTheme.TEXT_PRIMARY));
+            createNewDomainRb.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;", AppTheme.FONT_SM, AppTheme.textPrimary()));
             createNewDomainRb.setMinWidth(160);
 
             newDomainField = new TextField();
@@ -4485,7 +4485,7 @@ public class IPRenewalWizard extends WizardDialog {
 
             Label dedynSuffix = new Label(".dedyn.io");
             dedynSuffix.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                    AppTheme.FONT_SM, AppTheme.TEXT_SECONDARY));
+                    AppTheme.FONT_SM, AppTheme.textSecondary()));
 
             newRow.getChildren().addAll(createNewDomainRb, newDomainField, randomNewDomainBtn, dedynSuffix);
 
@@ -4495,7 +4495,7 @@ public class IPRenewalWizard extends WizardDialog {
 
             manualDomainRb = new RadioButton("Manual domain");
             manualDomainRb.setToggleGroup(domainToggle);
-            manualDomainRb.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;", AppTheme.FONT_SM, AppTheme.TEXT_PRIMARY));
+            manualDomainRb.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;", AppTheme.FONT_SM, AppTheme.textPrimary()));
             manualDomainRb.setMinWidth(160);
 
             manualDomainField = new TextField();
@@ -4519,7 +4519,7 @@ public class IPRenewalWizard extends WizardDialog {
 
             Label manualHint = new Label("(DNS managed externally)");
             manualHint.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                    AppTheme.FONT_XXS, AppTheme.TEXT_TERTIARY));
+                    AppTheme.FONT_XXS, AppTheme.textTertiary()));
 
             manualRow.getChildren().addAll(manualDomainRb, manualDomainField, randomManualDomainBtn, manualHint);
 
@@ -4551,7 +4551,7 @@ public class IPRenewalWizard extends WizardDialog {
 
             // Wildcard checkbox
             wildcardCheck = new CheckBox("Use wildcard A record (*.domain)");
-            wildcardCheck.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;", AppTheme.FONT_XS, AppTheme.TEXT_PRIMARY));
+            wildcardCheck.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;", AppTheme.FONT_XS, AppTheme.textPrimary()));
             wildcardCheck.setSelected(false);
             wildcardCheck.setTooltip(new Tooltip("Batch all IPs into a single wildcard record.\nDisable for providers that don't support batch A records."));
 
@@ -4570,7 +4570,7 @@ public class IPRenewalWizard extends WizardDialog {
             Label patLabel = new Label("Pattern:");
             patLabel.setMinWidth(70);
             patLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                    AppTheme.FONT_SM, AppTheme.TEXT_PRIMARY));
+                    AppTheme.FONT_SM, AppTheme.textPrimary()));
 
             hostnamePatternField = new TextField("mail-{ip_last}");
             hostnamePatternField.setPrefWidth(220);
@@ -4584,7 +4584,7 @@ public class IPRenewalWizard extends WizardDialog {
 
             Label startIdxLabel = new Label("Start Index:");
             startIdxLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                    AppTheme.FONT_SM, AppTheme.TEXT_PRIMARY));
+                    AppTheme.FONT_SM, AppTheme.textPrimary()));
 
             startIndexSpinner = new Spinner<>(1, 10000, 1);
             startIndexSpinner.setEditable(true);
@@ -4594,7 +4594,7 @@ public class IPRenewalWizard extends WizardDialog {
 
             rdnsPreviewLabel = new Label("Preview: mail-123.example.dedyn.io");
             rdnsPreviewLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-font-style: italic; -fx-text-fill: %s;",
-                    AppTheme.FONT_XS, AppTheme.TEXT_SECONDARY));
+                    AppTheme.FONT_XS, AppTheme.textSecondary()));
 
             hostnameValidationLabel = new Label();
             hostnameValidationLabel.setVisible(false);
@@ -4602,7 +4602,7 @@ public class IPRenewalWizard extends WizardDialog {
 
             Label patternDesc = new Label("Variables: {ip_last} = last octet, {index} = sequential number, {random} = random word");
             patternDesc.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                    AppTheme.FONT_XXS, AppTheme.TEXT_TERTIARY));
+                    AppTheme.FONT_XXS, AppTheme.textTertiary()));
 
             patternSection.getChildren().addAll(patternRow, rdnsPreviewLabel, hostnameValidationLabel, patternDesc);
 
@@ -4677,7 +4677,7 @@ public class IPRenewalWizard extends WizardDialog {
 
             countLabel = new Label("0 instance(s)");
             countLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                    AppTheme.FONT_XS, AppTheme.TEXT_TERTIARY));
+                    AppTheme.FONT_XS, AppTheme.textTertiary()));
             selectedInstanceIds.addListener((javafx.collections.ListChangeListener<String>) c ->
                     countLabel.setText(selectedInstanceIds.size() + " instance(s)"));
 

@@ -98,7 +98,7 @@ public class PmtaDkimPane extends VBox {
         this.sshService = new SshConnectionService();
 
         setPadding(new Insets(0));
-        setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + ";");
+        setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
 
         buildUI();
     }
@@ -131,12 +131,12 @@ public class PmtaDkimPane extends VBox {
         Label title = new Label("DKIM & Signing");
         title.setStyle(String.format(
                 "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                AppTheme.FONT_XXL, AppTheme.FONT_WEIGHT_BOLD, AppTheme.TEXT_PRIMARY));
+                AppTheme.FONT_XXL, AppTheme.FONT_WEIGHT_BOLD, AppTheme.textPrimary()));
 
         Label subtitle = new Label("Manage DKIM keys and signing configuration across your PMTA servers");
         subtitle.setStyle(String.format(
                 "-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                AppTheme.FONT_MD, AppTheme.TEXT_SECONDARY));
+                AppTheme.FONT_MD, AppTheme.textSecondary()));
 
         header.getChildren().addAll(title, subtitle);
         return header;
@@ -208,7 +208,7 @@ public class PmtaDkimPane extends VBox {
         ProgressIndicator scanProgress = new ProgressIndicator();
         scanProgress.setMaxSize(30, 30);
         scanLabel = new Label("Scanning servers...");
-        scanLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        scanLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         loadingBar = new HBox(12, scanProgress, scanLabel);
         loadingBar.setAlignment(Pos.CENTER_LEFT);
         loadingBar.setPadding(new Insets(8, 0, 8, 0));
@@ -394,18 +394,18 @@ public class PmtaDkimPane extends VBox {
         pane.setPadding(new Insets(AppTheme.SPACING_LG));
         pane.setStyle(String.format(
                 "-fx-background-color: %s; -fx-background-radius: 8; -fx-border-color: %s; -fx-border-radius: 8;",
-                AppTheme.SURFACE, AppTheme.BORDER));
+                AppTheme.surface(), AppTheme.border()));
 
         Label detailsTitle = new Label("Key Details");
         detailsTitle.setStyle(String.format(
                 "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                AppTheme.FONT_LG, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.TEXT_PRIMARY));
+                AppTheme.FONT_LG, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textPrimary()));
 
         // Public key content
         Label pubKeyLabel = new Label("DKIM Public Key");
         pubKeyLabel.setStyle(String.format(
                 "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                AppTheme.FONT_SM, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.TEXT_SECONDARY));
+                AppTheme.FONT_SM, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textSecondary()));
 
         publicKeyArea = new TextArea();
         publicKeyArea.setEditable(false);
@@ -417,7 +417,7 @@ public class PmtaDkimPane extends VBox {
         Label dnsLabel = new Label("Expected DNS TXT Record");
         dnsLabel.setStyle(String.format(
                 "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                AppTheme.FONT_SM, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.TEXT_SECONDARY));
+                AppTheme.FONT_SM, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textSecondary()));
 
         dnsRecordArea = new TextArea();
         dnsRecordArea.setEditable(false);
@@ -461,7 +461,7 @@ public class PmtaDkimPane extends VBox {
             ProgressIndicator pi = new ProgressIndicator();
             pi.setMaxSize(40, 40);
             Label scanningLabel = new Label("Scanning servers...");
-            scanningLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+            scanningLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
             scanningPlaceholder.getChildren().addAll(pi, scanningLabel);
             keysTable.setPlaceholder(scanningPlaceholder);
         });

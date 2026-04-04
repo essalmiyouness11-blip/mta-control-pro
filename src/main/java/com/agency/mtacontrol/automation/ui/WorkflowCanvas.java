@@ -400,7 +400,7 @@ public class WorkflowCanvas extends Pane {
     }
 
     private void drawEmptyState(GraphicsContext gc, double w, double h) {
-        gc.setFill(Color.web(AppTheme.TEXT_SECONDARY));
+        gc.setFill(Color.web(AppTheme.textSecondary()));
         gc.setFont(Font.font("System", FontWeight.NORMAL, 14));
         String text = "Drag nodes from the palette to create your workflow";
         gc.fillText(text, w / 2 - 180, h / 2);
@@ -416,7 +416,7 @@ public class WorkflowCanvas extends Pane {
         // Get category color
         Color categoryColor = Color.web(node.getCategory().getColor());
         Color bgColor = isSelected ? Color.web("#E6F2FF") : (isHovered ? Color.web("#F8F9FA") : Color.web("#FFFFFF"));
-        Color borderColor = isSelected ? Color.web(AppTheme.PRIMARY) : (isHovered ? categoryColor : Color.web(AppTheme.BORDER));
+        Color borderColor = isSelected ? Color.web(AppTheme.PRIMARY) : (isHovered ? categoryColor : Color.web(AppTheme.border()));
 
         // Shadow (enhanced for depth)
         gc.setFill(Color.rgb(9, 30, 66, isSelected ? 0.15 : 0.08));
@@ -447,7 +447,7 @@ public class WorkflowCanvas extends Pane {
         gc.fillText(initial, x + 21, y + 32);
 
         // Node name (dark text for readability)
-        gc.setFill(Color.web(AppTheme.TEXT_PRIMARY));
+        gc.setFill(Color.web(AppTheme.textPrimary()));
         gc.setFont(Font.font("System", FontWeight.BOLD, 11));
         String name = node.getName();
         if (name.length() > 14) name = name.substring(0, 12) + "...";
@@ -487,9 +487,9 @@ public class WorkflowCanvas extends Pane {
             boolean isHovered = hoveredNode == node && hoveredPort != null &&
                     hoveredPort.equals("in:" + inputs.get(i).id());
 
-            gc.setFill(isHovered ? Color.web(AppTheme.PRIMARY) : Color.web(AppTheme.BORDER));
+            gc.setFill(isHovered ? Color.web(AppTheme.PRIMARY) : Color.web(AppTheme.border()));
             gc.fillOval(x - PORT_RADIUS, py - PORT_RADIUS, PORT_RADIUS * 2, PORT_RADIUS * 2);
-            gc.setStroke(Color.web(AppTheme.TEXT_SECONDARY));
+            gc.setStroke(Color.web(AppTheme.textSecondary()));
             gc.setLineWidth(1);
             gc.strokeOval(x - PORT_RADIUS, py - PORT_RADIUS, PORT_RADIUS * 2, PORT_RADIUS * 2);
         }

@@ -286,7 +286,7 @@ public class PTRManagementDialog extends Dialog<Void> {
 
     private VBox buildSetSection() {
         VBox section = new VBox(12);
-        section.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-padding: 12; -fx-background-radius: 4;");
+        section.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-padding: 12; -fx-background-radius: 4;");
 
         Label sectionLabel = new Label("PTR Mappings");
         sectionLabel.setStyle("-fx-font-weight: bold;");
@@ -330,7 +330,7 @@ public class PTRManagementDialog extends Dialog<Void> {
 
     private VBox buildResetSection() {
         VBox section = new VBox(12);
-        section.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-padding: 12; -fx-background-radius: 4;");
+        section.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-padding: 12; -fx-background-radius: 4;");
 
         Label optionsLabel = new Label("Reset Options");
         optionsLabel.setStyle("-fx-font-weight: bold;");
@@ -361,7 +361,7 @@ public class PTRManagementDialog extends Dialog<Void> {
 
     private VBox buildGenerateSection() {
         VBox section = new VBox(12);
-        section.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-padding: 12; -fx-background-radius: 4;");
+        section.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-padding: 12; -fx-background-radius: 4;");
 
         Label sectionLabel = new Label("PTR Generation Pattern");
         sectionLabel.setStyle("-fx-font-weight: bold;");
@@ -409,7 +409,7 @@ public class PTRManagementDialog extends Dialog<Void> {
 
     private VBox buildValidateSection() {
         VBox section = new VBox(12);
-        section.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-padding: 12; -fx-background-radius: 4;");
+        section.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-padding: 12; -fx-background-radius: 4;");
 
         Label sectionLabel = new Label("Expected PTR Mappings");
         sectionLabel.setStyle("-fx-font-weight: bold;");

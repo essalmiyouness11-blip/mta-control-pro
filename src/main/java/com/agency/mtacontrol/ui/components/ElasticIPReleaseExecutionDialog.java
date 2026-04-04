@@ -180,7 +180,7 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
 
     private void buildUI() {
         BorderPane root = new BorderPane();
-        root.setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + ";");
+        root.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
 
         root.setTop(buildHeader());
 
@@ -228,7 +228,7 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
         icon.setIconColor(javafx.scene.paint.Color.web(AppTheme.DANGER));
 
         Label titleLabel = new Label(title);
-        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         int maxConcurrent = (settings != null) ? settings.getGlobalMaxConcurrentAwsCalls() : 15;
         StringBuilder subtitleText = new StringBuilder(
@@ -237,14 +237,14 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
         if (withPtr > 0) subtitleText.append(" | ").append(withPtr).append(" with PTR");
 
         Label subtitleLabel = new Label(subtitleText.toString());
-        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
 
         VBox titleBox = new VBox(2, titleLabel, subtitleLabel);
 
         HBox header = new HBox(12, icon, titleBox);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(14, 20, 14, 20));
-        header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
+        header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
 
         return header;
     }
@@ -298,7 +298,7 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
                     setStyle("");
                 } else {
                     setText(item);
-                    setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+                    setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
                 }
             }
         });
@@ -357,7 +357,7 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
         overallProgressBar.setStyle("-fx-accent: " + AppTheme.DANGER + ";");
 
         overallStatsLabel = new Label("0% | 0/" + ipQueue.size() + " IPs | Elapsed: 0:00");
-        overallStatsLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY +
+        overallStatsLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() +
                 "; -fx-min-width: 360;");
 
         HBox box = new HBox(12, overallProgressBar, overallStatsLabel);
@@ -389,13 +389,13 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
         closeBtn = createActionButton("Close", FontAwesomeSolid.TIMES, AppTheme.NEUTRAL_DARK);
         closeBtn.setStyle(
                 "-fx-background-color: transparent;" +
-                "-fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";" +
+                "-fx-text-fill: " + AppTheme.textSecondary() + ";" +
                 "-fx-font-size: 12px; -fx-font-weight: bold;" +
                 "-fx-padding: 6 14 6 14;" +
                 "-fx-background-radius: 4;" +
                 "-fx-cursor: hand;"
         );
-        ((FontIcon) closeBtn.getGraphic()).setIconColor(javafx.scene.paint.Color.web(AppTheme.TEXT_SECONDARY));
+        ((FontIcon) closeBtn.getGraphic()).setIconColor(javafx.scene.paint.Color.web(AppTheme.textSecondary()));
         closeBtn.setOnAction(e -> {
             if (resilienceController != null) resilienceController.dispose();
             stopElapsedTimer();
@@ -424,8 +424,8 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
         HBox buttonBar = new HBox(8, runtimeButtons, spacer, completionButtons);
         buttonBar.setAlignment(Pos.CENTER);
         buttonBar.setPadding(new Insets(12, 16, 12, 16));
-        buttonBar.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; " +
-                "-fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 1 0 0 0;");
+        buttonBar.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; " +
+                "-fx-border-color: " + AppTheme.border() + "; -fx-border-width: 1 0 0 0;");
 
         VBox bottom = new VBox(0, completionSummary, buttonBar);
         return bottom;
@@ -1134,7 +1134,7 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
                 "Total: %d | Released: %d | Failed: %d | Disassociated: %d | PTR Cleared: %d | Duration: %s",
                 total, completed, failed, disassociatedCount.get(),
                 ptrClearedCount.get(), formatDuration(elapsed)));
-        statsLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        statsLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
 
         completionSummary.getChildren().addAll(summaryHeader, statsLabel);
         completionSummary.setPadding(new Insets(8, 16, 0, 16));

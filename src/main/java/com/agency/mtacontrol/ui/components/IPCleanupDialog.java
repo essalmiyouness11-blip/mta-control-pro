@@ -306,7 +306,7 @@ public class IPCleanupDialog extends Dialog<Void> {
 
     private VBox buildOptionsSection() {
         VBox section = new VBox(12);
-        section.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-padding: 12; -fx-background-radius: 4;");
+        section.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-padding: 12; -fx-background-radius: 4;");
 
         Label optionsLabel = new Label("Cleanup Options");
         optionsLabel.setStyle("-fx-font-weight: bold;");

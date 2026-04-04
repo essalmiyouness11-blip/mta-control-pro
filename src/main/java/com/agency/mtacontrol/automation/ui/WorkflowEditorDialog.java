@@ -135,8 +135,8 @@ public class WorkflowEditorDialog extends Stage {
         toolbar.setPadding(new Insets(14, 20, 14, 20));
         toolbar.setAlignment(Pos.CENTER_LEFT);
         toolbar.setStyle(
-                "-fx-background-color: " + AppTheme.BG_SECONDARY + "; " +
-                "-fx-border-color: " + AppTheme.BORDER + "; " +
+                "-fx-background-color: " + AppTheme.bgSecondary() + "; " +
+                "-fx-border-color: " + AppTheme.border() + "; " +
                 "-fx-border-width: 0 0 1 0;"
         );
 
@@ -167,7 +167,7 @@ public class WorkflowEditorDialog extends Stage {
         // Enabled toggle with better styling
         CheckBox enabledToggle = new CheckBox("Enabled");
         enabledToggle.setSelected(workflow.isEnabled());
-        enabledToggle.setStyle("-fx-text-fill: " + AppTheme.TEXT_PRIMARY + "; -fx-font-weight: bold;");
+        enabledToggle.setStyle("-fx-text-fill: " + AppTheme.textPrimary() + "; -fx-font-weight: bold;");
         enabledToggle.selectedProperty().addListener((obs, old, val) -> {
             workflow.setEnabled(val);
         });
@@ -189,7 +189,7 @@ public class WorkflowEditorDialog extends Stage {
         Label zoomLabel = new Label("100%");
         zoomLabel.setMinWidth(50);
         zoomLabel.setAlignment(Pos.CENTER);
-        zoomLabel.setStyle("-fx-text-fill: " + AppTheme.TEXT_PRIMARY + "; -fx-font-weight: bold;");
+        zoomLabel.setStyle("-fx-text-fill: " + AppTheme.textPrimary() + "; -fx-font-weight: bold;");
 
         Button zoomInButton = createSmallToolbarButton("+", "#6B778C");
         zoomInButton.setOnAction(e -> canvas.zoomIn());
@@ -276,7 +276,7 @@ public class WorkflowEditorDialog extends Stage {
             baseStyle = String.format(
                     "-fx-background-color: #FFFFFF; " +
                     "-fx-background-radius: 4; " +
-                    "-fx-border-color: " + AppTheme.BORDER + "; " +
+                    "-fx-border-color: " + AppTheme.border() + "; " +
                     "-fx-border-radius: 4; " +
                     "-fx-text-fill: %s; " +
                     "-fx-font-weight: bold; " +
@@ -285,7 +285,7 @@ public class WorkflowEditorDialog extends Stage {
                     color
             );
             hoverStyle = String.format(
-                    "-fx-background-color: " + AppTheme.BG_SECONDARY + "; " +
+                    "-fx-background-color: " + AppTheme.bgSecondary() + "; " +
                     "-fx-background-radius: 4; " +
                     "-fx-border-color: %s; " +
                     "-fx-border-radius: 4; " +
@@ -310,7 +310,7 @@ public class WorkflowEditorDialog extends Stage {
         String baseStyle = String.format(
                 "-fx-background-color: #FFFFFF; " +
                 "-fx-background-radius: 4; " +
-                "-fx-border-color: " + AppTheme.BORDER + "; " +
+                "-fx-border-color: " + AppTheme.border() + "; " +
                 "-fx-border-radius: 4; " +
                 "-fx-text-fill: %s; " +
                 "-fx-font-weight: bold; " +
@@ -321,7 +321,7 @@ public class WorkflowEditorDialog extends Stage {
                 color
         );
         String hoverStyle = String.format(
-                "-fx-background-color: " + AppTheme.BG_SECONDARY + "; " +
+                "-fx-background-color: " + AppTheme.bgSecondary() + "; " +
                 "-fx-background-radius: 4; " +
                 "-fx-border-color: %s; " +
                 "-fx-border-radius: 4; " +
@@ -345,17 +345,17 @@ public class WorkflowEditorDialog extends Stage {
         HBox statusBar = new HBox(12);
         statusBar.setPadding(new Insets(8, 16, 8, 16));
         statusBar.setAlignment(Pos.CENTER_LEFT);
-        statusBar.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 1 0 0 0;");
+        statusBar.setStyle("-fx-background-color: #FFFFFF; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 1 0 0 0;");
 
         statusLabel = new Label("Ready");
-        statusLabel.setTextFill(Color.web(AppTheme.TEXT_SECONDARY));
+        statusLabel.setTextFill(Color.web(AppTheme.textSecondary()));
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         Label nodeCount = new Label(String.format("%d nodes, %d connections",
                 workflow.getNodes().size(), workflow.getConnections().size()));
-        nodeCount.setTextFill(Color.web(AppTheme.TEXT_SECONDARY));
+        nodeCount.setTextFill(Color.web(AppTheme.textSecondary()));
 
         // Update node count when workflow changes
         canvas.setOnWorkflowChanged(() -> {

@@ -33,7 +33,7 @@ public class OperationsCenterDialog extends Dialog<Void> {
     private static final String COLOR_WARNING = AppTheme.WARNING;
     private static final String COLOR_DANGER = AppTheme.DANGER;
     private static final String COLOR_MUTED = AppTheme.NEUTRAL_DARK;
-    private static final String COLOR_BG = AppTheme.BG_PRIMARY;
+    private static final String COLOR_BG = AppTheme.bgPrimary();
 
     private final OperationManager operationManager;
     private final VBox operationsContainer;

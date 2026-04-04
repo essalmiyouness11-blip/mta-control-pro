@@ -25,7 +25,7 @@ public final class DialogStyler {
         if (pane == null) return;
 
         pane.setStyle(
-            "-fx-background-color: " + AppTheme.SURFACE + ";" +
+            "-fx-background-color: " + AppTheme.surface() + ";" +
             "-fx-font-family: 'Segoe UI', system;"
         );
 
@@ -55,8 +55,8 @@ public final class DialogStyler {
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(16, 20, 16, 20));
         header.setStyle(
-            "-fx-background-color: " + AppTheme.BG_SECONDARY + ";" +
-            "-fx-border-color: " + AppTheme.BORDER + ";" +
+            "-fx-background-color: " + AppTheme.bgSecondary() + ";" +
+            "-fx-border-color: " + AppTheme.border() + ";" +
             "-fx-border-width: 0 0 1 0;"
         );
 
@@ -81,7 +81,7 @@ public final class DialogStyler {
         titleLabel.setStyle(
             "-fx-font-size: 16px;" +
             "-fx-font-weight: bold;" +
-            "-fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";"
+            "-fx-text-fill: " + AppTheme.textPrimary() + ";"
         );
         textBox.getChildren().add(titleLabel);
 
@@ -89,7 +89,7 @@ public final class DialogStyler {
             Label descLabel = new Label(description);
             descLabel.setStyle(
                 "-fx-font-size: 12px;" +
-                "-fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";"
+                "-fx-text-fill: " + AppTheme.textSecondary() + ";"
             );
             descLabel.setWrapText(true);
             textBox.getChildren().add(descLabel);
@@ -108,8 +108,8 @@ public final class DialogStyler {
         footer.setAlignment(Pos.CENTER_RIGHT);
         footer.setPadding(new Insets(12, 20, 12, 20));
         footer.setStyle(
-            "-fx-background-color: " + AppTheme.BG_SECONDARY + ";" +
-            "-fx-border-color: " + AppTheme.BORDER + ";" +
+            "-fx-background-color: " + AppTheme.bgSecondary() + ";" +
+            "-fx-border-color: " + AppTheme.border() + ";" +
             "-fx-border-width: 1 0 0 0;"
         );
         footer.getChildren().addAll(buttons);

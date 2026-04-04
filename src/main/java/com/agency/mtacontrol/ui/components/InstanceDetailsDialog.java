@@ -51,7 +51,7 @@ public class InstanceDetailsDialog extends Dialog<Void> {
         pane.setPrefHeight(620);
         pane.setMinWidth(700);
         pane.setMinHeight(500);
-        pane.setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + ";");
+        pane.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
 
         pane.setHeader(buildHeader());
 
@@ -84,7 +84,7 @@ public class InstanceDetailsDialog extends Dialog<Void> {
         HBox header = new HBox(16);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(20, 24, 16, 24));
-        header.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
+        header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
 
         String stateColor = getStateColor();
         StackPane iconCircle = new StackPane();
@@ -98,13 +98,13 @@ public class InstanceDetailsDialog extends Dialog<Void> {
 
         VBox titleBox = new VBox(4);
         Label title = new Label(server.getDisplayName());
-        title.setStyle("-fx-font-size: 18px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        title.setStyle("-fx-font-size: 18px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         String subtitle = server.getId();
         if (server.getRegion() != null) subtitle += " | " + server.getRegion();
         if (server.getInstanceType() != null) subtitle += " | " + server.getInstanceType();
         Label subLabel = new Label(subtitle);
-        subLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        subLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         subLabel.getStyleClass().add("mono");
         titleBox.getChildren().addAll(title, subLabel);
         HBox.setHgrow(titleBox, Priority.ALWAYS);
@@ -204,48 +204,48 @@ public class InstanceDetailsDialog extends Dialog<Void> {
         if (!instanceIps.isEmpty()) {
             // Table header
             HBox headerRow = new HBox(0);
-            headerRow.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-background-radius: 8 8 0 0; -fx-padding: 8 12;");
+            headerRow.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-background-radius: 8 8 0 0; -fx-padding: 8 12;");
             Label hPrivate = new Label("Private IP");
             hPrivate.setMinWidth(130);
-            hPrivate.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+            hPrivate.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textTertiary() + ";");
             Label hPublic = new Label("Public IP");
             hPublic.setMinWidth(140);
-            hPublic.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+            hPublic.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textTertiary() + ";");
             Label hPtr = new Label("PTR Record");
-            hPtr.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+            hPtr.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textTertiary() + ";");
             HBox.setHgrow(hPtr, Priority.ALWAYS);
             Label hStatus = new Label("Status");
             hStatus.setMinWidth(80);
-            hStatus.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+            hStatus.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textTertiary() + ";");
             headerRow.getChildren().addAll(hPrivate, hPublic, hPtr, hStatus);
             ipsSection.getChildren().add(headerRow);
 
             // IP rows
             VBox ipRows = new VBox(1);
-            ipRows.setStyle("-fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 1 1 1; -fx-border-radius: 0 0 8 8;");
+            ipRows.setStyle("-fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 1 1 1; -fx-border-radius: 0 0 8 8;");
             for (IpAllocation alloc : instanceIps) {
                 String ptrCheck = alloc.getReverseDnsRecord();
                 boolean rowHasPtr = ptrCheck != null && !ptrCheck.isEmpty();
                 HBox row = new HBox(0);
                 row.setPadding(new Insets(8, 12, 8, 12));
                 row.setStyle("-fx-background-color: " + (rowHasPtr ? AppTheme.SUCCESS + "08" : AppTheme.DANGER + "06") +
-                    "; -fx-border-color: " + AppTheme.BORDER + "; -fx-border-width: 0 0 1 0;");
+                    "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
                 row.setAlignment(Pos.CENTER_LEFT);
 
                 Label privateIp = new Label(alloc.getPrivateIp() != null ? alloc.getPrivateIp() : "—");
                 privateIp.setMinWidth(130);
-                privateIp.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+                privateIp.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
                 privateIp.getStyleClass().add("mono");
 
                 Label publicIp = new Label(alloc.getPublicIp() != null ? alloc.getPublicIp() : "—");
                 publicIp.setMinWidth(140);
-                publicIp.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + "; -fx-font-weight: 500;");
+                publicIp.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textPrimary() + "; -fx-font-weight: 500;");
                 publicIp.getStyleClass().add("mono");
 
                 String ptr = alloc.getReverseDnsRecord();
                 boolean hasPtr = ptr != null && !ptr.isEmpty();
                 Label ptrLabel = new Label(hasPtr ? ptr : "Not configured");
-                ptrLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + (hasPtr ? AppTheme.TEXT_PRIMARY : AppTheme.TEXT_TERTIARY) + ";" +
+                ptrLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + (hasPtr ? AppTheme.textPrimary() : AppTheme.textTertiary()) + ";" +
                     (hasPtr ? "" : " -fx-font-style: italic;"));
                 HBox.setHgrow(ptrLabel, Priority.ALWAYS);
 
@@ -263,7 +263,7 @@ public class InstanceDetailsDialog extends Dialog<Void> {
             ipsSection.getChildren().add(ipRows);
         } else {
             Label noIps = new Label("No Elastic IPs associated with this instance");
-            noIps.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-style: italic; -fx-padding: 8 0;");
+            noIps.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-style: italic; -fx-padding: 8 0;");
             ipsSection.getChildren().add(noIps);
         }
 
@@ -304,7 +304,7 @@ public class InstanceDetailsDialog extends Dialog<Void> {
         ProgressIndicator spinner = new ProgressIndicator();
         spinner.setMaxSize(40, 40);
         Label loadingLabel = new Label("Checking email authentication...");
-        loadingLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        loadingLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         VBox loadingBox = new VBox(12, spinner, loadingLabel);
         loadingBox.setAlignment(Pos.CENTER);
         loadingBox.setPadding(new Insets(40));
@@ -489,7 +489,7 @@ public class InstanceDetailsDialog extends Dialog<Void> {
                         spfSection.getChildren().add(createCopyableRow("Record Value", spfFromAudit));
 
                         Label note = new Label("Note: This record was applied via the app. Check DNS to verify propagation.");
-                        note.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-style: italic;");
+                        note.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-style: italic;");
                         note.setWrapText(true);
                         spfSection.getChildren().add(note);
                     } else {
@@ -528,7 +528,7 @@ public class InstanceDetailsDialog extends Dialog<Void> {
                             dmarcSection.getChildren().add(createStatusRow("Status", "Not found", AppTheme.DANGER));
                         }
                     } else {
-                        dmarcSection.getChildren().add(createStatusRow("Status", "Cannot check (no domain)", AppTheme.TEXT_TERTIARY));
+                        dmarcSection.getChildren().add(createStatusRow("Status", "Cannot check (no domain)", AppTheme.textTertiary()));
                     }
                     content.getChildren().add(dmarcSection);
 
@@ -583,7 +583,7 @@ public class InstanceDetailsDialog extends Dialog<Void> {
                         }
                     } else {
                         dkimSection.getChildren().add(
-                            createStatusRow("Status", "Cannot check (no domain)", AppTheme.TEXT_TERTIARY));
+                            createStatusRow("Status", "Cannot check (no domain)", AppTheme.textTertiary()));
                     }
                     content.getChildren().add(dkimSection);
                 });
@@ -615,7 +615,7 @@ public class InstanceDetailsDialog extends Dialog<Void> {
 
         if (DatabaseService.getInstance().isInitialized()) {
             Label historyTitle = new Label("Configuration Timeline");
-            historyTitle.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + "; -fx-padding: 0 0 12 0;");
+            historyTitle.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + "; -fx-padding: 0 0 12 0;");
             content.getChildren().add(historyTitle);
 
             // Date filter bar
@@ -634,7 +634,7 @@ public class InstanceDetailsDialog extends Dialog<Void> {
             toDate.setStyle("-fx-font-size: 12px;");
 
             Label filterLabel = new Label("Filter:");
-            filterLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+            filterLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
 
             Button applyFilter = new Button("Apply");
             applyFilter.setStyle(AppTheme.buttonStyle(AppTheme.PRIMARY, "white") + "; -fx-font-size: 11px; -fx-padding: 4 12;");
@@ -661,7 +661,7 @@ public class InstanceDetailsDialog extends Dialog<Void> {
 
                 if (filtered.isEmpty()) {
                     Label empty = new Label("No events found for selected date range");
-                    empty.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+                    empty.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + ";");
                     empty.setUserData("timeline-entry");
                     content.getChildren().add(empty);
                 } else {
@@ -679,7 +679,7 @@ public class InstanceDetailsDialog extends Dialog<Void> {
 
             if (ipEvents.isEmpty()) {
                 Label empty = new Label("No configuration history found for this instance.");
-                empty.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-size: 14px;");
+                empty.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: 14px;");
                 empty.setUserData("timeline-entry");
                 content.getChildren().add(empty);
             } else {
@@ -691,7 +691,7 @@ public class InstanceDetailsDialog extends Dialog<Void> {
             }
         } else {
             Label noDb = new Label("Database not available.");
-            noDb.setStyle("-fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+            noDb.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + ";");
             content.getChildren().add(noDb);
         }
 
@@ -704,14 +704,14 @@ public class InstanceDetailsDialog extends Dialog<Void> {
 
     private VBox createSection(String title, String description, Node... children) {
         VBox section = new VBox(10);
-        section.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-border-color: " + AppTheme.BORDER +
+        section.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() +
             "; -fx-border-radius: 12; -fx-background-radius: 12; -fx-padding: 16; -fx-effect: " + AppTheme.SHADOW_XS + ";");
         Label titleLabel = new Label(title);
-        titleLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        titleLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         section.getChildren().add(titleLabel);
         if (description != null) {
             Label desc = new Label(description);
-            desc.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+            desc.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
             desc.setWrapText(true);
             section.getChildren().add(desc);
         }
@@ -724,9 +724,9 @@ public class InstanceDetailsDialog extends Dialog<Void> {
         HBox row = new HBox(8);
         row.setAlignment(Pos.CENTER_LEFT);
         Label l = new Label(label);
-        l.setStyle("-fx-font-size: 13px; -fx-font-weight: 500; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-min-width: 120;");
+        l.setStyle("-fx-font-size: 13px; -fx-font-weight: 500; -fx-text-fill: " + AppTheme.textSecondary() + "; -fx-min-width: 120;");
         Label v = new Label(value != null ? value : "N/A");
-        v.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        v.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         v.setWrapText(true);
         if (value != null && (value.matches(".*\\d+\\.\\d+\\.\\d+\\.\\d+.*") || value.startsWith("i-") || value.startsWith("eipalloc"))) {
             v.getStyleClass().add("mono");
@@ -741,7 +741,7 @@ public class InstanceDetailsDialog extends Dialog<Void> {
         Circle dot = new Circle(4);
         dot.setFill(Color.web(color));
         Label l = new Label(label);
-        l.setStyle("-fx-font-size: 13px; -fx-font-weight: 500; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-min-width: 100;");
+        l.setStyle("-fx-font-size: 13px; -fx-font-weight: 500; -fx-text-fill: " + AppTheme.textSecondary() + "; -fx-min-width: 100;");
         Label v = new Label(value);
         v.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + color + ";");
         row.getChildren().addAll(dot, l, v);
@@ -756,11 +756,11 @@ public class InstanceDetailsDialog extends Dialog<Void> {
         Circle dot = new Circle(4);
         dot.setFill(Color.web(color));
         Label ipLabel = new Label(ip);
-        ipLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        ipLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         ipLabel.getStyleClass().add("mono");
         ipLabel.setMinWidth(130);
         Label hostLabel = new Label(hostname);
-        hostLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        hostLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         HBox.setHgrow(hostLabel, Priority.ALWAYS);
         Label statusLabel = new Label(status);
         statusLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: " + color + "; " +
@@ -774,13 +774,13 @@ public class InstanceDetailsDialog extends Dialog<Void> {
         row.setAlignment(Pos.CENTER_LEFT);
         row.setPadding(new Insets(4, 8, 4, 8));
         Circle dot = new Circle(4);
-        dot.setFill(Color.web(isPrimary ? AppTheme.PRIMARY : AppTheme.TEXT_TERTIARY));
+        dot.setFill(Color.web(isPrimary ? AppTheme.PRIMARY : AppTheme.textTertiary()));
         Label ipLabel = new Label(ip);
-        ipLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        ipLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         ipLabel.getStyleClass().add("mono");
         Label typeLabel = new Label(type);
-        typeLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; " +
-            "-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-padding: 1 6; -fx-background-radius: 6;");
+        typeLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + "; " +
+            "-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-padding: 1 6; -fx-background-radius: 6;");
         row.getChildren().addAll(dot, ipLabel, typeLabel);
         return row;
     }
@@ -805,14 +805,14 @@ public class InstanceDetailsDialog extends Dialog<Void> {
             line.setMinWidth(2);
             line.setMaxWidth(2);
             line.setMinHeight(30);
-            line.setStyle("-fx-background-color: " + AppTheme.BORDER + ";");
+            line.setStyle("-fx-background-color: " + AppTheme.border() + ";");
             VBox.setVgrow(line, Priority.ALWAYS);
             dotColumn.getChildren().add(line);
         }
 
         VBox card = new VBox(4);
         card.setPadding(new Insets(8, 12, 12, 12));
-        card.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; -fx-border-color: " + AppTheme.BORDER +
+        card.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() +
             "; -fx-border-radius: 8; -fx-background-radius: 8;");
         HBox.setHgrow(card, Priority.ALWAYS);
 
@@ -822,23 +822,23 @@ public class InstanceDetailsDialog extends Dialog<Void> {
         eventIcon.setIconSize(12);
         eventIcon.setIconColor(Color.web(eventColor));
         Label eventLabel = new Label(event.eventType != null ? event.eventType.replace("_", " ") : "Event");
-        eventLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        eventLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
         Label timeLabel = new Label(event.timestamp != null ? event.timestamp.format(timeFmt) : "");
-        timeLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+        timeLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
         titleRow.getChildren().addAll(eventIcon, eventLabel, spacer, timeLabel);
         card.getChildren().add(titleRow);
 
         if (event.details != null && !event.details.isEmpty()) {
             Label detail = new Label(event.details);
-            detail.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+            detail.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
             detail.setWrapText(true);
             card.getChildren().add(detail);
         }
         if (event.publicIp != null) {
             Label ipDetail = new Label("IP: " + event.publicIp);
-            ipDetail.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+            ipDetail.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
             ipDetail.getStyleClass().add("mono");
             card.getChildren().add(ipDetail);
         }
@@ -876,7 +876,7 @@ public class InstanceDetailsDialog extends Dialog<Void> {
     private FontIcon createTabIcon(FontAwesomeSolid icon) {
         FontIcon fi = new FontIcon(icon);
         fi.setIconSize(14);
-        fi.setIconColor(Color.web(AppTheme.TEXT_SECONDARY));
+        fi.setIconColor(Color.web(AppTheme.textSecondary()));
         return fi;
     }
 
@@ -917,7 +917,7 @@ public class InstanceDetailsDialog extends Dialog<Void> {
         val.setStyle("-fx-font-size: 22px; -fx-font-weight: 700; -fx-text-fill: " + color + ";");
 
         Label lbl = new Label(label);
-        lbl.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        lbl.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
 
         card.getChildren().addAll(ic, val, lbl);
         return card;
@@ -927,9 +927,9 @@ public class InstanceDetailsDialog extends Dialog<Void> {
         Button btn = new Button(text);
         FontIcon ic = new FontIcon(iconType);
         ic.setIconSize(12);
-        ic.setIconColor(Color.web(AppTheme.TEXT_SECONDARY));
+        ic.setIconColor(Color.web(AppTheme.textSecondary()));
         btn.setGraphic(ic);
-        btn.setStyle("-fx-background-color: " + AppTheme.BG_SECONDARY + "; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; " +
+        btn.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-text-fill: " + AppTheme.textSecondary() + "; " +
             "-fx-background-radius: 8; -fx-padding: 4 12; -fx-font-size: 11px; -fx-cursor: hand;");
         btn.setOnAction(e -> action.run());
         return btn;
@@ -939,9 +939,9 @@ public class InstanceDetailsDialog extends Dialog<Void> {
         HBox row = new HBox(8);
         row.setAlignment(Pos.CENTER_LEFT);
         Label l = new Label(label);
-        l.setStyle("-fx-font-size: 13px; -fx-font-weight: 500; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-min-width: 120;");
+        l.setStyle("-fx-font-size: 13px; -fx-font-weight: 500; -fx-text-fill: " + AppTheme.textSecondary() + "; -fx-min-width: 120;");
         Label v = new Label(value != null ? value : "N/A");
-        v.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        v.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         v.setWrapText(true);
         if (value != null && (value.matches(".*\\d+\\.\\d+\\.\\d+\\.\\d+.*") || value.startsWith("i-") || value.startsWith("eipalloc"))) {
             v.getStyleClass().add("mono");
@@ -951,7 +951,7 @@ public class InstanceDetailsDialog extends Dialog<Void> {
         Button copyBtn = new Button();
         FontIcon copyIcon = new FontIcon(FontAwesomeSolid.COPY);
         copyIcon.setIconSize(11);
-        copyIcon.setIconColor(Color.web(AppTheme.TEXT_TERTIARY));
+        copyIcon.setIconColor(Color.web(AppTheme.textTertiary()));
         copyBtn.setGraphic(copyIcon);
         copyBtn.setStyle("-fx-background-color: transparent; -fx-padding: 2 6; -fx-cursor: hand;");
         copyBtn.setVisible(false);

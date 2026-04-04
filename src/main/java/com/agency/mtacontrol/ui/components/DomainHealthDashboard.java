@@ -45,7 +45,7 @@ public class DomainHealthDashboard extends VBox {
     public DomainHealthDashboard() {
         setSpacing(AppTheme.SPACING_XL);
         setPadding(new Insets(AppTheme.SPACING_XL));
-        setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + ";");
+        setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
 
         scanProgress.setMaxSize(20, 20);
         scanProgress.setVisible(false);
@@ -55,7 +55,7 @@ public class DomainHealthDashboard extends VBox {
 
         aggregateSummaryLabel.setStyle(String.format(
                 "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s; -fx-padding: 4 12 4 12; -fx-background-color: %s; -fx-background-radius: %.0fpx;",
-                AppTheme.FONT_MD, AppTheme.FONT_WEIGHT_MEDIUM, AppTheme.TEXT_SECONDARY, AppTheme.BG_SECONDARY, AppTheme.RADIUS_MD));
+                AppTheme.FONT_MD, AppTheme.FONT_WEIGHT_MEDIUM, AppTheme.textSecondary(), AppTheme.bgSecondary(), AppTheme.RADIUS_MD));
         aggregateSummaryLabel.setVisible(false);
 
         getChildren().addAll(
@@ -77,7 +77,7 @@ public class DomainHealthDashboard extends VBox {
         Label title = new Label("Domain Health");
         title.setStyle(String.format(
                 "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                AppTheme.FONT_XXXL, AppTheme.FONT_WEIGHT_BOLD, AppTheme.TEXT_PRIMARY));
+                AppTheme.FONT_XXXL, AppTheme.FONT_WEIGHT_BOLD, AppTheme.textPrimary()));
 
         Label subtitle = new Label("Email authentication status for all domains");
         subtitle.setStyle(AppTheme.labelStyle(AppTheme.LabelType.CAPTION));
@@ -107,7 +107,7 @@ public class DomainHealthDashboard extends VBox {
         header.setPadding(new Insets(AppTheme.SPACING_LG, AppTheme.SPACING_XL, AppTheme.SPACING_LG, AppTheme.SPACING_XL));
         header.setStyle(String.format(
                 "-fx-background-color: %s; -fx-background-radius: %.0fpx; -fx-border-color: %s; -fx-border-radius: %.0fpx; -fx-effect: %s;",
-                AppTheme.SURFACE, AppTheme.RADIUS_XL, AppTheme.BORDER, AppTheme.RADIUS_XL, AppTheme.SHADOW_SM));
+                AppTheme.surface(), AppTheme.RADIUS_XL, AppTheme.border(), AppTheme.RADIUS_XL, AppTheme.SHADOW_SM));
         return header;
     }
 
@@ -134,11 +134,11 @@ public class DomainHealthDashboard extends VBox {
         Label lbl = new Label(label);
         lbl.setStyle(String.format(
                 "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                AppTheme.FONT_SM, AppTheme.FONT_WEIGHT_MEDIUM, AppTheme.TEXT_SECONDARY));
+                AppTheme.FONT_SM, AppTheme.FONT_WEIGHT_MEDIUM, AppTheme.textSecondary()));
 
         valueLabel.setStyle(String.format(
                 "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                AppTheme.FONT_XXL, AppTheme.FONT_WEIGHT_BOLD, AppTheme.TEXT_PRIMARY));
+                AppTheme.FONT_XXL, AppTheme.FONT_WEIGHT_BOLD, AppTheme.textPrimary()));
 
         HBox iconRow = new HBox(AppTheme.SPACING_SM, fi, lbl);
         iconRow.setAlignment(Pos.CENTER_LEFT);
@@ -236,7 +236,7 @@ public class DomainHealthDashboard extends VBox {
         Label domainLabel = new Label(health.domain);
         domainLabel.setStyle(String.format(
                 "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                AppTheme.FONT_LG, AppTheme.FONT_WEIGHT_BOLD, AppTheme.TEXT_PRIMARY));
+                AppTheme.FONT_LG, AppTheme.FONT_WEIGHT_BOLD, AppTheme.textPrimary()));
 
         int score = health.calculateScore();
         String scoreColor = score >= 80 ? AppTheme.SUCCESS : score >= 50 ? AppTheme.WARNING : AppTheme.DANGER;
@@ -292,7 +292,7 @@ public class DomainHealthDashboard extends VBox {
         viewIcon.setIconSize(AppTheme.ICON_SM);
         viewIcon.setIconColor(AppTheme.color(AppTheme.NEUTRAL_DARK));
         viewBtn.setGraphic(viewIcon);
-        viewBtn.setStyle(AppTheme.buttonOutlineStyle(AppTheme.BORDER_MEDIUM, AppTheme.TEXT_PRIMARY));
+        viewBtn.setStyle(AppTheme.buttonOutlineStyle(AppTheme.BORDER_MEDIUM, AppTheme.textPrimary()));
         viewBtn.setOnAction(e -> showRecordsDialog(health));
 
         Button removeBtn = new Button("Remove");
@@ -338,13 +338,13 @@ public class DomainHealthDashboard extends VBox {
         protocolLabel.setMinWidth(55);
         protocolLabel.setStyle(String.format(
                 "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                AppTheme.FONT_MD, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.TEXT_PRIMARY));
+                AppTheme.FONT_MD, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textPrimary()));
 
         // Detail
         Label detailLabel = new Label(detail != null ? detail : "Not found");
         detailLabel.setStyle(String.format(
                 "-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                AppTheme.FONT_MD, found ? AppTheme.TEXT_PRIMARY : AppTheme.TEXT_SECONDARY));
+                AppTheme.FONT_MD, found ? AppTheme.textPrimary() : AppTheme.textSecondary()));
         detailLabel.setMinWidth(200);
 
         // Extra info
@@ -791,7 +791,7 @@ public class DomainHealthDashboard extends VBox {
 
     private String countStyle(long found, int total) {
         String color;
-        if (total == 0) color = AppTheme.TEXT_PRIMARY;
+        if (total == 0) color = AppTheme.textPrimary();
         else if (found == total) color = AppTheme.SUCCESS;
         else if (found > 0) color = AppTheme.WARNING;
         else color = AppTheme.DANGER;

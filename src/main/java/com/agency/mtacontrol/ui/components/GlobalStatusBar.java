@@ -61,7 +61,7 @@ public class GlobalStatusBar extends HBox {
     private static final String COLOR_WARNING = AppTheme.WARNING;
     private static final String COLOR_ERROR = AppTheme.DANGER;
     private static final String COLOR_INFO = AppTheme.INFO;
-    private static final String COLOR_MUTED = AppTheme.TEXT_TERTIARY;
+    private static final String COLOR_MUTED = AppTheme.textTertiary();
 
     public GlobalStatusBar() {
         super(12);
