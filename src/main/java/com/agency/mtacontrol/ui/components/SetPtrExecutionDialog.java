@@ -1599,6 +1599,17 @@ public class SetPtrExecutionDialog extends Stage {
     private void showCompletionState() {
         stopElapsedTimer();
 
+        // Mark in-progress groups as "Pending" when stopped (instead of keeping running status)
+        if (stopRequested) {
+            for (GroupQueueEntry entry : groupQueue) {
+                GroupStatus s = entry.getStatus();
+                if (s != GroupStatus.COMPLETED && s != GroupStatus.FAILED && s != GroupStatus.SKIPPED) {
+                    entry.setPhase("Pending");
+                    entry.setStatus(GroupStatus.QUEUED);
+                }
+            }
+        }
+
         runtimeButtons.setVisible(false);
         runtimeButtons.setManaged(false);
         completionButtons.setVisible(true);
@@ -1614,9 +1625,18 @@ public class SetPtrExecutionDialog extends Stage {
                 .filter(e -> e.getStatus() == GroupStatus.FAILED).count();
         boolean allSuccess = failed == 0 && failedGroups == 0 && !stopRequested;
 
-        // Show retry button if any groups failed
-        retryFailedBtn.setVisible(failedGroups > 0 || failed > 0);
-        retryFailedBtn.setManaged(failedGroups > 0 || failed > 0);
+        // Show retry button if any groups failed or pending (stopped)
+        long pendingGroups = stopRequested ? groupQueue.stream()
+                .filter(e -> e.getStatus() != GroupStatus.COMPLETED && e.getStatus() != GroupStatus.FAILED && e.getStatus() != GroupStatus.SKIPPED)
+                .count() : 0;
+        long retryable = failedGroups + pendingGroups + (failed > 0 ? 1 : 0);
+        retryFailedBtn.setVisible(retryable > 0);
+        retryFailedBtn.setManaged(retryable > 0);
+        if (retryable > 0) {
+            retryFailedBtn.setText(pendingGroups > 0
+                    ? "Retry " + (failedGroups + pendingGroups) + " Pending"
+                    : "Retry " + failedGroups + " Failed");
+        }
 
         completionSummary.getChildren().clear();
 
@@ -1729,17 +1749,18 @@ public class SetPtrExecutionDialog extends Stage {
     private void retryFailed() {
         List<GroupQueueEntry> failedEntries = new ArrayList<>();
         for (GroupQueueEntry e : groupQueue) {
-            if (e.getStatus() == GroupStatus.FAILED) {
+            if (e.getStatus() == GroupStatus.FAILED
+                    || (e.getStatus() != GroupStatus.COMPLETED && e.getStatus() != GroupStatus.SKIPPED)) {
                 failedEntries.add(e);
             }
         }
 
         if (failedEntries.isEmpty()) {
-            ToastNotification.info("No failed groups to retry");
+            ToastNotification.info("No pending or failed groups to retry");
             return;
         }
 
-        // Reset failed entries
+        // Reset entries for retry
         for (GroupQueueEntry e : failedEntries) {
             e.setStatus(GroupStatus.QUEUED);
             e.setPhase("Retry pending");

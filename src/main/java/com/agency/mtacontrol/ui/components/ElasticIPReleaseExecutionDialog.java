@@ -129,6 +129,7 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
     private final AtomicInteger failedCount = new AtomicInteger(0);
     private final AtomicInteger disassociatedCount = new AtomicInteger(0);
     private final AtomicInteger ptrClearedCount = new AtomicInteger(0);
+    private volatile int currentPhaseIndex = 0; // 0=not started, 1=PTR reset done, 2=disassoc done, 3=release done
     private long startTimeMs;
 
     // Background operation
@@ -452,6 +453,7 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
     private void startExecution() {
         isRunning = true;
         stopRequested = false;
+        currentPhaseIndex = 0;
         startTimeMs = System.currentTimeMillis();
         startElapsedTimer();
 
@@ -480,9 +482,11 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
 
                 // Phase 1: Reset PTR for all IPs
                 phase1ResetPtr(networkService);
+                if (!stopRequested) { currentPhaseIndex = 1; Platform.runLater(this::updateOverallProgress); }
 
                 // Phase 2: Disassociate associated IPs
                 if (!stopRequested) phase2Disassociate(networkService);
+                if (!stopRequested) { currentPhaseIndex = 2; Platform.runLater(this::updateOverallProgress); }
 
                 // Phase 3: Wait for PTR clear & release incrementally
                 if (!stopRequested) phase3ReleaseIps(networkService);
@@ -920,7 +924,10 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
         int completed = completedCount.get();
         int failed = failedCount.get();
         int processed = completed + failed;
-        double pct = total > 0 ? (double) processed / total * 100 : 0;
+        double itemPct = total > 0 ? (double) processed / total * 100 : 0;
+        // Phase-based minimum progress: phases 1-3 each contribute 33%
+        double phasePct = currentPhaseIndex * 33.0;
+        double pct = Math.max(itemPct, phasePct);
 
         long elapsedMs = System.currentTimeMillis() - startTimeMs;
         String elapsed = formatDuration(elapsedMs / 1000);
@@ -1072,17 +1079,34 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
     private void showCompletionState() {
         stopElapsedTimer();
 
+        // Mark in-progress items as "Pending" when stopped
+        if (stopRequested) {
+            for (IpQueueEntry entry : ipQueue) {
+                ReleasePhase s = entry.getStatus();
+                if (s != ReleasePhase.COMPLETED && s != ReleasePhase.FAILED) {
+                    entry.setPhase("Pending");
+                    entry.setStatus(ReleasePhase.QUEUED);
+                }
+            }
+        }
+
         runtimeButtons.setVisible(false);
         runtimeButtons.setManaged(false);
         completionButtons.setVisible(true);
         completionButtons.setManaged(true);
 
-        retryFailedBtn.setVisible(failedCount.get() > 0);
-        retryFailedBtn.setManaged(failedCount.get() > 0);
-
         int total = ipQueue.size();
         int completed = completedCount.get();
         int failed = failedCount.get();
+        int pending = stopRequested ? (total - completed - failed) : 0;
+        int retryable = failed + pending;
+        retryFailedBtn.setVisible(retryable > 0);
+        retryFailedBtn.setManaged(retryable > 0);
+        if (retryable > 0) {
+            retryFailedBtn.setText(pending > 0
+                    ? "Retry " + retryable + " Pending"
+                    : "Retry " + retryable + " Failed");
+        }
         long elapsed = (System.currentTimeMillis() - startTimeMs) / 1000;
 
         boolean allSuccess = failed == 0 && !stopRequested && completed > 0;
@@ -1191,15 +1215,17 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
 
     private void retryFailed() {
         List<IpQueueEntry> failedEntries = ipQueue.stream()
-                .filter(e -> e.getStatus() == ReleasePhase.FAILED)
+                .filter(e -> e.getStatus() == ReleasePhase.FAILED
+                        || (e.getStatus() != ReleasePhase.COMPLETED && e.getStatus() != ReleasePhase.FAILED))
+                .filter(e -> e.getStatus() != ReleasePhase.COMPLETED)
                 .collect(Collectors.toList());
 
         if (failedEntries.isEmpty()) {
-            ToastNotification.info("No failed IPs to retry");
+            ToastNotification.info("No pending or failed IPs to retry");
             return;
         }
 
-        // Reset failed entries
+        // Reset entries for retry
         for (IpQueueEntry e : failedEntries) {
             e.setStatus(ReleasePhase.QUEUED);
             e.setPhase("Retry pending");

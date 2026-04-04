@@ -214,6 +214,8 @@ public class ExecutionConsole extends VBox {
                 if (level == LogLevel.ERROR || level == LogLevel.WARN) {
                     lastErrorMessage = message;
                     consecutiveErrorCount = 1;
+                    // Clear old count text reference when starting a new group
+                    lastErrorCountText = null;
                 } else {
                     lastErrorMessage = null;
                     consecutiveErrorCount = 0;
@@ -222,11 +224,11 @@ public class ExecutionConsole extends VBox {
 
                 addEntryToFlow(entry);
 
-                // For errors/warnings, add a count text that can be updated
+                // For errors/warnings, add a count text placeholder that can be updated
                 if (level == LogLevel.ERROR || level == LogLevel.WARN) {
                     lastErrorCountText = new Text("");
                     lastErrorCountText.setStyle("-fx-fill: " + (level == LogLevel.ERROR ? COLOR_ERROR : COLOR_WARN) + "; -fx-font-family: 'Consolas', monospace; -fx-font-size: 12px; -fx-font-weight: bold;");
-                    // Insert before the newline (last child is newline Text)
+                    // Insert AFTER the message text, BEFORE the newline (last child)
                     int insertIdx = textFlow.getChildren().size() - 1;
                     if (insertIdx >= 0) {
                         textFlow.getChildren().add(insertIdx, lastErrorCountText);
@@ -406,8 +408,9 @@ public class ExecutionConsole extends VBox {
         } else {
             Text timeText = createText("[" + time + "] ", COLOR_TIMESTAMP, false);
             Text levelText = createText("[" + entry.getLevel().getLabel() + "] ", levelColor, true);
-            Text msgText = createText(entry.getMessage() + "\n", levelColor, false);
-            textFlow.getChildren().addAll(timeText, levelText, msgText);
+            Text msgText = createText(entry.getMessage(), levelColor, false);
+            Text newline = createText("\n", levelColor, false);
+            textFlow.getChildren().addAll(timeText, levelText, msgText, newline);
         }
     }
 

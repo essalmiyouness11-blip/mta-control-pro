@@ -952,6 +952,17 @@ public class IPOperationDialog extends Stage {
     private void showCompletionState() {
         stopElapsedTimer();
 
+        // Mark in-progress items as "Pending" when stopped
+        if (stopRequested) {
+            for (InstanceQueueEntry entry : instanceQueue) {
+                InstanceStatus s = entry.getStatus();
+                if (s != InstanceStatus.COMPLETED && s != InstanceStatus.FAILED && s != InstanceStatus.SKIPPED) {
+                    entry.setPhase("Pending");
+                    entry.setStatus(InstanceStatus.QUEUED);
+                }
+            }
+        }
+
         // Hide runtime buttons, show completion buttons
         runtimeButtons.setVisible(false);
         runtimeButtons.setManaged(false);
@@ -959,8 +970,19 @@ public class IPOperationDialog extends Stage {
         completionButtons.setManaged(true);
 
         // Only show Retry Failed for renew mode with failures
-        retryFailedBtn.setVisible(mode == Mode.RENEW && failedIPsAll.get() > 0);
-        retryFailedBtn.setManaged(mode == Mode.RENEW && failedIPsAll.get() > 0);
+        int pendingInstances = stopRequested ? (int) instanceQueue.stream()
+                .filter(e -> e.getStatus() != InstanceStatus.COMPLETED && e.getStatus() != InstanceStatus.FAILED && e.getStatus() != InstanceStatus.SKIPPED)
+                .count() : 0;
+        int failedInstances = (int) instanceQueue.stream()
+                .filter(e -> e.getStatus() == InstanceStatus.FAILED).count();
+        int retryableCount = failedInstances + pendingInstances;
+        retryFailedBtn.setVisible(mode == Mode.RENEW && retryableCount > 0);
+        retryFailedBtn.setManaged(mode == Mode.RENEW && retryableCount > 0);
+        if (retryableCount > 0) {
+            retryFailedBtn.setText(pendingInstances > 0
+                    ? "Retry " + retryableCount + " Pending"
+                    : "Retry " + retryableCount + " Failed");
+        }
 
         // Build summary
         int total = totalIPsAll.get();
@@ -1083,17 +1105,18 @@ public class IPOperationDialog extends Stage {
     private void retryFailed() {
         List<InstanceQueueEntry> failedEntries = new ArrayList<>();
         for (InstanceQueueEntry e : instanceQueue) {
-            if (e.getStatus() == InstanceStatus.FAILED && e.discoveredIPs != null && !e.discoveredIPs.isEmpty()) {
+            if (e.getStatus() == InstanceStatus.FAILED
+                    || (e.getStatus() != InstanceStatus.COMPLETED && e.getStatus() != InstanceStatus.SKIPPED)) {
                 failedEntries.add(e);
             }
         }
 
         if (failedEntries.isEmpty()) {
-            ToastNotification.info("No failed instances to retry");
+            ToastNotification.info("No pending or failed instances to retry");
             return;
         }
 
-        // Reset failed entries
+        // Reset entries for retry
         for (InstanceQueueEntry e : failedEntries) {
             e.setStatus(InstanceStatus.QUEUED);
             e.setPhase("Retry pending");
