@@ -3238,12 +3238,28 @@ public class MainController {
                 srvPasswordSection.setVisible(false); srvPasswordSection.setManaged(false);
                 srvKeyArea.clear(); srvPassphraseField.clear(); srvPasswordField.clear();
             }
-            // Pre-select profile assignment
+            // Pre-select profile assignment AND load profile credentials into form
             String currentProfileId = vault != null ? vault.getAssignedProfileId(newVal.server.getId()) : null;
+            if (currentProfileId == null && newVal.server.getDisplayName() != null) {
+                currentProfileId = vault.getAssignedProfileId(newVal.server.getDisplayName());
+            }
             if (currentProfileId != null) {
                 SshCredentialProfile assigned = vault.findSshProfile(currentProfileId);
                 if (assigned != null) {
                     profileCombo.setValue(assigned.getName() + " (" + assigned.getUsername() + ")");
+                    // OVERRIDE form fields with profile credentials (not global/resolved)
+                    srvUsernameField.setText(assigned.getUsername() != null ? assigned.getUsername() : "");
+                    srvPortField.setText(String.valueOf(assigned.getPort()));
+                    boolean isKey = "key".equalsIgnoreCase(assigned.getAuthType());
+                    srvAuthCombo.setValue(isKey ? "SSH Key" : "Password");
+                    srvKeySection.setVisible(isKey); srvKeySection.setManaged(isKey);
+                    srvPasswordSection.setVisible(!isKey); srvPasswordSection.setManaged(!isKey);
+                    if (isKey) {
+                        srvKeyArea.setText(assigned.getPrivateKey() != null ? assigned.getPrivateKey() : "");
+                        srvPassphraseField.setText(assigned.getPassphrase() != null ? assigned.getPassphrase() : "");
+                    } else {
+                        srvPasswordField.setText(assigned.getPassword() != null ? assigned.getPassword() : "");
+                    }
                 } else {
                     profileCombo.setValue("\u2014 None \u2014");
                 }
