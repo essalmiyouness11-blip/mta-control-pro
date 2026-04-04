@@ -4,6 +4,8 @@ import com.agency.mtacontrol.model.Credentials;
 import com.agency.mtacontrol.model.Server;
 import com.agency.mtacontrol.model.SshCredentialProfile;
 import com.agency.mtacontrol.model.Vault;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Centralized SSH credential resolution with 5-step hierarchical fallback.
@@ -15,6 +17,8 @@ import com.agency.mtacontrol.model.Vault;
  *   5. Global SSH default
  */
 public final class SshCredentialResolver {
+
+    private static final Logger log = LoggerFactory.getLogger(SshCredentialResolver.class);
 
     private SshCredentialResolver() {}
 
@@ -79,6 +83,7 @@ public final class SshCredentialResolver {
             if (profileId != null) {
                 SshCredentialProfile profile = vault.findSshProfile(profileId);
                 if (profile != null && profile.isConfigured()) {
+                    log.debug("Resolved SSH via profile '{}' for server {} (by ID)", profile.getName(), server.getDisplayName());
                     Credentials.SshCredentials cred = profile.toCredentials(serverHost);
                     return new ResolvedCredentials(cred, ResolutionSource.PROFILE);
                 }
@@ -90,6 +95,7 @@ public final class SshCredentialResolver {
             if (profileId != null) {
                 SshCredentialProfile profile = vault.findSshProfile(profileId);
                 if (profile != null && profile.isConfigured()) {
+                    log.debug("Resolved SSH via profile '{}' for server {} (by name)", profile.getName(), server.getDisplayName());
                     Credentials.SshCredentials cred = profile.toCredentials(serverHost);
                     return new ResolvedCredentials(cred, ResolutionSource.PROFILE);
                 }

@@ -3018,12 +3018,25 @@ public class MainController {
             if (selRow == null || selRow.server == null) { ToastNotification.warning("No server selected"); return; }
             String selected = profileCombo.getValue();
             if (selected == null || "\u2014 None \u2014".equals(selected)) {
-                vault.removeProfileAssignment(selRow.server.getId());
+                // Remove assignment by both ID and name
+                if (selRow.server.getId() != null) vault.removeProfileAssignment(selRow.server.getId());
+                if (selRow.server.getDisplayName() != null) vault.removeProfileAssignment(selRow.server.getDisplayName());
             } else {
                 for (SshCredentialProfile p : vault.getSshProfiles()) {
                     String display = p.getName() + " (" + p.getUsername() + ")";
                     if (display.equals(selected)) {
-                        vault.assignProfileToServer(selRow.server.getId(), p.getId());
+                        // Remove any per-server override so the profile takes effect
+                        // (per-server overrides have higher priority than profiles)
+                        String sId = selRow.server.getId();
+                        if (sId != null) {
+                            vault.removeCredentialsIf(c -> c instanceof Credentials.SshCredentials ssh
+                                    && sId.equals(ssh.getServerId()));
+                        }
+                        // Assign by BOTH serverId AND displayName for reliable resolution
+                        if (sId != null) vault.assignProfileToServer(sId, p.getId());
+                        if (selRow.server.getDisplayName() != null) vault.assignProfileToServer(selRow.server.getDisplayName(), p.getId());
+                        log.info("Assigned profile '{}' to server '{}' (id={}, name={})",
+                                p.getName(), selRow.name, selRow.server.getId(), selRow.server.getDisplayName());
                         break;
                     }
                 }
