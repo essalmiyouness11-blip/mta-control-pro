@@ -29,6 +29,7 @@ import javafx.scene.input.ClipboardContent;
 import javafx.scene.layout.*;
 
 import javafx.stage.DirectoryChooser;
+import javafx.scene.paint.Color;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.slf4j.Logger;
@@ -227,40 +228,96 @@ public class PmtaDkimPane extends VBox {
     }
 
     private VBox buildContentArea() {
-        VBox content = new VBox(AppTheme.SPACING_LG);
+        VBox content = new VBox(AppTheme.SPACING_MD);
         VBox.setVgrow(content, Priority.ALWAYS);
 
-        contentContainer = new StackPane();
-        VBox.setVgrow(contentContainer, Priority.ALWAYS);
-
-        // Build loading bar (hidden initially)
+        // Loading bar (shown during scan, above table)
         ProgressIndicator scanProgress = new ProgressIndicator();
-        scanProgress.setMaxSize(30, 30);
+        scanProgress.setMaxSize(20, 20);
         scanLabel = new Label("Scanning servers...");
-        scanLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
-        loadingBar = new HBox(12, scanProgress, scanLabel);
+        scanLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        loadingBar = new HBox(8, scanProgress, scanLabel);
         loadingBar.setAlignment(Pos.CENTER_LEFT);
-        loadingBar.setPadding(new Insets(8, 0, 8, 0));
+        loadingBar.setPadding(new Insets(4, 0, 4, 0));
         loadingBar.setVisible(false);
         loadingBar.setManaged(false);
 
-        // Build table
+        // Server table (ALWAYS visible, never replaced by empty state)
         keysTable = buildKeysTable();
+        keysTable.setMinHeight(200);
+        keysTable.setPrefHeight(350);
         VBox.setVgrow(keysTable, Priority.ALWAYS);
 
-        // Build details pane
+        // Scan log (collapsible, below table, only visible during/after operations)
+        scanLogPane = buildScanLogPane();
+        scanLogPane.setVisible(false);
+        scanLogPane.setManaged(false);
+
+        // Details pane (shown only when a specific server row is clicked)
         detailsPane = buildDetailsPane();
         detailsPane.setVisible(false);
         detailsPane.setManaged(false);
 
-        VBox tableAndDetails = new VBox(AppTheme.SPACING_MD);
-        VBox.setVgrow(tableAndDetails, Priority.ALWAYS);
-        tableAndDetails.getChildren().addAll(loadingBar, keysTable, detailsPane);
+        // Dummy contentContainer for backward compatibility with hideEmptyState()
+        contentContainer = new StackPane();
+        contentContainer.setVisible(false);
+        contentContainer.setManaged(false);
 
-        contentContainer.getChildren().add(tableAndDetails);
-
-        content.getChildren().add(contentContainer);
+        content.getChildren().addAll(loadingBar, keysTable, scanLogPane, detailsPane, contentContainer);
         return content;
+    }
+
+    private VBox scanLogPane;
+    private javafx.scene.control.TextArea scanLogArea;
+
+    private VBox buildScanLogPane() {
+        VBox pane = new VBox(4);
+        pane.setPadding(new Insets(0));
+
+        HBox header = new HBox(8);
+        header.setAlignment(Pos.CENTER_LEFT);
+        header.setPadding(new Insets(6, 10, 6, 10));
+        header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-background-radius: 6 6 0 0; " +
+                "-fx-border-color: " + AppTheme.border() + "; -fx-border-width: 1 1 0 1; -fx-border-radius: 6 6 0 0;");
+
+        FontIcon logIcon = new FontIcon(FontAwesomeSolid.TERMINAL);
+        logIcon.setIconSize(12);
+        logIcon.setIconColor(Color.web(AppTheme.textTertiary()));
+        Label logTitle = new Label("Scan Log");
+        logTitle.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        Button closeLogBtn = new Button("Hide");
+        closeLogBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + AppTheme.textTertiary() +
+                "; -fx-font-size: 10px; -fx-cursor: hand;");
+        closeLogBtn.setOnAction(e -> { scanLogPane.setVisible(false); scanLogPane.setManaged(false); });
+
+        header.getChildren().addAll(logIcon, logTitle, spacer, closeLogBtn);
+
+        scanLogArea = new javafx.scene.control.TextArea();
+        scanLogArea.setEditable(false);
+        scanLogArea.setPrefRowCount(5);
+        scanLogArea.setMaxHeight(150);
+        scanLogArea.setStyle("-fx-font-family: 'Consolas', monospace; -fx-font-size: 11px; " +
+                "-fx-background-color: #1E1E1E; -fx-text-fill: #D4D4D4; " +
+                "-fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 1 1 1; -fx-border-radius: 0 0 6 6;");
+
+        pane.getChildren().addAll(header, scanLogArea);
+        return pane;
+    }
+
+    private void appendScanLog(String message) {
+        String timestamp = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"));
+        Platform.runLater(() -> {
+            scanLogArea.appendText("[" + timestamp + "] " + message + "\n");
+            // Auto-show log pane on first message
+            if (!scanLogPane.isVisible()) {
+                scanLogPane.setVisible(true);
+                scanLogPane.setManaged(true);
+            }
+        });
     }
 
     @SuppressWarnings("unchecked")
@@ -510,11 +567,12 @@ public class PmtaDkimPane extends VBox {
         }
         scanning = true;
 
-        // Show loading state
+        // Show loading state and clear scan log
         Platform.runLater(() -> {
             loadingBar.setVisible(true);
             loadingBar.setManaged(true);
             scanLabel.setText("Scanning " + serversToScan.size() + " server(s)...");
+            if (scanLogArea != null) scanLogArea.clear();
         });
 
         CompletableFuture.runAsync(() -> {
@@ -562,11 +620,14 @@ public class PmtaDkimPane extends VBox {
                 List<CompletableFuture<Void>> futures = serversWithCreds.stream()
                         .map(swc -> CompletableFuture.runAsync(() -> {
                             try {
+                                appendScanLog("Scanning " + swc.server.getDisplayName() + "...");
                                 List<DkimKeyInfo> keys = scanServer(swc.server, swc.credentials);
                                 results.put(swc.server.getDisplayName(), keys);
-                                log.info("Found {} DKIM keys on {}", keys.size(), swc.server.getDisplayName());
+                                appendScanLog(swc.server.getDisplayName() + ": " +
+                                        (keys.isEmpty() ? "No DKIM keys found" : keys.size() + " key(s) found"));
                             } catch (Exception ex) {
-                                log.error("Error scanning server {}: {}", swc.server.getDisplayName(), ex.getMessage());
+                                appendScanLog("ERROR: " + swc.server.getDisplayName() + " — " +
+                                        com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(ex));
                                 results.put(swc.server.getDisplayName(), Collections.emptyList());
                             } finally {
                                 int done = completed.incrementAndGet();
