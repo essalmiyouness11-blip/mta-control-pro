@@ -2830,22 +2830,70 @@ public class MainController {
         TableColumn<SshServerRow, String> statusCol = new TableColumn<>("Status");
         statusCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().status));
         statusCol.setPrefWidth(80);
-        statusCol.setCellFactory(col -> new TableCell<>() {
+        statusCol.setCellFactory(col -> new javafx.scene.control.TableCell<>() {
             @Override protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
-                if (empty || item == null) { setText(null); setStyle(""); return; }
-                setText(item);
-                String color = switch (item) {
-                    case "OK" -> AppTheme.SUCCESS;
-                    case "Configured" -> AppTheme.PRIMARY;
-                    case "None" -> AppTheme.DANGER;
-                    default -> AppTheme.NEUTRAL;
-                };
-                setStyle("-fx-text-fill: " + color + "; -fx-font-weight: 600; -fx-font-size: 11px;");
+                if (empty || item == null) { setText(null); setGraphic(null); setStyle(""); return; }
+
+                javafx.scene.shape.Circle dot = new javafx.scene.shape.Circle(4);
+                String color;
+                switch (item) {
+                    case "OK" -> { color = AppTheme.SUCCESS; dot.setFill(javafx.scene.paint.Color.web(color)); }
+                    case "Failed" -> { color = AppTheme.DANGER; dot.setFill(javafx.scene.paint.Color.web(color)); }
+                    case "None" -> { color = AppTheme.DANGER; dot.setFill(javafx.scene.paint.Color.web(color)); }
+                    default -> { color = AppTheme.NEUTRAL; dot.setFill(javafx.scene.paint.Color.web(color)); } // "Configured", "Untested"
+                }
+
+                HBox box = new HBox(4, dot, new Label(item));
+                box.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+                ((Label) box.getChildren().get(1)).setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: " + color + ";");
+                setGraphic(box);
+                setText(null);
             }
         });
 
         serverTable.getColumns().addAll(nameCol, ipCol, provCol, userCol, authCol, sourceCol, profileCol, statusCol);
+
+        // Right-click context menu
+        ContextMenu serverContextMenu = new ContextMenu();
+
+        MenuItem testItem = new MenuItem("Test Connection");
+        testItem.setOnAction(ev -> {
+            SshServerRow sel = serverTable.getSelectionModel().getSelectedItem();
+            if (sel != null && sel.server != null) {
+                testSingleServer(sel, serverTable);
+            }
+        });
+
+        MenuItem copyIpItem = new MenuItem("Copy IP Address");
+        copyIpItem.setOnAction(ev -> {
+            SshServerRow sel = serverTable.getSelectionModel().getSelectedItem();
+            if (sel != null && sel.ip != null) {
+                javafx.scene.input.ClipboardContent cc = new javafx.scene.input.ClipboardContent();
+                cc.putString(sel.ip);
+                javafx.scene.input.Clipboard.getSystemClipboard().setContent(cc);
+                ToastNotification.success("IP copied: " + sel.ip);
+            }
+        });
+
+        MenuItem removeOverrideItem = new MenuItem("Remove Override");
+        removeOverrideItem.setOnAction(ev -> {
+            SshServerRow sel = serverTable.getSelectionModel().getSelectedItem();
+            if (sel != null && sel.server != null) {
+                String sId = sel.server.getId();
+                if (sId != null) {
+                    vault.removeCredentialsIf(c -> c instanceof Credentials.SshCredentials ssh && sId.equals(ssh.getServerId()));
+                }
+                vault.removeProfileAssignment(sId);
+                vault.removeProfileAssignment(sel.name);
+                try { vaultService.saveCurrentVault(); } catch (Exception ex) { return; }
+                ToastNotification.success("Override removed for " + sel.name);
+                showSshCredentialManager();
+            }
+        });
+
+        serverContextMenu.getItems().addAll(testItem, copyIpItem, new SeparatorMenuItem(), removeOverrideItem);
+        serverTable.setContextMenu(serverContextMenu);
 
         // Populate table
         ObservableList<SshServerRow> sshRows = FXCollections.observableArrayList();
@@ -2884,6 +2932,10 @@ public class MainController {
                 row.profileName = prof != null ? prof.getName() : "";
             } else {
                 row.profileName = "";
+            }
+            // Override source to show Profile when profile is assigned
+            if (row.profileName != null && !row.profileName.isEmpty()) {
+                row.source = "Profile";
             }
             sshRows.add(row);
         }
@@ -2939,6 +2991,8 @@ public class MainController {
                         serverTable.refresh();
                         ToastNotification.success("SSH connection OK to " + selected.name);
                     } else {
+                        selected.status = "Failed";
+                        serverTable.refresh();
                         ToastNotification.error("SSH failed: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(new Exception(result.error)));
                     }
                 });
@@ -3224,12 +3278,12 @@ public class MainController {
 
         // Test Connection action (per-server)
         testConnBtn.setOnAction(ev -> {
-            SshServerRow selected = serverTable.getSelectionModel().getSelectedItem();
-            if (selected == null || selected.server == null) { ToastNotification.warning("No server selected"); return; }
+            SshServerRow selRow = serverTable.getSelectionModel().getSelectedItem();
+            if (selRow == null || selRow.server == null) { ToastNotification.warning("No server selected"); return; }
             boolean isKey = "SSH Key".equals(srvAuthCombo.getValue());
 
             Credentials.SshCredentials creds = new Credentials.SshCredentials();
-            creds.setHost(selected.server.getPrimaryPublicIp());
+            creds.setHost(selRow.server.getPrimaryPublicIp());
             try { creds.setPort(Integer.parseInt(srvPortField.getText())); } catch (NumberFormatException ex) { creds.setPort(22); }
             creds.setUsername(srvUsernameField.getText());
             creds.setAuthType(isKey ? "key" : "password");
@@ -3239,8 +3293,15 @@ public class MainController {
             CompletableFuture.runAsync(() -> {
                 var result = new com.agency.mtacontrol.service.ssh.SshConnectionService().testConnection(creds);
                 Platform.runLater(() -> {
-                    if (result.connected) ToastNotification.success("SSH connection OK");
-                    else ToastNotification.error("SSH failed: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(new Exception(result.error)));
+                    if (result.connected) {
+                        selRow.status = "OK";
+                        serverTable.refresh();
+                        ToastNotification.success("SSH connection OK");
+                    } else {
+                        selRow.status = "Failed";
+                        serverTable.refresh();
+                        ToastNotification.error("SSH failed: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(new Exception(result.error)));
+                    }
                 });
             });
         });
@@ -3746,6 +3807,28 @@ public class MainController {
 
     private TableView<SshServerRow> sshTable;
 
+    private void testSingleServer(SshServerRow row, TableView<SshServerRow> table) {
+        ToastNotification.info("Testing SSH to " + row.name + "...");
+        CompletableFuture.runAsync(() -> {
+            var resolved = com.agency.mtacontrol.service.ssh.SshCredentialResolver.resolve(vaultService.getCurrentVault(), row.server);
+            if (resolved == null || resolved.getCredentials() == null) {
+                Platform.runLater(() -> { row.status = "None"; table.refresh(); ToastNotification.error("No credentials for " + row.name); });
+                return;
+            }
+            try {
+                var result = new com.agency.mtacontrol.service.ssh.SshConnectionService().testConnection(resolved.getCredentials());
+                Platform.runLater(() -> {
+                    row.status = result.connected ? "OK" : "Failed";
+                    table.refresh();
+                    if (result.connected) ToastNotification.success(row.name + ": SSH OK");
+                    else ToastNotification.error(row.name + ": " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(new Exception(result.error)));
+                });
+            } catch (Exception ex) {
+                Platform.runLater(() -> { row.status = "Failed"; table.refresh(); ToastNotification.error(row.name + ": " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(ex)); });
+            }
+        });
+    }
+
     private void testAllSshConnections(List<Server> servers, TableView<SshServerRow> table) {
         ToastNotification.info("Testing SSH connections for " + servers.size() + " servers...");
         java.util.concurrent.CompletableFuture.runAsync(() -> {
@@ -3758,14 +3841,21 @@ public class MainController {
                 var resolved = com.agency.mtacontrol.service.ssh.SshCredentialResolver.resolve(vault, s);
                 if (resolved == null || resolved.getCredentials() == null) {
                     fail.incrementAndGet();
+                    int idx = i;
+                    Platform.runLater(() -> {
+                        if (idx < table.getItems().size()) {
+                            table.getItems().get(idx).status = "None";
+                            table.refresh();
+                        }
+                    });
                     continue;
                 }
                 try {
                     var result = new com.agency.mtacontrol.service.ssh.SshConnectionService()
                             .testConnection(resolved.getCredentials());
+                    int idx = i;
                     if (result.connected) {
                         ok.incrementAndGet();
-                        int idx = i;
                         Platform.runLater(() -> {
                             if (idx < table.getItems().size()) {
                                 table.getItems().get(idx).status = "OK";
@@ -3774,9 +3864,22 @@ public class MainController {
                         });
                     } else {
                         fail.incrementAndGet();
+                        Platform.runLater(() -> {
+                            if (idx < table.getItems().size()) {
+                                table.getItems().get(idx).status = "Failed";
+                                table.refresh();
+                            }
+                        });
                     }
                 } catch (Exception ex) {
                     fail.incrementAndGet();
+                    int idx = i;
+                    Platform.runLater(() -> {
+                        if (idx < table.getItems().size()) {
+                            table.getItems().get(idx).status = "Failed";
+                            table.refresh();
+                        }
+                    });
                 }
             }
 
