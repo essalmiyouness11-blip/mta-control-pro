@@ -902,6 +902,8 @@ public class PmtaDkimPane extends VBox {
     private void openDnsCheckerDialog() {
         DkimCheckerDialog dialog = new DkimCheckerDialog(vaultService, allServers);
         dialog.showAndWait();
+        // Refresh table with DNS verification results after dialog closes
+        Platform.runLater(() -> populateServerRows());
     }
 
     // ==================== Export Keys ====================

@@ -478,7 +478,7 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
                     // MFA badge
                     if (item.supportsMfa()) {
                         Label mfaBadge = new Label("MFA");
-                        mfaBadge.setStyle("-fx-background-color: #4CAF50; -fx-text-fill: white; " +
+                        mfaBadge.setStyle("-fx-background-color: " + AppTheme.SUCCESS + "; -fx-text-fill: white; " +
                                 "-fx-padding: 2 6; -fx-background-radius: 3; -fx-font-size: 9px;");
                         box.getChildren().addAll(textBox, mfaBadge);
                     } else {
