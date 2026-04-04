@@ -194,8 +194,9 @@ public class PmtaDkimPane extends VBox {
                 .filter(k -> k.selected.get())
                 .collect(Collectors.toList());
             if (selected.isEmpty()) {
-                // If none selected, scan all
-                scanAllServers();
+                // If none selected, prompt user
+                ToastNotification.show("Select servers to scan, or use Select All checkbox",
+                        ToastNotification.Type.INFO, 3000);
             } else {
                 scanSelectedServers(selected);
             }
@@ -491,8 +492,20 @@ public class PmtaDkimPane extends VBox {
     // ==================== Server Scanning ====================
 
     private void scanAllServers() {
+        scanServers(allServers);
+    }
+
+    /**
+     * Scan a specific list of servers for DKIM keys.
+     * Results update the corresponding table rows inline.
+     */
+    private void scanServers(List<Server> serversToScan) {
         if (scanning) {
             log.info("Scan already in progress, skipping");
+            return;
+        }
+        if (serversToScan == null || serversToScan.isEmpty()) {
+            ToastNotification.show("No servers selected to scan", ToastNotification.Type.WARNING, 3000);
             return;
         }
         scanning = true;
@@ -501,7 +514,7 @@ public class PmtaDkimPane extends VBox {
         Platform.runLater(() -> {
             loadingBar.setVisible(true);
             loadingBar.setManaged(true);
-            scanLabel.setText("Scanning servers...");
+            scanLabel.setText("Scanning " + serversToScan.size() + " server(s)...");
         });
 
         CompletableFuture.runAsync(() -> {
@@ -517,9 +530,9 @@ public class PmtaDkimPane extends VBox {
                     return;
                 }
 
-                // Collect servers with SSH credentials
+                // Collect ONLY the specified servers that have SSH credentials
                 List<ServerWithCreds> serversWithCreds = new ArrayList<>();
-                for (Server server : allServers) {
+                for (Server server : serversToScan) {
                     Credentials.SshCredentials cred = findSshCredentials(server);
                     if (cred != null) {
                         serversWithCreds.add(new ServerWithCreds(server, cred));
@@ -629,9 +642,14 @@ public class PmtaDkimPane extends VBox {
     }
 
     private void scanSelectedServers(List<DkimKeyInfo> selected) {
-        // For now, delegate to scanAllServers — the selected rows identify which servers to scan
-        // Future refinement: filter allServers to only those matching selected rows
-        scanAllServers();
+        // Filter allServers to only those matching selected rows by name
+        java.util.Set<String> selectedNames = selected.stream()
+                .map(k -> k.server)
+                .collect(Collectors.toSet());
+
+        scanServers(allServers.stream()
+                .filter(s -> selectedNames.contains(s.getDisplayName()))
+                .collect(Collectors.toList()));
     }
 
     private List<DkimKeyInfo> scanServer(Server server, Credentials.SshCredentials credentials) {
