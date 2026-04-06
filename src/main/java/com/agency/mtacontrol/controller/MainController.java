@@ -4056,7 +4056,7 @@ public class MainController {
         deleteBtn.setGraphic(delIcon);
         deleteBtn.setStyle("-fx-background-color: " + AppTheme.DANGER + "; -fx-text-fill: white; " +
             "-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-padding: 3 10; -fx-background-radius: 4;");
-        deleteBtn.setOnAction(e -> {
+        PermissionGuard.guard(deleteBtn, Permission.SSH_MANAGE, "delete SSH profile", () -> {
             vault.removeSshProfile(profile.getId());
             try { vaultService.saveCurrentVault(); } catch (Exception ex) {
                 ToastNotification.error("Save failed: " + ex.getMessage()); return;
@@ -4238,7 +4238,7 @@ public class MainController {
         saveIcon.setIconSize(12); saveIcon.setIconColor(Color.WHITE);
         saveBtn.setGraphic(saveIcon);
         saveBtn.setStyle(AppTheme.buttonStyle(AppTheme.PRIMARY, "white"));
-        saveBtn.setOnAction(e -> {
+        PermissionGuard.guard(saveBtn, Permission.SSH_MANAGE, "save SSH profile", () -> {
             profile.setName(nameField.getText());
             profile.setUsername(userField.getText());
             try { profile.setPort(Integer.parseInt(portField.getText())); } catch (Exception ex) { profile.setPort(22); }
@@ -4250,7 +4250,7 @@ public class MainController {
                 ToastNotification.error("Save failed: " + ex.getMessage()); return;
             }
             ToastNotification.success("Profile '" + profile.getName() + "' saved");
-            showSshCredentialManager(); // refresh page to update stats and resolution
+            showSshCredentialManager();
         });
 
         card.getChildren().addAll(header, actionBar, formRow, keySection, passwordSection);
@@ -15597,6 +15597,8 @@ public class MainController {
     }
 
     private void exportTableToCsv(List<?> items, String filename) {
+        if (!PermissionGuard.executeIfPermitted(Permission.CREDENTIALS_EXPORT, "export data to CSV", () -> {})) return;
+
         javafx.stage.FileChooser fileChooser = new javafx.stage.FileChooser();
         fileChooser.setTitle("Export to CSV");
         fileChooser.setInitialFileName(filename + ".csv");

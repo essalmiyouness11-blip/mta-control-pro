@@ -3,6 +3,8 @@ package com.agency.mtacontrol.service.dns;
 import com.agency.mtacontrol.model.ServerDnsRecord;
 import com.agency.mtacontrol.model.UsedNameRegistry;
 import com.agency.mtacontrol.model.Vault;
+import com.agency.mtacontrol.security.Permission;
+import com.agency.mtacontrol.security.UserSession;
 import com.agency.mtacontrol.security.VaultService;
 import com.agency.mtacontrol.service.cloud.SecondaryIPRenewalService;
 import com.agency.mtacontrol.util.RandomNameGenerator;
@@ -31,6 +33,32 @@ public class ServerDnsRecordService {
 
     public ServerDnsRecordService(VaultService vaultService) {
         this.vaultService = vaultService;
+    }
+
+    /**
+     * Check if the current user has permission to modify DNS records.
+     */
+    private void requireDnsManagePermission(String action) {
+        try {
+            UserSession session = UserSession.getInstance();
+            if (session.isAuthenticated() && !session.hasPermission(Permission.DNS_MANAGE)) {
+                log.warn("Permission denied: {} attempted by {}", action, session.getUsername());
+                session.audit(UserSession.AuditAction.PERMISSION_DENIED, action);
+                throw new SecurityException("Permission denied: " + action);
+            }
+        } catch (Exception e) {
+            if (e instanceof SecurityException) throw e;
+            // Session not available (startup, background task) — allow
+        }
+    }
+
+    private void auditDnsAction(String action, String details) {
+        try {
+            UserSession session = UserSession.getInstance();
+            if (session.isAuthenticated()) {
+                session.audit(UserSession.AuditAction.DNS_UPDATE, action + ": " + details);
+            }
+        } catch (Exception ignored) {}
     }
 
     /**
@@ -126,6 +154,7 @@ public class ServerDnsRecordService {
      */
     public void registerPtrRecord(String serverId, String serverName, String publicIp,
                                    String ptrHostname, String domain, String dnsProvider) {
+        auditDnsAction("PTR_REGISTER", publicIp + " -> " + ptrHostname);
         Vault vault = vaultService.getCurrentVault();
         if (vault == null) return;
 
@@ -183,6 +212,7 @@ public class ServerDnsRecordService {
      */
     public void registerSpfRecordByIp(String publicIp, String spfGroupName, String spfSubdomain,
                                        String spfDomain, String spfPolicy, String dmarcPolicy) {
+        auditDnsAction("SPF_REGISTER", publicIp + " -> " + spfSubdomain + "." + spfDomain);
         Vault vault = vaultService.getCurrentVault();
         if (vault == null || publicIp == null) return;
 
@@ -207,6 +237,7 @@ public class ServerDnsRecordService {
      * Creates a new record if none exist for this server.
      */
     public void linkDkimKey(String serverId, String serverName, String dkimKeyId, String selector, String domain) {
+        auditDnsAction("DKIM_LINK", serverId + " -> " + selector + "._domainkey." + domain);
         Vault vault = vaultService.getCurrentVault();
         if (vault == null) return;
 
@@ -234,6 +265,7 @@ public class ServerDnsRecordService {
      * Mark records for a released IP as stale.
      */
     public void markStale(String publicIp) {
+        auditDnsAction("DNS_MARK_STALE", publicIp);
         Vault vault = vaultService.getCurrentVault();
         if (vault == null) return;
 

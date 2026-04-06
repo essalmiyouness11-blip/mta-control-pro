@@ -3,6 +3,9 @@ package com.agency.mtacontrol.ui.components;
 import com.agency.mtacontrol.model.ServerDnsRecord;
 import com.agency.mtacontrol.model.ServerDnsRecord.DnsRecordStatus;
 import com.agency.mtacontrol.model.Vault;
+import com.agency.mtacontrol.security.Permission;
+import com.agency.mtacontrol.security.PermissionGuard;
+import com.agency.mtacontrol.security.UserSession;
 import com.agency.mtacontrol.security.VaultService;
 import com.agency.mtacontrol.ui.theme.AppTheme;
 import javafx.application.Platform;
@@ -194,7 +197,7 @@ public class ServerDnsRegistryPane extends VBox {
         Button markAllStale = new Button("Mark Stale");
         markAllStale.setStyle("-fx-background-color: " + AppTheme.WARNING + "; -fx-text-fill: white; " +
                 "-fx-font-size: 11px; -fx-padding: 4 10; -fx-background-radius: 4; -fx-cursor: hand;");
-        markAllStale.setOnAction(e -> {
+        PermissionGuard.guard(markAllStale, Permission.DNS_MANAGE, "mark DNS records stale", () -> {
             int count = 0;
             for (ServerDnsRecord r : table.getSelectionModel().getSelectedItems()) {
                 r.setStatus(DnsRecordStatus.STALE);
@@ -257,7 +260,7 @@ public class ServerDnsRegistryPane extends VBox {
         scanAwsBtn.setGraphic(scanIcon);
         scanAwsBtn.setStyle(AppTheme.buttonStyle(AppTheme.WARNING, "white"));
         scanAwsBtn.setTooltip(new Tooltip("Import existing PTR records from AWS Elastic IPs"));
-        scanAwsBtn.setOnAction(e -> scanFromAws());
+        PermissionGuard.guard(scanAwsBtn, Permission.DNS_MANAGE, "scan AWS PTR records", () -> scanFromAws());
 
         Button nameGenBtn = new Button("Name Generator");
         FontIcon nameGenIcon = new FontIcon(FontAwesomeSolid.DICE);
@@ -276,7 +279,7 @@ public class ServerDnsRegistryPane extends VBox {
         exportIcon.setIconColor(Color.WHITE);
         exportBtn.setGraphic(exportIcon);
         AppTheme.styleButton(exportBtn, AppTheme.ButtonType.SECONDARY);
-        exportBtn.setOnAction(e -> exportToCsv());
+        PermissionGuard.guard(exportBtn, Permission.CREDENTIALS_EXPORT, "export DNS records", () -> exportToCsv());
 
         Button refreshBtn = new Button("Refresh");
         FontIcon refreshIcon = new FontIcon(FontAwesomeSolid.SYNC_ALT);
@@ -626,7 +629,7 @@ public class ServerDnsRegistryPane extends VBox {
         removeIcon.setIconSize(AppTheme.ICON_SM);
         removeIcon.setIconColor(AppTheme.color(AppTheme.DANGER));
         removeRecord.setGraphic(removeIcon);
-        removeRecord.setOnAction(e -> removeSelectedRecord());
+        PermissionGuard.guard(removeRecord, Permission.DNS_MANAGE, "remove DNS record", () -> removeSelectedRecord());
 
         ctx.getItems().addAll(copyMenu, viewDetails, new SeparatorMenuItem(),
                 copyAllVisible, new SeparatorMenuItem(), markStale, removeRecord);
