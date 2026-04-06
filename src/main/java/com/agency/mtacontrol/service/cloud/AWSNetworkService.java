@@ -315,6 +315,11 @@ public class AWSNetworkService {
      * Adds IPs to the ban list (anti-stickiness).
      */
     public void addToBanList(Collection<String> ips) {
+        // [AGENT-FIX] Cap ban list at 500 to prevent unbounded memory growth
+        if (bannedIps.size() > 500) {
+            log.info("Ban list exceeded 500 entries — clearing stale entries");
+            bannedIps.clear();
+        }
         bannedIps.addAll(ips);
         log.debug("Added {} IPs to ban list, total: {}", ips.size(), bannedIps.size());
     }
