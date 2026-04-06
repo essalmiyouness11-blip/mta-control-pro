@@ -26,14 +26,21 @@ public class InstanceDetailsDialog extends Dialog<Void> {
     private static final Logger log = LoggerFactory.getLogger(InstanceDetailsDialog.class);
     private final Server server;
     private final List<IpAllocation> instanceIps;
+    private final com.agency.mtacontrol.security.VaultService vaultService;
     private final DateTimeFormatter timeFmt = DateTimeFormatter.ofPattern("HH:mm:ss dd/MM/yyyy");
 
     public InstanceDetailsDialog(Window owner, Server server) {
-        this(owner, server, null);
+        this(owner, server, null, null);
     }
 
     public InstanceDetailsDialog(Window owner, Server server, List<IpAllocation> allElasticIps) {
+        this(owner, server, allElasticIps, null);
+    }
+
+    public InstanceDetailsDialog(Window owner, Server server, List<IpAllocation> allElasticIps,
+                                  com.agency.mtacontrol.security.VaultService vaultService) {
         this.server = server;
+        this.vaultService = vaultService;
         // Filter elastic IPs belonging to this instance
         if (allElasticIps != null) {
             this.instanceIps = allElasticIps.stream()
@@ -298,6 +305,12 @@ public class InstanceDetailsDialog extends Dialog<Void> {
         scroll.setFitToWidth(true);
         scroll.setStyle("-fx-background-color: transparent;");
 
+        VBox outerContent = new VBox(0);
+        outerContent.setPadding(new Insets(0));
+
+        // --- DNS Registry section (instant, no network needed) — always visible at top ---
+        VBox registryContainer = new VBox(0);
+
         VBox content = new VBox(16);
         content.setPadding(new Insets(20));
 
@@ -310,8 +323,88 @@ public class InstanceDetailsDialog extends Dialog<Void> {
         loadingBox.setPadding(new Insets(40));
         content.getChildren().add(loadingBox);
 
-        scroll.setContent(content);
+        outerContent.getChildren().addAll(registryContainer, content);
+        scroll.setContent(outerContent);
         tab.setContent(scroll);
+
+        // --- DNS Registry section (instant, no network needed) ---
+        if (vaultService != null && vaultService.getCurrentVault() != null) {
+            List<com.agency.mtacontrol.model.ServerDnsRecord> dnsRecords =
+                    vaultService.getCurrentVault().findDnsRecordsByServer(server.getId());
+            if (!dnsRecords.isEmpty()) {
+                VBox registrySection = createSection("Configured DNS Records",
+                        "From DNS Registry — " + dnsRecords.size() + " record(s) for this server");
+                for (com.agency.mtacontrol.model.ServerDnsRecord rec : dnsRecords) {
+                    if (rec.getStatus() != com.agency.mtacontrol.model.ServerDnsRecord.DnsRecordStatus.ACTIVE) continue;
+                    VBox ipCard = new VBox(4);
+                    ipCard.setPadding(new Insets(8, 12, 8, 12));
+                    ipCard.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-background-radius: 6; -fx-border-color: " +
+                            AppTheme.border() + "; -fx-border-radius: 6;");
+                    Label ipLabel = new Label(rec.getPublicIp() != null ? rec.getPublicIp() : "N/A");
+                    ipLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.textPrimary() + "; -fx-font-family: monospace;");
+                    ipCard.getChildren().add(ipLabel);
+
+                    if (rec.hasPtr()) {
+                        ipCard.getChildren().add(createCopyableRow("PTR", rec.getPtrHostname()));
+                        ipCard.getChildren().add(createCopyableRow("PTR Domain", rec.getPtrDomain()));
+                    }
+                    if (rec.hasSpf()) {
+                        String spfFqdn = rec.getSpfSubdomain() != null && rec.getSpfDomain() != null
+                                ? rec.getSpfSubdomain() + "." + rec.getSpfDomain() : rec.getSpfDomain();
+                        ipCard.getChildren().add(createCopyableRow("SPF Group", rec.getSpfGroupName()));
+                        ipCard.getChildren().add(createCopyableRow("SPF Record", rec.getSpfSubdomain()));
+                        ipCard.getChildren().add(createCopyableRow("SPF Domain", spfFqdn));
+                        if (rec.getSpfPolicy() != null)
+                            ipCard.getChildren().add(createCopyableRow("SPF Policy", rec.getSpfPolicy()));
+                        if (rec.getDmarcPolicy() != null)
+                            ipCard.getChildren().add(createCopyableRow("DMARC Policy", rec.getDmarcPolicy()));
+                    }
+                    if (rec.hasDkim()) {
+                        String dkimFull = rec.getDkimSelector() + (rec.getDkimDomain() != null ? "._domainkey." + rec.getDkimDomain() : "");
+                        ipCard.getChildren().add(createCopyableRow("DKIM", dkimFull));
+                    }
+                    if (rec.getRdnsDnsProvider() != null) {
+                        ipCard.getChildren().add(createCopyableRow("DNS Provider", rec.getRdnsDnsProvider()));
+                    }
+
+                    // Copy all button
+                    Button copyAllBtn = new Button("Copy All");
+                    FontIcon cpIcon = new FontIcon(FontAwesomeSolid.CLIPBOARD);
+                    cpIcon.setIconSize(10); cpIcon.setIconColor(Color.WHITE);
+                    copyAllBtn.setGraphic(cpIcon);
+                    copyAllBtn.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; " +
+                            "-fx-font-size: 10px; -fx-padding: 3 8; -fx-background-radius: 4; -fx-cursor: hand;");
+                    final com.agency.mtacontrol.model.ServerDnsRecord finalRec = rec;
+                    copyAllBtn.setOnAction(ev -> {
+                        StringBuilder sb = new StringBuilder();
+                        sb.append("Server: ").append(finalRec.getServerName()).append("\n");
+                        sb.append("IP: ").append(finalRec.getPublicIp()).append("\n");
+                        if (finalRec.hasPtr()) {
+                            sb.append("PTR: ").append(finalRec.getPtrHostname()).append("\n");
+                            sb.append("PTR Domain: ").append(finalRec.getPtrDomain()).append("\n");
+                        }
+                        if (finalRec.hasSpf()) {
+                            sb.append("SPF Group: ").append(finalRec.getSpfGroupName()).append("\n");
+                            sb.append("SPF Record: ").append(finalRec.getSpfSubdomain()).append("\n");
+                            if (finalRec.getSpfDomain() != null) {
+                                sb.append("SPF Domain: ").append(finalRec.getSpfSubdomain()).append(".").append(finalRec.getSpfDomain()).append("\n");
+                            }
+                            if (finalRec.getSpfPolicy() != null) sb.append("SPF Policy: ").append(finalRec.getSpfPolicy()).append("\n");
+                            if (finalRec.getDmarcPolicy() != null) sb.append("DMARC: ").append(finalRec.getDmarcPolicy()).append("\n");
+                        }
+                        if (finalRec.hasDkim()) sb.append("DKIM: ").append(finalRec.getDkimSelector()).append("._domainkey.").append(finalRec.getDkimDomain()).append("\n");
+                        if (finalRec.getRdnsDnsProvider() != null) sb.append("Provider: ").append(finalRec.getRdnsDnsProvider()).append("\n");
+                        copyToClipboard(sb.toString());
+                    });
+                    HBox btnRow = new HBox(copyAllBtn);
+                    btnRow.setAlignment(Pos.CENTER_RIGHT);
+                    ipCard.getChildren().add(btnRow);
+
+                    registrySection.getChildren().add(ipCard);
+                }
+                registryContainer.getChildren().add(registrySection);
+            }
+        }
 
         CompletableFuture.runAsync(() -> {
             try {
@@ -333,8 +426,24 @@ public class InstanceDetailsDialog extends Dialog<Void> {
                     return;
                 }
 
-                // Get user-configured PTR domains from IpAllocation.getReverseDnsRecord()
+                // Try DNS Registry first for domain info
                 String userDomain = null;
+                if (vaultService != null && vaultService.getCurrentVault() != null) {
+                    List<com.agency.mtacontrol.model.ServerDnsRecord> registryRecords =
+                            vaultService.getCurrentVault().findDnsRecordsByServer(server.getId());
+                    for (var reg : registryRecords) {
+                        if (reg.getStatus() == com.agency.mtacontrol.model.ServerDnsRecord.DnsRecordStatus.ACTIVE) {
+                            if (userDomain == null && reg.getPtrDomain() != null && !reg.getPtrDomain().isBlank()) {
+                                userDomain = reg.getPtrDomain();
+                            }
+                            if (userDomain == null && reg.getSpfDomain() != null && !reg.getSpfDomain().isBlank()) {
+                                userDomain = reg.getSpfDomain();
+                            }
+                        }
+                    }
+                }
+
+                // Get user-configured PTR domains from IpAllocation.getReverseDnsRecord()
                 Map<String, String> userPtrMap = new LinkedHashMap<>();
                 for (IpAllocation alloc : ipsForInstance) {
                     String ptr = alloc.getReverseDnsRecord();

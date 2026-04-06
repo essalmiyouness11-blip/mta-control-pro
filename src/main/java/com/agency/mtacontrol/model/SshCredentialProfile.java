@@ -9,9 +9,25 @@ import java.util.UUID;
  * Named SSH credential profile that can be assigned to multiple servers.
  * Users can create profiles like "Production Key", "Dev Key", "Client Key"
  * and assign them to servers instead of configuring credentials per-server.
+ *
+ * Profiles have a scope that determines where they apply:
+ * - GLOBAL: applies to all servers as a fallback
+ * - PROVIDER: applies to all servers of a specific cloud provider
+ * - CUSTOM: manually assigned to specific servers
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class SshCredentialProfile {
+
+    /** Determines the scope at which a profile applies. */
+    public enum ProfileScope {
+        GLOBAL("Global"),
+        PROVIDER("Provider"),
+        CUSTOM("Custom");
+
+        private final String displayName;
+        ProfileScope(String displayName) { this.displayName = displayName; }
+        public String getDisplayName() { return displayName; }
+    }
 
     private String id;
     private String name;
@@ -25,6 +41,9 @@ public class SshCredentialProfile {
     private Instant createdAt;
     private Instant lastUsedAt;
     private String color; // For UI badge color
+    private ProfileScope scope = ProfileScope.CUSTOM; // default to custom for backward compat
+    private String scopeProvider; // CloudProvider name when scope=PROVIDER (e.g. "AWS", "AZURE", "MANUAL")
+    private int priority = 0; // ordering within the same scope level (lower = higher priority)
 
     public SshCredentialProfile() {
         this.id = UUID.randomUUID().toString();
@@ -35,6 +54,11 @@ public class SshCredentialProfile {
         this();
         this.name = name;
         this.username = username;
+    }
+
+    public SshCredentialProfile(String name, String username, ProfileScope scope) {
+        this(name, username);
+        this.scope = scope;
     }
 
     /**
@@ -101,6 +125,15 @@ public class SshCredentialProfile {
 
     public String getColor() { return color; }
     public void setColor(String color) { this.color = color; }
+
+    public ProfileScope getScope() { return scope != null ? scope : ProfileScope.CUSTOM; }
+    public void setScope(ProfileScope scope) { this.scope = scope; }
+
+    public String getScopeProvider() { return scopeProvider; }
+    public void setScopeProvider(String scopeProvider) { this.scopeProvider = scopeProvider; }
+
+    public int getPriority() { return priority; }
+    public void setPriority(int priority) { this.priority = priority; }
 
     @Override
     public String toString() {

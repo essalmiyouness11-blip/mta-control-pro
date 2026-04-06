@@ -33,10 +33,10 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
 
     private static final Logger log = LoggerFactory.getLogger(UserDetailsDialog.class);
 
-    private static final String COLOR_SUCCESS = "#28a745";
-    private static final String COLOR_WARNING = "#ffc107";
-    private static final String COLOR_DANGER = "#dc3545";
-    private static final String COLOR_MUTED = "#6c757d";
+    private static final String COLOR_SUCCESS = AppTheme.SUCCESS;
+    private static final String COLOR_WARNING = AppTheme.WARNING;
+    private static final String COLOR_DANGER = AppTheme.DANGER;
+    private static final String COLOR_MUTED = AppTheme.TEXT_SECONDARY;
 
     public enum ActionType {
         NONE, UPDATED, DELETED, PASSWORD_RESET, LICENSE_REGENERATED, TYPE_CHANGED

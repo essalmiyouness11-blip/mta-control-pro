@@ -3,6 +3,7 @@ package com.agency.mtacontrol.ui.components;
 import com.agency.mtacontrol.model.CloudProvider;
 import com.agency.mtacontrol.model.Credentials;
 import com.agency.mtacontrol.model.Server;
+import com.agency.mtacontrol.model.SshCredentialProfile;
 import com.agency.mtacontrol.model.Vault;
 import com.agency.mtacontrol.security.VaultService;
 import com.agency.mtacontrol.service.ssh.SshConnectionService;
@@ -156,6 +157,53 @@ public class AddManualServerDialog extends Dialog<Server> {
         usernameField.setPromptText("root");
         form.getChildren().add(createFormField("Username", usernameField,
                 "SSH username for authentication"));
+
+        // Load from SSH Profile
+        ComboBox<String> profileCombo = new ComboBox<>();
+        profileCombo.getItems().add("-- Enter manually --");
+        if (vaultService != null && vaultService.getCurrentVault() != null) {
+            Vault vault = vaultService.getCurrentVault();
+            for (var profile : vault.getSshProfiles()) {
+                if (profile.isConfigured()) {
+                    String scopeLabel = switch (profile.getScope()) {
+                        case GLOBAL -> "[Global]";
+                        case PROVIDER -> "[" + (profile.getScopeProvider() != null ? profile.getScopeProvider() : "Provider") + "]";
+                        case CUSTOM -> "[Custom]";
+                    };
+                    profileCombo.getItems().add(scopeLabel + " " + profile.getName() + " (" + profile.getUsername() + ")");
+                }
+            }
+        }
+        profileCombo.setValue("-- Enter manually --");
+        profileCombo.setMaxWidth(Double.MAX_VALUE);
+        profileCombo.setOnAction(ev -> {
+            String sel = profileCombo.getValue();
+            if (sel == null || sel.equals("-- Enter manually --")) return;
+            if (vaultService == null || vaultService.getCurrentVault() == null) return;
+            for (var profile : vaultService.getCurrentVault().getSshProfiles()) {
+                String scopeLabel = switch (profile.getScope()) {
+                    case GLOBAL -> "[Global]";
+                    case PROVIDER -> "[" + (profile.getScopeProvider() != null ? profile.getScopeProvider() : "Provider") + "]";
+                    case CUSTOM -> "[Custom]";
+                };
+                String display = scopeLabel + " " + profile.getName() + " (" + profile.getUsername() + ")";
+                if (display.equals(sel) && profile.isConfigured()) {
+                    usernameField.setText(profile.getUsername());
+                    portField.setText(String.valueOf(profile.getPort()));
+                    if ("key".equals(profile.getAuthType())) {
+                        authTypeCombo.setValue("SSH Key");
+                        privateKeyArea.setText(profile.getPrivateKey() != null ? profile.getPrivateKey() : "");
+                        passphraseField.setText(profile.getPassphrase() != null ? profile.getPassphrase() : "");
+                    } else {
+                        authTypeCombo.setValue("Password");
+                        passwordField.setText(profile.getPassword() != null ? profile.getPassword() : "");
+                    }
+                    break;
+                }
+            }
+        });
+        form.getChildren().add(createFormField("Load from SSH Profile", profileCombo,
+                "Populate credentials from a saved SSH profile"));
 
         // Auth Type
         authTypeCombo = new ComboBox<>();

@@ -111,7 +111,7 @@ public class SetPtrDialog extends Dialog<Void> {
         initModality(Modality.APPLICATION_MODAL);
         setResizable(true);
 
-        com.agency.mtacontrol.util.RandomNameGenerator.getInstance().reset();
+        // RandomNameGenerator no longer resets — used names are persisted across sessions
         buildUI();
         setupBindings();
         loadAccounts();
@@ -134,13 +134,14 @@ public class SetPtrDialog extends Dialog<Void> {
         dialogPane.setMinWidth(600);
         dialogPane.setMinHeight(550);
 
-        VBox mainContainer = new VBox(0);
-        mainContainer.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+        // Use BorderPane: Top=header, Center=scroll, Bottom=actions (always visible)
+        javafx.scene.layout.BorderPane root = new javafx.scene.layout.BorderPane();
+        root.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
 
-        // Modern gradient header
-        VBox header = createHeader();
+        // TOP: Modern gradient header
+        root.setTop(createHeader());
 
-        // Content area with scroll
+        // CENTER: Scrollable content area
         ScrollPane scrollPane = new ScrollPane();
         scrollPane.setFitToWidth(true);
         scrollPane.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background: " + AppTheme.surface() + ";");
@@ -185,9 +186,6 @@ public class SetPtrDialog extends Dialog<Void> {
         // Preview Section
         VBox previewSection = createPreviewSection();
 
-        // Action Section
-        VBox actionSection = createActionSection();
-
         content.getChildren().addAll(
                 statsRow,
                 createSectionSeparator(),
@@ -197,16 +195,20 @@ public class SetPtrDialog extends Dialog<Void> {
                 createSectionSeparator(),
                 optionsSection,
                 createSectionSeparator(),
-                previewSection,
-                createSectionSeparator(),
-                actionSection
+                previewSection
         );
 
         scrollPane.setContent(content);
-        VBox.setVgrow(scrollPane, Priority.ALWAYS);
+        root.setCenter(scrollPane);
 
-        mainContainer.getChildren().addAll(header, scrollPane);
-        dialogPane.setContent(mainContainer);
+        // BOTTOM: Action section — PINNED, always visible via BorderPane.setBottom()
+        VBox actionSection = createActionSection();
+        actionSection.setPadding(new Insets(12, 20, 12, 20));
+        actionSection.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " +
+                AppTheme.border() + "; -fx-border-width: 1 0 0 0;");
+        root.setBottom(actionSection);
+
+        dialogPane.setContent(root);
         dialogPane.setStyle("-fx-padding: 0;");
     }
 
@@ -224,10 +226,10 @@ public class SetPtrDialog extends Dialog<Void> {
 
         VBox titleBox = new VBox(2);
         Label titleLabel = new Label("Configure Reverse DNS (PTR)");
-        titleLabel.setStyle("-fx-text-fill: " + AppTheme.textPrimary() + "; -fx-font-size: 18px; -fx-font-weight: 600;");
+        titleLabel.setStyle("-fx-text-fill: " + AppTheme.textPrimary() + "; -fx-font-size: " + (int)AppTheme.FONT_XL + "px; -fx-font-weight: 600;");
 
         Label subtitleLabel = new Label(selectedIps.size() + " Elastic IP(s) selected");
-        subtitleLabel.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: 13px;");
+        subtitleLabel.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: " + (int)AppTheme.FONT_MD + "px;");
 
         titleBox.getChildren().addAll(titleLabel, subtitleLabel);
         titleRow.getChildren().addAll(icon, titleBox);
@@ -267,10 +269,10 @@ public class SetPtrDialog extends Dialog<Void> {
         icon.setIconColor(Color.web(color));
 
         Label countLabel = new Label(String.valueOf(count));
-        countLabel.setStyle("-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: " + color + ";");
+        countLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XXXL + "px; -fx-font-weight: bold; -fx-text-fill: " + color + ";");
 
         Label textLabel = new Label(label);
-        textLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_TEXT_MUTED + ";");
+        textLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + COLOR_TEXT_MUTED + ";");
 
         card.getChildren().addAll(icon, countLabel, textLabel);
 
@@ -289,11 +291,11 @@ public class SetPtrDialog extends Dialog<Void> {
         row.setPadding(new Insets(4, 0, 4, 0));
 
         groupModeCheck = new CheckBox("Use Groups");
-        groupModeCheck.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        groupModeCheck.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         groupModeCheck.setSelected(false);
 
         Label groupModeDesc = new Label("Create groups with different DNS configs — assign instances to each group");
-        groupModeDesc.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_TEXT_MUTED + ";");
+        groupModeDesc.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + COLOR_TEXT_MUTED + ";");
 
         groupModeCheck.selectedProperty().addListener((obs, old, val) -> {
             singleModeContainer.setVisible(!val);
@@ -392,11 +394,11 @@ public class SetPtrDialog extends Dialog<Void> {
         saveIcon.setIconColor(Color.WHITE);
         saveConfigBtn.setGraphic(saveIcon);
         saveConfigBtn.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; " +
-                "-fx-font-size: 11px; -fx-padding: 4 10; -fx-background-radius: 4;");
+                "-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-padding: 4 10; -fx-background-radius: 4;");
         saveConfigBtn.setOnAction(e -> {
             savePtrGroups();
             statusLabel.setText("Group configuration saved");
-            statusLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + COLOR_SUCCESS + ";");
+            statusLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + COLOR_SUCCESS + ";");
             statusLabel.setVisible(true);
         });
 
@@ -407,18 +409,18 @@ public class SetPtrDialog extends Dialog<Void> {
         loadIcon.setIconColor(Color.WHITE);
         loadConfigBtn.setGraphic(loadIcon);
         loadConfigBtn.setStyle("-fx-background-color: " + AppTheme.INFO + "; -fx-text-fill: white; " +
-                "-fx-font-size: 11px; -fx-padding: 4 10; -fx-background-radius: 4;");
+                "-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-padding: 4 10; -fx-background-radius: 4;");
         loadConfigBtn.setOnAction(e -> {
             List<SaveablePtrGroupConfig> saved = loadSavedPtrGroups();
             if (saved.isEmpty()) {
                 statusLabel.setText("No saved configuration found");
-                statusLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + COLOR_WARNING + ";");
+                statusLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + COLOR_WARNING + ";");
                 statusLabel.setVisible(true);
                 return;
             }
             restoreSavedPtrGroups();
             statusLabel.setText("Loaded " + saved.size() + " group(s) from saved configuration");
-            statusLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + COLOR_SUCCESS + ";");
+            statusLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + COLOR_SUCCESS + ";");
             statusLabel.setVisible(true);
         });
 
@@ -429,7 +431,7 @@ public class SetPtrDialog extends Dialog<Void> {
         magicIcon.setIconColor(Color.WHITE);
         autoGroupBtn.setGraphic(magicIcon);
         autoGroupBtn.setStyle("-fx-background-color: " + COLOR_WARNING + "; -fx-text-fill: white; " +
-                "-fx-font-size: 11px; -fx-padding: 4 10; -fx-background-radius: 4;");
+                "-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-padding: 4 10; -fx-background-radius: 4;");
         autoGroupBtn.setTooltip(new Tooltip("Auto-create one group per instance"));
         autoGroupBtn.setOnAction(e -> createGroupsByInstance());
 
@@ -446,7 +448,34 @@ public class SetPtrDialog extends Dialog<Void> {
         headerRow.setAlignment(Pos.CENTER_LEFT);
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        headerRow.getChildren().addAll(groupsHeader, spacer, saveConfigBtn, loadConfigBtn, autoGroupBtn, addGroupBtn);
+        Button regenNamesBtn = new Button("Regenerate Names");
+        FontIcon regenIcon = new FontIcon(FontAwesomeSolid.SYNC_ALT);
+        regenIcon.setIconSize(11);
+        regenIcon.setIconColor(Color.WHITE);
+        regenNamesBtn.setGraphic(regenIcon);
+        regenNamesBtn.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; " +
+                "-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-padding: 4 10; -fx-background-radius: 4;");
+        regenNamesBtn.setTooltip(new Tooltip("Generate fresh random names for ALL group patterns"));
+        regenNamesBtn.setOnAction(e -> {
+            int count = 0;
+            for (PtrGroupPanel panel : ptrGroupPanels) {
+                String current = panel.getPattern();
+                String fresh = com.agency.mtacontrol.util.RandomNameGenerator.getInstance().generate("PTR");
+                if (current != null && current.contains("{ip_last}")) {
+                    panel.patternField.setText(fresh + "-{ip_last}");
+                } else if (current != null && current.contains("{index}")) {
+                    panel.patternField.setText(fresh + "-{index}");
+                } else {
+                    panel.patternField.setText(fresh);
+                }
+                count++;
+            }
+            if (count > 0) ToastNotification.success("Regenerated " + count + " PTR pattern(s)");
+            else ToastNotification.warning("No groups to regenerate");
+            updatePreview();
+        });
+
+        headerRow.getChildren().addAll(groupsHeader, spacer, saveConfigBtn, loadConfigBtn, autoGroupBtn, regenNamesBtn, addGroupBtn);
 
         groupsContainer.getChildren().add(headerRow);
         for (PtrGroupPanel p : ptrGroupPanels) {
@@ -546,8 +575,9 @@ public class SetPtrDialog extends Dialog<Void> {
         Label newLabel = createFieldLabel("New Domain:");
         newLabel.setMinWidth(120);
         newDomainField = new TextField();
-        newDomainField.setPromptText("e.g., mymail (will be mymail.dedyn.io)");
+        newDomainField.setPromptText("{random} or mymail (will be .dedyn.io)");
         newDomainField.setPrefWidth(250);
+        com.agency.mtacontrol.util.DnsShortcodeProcessor.attach(newDomainField, "DOMAIN");
         newDomainField.setDisable(true);
         styleTextField(newDomainField);
 
@@ -558,15 +588,10 @@ public class SetPtrDialog extends Dialog<Void> {
         randomDomainIcon.setIconColor(Color.WHITE);
         randomDomainBtn.setGraphic(randomDomainIcon);
         randomDomainBtn.setStyle("-fx-background-color: " + COLOR_SUCCESS + "; -fx-text-fill: white; " +
-                "-fx-font-size: 10px; -fx-font-weight: 600; -fx-padding: 5 10; " +
+                "-fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-font-weight: 600; -fx-padding: 5 10; " +
                 "-fx-background-radius: 4; -fx-cursor: hand;");
         randomDomainBtn.setDisable(true);
-        randomDomainBtn.setOnAction(e -> {
-            String randomName = com.agency.mtacontrol.util.RandomNameGenerator.getInstance().generate();
-            // Convert to valid domain name: lowercase, replace spaces with nothing, only letters
-            randomName = randomName.toLowerCase().replaceAll("[^a-z]", "");
-            newDomainField.setText(randomName);
-        });
+        randomDomainBtn.setOnAction(e -> com.agency.mtacontrol.util.DnsShortcodeProcessor.generateIntoField(newDomainField, "DOMAIN"));
 
         // Enable/disable random button with the field
         newDomainField.disabledProperty().addListener((obs, wasDisabled, isDisabled) -> {
@@ -577,7 +602,7 @@ public class SetPtrDialog extends Dialog<Void> {
 
         // Warning label
         domainWarningLabel = new Label("Note: Free DeSec accounts allow only 1 domain. Creating a new domain will delete the existing one.");
-        domainWarningLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_ERROR + "; -fx-padding: 4 0 0 8;");
+        domainWarningLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + COLOR_ERROR + "; -fx-padding: 4 0 0 8;");
         domainWarningLabel.setWrapText(true);
         domainWarningLabel.setVisible(false);
         domainWarningLabel.setManaged(false);
@@ -605,7 +630,7 @@ public class SetPtrDialog extends Dialog<Void> {
         randomManualIcon.setIconColor(Color.WHITE);
         randomManualDomainBtn.setGraphic(randomManualIcon);
         randomManualDomainBtn.setStyle("-fx-background-color: " + COLOR_SUCCESS + "; -fx-text-fill: white; " +
-                "-fx-font-size: 10px; -fx-font-weight: 600; -fx-padding: 5 10; " +
+                "-fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-font-weight: 600; -fx-padding: 5 10; " +
                 "-fx-background-radius: 4; -fx-cursor: hand;");
         randomManualDomainBtn.setDisable(true);
         randomManualDomainBtn.setTooltip(new Tooltip("Generate random domain name"));
@@ -614,7 +639,7 @@ public class SetPtrDialog extends Dialog<Void> {
         singleManualDomainField.disabledProperty().addListener((obs, wasDisabled, isDisabled) -> randomManualDomainBtn.setDisable(isDisabled));
 
         Label manualHint = new Label("(DNS managed externally — A records skipped)");
-        manualHint.setStyle("-fx-font-size: 10px; -fx-text-fill: " + COLOR_TEXT_MUTED + ";");
+        manualHint.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-text-fill: " + COLOR_TEXT_MUTED + ";");
 
         manualBox.getChildren().addAll(manualLabel, singleManualDomainField, randomManualDomainBtn, manualHint);
         manualBox.setVisible(false);
@@ -622,7 +647,7 @@ public class SetPtrDialog extends Dialog<Void> {
 
         // Wildcard checkbox
         singleWildcardCheck = new CheckBox("Use wildcard A record (*.domain)");
-        singleWildcardCheck.setStyle("-fx-font-size: 11px; -fx-padding: 4 0 0 8; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        singleWildcardCheck.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-padding: 4 0 0 8; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         singleWildcardCheck.setSelected(false);
         singleWildcardCheck.setTooltip(new Tooltip("Batch all IPs into a single wildcard record"));
 
@@ -663,8 +688,10 @@ public class SetPtrDialog extends Dialog<Void> {
         HBox patternBox = new HBox(8);
         patternBox.setAlignment(Pos.CENTER_LEFT);
 
-        patternField = new TextField("mail-{ip_last}");
-        patternField.setPromptText("e.g., mail-{ip_last} or server{index}");
+        String autoPattern = com.agency.mtacontrol.util.RandomNameGenerator.getInstance().generate("PTR") + "-{ip_last}";
+        patternField = new TextField(autoPattern);
+        patternField.setPromptText("{random}-{ip_last} or mail-{index}");
+        com.agency.mtacontrol.util.DnsShortcodeProcessor.attach(patternField, "PTR");
         patternField.setPrefWidth(250);
         styleTextField(patternField);
 
@@ -682,7 +709,7 @@ public class SetPtrDialog extends Dialog<Void> {
         helpBox.setStyle("-fx-background-color: #e8f4fd; -fx-background-radius: 6; -fx-padding: 12;");
 
         Label helpTitle = new Label("Available Patterns:");
-        helpTitle.setStyle("-fx-font-weight: bold; -fx-text-fill: " + COLOR_PRIMARY + "; -fx-font-size: 12px;");
+        helpTitle.setStyle("-fx-font-weight: bold; -fx-text-fill: " + COLOR_PRIMARY + "; -fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
 
         Label helpText = new Label(
                 "  {ip} = Full IP with dashes (1-2-3-4)\n" +
@@ -690,7 +717,7 @@ public class SetPtrDialog extends Dialog<Void> {
                 "  {index} = Sequence number (1, 2, 3...)\n" +
                 "  {random} = Random word (click Random button)"
         );
-        helpText.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_TEXT_MUTED + "; -fx-font-family: monospace;");
+        helpText.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + COLOR_TEXT_MUTED + "; -fx-font-family: monospace;");
 
         helpBox.getChildren().addAll(helpTitle, helpText);
 
@@ -702,7 +729,7 @@ public class SetPtrDialog extends Dialog<Void> {
      * Generate a random subdomain pattern using RandomNameGenerator.
      */
     private String generateRandomWord() {
-        return com.agency.mtacontrol.util.RandomNameGenerator.getInstance().generate();
+        return com.agency.mtacontrol.util.RandomNameGenerator.getInstance().generate("PTR");
     }
 
     /**
@@ -714,7 +741,7 @@ public class SetPtrDialog extends Dialog<Void> {
         diceIcon.setIconColor(Color.WHITE);
         MenuButton menuBtn = new MenuButton("Random", diceIcon);
         menuBtn.setStyle("-fx-background-color: " + COLOR_SUCCESS + "; -fx-text-fill: white; " +
-                "-fx-font-size: 11px; -fx-font-weight: 600; -fx-padding: 4 10; " +
+                "-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-font-weight: 600; -fx-padding: 4 10; " +
                 "-fx-background-radius: 4; -fx-cursor: hand;");
 
         final String[] lastTemplate = {"{random}-{ip_last}"};
@@ -796,7 +823,7 @@ public class SetPtrDialog extends Dialog<Void> {
 
         // Help text for propagation
         Label propagationHelp = new Label("(AWS requires A record to propagate before setting PTR)");
-        propagationHelp.setStyle("-fx-font-size: 10px; -fx-text-fill: " + COLOR_TEXT_MUTED + ";");
+        propagationHelp.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-text-fill: " + COLOR_TEXT_MUTED + ";");
 
         grid.add(ipCountLabel, 0, 0);
         grid.add(ipCountBox, 1, 0);
@@ -847,29 +874,76 @@ public class SetPtrDialog extends Dialog<Void> {
         executeIcon.setIconColor(Color.WHITE);
         executeButton.setGraphic(executeIcon);
         executeButton.setStyle("-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: white; " +
-                "-fx-font-size: 14px; -fx-font-weight: bold; -fx-padding: 12 24; -fx-background-radius: 6; -fx-cursor: hand;");
+                "-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-font-weight: bold; -fx-padding: 12 24; -fx-background-radius: 6; -fx-cursor: hand;");
         executeButton.setOnMouseEntered(e -> executeButton.setStyle("-fx-background-color: #005a91; -fx-text-fill: white; " +
-                "-fx-font-size: 14px; -fx-font-weight: bold; -fx-padding: 12 24; -fx-background-radius: 6; -fx-cursor: hand;"));
+                "-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-font-weight: bold; -fx-padding: 12 24; -fx-background-radius: 6; -fx-cursor: hand;"));
         executeButton.setOnMouseExited(e -> executeButton.setStyle("-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: white; " +
-                "-fx-font-size: 14px; -fx-font-weight: bold; -fx-padding: 12 24; -fx-background-radius: 6; -fx-cursor: hand;"));
+                "-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-font-weight: bold; -fx-padding: 12 24; -fx-background-radius: 6; -fx-cursor: hand;"));
         executeButton.setOnAction(e -> executePtrSetupForeground());
         executeButton.setDisable(true);
 
         statusLabel = new Label();
-        statusLabel.setStyle("-fx-font-size: 12px;");
+        statusLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        actionRow.getChildren().addAll(executeButton, spacer, statusLabel);
+        // Regenerate All Names button — refreshes ALL pattern fields (single + groups)
+        Button regenAllBtn = new Button("Regenerate All Names");
+        FontIcon regenAllIcon = new FontIcon(FontAwesomeSolid.SYNC_ALT);
+        regenAllIcon.setIconSize(12);
+        regenAllIcon.setIconColor(Color.WHITE);
+        regenAllBtn.setGraphic(regenAllIcon);
+        regenAllBtn.setStyle("-fx-background-color: " + AppTheme.ACCENT + "; -fx-text-fill: white; " +
+                "-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-font-weight: bold; -fx-padding: 10 18; -fx-background-radius: 6; -fx-cursor: hand;");
+        regenAllBtn.setTooltip(new Tooltip("Generate fresh unique names for ALL hostname patterns"));
+        regenAllBtn.setOnAction(e -> regenerateAllPtrNames());
 
-        // Help text - during execution, a "Run in Background" button will appear in the progress dialog
-        Label helpText = new Label("Tip: During execution, you can move the operation to background via the progress dialog");
-        helpText.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_TEXT_MUTED + ";");
-        helpText.setWrapText(true);
+        actionRow.getChildren().addAll(regenAllBtn, executeButton, spacer, statusLabel);
 
-        section.getChildren().addAll(actionRow, helpText);
+        section.getChildren().add(actionRow);
         return section;
+    }
+
+    /**
+     * Regenerate ALL pattern names across single-mode and all group panels.
+     */
+    private void regenerateAllPtrNames() {
+        int count = 0;
+        var gen = com.agency.mtacontrol.util.RandomNameGenerator.getInstance();
+
+        // Single-mode pattern field
+        if (patternField != null && patternField.isVisible()) {
+            String current = patternField.getText();
+            String fresh = gen.generate("PTR");
+            if (current != null && current.contains("{ip_last}")) {
+                patternField.setText(fresh + "-{ip_last}");
+            } else if (current != null && current.contains("{index}")) {
+                patternField.setText(fresh + "-{index}");
+            } else {
+                patternField.setText(fresh);
+            }
+            count++;
+        }
+
+        // Group panels
+        for (PtrGroupPanel panel : ptrGroupPanels) {
+            String current = panel.getPattern();
+            String fresh = gen.generate("PTR:" + panel.getGroupName());
+            if (current != null && current.contains("{ip_last}")) {
+                panel.patternField.setText(fresh + "-{ip_last}");
+            } else if (current != null && current.contains("{index}")) {
+                panel.patternField.setText(fresh + "-{index}");
+            } else {
+                panel.patternField.setText(fresh);
+            }
+            count++;
+        }
+
+        if (count > 0) {
+            ToastNotification.success("Regenerated " + count + " PTR pattern(s)");
+        }
+        updatePreview();
     }
 
     private Label createSectionTitle(String text, FontAwesomeSolid iconType) {
@@ -881,7 +955,7 @@ public class SetPtrDialog extends Dialog<Void> {
         icon.setIconColor(Color.web(COLOR_PRIMARY));
 
         Label label = new Label(text);
-        label.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_BG_DARK + ";");
+        label.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_BG_DARK + ";");
 
         titleBox.getChildren().addAll(icon, label);
 
@@ -892,7 +966,7 @@ public class SetPtrDialog extends Dialog<Void> {
 
     private Label createFieldLabel(String text) {
         Label label = new Label(text);
-        label.setStyle("-fx-font-size: 13px; -fx-text-fill: " + COLOR_BG_DARK + ";");
+        label.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-text-fill: " + COLOR_BG_DARK + ";");
         label.setMinWidth(120);
         return label;
     }
@@ -908,7 +982,7 @@ public class SetPtrDialog extends Dialog<Void> {
     }
 
     private void styleRadioButton(RadioButton rb) {
-        rb.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        rb.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
     }
 
     private void styleSpinner(Spinner<?> spinner) {
@@ -1141,7 +1215,7 @@ public class SetPtrDialog extends Dialog<Void> {
             hostname = hostname.replace("{ip_last}", octets[3]);
         }
         hostname = hostname.replace("{index}", String.valueOf(index));
-        hostname = hostname.replace("{random}", RandomNameGenerator.getInstance().generateSimple());
+        hostname = hostname.replace("{random}", RandomNameGenerator.getInstance().generate("PTR"));
 
         if (!hostname.contains(".")) {
             hostname = hostname + "." + domain;
@@ -1165,10 +1239,10 @@ public class SetPtrDialog extends Dialog<Void> {
                 statusLabel.setText("");
             } else if (ptrGroupPanels.isEmpty()) {
                 statusLabel.setText("Add at least one group");
-                statusLabel.setStyle("-fx-text-fill: " + COLOR_WARNING + "; -fx-font-size: 12px;");
+                statusLabel.setStyle("-fx-text-fill: " + COLOR_WARNING + "; -fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
             } else {
                 statusLabel.setText("Complete all group configurations");
-                statusLabel.setStyle("-fx-text-fill: " + COLOR_WARNING + "; -fx-font-size: 12px;");
+                statusLabel.setStyle("-fx-text-fill: " + COLOR_WARNING + "; -fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
             }
             return;
         }
@@ -1192,10 +1266,10 @@ public class SetPtrDialog extends Dialog<Void> {
             statusLabel.setText("");
         } else if (selectedCredentials == null) {
             statusLabel.setText("Please select an account");
-            statusLabel.setStyle("-fx-text-fill: " + COLOR_WARNING + "; -fx-font-size: 12px;");
+            statusLabel.setStyle("-fx-text-fill: " + COLOR_WARNING + "; -fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
         } else if (patternField.getText().trim().isEmpty()) {
             statusLabel.setText("Please enter a hostname pattern");
-            statusLabel.setStyle("-fx-text-fill: " + COLOR_WARNING + "; -fx-font-size: 12px;");
+            statusLabel.setStyle("-fx-text-fill: " + COLOR_WARNING + "; -fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
         }
     }
 
@@ -1602,10 +1676,11 @@ public class SetPtrDialog extends Dialog<Void> {
             createNewRb.setMinWidth(160);
 
             newDomainField = new TextField();
-            newDomainField.setPromptText("new-domain-name");
+            newDomainField.setPromptText("{random} or new-domain-name");
             newDomainField.setPrefWidth(180);
             newDomainField.setDisable(true);
             newDomainField.textProperty().addListener((obs, old, val) -> fireChange());
+            com.agency.mtacontrol.util.DnsShortcodeProcessor.attach(newDomainField, "DOMAIN");
 
             Button randomNewDomainBtn = new Button();
             FontIcon rndNewIcon = new FontIcon(FontAwesomeSolid.DICE);
@@ -1613,11 +1688,11 @@ public class SetPtrDialog extends Dialog<Void> {
             rndNewIcon.setIconColor(Color.WHITE);
             randomNewDomainBtn.setGraphic(rndNewIcon);
             randomNewDomainBtn.setStyle("-fx-background-color: " + AppTheme.SUCCESS + "; -fx-text-fill: white; " +
-                    "-fx-font-size: 10px; -fx-padding: 4 8; -fx-background-radius: 4; -fx-cursor: hand;");
+                    "-fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-padding: 4 8; -fx-background-radius: 4; -fx-cursor: hand;");
             randomNewDomainBtn.setTooltip(new Tooltip("Generate random domain name"));
             randomNewDomainBtn.setDisable(true);
             randomNewDomainBtn.setOnAction(e -> newDomainField.setText(
-                    com.agency.mtacontrol.util.RandomNameGenerator.getInstance().generate()));
+                    com.agency.mtacontrol.util.RandomNameGenerator.getInstance().generate("PTR")));
             newDomainField.disabledProperty().addListener((obs2, was, is2) -> randomNewDomainBtn.setDisable(is2));
 
             Label dedynSuffix = new Label(".dedyn.io");
@@ -1665,7 +1740,7 @@ public class SetPtrDialog extends Dialog<Void> {
             rndManualIcon.setIconColor(Color.WHITE);
             randomManualBtn.setGraphic(rndManualIcon);
             randomManualBtn.setStyle("-fx-background-color: " + AppTheme.SUCCESS + "; -fx-text-fill: white; " +
-                    "-fx-font-size: 10px; -fx-padding: 4 8; -fx-background-radius: 4; -fx-cursor: hand;");
+                    "-fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-padding: 4 8; -fx-background-radius: 4; -fx-cursor: hand;");
             randomManualBtn.setTooltip(new Tooltip("Generate random domain name"));
             randomManualBtn.setDisable(true);
             randomManualBtn.setOnAction(e -> manualDomainField.setText(
@@ -1724,8 +1799,10 @@ public class SetPtrDialog extends Dialog<Void> {
             patLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
                     AppTheme.FONT_SM, AppTheme.textPrimary()));
 
-            patternField = new TextField("mail-{ip_last}");
+            String groupAutoPattern = com.agency.mtacontrol.util.RandomNameGenerator.getInstance().generate("PTR") + "-{ip_last}";
+            patternField = new TextField(groupAutoPattern);
             patternField.setPrefWidth(220);
+            com.agency.mtacontrol.util.DnsShortcodeProcessor.attach(patternField, "PTR");
             patternField.setStyle(String.format("-fx-font-size: %.0fpx;", AppTheme.FONT_SM));
             patternField.textProperty().addListener((obs, old, val) -> fireChange());
 

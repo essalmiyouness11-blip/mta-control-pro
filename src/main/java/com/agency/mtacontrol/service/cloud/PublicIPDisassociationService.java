@@ -165,8 +165,8 @@ public class PublicIPDisassociationService {
                     future.get(30, TimeUnit.SECONDS);
                 } catch (TimeoutException e) {
                     future.cancel(true);
-                    errors.add("Operation timed out");
-                    log.error("Disassociation operation timed out", e);
+                    errors.add("IP disassociation timed out after 30s — association may still be active in AWS.");
+                    log.error("IP disassociation timed out after 30s. Future cancelled. Association state uncertain.", e);
                 } catch (Exception e) {
                     errors.add("Operation failed: " + e.getMessage());
                     log.error("Error waiting for disassociation operation", e);

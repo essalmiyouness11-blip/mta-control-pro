@@ -649,12 +649,54 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
 
         if (vaultService == null) return;
         Vault vault = vaultService.getCurrentVault();
-        if (vault == null || vault.getVisibleCredentials() == null) return;
+        if (vault == null) return;
 
-        for (Credentials cred : vault.getVisibleCredentials()) {
-            if (cred instanceof Credentials.SshCredentials sshCred) {
-                String label = cred.getLabel() != null ? cred.getLabel() : sshCred.getHost();
-                sshCredentialsCombo.getItems().add(label);
+        // Add SSH profiles grouped by scope (Global > Provider > Custom)
+        var globalProfiles = vault.getGlobalProfiles();
+        if (!globalProfiles.isEmpty()) {
+            sshCredentialsCombo.getItems().add("--- Global Profiles ---");
+            for (var profile : globalProfiles) {
+                if (profile.isConfigured()) {
+                    sshCredentialsCombo.getItems().add("\u2731 " + profile.getName() + " (" + profile.getUsername() + ")");
+                }
+            }
+        }
+
+        // Provider profiles matching the first selected server's provider
+        if (!servers.isEmpty() && servers.get(0).getProvider() != null) {
+            var providerProfiles = vault.getProviderProfiles(servers.get(0).getProvider());
+            if (!providerProfiles.isEmpty()) {
+                sshCredentialsCombo.getItems().add("--- " + servers.get(0).getProvider().getDisplayName() + " Profiles ---");
+                for (var profile : providerProfiles) {
+                    if (profile.isConfigured()) {
+                        sshCredentialsCombo.getItems().add("\u2731 " + profile.getName() + " (" + profile.getUsername() + ")");
+                    }
+                }
+            }
+        }
+
+        var customProfiles = vault.getCustomProfiles();
+        if (!customProfiles.isEmpty()) {
+            sshCredentialsCombo.getItems().add("--- Custom Profiles ---");
+            for (var profile : customProfiles) {
+                if (profile.isConfigured()) {
+                    sshCredentialsCombo.getItems().add("\u2731 " + profile.getName() + " (" + profile.getUsername() + ")");
+                }
+            }
+        }
+
+        // Add per-server saved credentials
+        if (vault.getVisibleCredentials() != null) {
+            boolean headerAdded = false;
+            for (Credentials cred : vault.getVisibleCredentials()) {
+                if (cred instanceof Credentials.SshCredentials sshCred) {
+                    if (!headerAdded) {
+                        sshCredentialsCombo.getItems().add("--- Per-Server Credentials ---");
+                        headerAdded = true;
+                    }
+                    String label = cred.getLabel() != null ? cred.getLabel() : sshCred.getHost();
+                    sshCredentialsCombo.getItems().add(label);
+                }
             }
         }
 
@@ -672,30 +714,54 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
 
     private void onSshCredentialSelected() {
         String selected = sshCredentialsCombo.getValue();
-        if (selected == null || selected.equals("-- Enter manually --")) return;
+        if (selected == null || selected.equals("-- Enter manually --") || selected.startsWith("---")) return;
 
         if (vaultService == null) return;
         Vault vault = vaultService.getCurrentVault();
-        if (vault == null || vault.getVisibleCredentials() == null) return;
+        if (vault == null) return;
 
-        for (Credentials cred : vault.getVisibleCredentials()) {
-            if (cred instanceof Credentials.SshCredentials sshCred) {
-                String label = cred.getLabel() != null ? cred.getLabel() : sshCred.getHost();
-                if (label.equals(selected)) {
-                    sshHostField.setText(sshCred.getHost());
-                    sshPortField.setText(String.valueOf(sshCred.getPort()));
-                    sshUsernameField.setText(sshCred.getUsername());
-
-                    if ("key".equals(sshCred.getAuthType())) {
+        // Check if it's a profile selection (marked with ✱)
+        if (selected.startsWith("\u2731 ")) {
+            String profileDisplay = selected.substring(2); // Remove "✱ "
+            for (var profile : vault.getSshProfiles()) {
+                String display = profile.getName() + " (" + profile.getUsername() + ")";
+                if (display.equals(profileDisplay) && profile.isConfigured()) {
+                    sshPortField.setText(String.valueOf(profile.getPort()));
+                    sshUsernameField.setText(profile.getUsername());
+                    if ("key".equals(profile.getAuthType())) {
                         keyAuthRadio.setSelected(true);
-                        sshPrivateKeyArea.setText(sshCred.getPrivateKey());
-                        sshPassphraseField.setText(sshCred.getPassphrase());
+                        sshPrivateKeyArea.setText(profile.getPrivateKey() != null ? profile.getPrivateKey() : "");
+                        sshPassphraseField.setText(profile.getPassphrase() != null ? profile.getPassphrase() : "");
                     } else {
                         passwordAuthRadio.setSelected(true);
-                        sshPasswordField.setText(sshCred.getPassword());
+                        sshPasswordField.setText(profile.getPassword() != null ? profile.getPassword() : "");
                     }
                     updateAuthFields();
-                    break;
+                    return;
+                }
+            }
+        }
+
+        // Otherwise it's a per-server credential
+        if (vault.getVisibleCredentials() != null) {
+            for (Credentials cred : vault.getVisibleCredentials()) {
+                if (cred instanceof Credentials.SshCredentials sshCred) {
+                    String label = cred.getLabel() != null ? cred.getLabel() : sshCred.getHost();
+                    if (label.equals(selected)) {
+                        sshHostField.setText(sshCred.getHost());
+                        sshPortField.setText(String.valueOf(sshCred.getPort()));
+                        sshUsernameField.setText(sshCred.getUsername());
+                        if ("key".equals(sshCred.getAuthType())) {
+                            keyAuthRadio.setSelected(true);
+                            sshPrivateKeyArea.setText(sshCred.getPrivateKey());
+                            sshPassphraseField.setText(sshCred.getPassphrase());
+                        } else {
+                            passwordAuthRadio.setSelected(true);
+                            sshPasswordField.setText(sshCred.getPassword());
+                        }
+                        updateAuthFields();
+                        return;
+                    }
                 }
             }
         }
@@ -1241,6 +1307,14 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
                                         Vault vault = vaultService.getCurrentVault();
                                         if (vault != null) {
                                             vault.addDkimKey(record);
+                                        }
+                                        // Register in DNS Registry
+                                        try {
+                                            new com.agency.mtacontrol.service.dns.ServerDnsRecordService(vaultService)
+                                                .linkDkimKey(server.getId(), serverName, record.getId(),
+                                                    finalSharedKey.selector, domain);
+                                        } catch (Exception dnsEx) {
+                                            log.warn("Failed to register DKIM in DNS registry for {}", serverName, dnsEx);
                                         }
                                     } catch (Exception ex) {
                                         log.warn("Failed to save DKIM key record for {}", serverName, ex);

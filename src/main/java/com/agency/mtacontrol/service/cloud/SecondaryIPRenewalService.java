@@ -251,6 +251,17 @@ public class SecondaryIPRenewalService {
         return false;
     }
 
+    /**
+     * Reset network pause flag after a phase completes successfully.
+     * Ensures a subsequent phase can re-trigger auto-pause if needed.
+     */
+    private void resetNetworkPauseAfterPhase() {
+        if (networkPauseOccurred) {
+            log.debug("Clearing networkPauseOccurred flag after successful phase completion");
+            networkPauseOccurred = false;
+        }
+    }
+
     // Convert seconds to milliseconds for internal use
     private long toMs(int seconds) {
         return seconds * 1000L;
@@ -617,6 +628,7 @@ public class SecondaryIPRenewalService {
                 notifyProgress(progressCallback, 15,
                         "✅ PHASE 1 COMPLETE | RDNS Removed: " + rdnsRemoveSuccess.get() + "/" + totalRdns +
                                 (rdnsRemoveFailed.get() > 0 ? " | ⚠️ Failed: " + rdnsRemoveFailed.get() : ""));
+                resetNetworkPauseAfterPhase();
             }
 
             // ============ PHASE 2: DISASSOCIATE + RELEASE ALL old IPs (PARALLEL) ============
@@ -751,6 +763,7 @@ public class SecondaryIPRenewalService {
                 notifyProgress(progressCallback, 38,
                         "✅ PHASE 2 COMPLETE | Released: " + successfulReleases.get() + "/" + totalRelease +
                                 (failedReleases.get() > 0 ? " | ❌ Failed: " + failedReleases.get() : " | All IPs released!"));
+                resetNetworkPauseAfterPhase();
 
                 // ============ WAIT PHASE: Wait before allocating new IPs ============
                 if (!checkPauseAndStop(progressCallback)) {
@@ -1158,6 +1171,7 @@ public class SecondaryIPRenewalService {
                     " | RDNS A: " + aRecordSuccess.get() + " ok, " + aRecordFailed.get() + " failed" +
                     " | SPF A: " + spfARecordSuccess.get() + " ok" +
                     (assocFailed.get() > 0 ? " | ❌ Assoc Failed: " + assocFailed.get() : ""));
+            resetNetworkPauseAfterPhase();
 
             // ============ PHASE 5: DNS Propagation Wait (AFTER all A records + association) ============
             // Use the max of: service-level propagation setting, and per-group RDNS propagation times
@@ -1346,6 +1360,7 @@ public class SecondaryIPRenewalService {
                     (ptrSetFailed.get() > 0 ? ", " + ptrSetFailed.get() + " failed" : "") +
                     " | SPF/DMARC TXT: " + spfTxtSuccess.get() + " groups ok" +
                     (spfTxtFailed.get() > 0 ? ", " + spfTxtFailed.get() + " failed" : ""));
+            resetNetworkPauseAfterPhase();
 
             result.currentPhase = "COMPLETED";
 
@@ -1623,6 +1638,7 @@ public class SecondaryIPRenewalService {
                 CompletableFuture.allOf(rdnsFutures.toArray(new CompletableFuture[0])).join();
                 notifyProgress(progressCallback, 25,
                         "✅ PHASE 1 COMPLETE | RDNS removed: " + rdnsSuccess.get() + "/" + totalRdns);
+                resetNetworkPauseAfterPhase();
                 // Note: No DNS propagation wait needed after RDNS removal
             } else {
                 notifyProgress(progressCallback, 25, "⏭️ PHASE 1/2 SKIPPED | No RDNS records to remove");
@@ -1714,6 +1730,7 @@ public class SecondaryIPRenewalService {
                 notifyProgress(progressCallback, 90,
                         "✅ PHASE 2 COMPLETE | Released: " + successfulReleases.get() + "/" + totalRelease +
                                 (failedReleases.get() > 0 ? " | ❌ Failed: " + failedReleases.get() : ""));
+                resetNetworkPauseAfterPhase();
             }
 
             result.currentPhase = "COMPLETED";
@@ -2243,6 +2260,11 @@ public class SecondaryIPRenewalService {
         public boolean success;
         public String error;
         public String phase;           // Current phase for this IP (PENDING, RELEASING, ALLOCATED, etc.)
+
+        // SPF/DMARC tracking (populated during Phase 6)
+        public String spfSubdomain;
+        public String spfDomain;
+        public String spfGroupName;
     }
 
     /**

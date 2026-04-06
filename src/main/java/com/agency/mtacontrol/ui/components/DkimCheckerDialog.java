@@ -440,14 +440,7 @@ public class DkimCheckerDialog extends BaseDialog<Void> {
         if (vaultService == null) return;
 
         Vault vault = vaultService.getCurrentVault();
-        if (vault == null || vault.getVisibleCredentials() == null) return;
-
-        for (Credentials cred : vault.getVisibleCredentials()) {
-            if (cred instanceof Credentials.SshCredentials sshCred) {
-                String label = cred.getLabel() != null ? cred.getLabel() : sshCred.getHost();
-                sshCredentialsCombo.getItems().add(label);
-            }
-        }
+        if (vault == null) return;
 
         // Auto-populate from SshCredentialResolver
         if (!servers.isEmpty()) {
@@ -473,43 +466,116 @@ public class DkimCheckerDialog extends BaseDialog<Void> {
                 String sourceLabel = "Auto-resolved (" + resolved.getSource().getDisplayName() + ")";
                 sshCredentialsCombo.getItems().add(1, sourceLabel);
                 sshCredentialsCombo.setValue(sourceLabel);
-                return;
-            }
-
-            if (firstServer.getProvider() != null &&
-                    firstServer.getProvider().getCode().equals("aws")) {
-                sshUsernameField.setText("ec2-user");
             }
         }
 
-        sshCredentialsCombo.getSelectionModel().selectFirst();
+        // Add SSH profiles grouped by scope
+        var globalProfiles = vault.getGlobalProfiles();
+        if (!globalProfiles.isEmpty()) {
+            sshCredentialsCombo.getItems().add("--- Global Profiles ---");
+            for (var profile : globalProfiles) {
+                if (profile.isConfigured()) {
+                    sshCredentialsCombo.getItems().add("\u2731 " + profile.getName() + " (" + profile.getUsername() + ")");
+                }
+            }
+        }
+
+        if (!servers.isEmpty() && servers.get(0).getProvider() != null) {
+            var providerProfiles = vault.getProviderProfiles(servers.get(0).getProvider());
+            if (!providerProfiles.isEmpty()) {
+                sshCredentialsCombo.getItems().add("--- " + servers.get(0).getProvider().getDisplayName() + " Profiles ---");
+                for (var profile : providerProfiles) {
+                    if (profile.isConfigured()) {
+                        sshCredentialsCombo.getItems().add("\u2731 " + profile.getName() + " (" + profile.getUsername() + ")");
+                    }
+                }
+            }
+        }
+
+        var customProfiles = vault.getCustomProfiles();
+        if (!customProfiles.isEmpty()) {
+            sshCredentialsCombo.getItems().add("--- Custom Profiles ---");
+            for (var profile : customProfiles) {
+                if (profile.isConfigured()) {
+                    sshCredentialsCombo.getItems().add("\u2731 " + profile.getName() + " (" + profile.getUsername() + ")");
+                }
+            }
+        }
+
+        // Add per-server saved credentials
+        if (vault.getVisibleCredentials() != null) {
+            boolean headerAdded = false;
+            for (Credentials cred : vault.getVisibleCredentials()) {
+                if (cred instanceof Credentials.SshCredentials sshCred) {
+                    if (!headerAdded) {
+                        sshCredentialsCombo.getItems().add("--- Per-Server Credentials ---");
+                        headerAdded = true;
+                    }
+                    String label = cred.getLabel() != null ? cred.getLabel() : sshCred.getHost();
+                    sshCredentialsCombo.getItems().add(label);
+                }
+            }
+        }
+
+        if (sshCredentialsCombo.getValue() == null) {
+            sshCredentialsCombo.getSelectionModel().selectFirst();
+        }
     }
 
     private void onSshCredentialSelected() {
         String selected = sshCredentialsCombo.getValue();
-        if (selected == null || selected.equals("-- Enter manually --")) return;
+        if (selected == null || selected.equals("-- Enter manually --") || selected.startsWith("---")) return;
+
+        // Skip auto-resolved entries
+        if (selected.startsWith("Auto-resolved")) return;
 
         if (vaultService == null) return;
         Vault vault = vaultService.getCurrentVault();
-        if (vault == null || vault.getVisibleCredentials() == null) return;
+        if (vault == null) return;
 
-        for (Credentials cred : vault.getVisibleCredentials()) {
-            if (cred instanceof Credentials.SshCredentials sshCred &&
-                    (cred.getLabel() != null && cred.getLabel().equals(selected))) {
-                sshUsernameField.setText(sshCred.getUsername() != null ? sshCred.getUsername() : "");
-                sshPortField.setText(String.valueOf(sshCred.getPort() > 0 ? sshCred.getPort() : 22));
-
-                if ("key".equals(sshCred.getAuthType())) {
-                    keyAuthRadio.setSelected(true);
-                    keyAuthRadio.getOnAction().handle(null);
-                    sshPrivateKeyArea.setText(sshCred.getPrivateKey() != null ? sshCred.getPrivateKey() : "");
-                    sshPassphraseField.setText(sshCred.getPassphrase() != null ? sshCred.getPassphrase() : "");
-                } else {
-                    passwordAuthRadio.setSelected(true);
-                    passwordAuthRadio.getOnAction().handle(null);
-                    sshPasswordField.setText(sshCred.getPassword() != null ? sshCred.getPassword() : "");
+        // Check if it's a profile selection (marked with ✱)
+        if (selected.startsWith("\u2731 ")) {
+            String profileDisplay = selected.substring(2);
+            for (var profile : vault.getSshProfiles()) {
+                String display = profile.getName() + " (" + profile.getUsername() + ")";
+                if (display.equals(profileDisplay) && profile.isConfigured()) {
+                    sshPortField.setText(String.valueOf(profile.getPort()));
+                    sshUsernameField.setText(profile.getUsername());
+                    if ("key".equals(profile.getAuthType())) {
+                        keyAuthRadio.setSelected(true);
+                        if (keyAuthRadio.getOnAction() != null) keyAuthRadio.getOnAction().handle(null);
+                        sshPrivateKeyArea.setText(profile.getPrivateKey() != null ? profile.getPrivateKey() : "");
+                        sshPassphraseField.setText(profile.getPassphrase() != null ? profile.getPassphrase() : "");
+                    } else {
+                        passwordAuthRadio.setSelected(true);
+                        if (passwordAuthRadio.getOnAction() != null) passwordAuthRadio.getOnAction().handle(null);
+                        sshPasswordField.setText(profile.getPassword() != null ? profile.getPassword() : "");
+                    }
+                    return;
                 }
-                break;
+            }
+        }
+
+        // Per-server credential lookup
+        if (vault.getVisibleCredentials() != null) {
+            for (Credentials cred : vault.getVisibleCredentials()) {
+                if (cred instanceof Credentials.SshCredentials sshCred &&
+                    (cred.getLabel() != null && cred.getLabel().equals(selected))) {
+                    sshUsernameField.setText(sshCred.getUsername() != null ? sshCred.getUsername() : "");
+                    sshPortField.setText(String.valueOf(sshCred.getPort() > 0 ? sshCred.getPort() : 22));
+
+                    if ("key".equals(sshCred.getAuthType())) {
+                        keyAuthRadio.setSelected(true);
+                        if (keyAuthRadio.getOnAction() != null) keyAuthRadio.getOnAction().handle(null);
+                        sshPrivateKeyArea.setText(sshCred.getPrivateKey() != null ? sshCred.getPrivateKey() : "");
+                        sshPassphraseField.setText(sshCred.getPassphrase() != null ? sshCred.getPassphrase() : "");
+                    } else {
+                        passwordAuthRadio.setSelected(true);
+                        if (passwordAuthRadio.getOnAction() != null) passwordAuthRadio.getOnAction().handle(null);
+                        sshPasswordField.setText(sshCred.getPassword() != null ? sshCred.getPassword() : "");
+                    }
+                    break;
+                }
             }
         }
     }

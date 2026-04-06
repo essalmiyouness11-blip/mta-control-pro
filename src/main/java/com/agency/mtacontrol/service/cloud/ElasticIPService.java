@@ -341,8 +341,8 @@ public class ElasticIPService {
                     future.get(30, TimeUnit.SECONDS);
                 } catch (TimeoutException e) {
                     future.cancel(true);
-                    errors.add("Operation timed out");
-                    log.error("Release operation timed out", e);
+                    errors.add("Operation timed out after 30s — IP may still be releasing in AWS. Check AWS Console.");
+                    log.error("Release operation timed out after 30s. Future cancelled. This IP may need manual cleanup.", e);
                 } catch (Exception e) {
                     errors.add("Operation failed: " + e.getMessage());
                     log.error("Error waiting for release operation", e);

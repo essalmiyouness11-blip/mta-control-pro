@@ -1654,6 +1654,37 @@ public class SetPtrExecutionDialog extends Stage {
             statusText = "Completed — " + (completed - failed) + " set, " + (failed + failedGroups) + " failed";
         }
 
+        // Register successful PTR records in DNS Registry
+        if (vaultService != null && completed > 0) {
+            try {
+                var dnsService = new com.agency.mtacontrol.service.dns.ServerDnsRecordService(vaultService);
+                for (GroupQueueEntry entry : groupQueue) {
+                    if (entry.getStatus() == GroupStatus.COMPLETED || entry.getCompletedIPs() > 0) {
+                        for (IpResult ipResult : entry.getIpResults()) {
+                            if (ipResult.getPtrStatus() == PtrStatus.SET && ipResult.publicIp != null) {
+                                String instanceId = null;
+                                String instanceName = ipResult.instanceName;
+                                // Try to find instance ID from the config's IP allocations
+                                for (com.agency.mtacontrol.model.IpAllocation ip : entry.getConfig().ips) {
+                                    if (ipResult.publicIp.equals(ip.getPublicIp())) {
+                                        instanceId = ip.getInstanceId();
+                                        break;
+                                    }
+                                }
+                                dnsService.registerPtrRecord(instanceId, instanceName, ipResult.publicIp,
+                                        ipResult.hostname + "." + entry.getDomain(),
+                                        entry.getDomain(), entry.getConfig().providerType);
+                            }
+                        }
+                    }
+                }
+                dnsService.syncUsedNamesToVault();
+                log.info("Registered PTR records in DNS Registry");
+            } catch (Exception ex) {
+                log.warn("Failed to register PTR records in DNS Registry", ex);
+            }
+        }
+
         String cardColor = allSuccess ? AppTheme.SUCCESS : AppTheme.DANGER;
         String titleColor = allSuccess ? AppTheme.SUCCESS_DARK : AppTheme.DANGER_DARK;
 

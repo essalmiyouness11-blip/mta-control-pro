@@ -653,6 +653,77 @@ public class OperationManager {
     }
 
     /**
+     * Structured result entry for per-item operation results.
+     * Used by IP Renewal, PTR, SPF operations to track per-IP outcomes.
+     */
+    public static class ResultEntry {
+        private final String serverName;
+        private final String publicIp;
+        private final String privateIp;
+        private final boolean success;
+        private String ptrHostname;
+        private String ptrDomain;
+        private String spfSubdomain;
+        private String spfDomain;
+        private String dkimSelector;
+        private String error;
+        private String phase;
+        private final LocalDateTime timestamp;
+
+        public ResultEntry(String serverName, String publicIp, boolean success) {
+            this.serverName = serverName;
+            this.publicIp = publicIp;
+            this.privateIp = null;
+            this.success = success;
+            this.timestamp = LocalDateTime.now();
+        }
+
+        public ResultEntry(String serverName, String publicIp, String privateIp, boolean success) {
+            this.serverName = serverName;
+            this.publicIp = publicIp;
+            this.privateIp = privateIp;
+            this.success = success;
+            this.timestamp = LocalDateTime.now();
+        }
+
+        public String getServerName() { return serverName; }
+        public String getPublicIp() { return publicIp; }
+        public String getPrivateIp() { return privateIp; }
+        public boolean isSuccess() { return success; }
+        public String getPtrHostname() { return ptrHostname; }
+        public void setPtrHostname(String v) { this.ptrHostname = v; }
+        public String getPtrDomain() { return ptrDomain; }
+        public void setPtrDomain(String v) { this.ptrDomain = v; }
+        public String getSpfSubdomain() { return spfSubdomain; }
+        public void setSpfSubdomain(String v) { this.spfSubdomain = v; }
+        public String getSpfDomain() { return spfDomain; }
+        public void setSpfDomain(String v) { this.spfDomain = v; }
+        public String getDkimSelector() { return dkimSelector; }
+        public void setDkimSelector(String v) { this.dkimSelector = v; }
+        public String getError() { return error; }
+        public void setError(String v) { this.error = v; }
+        public String getPhase() { return phase; }
+        public void setPhase(String v) { this.phase = v; }
+        public LocalDateTime getTimestamp() { return timestamp; }
+
+        /**
+         * Format as a copyable summary line.
+         */
+        public String toCopyString() {
+            StringBuilder sb = new StringBuilder();
+            sb.append(serverName != null ? serverName : "").append("\t");
+            sb.append(publicIp != null ? publicIp : "").append("\t");
+            sb.append(ptrHostname != null ? ptrHostname : "").append("\t");
+            sb.append(ptrDomain != null ? ptrDomain : "").append("\t");
+            sb.append(spfSubdomain != null ? spfSubdomain : "").append("\t");
+            sb.append(spfDomain != null ? spfDomain : "").append("\t");
+            sb.append(success ? "OK" : "FAILED");
+            if (error != null) sb.append("\t").append(error);
+            return sb.toString();
+        }
+    }
+
+    /**
      * Represents a single operation being tracked.
      */
     public static class Operation {
@@ -676,6 +747,9 @@ public class OperationManager {
         private String currentPhase = "";
         private int processedItems = 0;
         private int totalItems = 0;
+
+        // Structured per-item results (for IP renewal, PTR, SPF operations)
+        private final List<ResultEntry> results = new java.util.concurrent.CopyOnWriteArrayList<>();
 
         // ETA tracking
         private LocalDateTime lastProgressTime;
@@ -948,6 +1022,33 @@ public class OperationManager {
 
         public List<String> getWarnings() {
             return new ArrayList<>(warnings);
+        }
+
+        // Structured results (per-IP operation outcomes)
+
+        public void addResult(ResultEntry result) {
+            if (result != null) results.add(result);
+        }
+
+        public List<ResultEntry> getResults() {
+            return new ArrayList<>(results);
+        }
+
+        public boolean hasResults() {
+            return !results.isEmpty();
+        }
+
+        /**
+         * Get all results as a tab-separated copyable string with header.
+         */
+        public String getResultsAsCopyText() {
+            if (results.isEmpty()) return "";
+            StringBuilder sb = new StringBuilder();
+            sb.append("Server\tPublic IP\tPTR Hostname\tPTR Domain\tSPF Subdomain\tSPF Domain\tStatus\tError\n");
+            for (ResultEntry r : results) {
+                sb.append(r.toCopyString()).append("\n");
+            }
+            return sb.toString();
         }
 
         public int getErrorCount() {

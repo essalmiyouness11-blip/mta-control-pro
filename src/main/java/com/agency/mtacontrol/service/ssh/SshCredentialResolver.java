@@ -7,14 +7,19 @@ import com.agency.mtacontrol.model.Vault;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.List;
+
 /**
- * Centralized SSH credential resolution with 5-step hierarchical fallback.
+ * Centralized SSH credential resolution with hierarchical fallback.
  * Resolution order:
  *   1. Per-server by serverId
- *   2. Server label → serverLabels map → instanceId → credentials
- *   3. Host/IP match across all SSH credentials
- *   4. Provider-level default (e.g., all AWS servers)
- *   5. Global SSH default
+ *   2. Custom profile assignment (manually assigned profiles)
+ *   3. Server label → serverLabels map → instanceId → credentials
+ *   4. Host/IP match across all SSH credentials
+ *   5. Provider-scoped profiles (profiles with scope=PROVIDER matching server's provider)
+ *   6. Provider-level default (legacy single provider default)
+ *   7. Global-scoped profiles (profiles with scope=GLOBAL)
+ *   8. Global SSH default (legacy single global default)
  */
 public final class SshCredentialResolver {
 
@@ -24,10 +29,12 @@ public final class SshCredentialResolver {
 
     public enum ResolutionSource {
         SERVER_ID("Per-server"),
-        PROFILE("Profile"),
+        PROFILE("Custom Profile"),
         LABEL_MAP("Label mapping"),
         HOST_IP("Host/IP match"),
+        PROVIDER_PROFILE("Provider Profile"),
         PROVIDER_DEFAULT("Provider default"),
+        GLOBAL_PROFILE("Global Profile"),
         GLOBAL_DEFAULT("Global default");
 
         private final String displayName;
@@ -125,7 +132,20 @@ public final class SshCredentialResolver {
             }
         }
 
-        // Step 4: Provider-level default
+        // Step 4: Provider-scoped profiles (multiple profiles, ordered by priority)
+        if (server.getProvider() != null) {
+            List<SshCredentialProfile> providerProfiles = vault.getProviderProfiles(server.getProvider());
+            for (SshCredentialProfile pp : providerProfiles) {
+                if (pp.isConfigured()) {
+                    log.debug("Resolved SSH via provider profile '{}' for server {} (provider={})",
+                            pp.getName(), server.getDisplayName(), server.getProvider());
+                    Credentials.SshCredentials cred = pp.toCredentials(serverHost);
+                    return new ResolvedCredentials(cred, ResolutionSource.PROVIDER_PROFILE);
+                }
+            }
+        }
+
+        // Step 5: Legacy provider-level default
         if (server.getProvider() != null) {
             Credentials.SshCredentials providerDefault = vault.getProviderSshDefault(server.getProvider());
             if (providerDefault != null && hasAuth(providerDefault)) {
@@ -134,7 +154,18 @@ public final class SshCredentialResolver {
             }
         }
 
-        // Step 5: Global default
+        // Step 6: Global-scoped profiles (multiple profiles, ordered by priority)
+        List<SshCredentialProfile> globalProfiles = vault.getGlobalProfiles();
+        for (SshCredentialProfile gp : globalProfiles) {
+            if (gp.isConfigured()) {
+                log.debug("Resolved SSH via global profile '{}' for server {}",
+                        gp.getName(), server.getDisplayName());
+                Credentials.SshCredentials cred = gp.toCredentials(serverHost);
+                return new ResolvedCredentials(cred, ResolutionSource.GLOBAL_PROFILE);
+            }
+        }
+
+        // Step 7: Legacy global default
         Credentials.SshCredentials globalDefault = vault.getGlobalSshCredentials();
         if (globalDefault != null && hasAuth(globalDefault)) {
             Credentials.SshCredentials merged = mergeTemplate(globalDefault, server);

@@ -192,6 +192,29 @@ public class MtaControlApp extends Application {
      */
     public void showMainScreen() {
         try {
+            // Initialize RandomNameGenerator from persisted UsedNameRegistry
+            if (vaultService.getCurrentVault() != null) {
+                var registry = vaultService.getCurrentVault().getUsedNameRegistry();
+                var gen = com.agency.mtacontrol.util.RandomNameGenerator.getInstance();
+                gen.initialize(registry.getAllNames());
+                log.info("RandomNameGenerator initialized with {} persisted names", registry.size());
+
+                // Load custom word list if configured
+                try {
+                    String customPath = java.util.prefs.Preferences.userNodeForPackage(MtaControlApp.class)
+                            .get("randomNames.customWordListPath", null);
+                    if (customPath != null && !customPath.isBlank()) {
+                        java.nio.file.Path path = java.nio.file.Path.of(customPath);
+                        if (java.nio.file.Files.exists(path)) {
+                            gen.loadCustomWordList(path);
+                            log.info("Loaded custom word list from {}", path);
+                        }
+                    }
+                } catch (Exception e) {
+                    log.warn("Failed to load custom word list", e);
+                }
+            }
+
             log.info("Creating MainController...");
             this.mainController = new MainController(
                     vaultService, userService, sessionManager, this::showLoginScreen,

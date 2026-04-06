@@ -140,6 +140,7 @@ public final class AppTheme {
 
     // ==================== Border Radius ====================
     public static final double RADIUS_NONE = 0;
+    public static final double RADIUS_XS = 4;
     public static final double RADIUS_SM = 6;
     public static final double RADIUS_MD = 8;
     public static final double RADIUS_LG = 10;

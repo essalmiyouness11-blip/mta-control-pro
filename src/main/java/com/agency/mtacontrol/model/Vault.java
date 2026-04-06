@@ -8,6 +8,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * The encrypted vault structure.
@@ -55,6 +56,11 @@ public class Vault {
     private List<SshCredentialProfile> sshProfiles = new ArrayList<>();
     // Server → profile assignment: serverId → profileId
     private java.util.Map<String, String> serverProfileAssignments = new java.util.HashMap<>();
+
+    // Server DNS record registry (persistent server-to-DNS-record mapping)
+    private List<ServerDnsRecord> serverDnsRecords = new ArrayList<>();
+    // Used name registry (prevents duplicate random DNS names across sessions)
+    private UsedNameRegistry usedNameRegistry;
 
     public Vault() {
         this.createdAt = Instant.now();
@@ -200,6 +206,89 @@ public class Vault {
         return getSshProfiles().stream()
                 .filter(p -> profileId.equals(p.getId()))
                 .findFirst().orElse(null);
+    }
+
+    /** Get all profiles with the given scope, ordered by priority. */
+    public List<SshCredentialProfile> getProfilesByScope(SshCredentialProfile.ProfileScope scope) {
+        return getSshProfiles().stream()
+                .filter(p -> scope.equals(p.getScope()))
+                .sorted(java.util.Comparator.comparingInt(SshCredentialProfile::getPriority))
+                .collect(Collectors.toList());
+    }
+
+    /** Get provider-scoped profiles for a specific cloud provider, ordered by priority. */
+    public List<SshCredentialProfile> getProviderProfiles(CloudProvider provider) {
+        if (provider == null) return List.of();
+        String provName = provider.name();
+        return getSshProfiles().stream()
+                .filter(p -> SshCredentialProfile.ProfileScope.PROVIDER.equals(p.getScope())
+                        && provName.equalsIgnoreCase(p.getScopeProvider()))
+                .sorted(java.util.Comparator.comparingInt(SshCredentialProfile::getPriority))
+                .collect(Collectors.toList());
+    }
+
+    /** Get global-scoped profiles ordered by priority. */
+    public List<SshCredentialProfile> getGlobalProfiles() {
+        return getProfilesByScope(SshCredentialProfile.ProfileScope.GLOBAL);
+    }
+
+    /** Get custom-scoped profiles ordered by priority. */
+    public List<SshCredentialProfile> getCustomProfiles() {
+        return getProfilesByScope(SshCredentialProfile.ProfileScope.CUSTOM);
+    }
+
+    // Server DNS Record Registry
+
+    public List<ServerDnsRecord> getServerDnsRecords() {
+        if (serverDnsRecords == null) serverDnsRecords = new ArrayList<>();
+        return serverDnsRecords;
+    }
+
+    public void setServerDnsRecords(List<ServerDnsRecord> records) {
+        this.serverDnsRecords = records;
+        markModified();
+    }
+
+    public void addServerDnsRecord(ServerDnsRecord record) {
+        getServerDnsRecords().add(record);
+        markModified();
+    }
+
+    public void removeServerDnsRecord(String recordId) {
+        getServerDnsRecords().removeIf(r -> r.getId().equals(recordId));
+        markModified();
+    }
+
+    public ServerDnsRecord findDnsRecordByIp(String publicIp) {
+        if (publicIp == null) return null;
+        return getServerDnsRecords().stream()
+                .filter(r -> publicIp.equals(r.getPublicIp()) && r.getStatus() == ServerDnsRecord.DnsRecordStatus.ACTIVE)
+                .findFirst().orElse(null);
+    }
+
+    public List<ServerDnsRecord> findDnsRecordsByServer(String serverId) {
+        if (serverId == null) return List.of();
+        return getServerDnsRecords().stream()
+                .filter(r -> serverId.equals(r.getServerId()))
+                .collect(Collectors.toList());
+    }
+
+    public List<ServerDnsRecord> getActiveDnsRecords() {
+        return getServerDnsRecords().stream()
+                .filter(r -> r.getStatus() == ServerDnsRecord.DnsRecordStatus.ACTIVE)
+                .collect(Collectors.toList());
+    }
+
+    // Used Name Registry
+
+    public UsedNameRegistry getUsedNameRegistry() {
+        if (usedNameRegistry == null) usedNameRegistry = new UsedNameRegistry();
+        return usedNameRegistry;
+    }
+
+    public void setUsedNameRegistry(UsedNameRegistry registry) {
+        this.usedNameRegistry = registry;
+        markModified();
     }
 
     public java.util.Map<String, String> getServerProfileAssignments() {

@@ -1,22 +1,46 @@
 package com.agency.mtacontrol.util;
 
 import net.datafaker.Faker;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
-import java.util.HashSet;
-import java.util.Locale;
-import java.util.Set;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * Generates random, unique DNS-compatible names for domains, subdomains, and hostnames.
  * Combines DataFaker library providers (~3000+ source words) with curated static pools
  * across 12 thematic styles for millions of unique combinations.
+ *
+ * Features:
+ * - Guaranteed uniqueness across ALL sessions via UsedNameRegistry persistence
+ * - Custom word list support (user-uploaded TXT file)
+ * - Context-aware generation for traceability (SPF, PTR, RDNS tags)
+ * - Batch generation for bulk operations
+ * - Auto-rotation: generates fresh names on each call, never reuses
+ *
+ * IMPORTANT: Call {@link #initialize(Set)} at app startup to seed from persisted names.
  */
 public class RandomNameGenerator {
 
+    private static final Logger log = LoggerFactory.getLogger(RandomNameGenerator.class);
     private static final RandomNameGenerator INSTANCE = new RandomNameGenerator();
 
     private final Faker faker;
     private final Set<String> usedNames = new HashSet<>();
+    private boolean initialized = false;
+
+    // Custom word list (user-uploaded)
+    private List<String> customAdjectives = null;
+    private List<String> customNouns = null;
+    private Path customWordListPath = null;
+    private int customBlendPercent = 70; // 70% custom words when list is loaded
+
+    // Generation listeners (for real-time UI updates)
+    private final List<GenerationListener> listeners = new ArrayList<>();
 
     // --- Curated DNS-friendly adjective pool (fallback + blending) ---
     private static final String[] ADJECTIVES = {
@@ -48,11 +72,90 @@ public class RandomNameGenerator {
         return INSTANCE;
     }
 
+    // ==================== Initialization ====================
+
     /**
-     * Generate a random unique name from one of 12 themes.
-     * Guarantees uniqueness within the session via tracking.
+     * Initialize from persisted used names (call once at app startup).
+     */
+    public synchronized void initialize(Set<String> persistedNames) {
+        if (persistedNames != null) {
+            usedNames.addAll(persistedNames);
+        }
+        initialized = true;
+        log.info("RandomNameGenerator initialized with {} persisted names", usedNames.size());
+    }
+
+    public boolean isInitialized() { return initialized; }
+
+    // ==================== Custom Word List ====================
+
+    /**
+     * Load a custom word list from a TXT file (one word per line).
+     * Lines starting with # are comments. Words are sanitized for DNS compatibility.
+     */
+    public synchronized void loadCustomWordList(Path file) throws IOException {
+        if (file == null || !Files.exists(file)) {
+            throw new IOException("Word list file not found: " + file);
+        }
+
+        List<String> words = Files.readAllLines(file).stream()
+                .map(String::trim)
+                .filter(w -> !w.isEmpty() && !w.startsWith("#"))
+                .map(w -> w.toLowerCase().replaceAll("[^a-z0-9]", ""))
+                .filter(w -> w.length() >= 2 && w.length() <= 20)
+                .distinct()
+                .collect(Collectors.toList());
+
+        if (words.size() < 4) {
+            throw new IOException("Word list must contain at least 4 valid words (found " + words.size() + ")");
+        }
+
+        // Split into adjectives (first half) and nouns (second half)
+        int mid = words.size() / 2;
+        customAdjectives = new ArrayList<>(words.subList(0, mid));
+        customNouns = new ArrayList<>(words.subList(mid, words.size()));
+        customWordListPath = file;
+
+        log.info("Loaded custom word list: {} adjectives, {} nouns from {}",
+                customAdjectives.size(), customNouns.size(), file.getFileName());
+    }
+
+    /**
+     * Clear the custom word list, reverting to built-in DataFaker.
+     */
+    public synchronized void clearCustomWordList() {
+        customAdjectives = null;
+        customNouns = null;
+        customWordListPath = null;
+        log.info("Custom word list cleared — using built-in DataFaker");
+    }
+
+    public boolean hasCustomWordList() { return customAdjectives != null && customNouns != null; }
+    public Path getCustomWordListPath() { return customWordListPath; }
+    public int getCustomWordCount() {
+        return (customAdjectives != null ? customAdjectives.size() : 0) +
+               (customNouns != null ? customNouns.size() : 0);
+    }
+
+    public int getCustomBlendPercent() { return customBlendPercent; }
+    public void setCustomBlendPercent(int percent) {
+        this.customBlendPercent = Math.max(0, Math.min(100, percent));
+    }
+
+    // ==================== Generation ====================
+
+    /**
+     * Generate a random unique name. Guaranteed unique across all sessions.
      */
     public synchronized String generate() {
+        return generate((String) null);
+    }
+
+    /**
+     * Generate a random unique name with context tracking.
+     * Context is used for traceability (e.g., "SPF:ABS", "PTR:group1").
+     */
+    public synchronized String generate(String context) {
         String name;
         int attempts = 0;
 
@@ -65,14 +168,15 @@ public class RandomNameGenerator {
         } while (usedNames.contains(name) && attempts < 200);
 
         usedNames.add(name);
+        notifyListeners(name, context);
         return name;
     }
 
     /**
-     * Generate without uniqueness tracking.
+     * Generate with uniqueness tracking (same as generate()).
      */
-    public String generateSimple() {
-        return generateCombination();
+    public synchronized String generateSimple() {
+        return generate((String) null);
     }
 
     /**
@@ -91,37 +195,93 @@ public class RandomNameGenerator {
         } while (usedNames.contains(name) && attempts < 200);
 
         usedNames.add(name);
+        notifyListeners(name, style.name());
         return name;
+    }
+
+    /**
+     * Generate a batch of unique names.
+     */
+    public synchronized List<String> generateBatch(int count) {
+        return generateBatch(count, null);
+    }
+
+    /**
+     * Generate a batch of unique names with context.
+     */
+    public synchronized List<String> generateBatch(int count, String context) {
+        List<String> names = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            names.add(generate(context));
+        }
+        return names;
     }
 
     /**
      * Generate a full domain with random TLD, e.g. "swiftfalcon.email"
      */
     public synchronized String generateFullDomain() {
-        String word = generate();
+        String word = generate("DOMAIN");
         String tld = faker.options().option(DOMAIN_TLDS);
         return word + "." + tld;
     }
 
+    // ==================== Query ====================
+
     /**
-     * Reset used names tracking. Call when opening a new dialog/wizard.
+     * Check if a name has already been used.
      */
+    public synchronized boolean isUsed(String name) {
+        return name != null && usedNames.contains(name.toLowerCase());
+    }
+
+    /**
+     * Get all used names for persistence.
+     */
+    public synchronized Set<String> getUsedNames() {
+        return new HashSet<>(usedNames);
+    }
+
+    public int getUsedCount() { return usedNames.size(); }
+
+    /**
+     * @deprecated No-op. Used names persist across sessions.
+     */
+    @Deprecated
     public synchronized void reset() {
-        usedNames.clear();
+        // NO-OP: Do not clear used names.
     }
 
-    public int getUsedCount() {
-        return usedNames.size();
+    // ==================== Listeners ====================
+
+    public interface GenerationListener {
+        void onNameGenerated(String name, String context);
     }
 
-    // ==================== Adjective sources (~1000+ words) ====================
+    public void addListener(GenerationListener listener) {
+        if (listener != null) listeners.add(listener);
+    }
 
-    /**
-     * Random adjective-like word from multiple DataFaker providers + static pool.
-     * Sources: static ADJECTIVES(50), hacker.adjective(~100), color.name(~30),
-     * weather.description(~20), food.spice(~100), music.genre(~30)
-     */
+    public void removeListener(GenerationListener listener) {
+        listeners.remove(listener);
+    }
+
+    private void notifyListeners(String name, String context) {
+        for (GenerationListener l : listeners) {
+            try { l.onNameGenerated(name, context); } catch (Exception ignored) {}
+        }
+    }
+
+    // ==================== Adjective sources ====================
+
     private String randomAdjective() {
+        // Use custom word list if available (blended with Faker)
+        if (customAdjectives != null && !customAdjectives.isEmpty()) {
+            if (faker.number().numberBetween(0, 100) < customBlendPercent) {
+                return customAdjectives.get(faker.number().numberBetween(0, customAdjectives.size()));
+            }
+        }
+
         int source = faker.number().numberBetween(0, 7);
         try {
             return switch (source) {
@@ -138,19 +298,20 @@ public class RandomNameGenerator {
         }
     }
 
-    /**
-     * Random noun-like word from multiple DataFaker providers + static pool.
-     * Sources: static NOUNS(50), animal.name(~1000), food.ingredient(~300),
-     * space(~100), mountain.name(~200), hacker.noun(~100), ancient(~100),
-     * music.instrument(~50)
-     */
     private String randomNoun() {
+        // Use custom word list if available (blended with Faker)
+        if (customNouns != null && !customNouns.isEmpty()) {
+            if (faker.number().numberBetween(0, 100) < customBlendPercent) {
+                return customNouns.get(faker.number().numberBetween(0, customNouns.size()));
+            }
+        }
+
         int source = faker.number().numberBetween(0, 9);
         try {
             return switch (source) {
                 case 0 -> faker.options().option(NOUNS);
                 case 1 -> faker.animal().name();
-                case 2 -> faker.animal().name();  // weight animals higher (biggest pool)
+                case 2 -> faker.animal().name();
                 case 3 -> faker.food().ingredient();
                 case 4 -> faker.space().planet();
                 case 5 -> faker.mountain().name();
@@ -203,28 +364,18 @@ public class RandomNameGenerator {
 
     // ==================== 12 Theme generators ====================
 
-    /** adj from pool + animal from DataFaker (~50 × ~1000 = ~50,000 combos) */
     private String generateAdjectiveAnimal() {
-        String adj = randomAdjective();
-        String animal = faker.animal().name();
-        return sanitize(adj + animal);
+        return sanitize(randomAdjective() + faker.animal().name());
     }
 
-    /** adj from pool + noun from pool + DataFaker mix */
     private String generateAdjectiveNoun() {
-        String adj = randomAdjective();
-        String noun = randomNoun();
-        return sanitize(adj + noun);
+        return sanitize(randomAdjective() + randomNoun());
     }
 
-    /** color from DataFaker + animal from DataFaker (~30 × ~1000 = ~30,000 combos) */
     private String generateColorAnimal() {
-        String color = faker.color().name();
-        String animal = faker.animal().name();
-        return sanitize(color + animal);
+        return sanitize(faker.color().name() + faker.animal().name());
     }
 
-    /** space bodies + suffixes (~100 × 6 = ~600 combos, all from DataFaker) */
     private String generateSpaceTheme() {
         String space;
         int pick = faker.number().numberBetween(0, 3);
@@ -237,7 +388,6 @@ public class RandomNameGenerator {
         return sanitize(space + faker.options().option(suffixes));
     }
 
-    /** tech prefixes + suffixes (static, 16 × 16 = 256 combos) */
     private String generateTechTheme() {
         String[] prefixes = {"cyber", "hyper", "ultra", "mega", "nano", "quantum", "neural", "pixel",
                              "data", "byte", "cloud", "proto", "micro", "sync", "turbo", "nitro"};
@@ -246,7 +396,6 @@ public class RandomNameGenerator {
         return sanitize(faker.options().option(prefixes) + faker.options().option(suffixes));
     }
 
-    /** mountain from DataFaker + nature suffix (~200 × 10 = ~2,000 combos) */
     private String generateNatureTheme() {
         String nature;
         try {
@@ -263,7 +412,6 @@ public class RandomNameGenerator {
         return sanitize(nature + faker.options().option(suffixes));
     }
 
-    /** ancient gods/heroes from DataFaker + suffixes (~100 × 10 = ~1,000 combos) */
     private String generateMythicTheme() {
         String myth;
         try {
@@ -277,7 +425,6 @@ public class RandomNameGenerator {
         return sanitize(myth + faker.options().option(suffixes));
     }
 
-    /** food spice/ingredient from DataFaker + suffixes (~400 × 10 = ~4,000 combos) */
     private String generateFoodTheme() {
         String food;
         try {
@@ -291,7 +438,6 @@ public class RandomNameGenerator {
         return sanitize(food + faker.options().option(suffixes));
     }
 
-    /** ocean/nautical prefixes + suffixes (static, 16 × 10 = 160 combos) */
     private String generateOceanTheme() {
         String[] prefixes = {"coral", "tidal", "reef", "anchor", "sail", "harbor", "lagoon", "marina",
                              "atoll", "kelp", "pearl", "shell", "trident", "abyssal", "benthic", "nautical"};
@@ -299,7 +445,6 @@ public class RandomNameGenerator {
         return sanitize(faker.options().option(prefixes) + faker.options().option(suffixes));
     }
 
-    /** music genre from DataFaker + instrument from DataFaker (~30 × ~50 = ~1,500 combos) */
     private String generateMusicTheme() {
         String prefix;
         String suffix;
@@ -318,7 +463,6 @@ public class RandomNameGenerator {
         return sanitize(prefix + suffix);
     }
 
-    /** city from DataFaker + noun (~500 × 50 = ~25,000 combos) */
     private String generateCityTheme() {
         String city;
         try {
@@ -330,7 +474,6 @@ public class RandomNameGenerator {
         return sanitize(city + noun);
     }
 
-    /** hacker noun/adjective/verb from DataFaker + tech suffixes (~300 × 16 = ~4,800 combos) */
     private String generateHackerTheme() {
         String prefix;
         String suffix;

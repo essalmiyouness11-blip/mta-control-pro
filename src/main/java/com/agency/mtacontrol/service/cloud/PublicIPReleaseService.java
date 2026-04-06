@@ -230,8 +230,8 @@ public class PublicIPReleaseService {
                     future.get(30, TimeUnit.SECONDS);
                 } catch (TimeoutException e) {
                     future.cancel(true);
-                    errors.add("Operation timed out");
-                    log.error("Release operation timed out", e);
+                    errors.add("IP release timed out after 30s — check AWS Console for orphaned EIPs.");
+                    log.error("IP release timed out after 30s. Future cancelled. May leave orphaned Elastic IPs.", e);
                 } catch (Exception e) {
                     errors.add("Operation failed: " + e.getMessage());
                     log.error("Error waiting for release operation", e);

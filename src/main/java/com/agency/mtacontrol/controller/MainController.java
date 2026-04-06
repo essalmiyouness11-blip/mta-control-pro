@@ -205,6 +205,7 @@ public class MainController {
     private NavigationItem dmarcNav;
     private NavigationItem serverHealthNav;
     private NavigationItem sshCredentialsNav;
+    private NavigationItem dnsRegistryNav;
     private NavigationItem bulkOpsNav;
     private NavigationItem automationNav;
     private NavigationItem auditLogNav;
@@ -421,6 +422,12 @@ public class MainController {
                     }
                 });
             }
+            // Auto-refresh DNS Registry if it's loaded (picks up newly registered records)
+            Platform.runLater(() -> {
+                if (dnsRegistryPane != null) {
+                    dnsRegistryPane.refresh();
+                }
+            });
         });
 
         // Notify when operation fails
@@ -1059,7 +1066,7 @@ public class MainController {
         headerSearch.setPromptText("\uD83D\uDD0D  Search or press Ctrl+K...");
         headerSearch.setPrefWidth(280);
         headerSearch.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-background-radius: 8; " +
-            "-fx-border-radius: 8; -fx-border-color: transparent; -fx-padding: 6 12; -fx-font-size: 12px; " +
+            "-fx-border-radius: 8; -fx-border-color: transparent; -fx-padding: 6 12; -fx-font-size: " + (int)AppTheme.FONT_SM + "px; " +
             "-fx-prompt-text-fill: " + AppTheme.textTertiary() + ";");
         headerSearch.setFocusTraversable(false);
         headerSearch.setOnMouseClicked(e -> {
@@ -1245,7 +1252,7 @@ public class MainController {
 
         Label avatarLetter = new Label(currentUser != null ?
                 currentUser.getUsername().substring(0, 1).toUpperCase() : "U");
-        avatarLetter.setStyle("-fx-text-fill: white; -fx-font-size: 13px; -fx-font-weight: 700;");
+        avatarLetter.setStyle("-fx-text-fill: white; -fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: 700;");
 
         avatarContainer.getChildren().addAll(avatarBg, avatarLetter);
 
@@ -1332,7 +1339,7 @@ public class MainController {
         statusSection.setAlignment(Pos.CENTER_LEFT);
 
         Label awsLabel = new Label("AWS Session");
-        awsLabel.setStyle("-fx-text-fill: #FFFFFF; -fx-font-size: 11px; -fx-font-weight: bold;");
+        awsLabel.setStyle("-fx-text-fill: #FFFFFF; -fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-font-weight: bold;");
 
         HBox statusRow = new HBox(6);
         statusRow.setAlignment(Pos.CENTER_LEFT);
@@ -1342,7 +1349,7 @@ public class MainController {
         awsSessionIndicator.setFill(Color.web(AppTheme.textTertiary()));
 
         awsSessionStatus = new Label("Disconnected");
-        awsSessionStatus.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: 11px;");
+        awsSessionStatus.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
 
         statusRow.getChildren().addAll(awsSessionIndicator, awsSessionStatus);
         statusSection.getChildren().addAll(awsLabel, statusRow);
@@ -1350,7 +1357,7 @@ public class MainController {
         // Session button
         awsSessionBtn = new Button("Connect");
         awsSessionBtn.setStyle("-fx-background-color: " + AppTheme.WARNING + "; -fx-text-fill: #232F3E; " +
-                "-fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 8 20; " +
+                "-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-font-weight: bold; -fx-padding: 8 20; " +
                 "-fx-background-radius: 4; -fx-cursor: hand;");
 
         FontIcon lockIcon = new FontIcon(FontAwesomeSolid.LOCK);
@@ -1362,7 +1369,7 @@ public class MainController {
         awsSessionBtn.setOnMouseEntered(e -> {
             if (!hasActiveAwsSession()) {
                 awsSessionBtn.setStyle("-fx-background-color: " + AppTheme.WARNING_DARK + "; -fx-text-fill: white; " +
-                        "-fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 8 20; " +
+                        "-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-font-weight: bold; -fx-padding: 8 20; " +
                         "-fx-background-radius: 4; -fx-cursor: hand;");
             }
         });
@@ -1397,11 +1404,11 @@ public class MainController {
             awsSessionBtn.setText("Setup");
             awsSessionBtn.setVisible(currentUser != null && currentUser.hasPermission(User.Permission.CONFIGURE_AWS));
             awsSessionBtn.setStyle("-fx-background-color: " + AppTheme.NEUTRAL + "; -fx-text-fill: white; " +
-                    "-fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 8 20; " +
+                    "-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-font-weight: bold; -fx-padding: 8 20; " +
                     "-fx-background-radius: 4; -fx-cursor: hand;");
 
             awsSessionStatus.setText("Not configured");
-            awsSessionStatus.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: 11px;");
+            awsSessionStatus.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
 
             if (awsSessionIndicator != null) {
                 awsSessionIndicator.setFill(Color.web(AppTheme.textTertiary()));
@@ -1424,7 +1431,7 @@ public class MainController {
             awsSessionBtn.setText("End Session");
             awsSessionBtn.setVisible(canStartSession);
             awsSessionBtn.setStyle("-fx-background-color: " + AppTheme.DANGER + "; -fx-text-fill: white; " +
-                    "-fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 8 20; " +
+                    "-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-font-weight: bold; -fx-padding: 8 20; " +
                     "-fx-background-radius: 4; -fx-cursor: hand;");
 
             FontIcon icon = new FontIcon(FontAwesomeSolid.POWER_OFF);
@@ -1438,12 +1445,12 @@ public class MainController {
 
             // Color and indicator based on time remaining
             if (remaining.toMinutes() <= 10) {
-                awsSessionStatus.setStyle("-fx-text-fill: #FFA726; -fx-font-size: 11px; -fx-font-weight: bold;");
+                awsSessionStatus.setStyle("-fx-text-fill: #FFA726; -fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-font-weight: bold;");
                 if (awsSessionIndicator != null) {
                     awsSessionIndicator.setFill(Color.web(AppTheme.WARNING));
                 }
             } else {
-                awsSessionStatus.setStyle("-fx-text-fill: #4CAF50; -fx-font-size: 11px; -fx-font-weight: bold;");
+                awsSessionStatus.setStyle("-fx-text-fill: #4CAF50; -fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-font-weight: bold;");
                 if (awsSessionIndicator != null) {
                     awsSessionIndicator.setFill(Color.web(AppTheme.SUCCESS));
                 }
@@ -1454,7 +1461,7 @@ public class MainController {
             awsSessionBtn.setText("Connect");
             awsSessionBtn.setVisible(canStartSession);
             awsSessionBtn.setStyle("-fx-background-color: " + AppTheme.WARNING + "; -fx-text-fill: #232F3E; " +
-                    "-fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 8 20; " +
+                    "-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-font-weight: bold; -fx-padding: 8 20; " +
                     "-fx-background-radius: 4; -fx-cursor: hand;");
 
             FontIcon icon = new FontIcon(FontAwesomeSolid.LOCK);
@@ -1464,7 +1471,7 @@ public class MainController {
             awsSessionBtn.setGraphicTextGap(6);
 
             awsSessionStatus.setText("Disconnected");
-            awsSessionStatus.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: 11px;");
+            awsSessionStatus.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
 
             if (awsSessionIndicator != null) {
                 awsSessionIndicator.setFill(Color.web(AppTheme.textTertiary()));
@@ -1787,9 +1794,9 @@ public class MainController {
 
         VBox headerText = new VBox(2);
         Label titleLabel = new Label("Change My Password");
-        titleLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.TEXT_INVERSE + ";");
+        titleLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XL + "px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.TEXT_INVERSE + ";");
         Label subtitleLabel = new Label("Update your login password");
-        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+        subtitleLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
         headerText.getChildren().addAll(titleLabel, subtitleLabel);
 
         header.getChildren().addAll(lockIcon, headerText);
@@ -1801,15 +1808,15 @@ public class MainController {
 
         PasswordField currentPassField = new PasswordField();
         currentPassField.setPromptText("Enter current password");
-        currentPassField.setStyle("-fx-font-size: 13px; -fx-padding: 10 12; -fx-background-radius: 4; -fx-border-radius: 4; -fx-border-color: " + AppTheme.border() + ";");
+        currentPassField.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-padding: 10 12; -fx-background-radius: 4; -fx-border-radius: 4; -fx-border-color: " + AppTheme.border() + ";");
 
         PasswordField newPassField = new PasswordField();
         newPassField.setPromptText("Enter new password");
-        newPassField.setStyle("-fx-font-size: 13px; -fx-padding: 10 12; -fx-background-radius: 4; -fx-border-radius: 4; -fx-border-color: " + AppTheme.border() + ";");
+        newPassField.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-padding: 10 12; -fx-background-radius: 4; -fx-border-radius: 4; -fx-border-color: " + AppTheme.border() + ";");
 
         PasswordField confirmPassField = new PasswordField();
         confirmPassField.setPromptText("Confirm new password");
-        confirmPassField.setStyle("-fx-font-size: 13px; -fx-padding: 10 12; -fx-background-radius: 4; -fx-border-radius: 4; -fx-border-color: " + AppTheme.border() + ";");
+        confirmPassField.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-padding: 10 12; -fx-background-radius: 4; -fx-border-radius: 4; -fx-border-color: " + AppTheme.border() + ";");
 
         form.getChildren().addAll(
                 createPasswordFormField("Current Password *", currentPassField),
@@ -1887,7 +1894,7 @@ public class MainController {
     private VBox createPasswordFormField(String labelText, PasswordField field) {
         VBox container = new VBox(4);
         Label label = new Label(labelText);
-        label.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        label.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         container.getChildren().addAll(label, field);
         return container;
     }
@@ -2096,6 +2103,9 @@ public class MainController {
         sshCredentialsNav = new NavigationItem("SSH Credentials", FontAwesomeSolid.KEY);
         sshCredentialsNav.setOnAction(e -> { showSshCredentialManager(); highlightSection(opsSection); });
 
+        dnsRegistryNav = new NavigationItem("DNS Registry", FontAwesomeSolid.ATLAS);
+        dnsRegistryNav.setOnAction(e -> { showDnsRegistry(); highlightSection(opsSection); });
+
         bulkOpsNav = new NavigationItem("Bulk Operations", FontAwesomeSolid.TASKS);
         bulkOpsNav.setOnAction(e -> { showBulkOperations(); highlightSection(opsSection); });
 
@@ -2110,6 +2120,7 @@ public class MainController {
         opsSection.addNavItem(dmarcNav);
         opsSection.addNavItem(serverHealthNav);
         opsSection.addNavItem(sshCredentialsNav);
+        opsSection.addNavItem(dnsRegistryNav);
         opsSection.addNavItem(bulkOpsNav);
         opsSection.addNavItem(automationNav);
         opsSection.addNavItem(auditLogNav);
@@ -2150,7 +2161,7 @@ public class MainController {
         themeIcon.setIconColor(Color.web(AppTheme.NEUTRAL));
 
         Label themeLabel = new Label("Dark Mode");
-        themeLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 500; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        themeLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: 500; -fx-text-fill: " + AppTheme.textSecondary() + ";");
 
         ToggleButton themeToggle = new ToggleButton();
         themeToggle.setSelected(ThemeManager.getInstance().isDarkMode());
@@ -2280,7 +2291,7 @@ public class MainController {
         NavigationItem[] navItems = {dashboardNav, emailHealthNav, queueMonitorNav,
             pmtaStatusNav, pmtaConfigNav, pmtaDkimNav, pmtaQueueNav,
             awsInstancesNav, awsElasticIpsNav, azureVmsNav, azurePublicIpsNav, manualServersNav,
-            dnsNav, dnsRecordsNav, dmarcNav, serverHealthNav, sshCredentialsNav,
+            dnsNav, dnsRecordsNav, dmarcNav, serverHealthNav, sshCredentialsNav, dnsRegistryNav,
             bulkOpsNav, automationNav, auditLogNav, settingsNav};
         for (NavigationItem item : navItems) {
             if (item != null) item.setCollapsedMode(collapsed);
@@ -2459,7 +2470,7 @@ public class MainController {
         lockIcon.setIconColor(Color.web(AppTheme.PRIMARY));
 
         Label contextLabel = new Label();
-        contextLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.PRIMARY + "; -fx-font-weight: 500;");
+        contextLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.PRIMARY + "; -fx-font-weight: 500;");
 
         accountContextBar.getChildren().addAll(lockIcon, contextLabel);
     }
@@ -2667,9 +2678,9 @@ public class MainController {
         dmarcIcon.setIconColor(Color.web(AppTheme.PRIMARY));
         VBox titleBox = new VBox(4);
         Label title = new Label("DMARC Record Management");
-        title.setStyle("-fx-font-size: 20px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        title.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XXL + "px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         Label subtitle = new Label("Build and apply DMARC policies to protect your domains from email spoofing");
-        subtitle.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        subtitle.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         titleBox.getChildren().addAll(title, subtitle);
         header.getChildren().addAll(dmarcIcon, titleBox);
 
@@ -2691,7 +2702,7 @@ public class MainController {
             "  none — Monitor only (reports but no action)\n" +
             "  quarantine — Send suspicious emails to spam\n" +
             "  reject — Block suspicious emails entirely");
-        infoText.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        infoText.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         infoText.setWrapText(true);
         infoCard.getChildren().addAll(infoTitle, infoText);
 
@@ -2710,6 +2721,22 @@ public class MainController {
         setContent(new com.agency.mtacontrol.ui.components.ServerHealthDashboard(vaultService, new ArrayList<>(cachedServers)));
     }
 
+    private com.agency.mtacontrol.ui.components.ServerDnsRegistryPane dnsRegistryPane;
+
+    private void showDnsRegistry() {
+        selectNavItem(dnsRegistryNav);
+        breadcrumbNav.setPath("Operations", "DNS Registry");
+
+        if (dnsRegistryPane == null) {
+            dnsRegistryPane = new com.agency.mtacontrol.ui.components.ServerDnsRegistryPane(
+                    vaultService, cachedElasticIps, getAllCombinedServers());
+        } else {
+            dnsRegistryPane.refresh();
+        }
+
+        setContent(new StackPane(dnsRegistryPane));
+    }
+
     private void showSshCredentialManager() {
         selectNavItem(sshCredentialsNav);
         breadcrumbNav.setPath("Operations", "SSH Credentials");
@@ -2726,9 +2753,9 @@ public class MainController {
         sshIcon.setIconColor(Color.web(AppTheme.PRIMARY));
         VBox titleBox = new VBox(4);
         Label title = new Label("SSH Credential Manager");
-        title.setStyle("-fx-font-size: 22px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        title.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XXXL + "px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         Label subtitle = new Label("Manage SSH access for all your servers");
-        subtitle.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        subtitle.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         titleBox.getChildren().addAll(title, subtitle);
         header.getChildren().addAll(sshIcon, titleBox);
 
@@ -2736,16 +2763,22 @@ public class MainController {
         List<Server> allSvrs = getAllCombinedServers();
         com.agency.mtacontrol.model.Vault vault = vaultService.getCurrentVault();
 
-        long perServerCount = 0, providerCount = 0, globalCount = 0, noCredsCount = 0;
+        long perServerCount = 0, customProfileCount = 0, providerProfileCount = 0, providerDefaultCount = 0,
+             globalProfileCount = 0, globalDefaultCount = 0, noCredsCount = 0;
         for (Server s : allSvrs) {
             var resolved = com.agency.mtacontrol.service.ssh.SshCredentialResolver.resolve(vault, s);
             if (resolved == null || resolved.getCredentials() == null) noCredsCount++;
             else {
                 String src = resolved.getSource() != null ? resolved.getSource().name() : "";
-                if (src.contains("SERVER")) perServerCount++;
-                else if (src.contains("PROVIDER")) providerCount++;
-                else if (src.contains("GLOBAL")) globalCount++;
-                else noCredsCount++;
+                switch (src) {
+                    case "SERVER_ID", "HOST_IP", "LABEL_MAP" -> perServerCount++;
+                    case "PROFILE" -> customProfileCount++;
+                    case "PROVIDER_PROFILE" -> providerProfileCount++;
+                    case "PROVIDER_DEFAULT" -> providerDefaultCount++;
+                    case "GLOBAL_PROFILE" -> globalProfileCount++;
+                    case "GLOBAL_DEFAULT" -> globalDefaultCount++;
+                    default -> noCredsCount++;
+                }
             }
         }
 
@@ -2753,8 +2786,11 @@ public class MainController {
         statsRow.getChildren().addAll(
             createSshStatCard("Total Servers", String.valueOf(allSvrs.size()), AppTheme.PRIMARY),
             createSshStatCard("Per-Server", String.valueOf(perServerCount), AppTheme.SUCCESS),
-            createSshStatCard("Provider Default", String.valueOf(providerCount), AppTheme.ACCENT),
-            createSshStatCard("Global Default", String.valueOf(globalCount), AppTheme.INFO),
+            createSshStatCard("Custom Profile", String.valueOf(customProfileCount), "#8B5CF6"),
+            createSshStatCard("Provider Profile", String.valueOf(providerProfileCount), AppTheme.ACCENT),
+            createSshStatCard("Provider Default", String.valueOf(providerDefaultCount), "#D97706"),
+            createSshStatCard("Global Profile", String.valueOf(globalProfileCount), AppTheme.INFO),
+            createSshStatCard("Global Default", String.valueOf(globalDefaultCount), "#6B7280"),
             createSshStatCard("No Credentials", String.valueOf(noCredsCount), noCredsCount > 0 ? AppTheme.DANGER : AppTheme.NEUTRAL)
         );
 
@@ -2805,13 +2841,15 @@ public class MainController {
                 if (empty || item == null) { setText(null); setStyle(""); return; }
                 setText(item);
                 String color = switch (item) {
-                    case "Per-Server" -> AppTheme.SUCCESS;
-                    case "Profile" -> AppTheme.PRIMARY;
-                    case "Provider" -> AppTheme.ACCENT;
-                    case "Global" -> AppTheme.INFO;
+                    case "Per-Server", "Host Match", "Label Match" -> AppTheme.SUCCESS;
+                    case "Custom Profile" -> "#8B5CF6";
+                    case "Provider Profile" -> AppTheme.ACCENT;
+                    case "Provider" -> "#D97706";
+                    case "Global Profile" -> AppTheme.INFO;
+                    case "Global" -> "#6B7280";
                     default -> AppTheme.DANGER;
                 };
-                setStyle("-fx-text-fill: " + color + "; -fx-font-weight: 600; -fx-font-size: 11px;");
+                setStyle("-fx-text-fill: " + color + "; -fx-font-weight: 600; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
             }
         });
 
@@ -2823,7 +2861,7 @@ public class MainController {
                 super.updateItem(item, empty);
                 if (empty || item == null || item.isEmpty()) { setText("\u2014"); setStyle("-fx-text-fill: " + AppTheme.textTertiary() + ";"); return; }
                 setText(item);
-                setStyle("-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-font-weight: 600; -fx-font-size: 11px;");
+                setStyle("-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-font-weight: 600; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
             }
         });
 
@@ -2846,7 +2884,7 @@ public class MainController {
 
                 HBox box = new HBox(4, dot, new Label(item));
                 box.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-                ((Label) box.getChildren().get(1)).setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: " + color + ";");
+                ((Label) box.getChildren().get(1)).setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-font-weight: 600; -fx-text-fill: " + color + ";");
                 setGraphic(box);
                 setText(null);
             }
@@ -2911,12 +2949,17 @@ public class MainController {
                 row.username = cred.getUsername() != null ? cred.getUsername() : "";
                 row.authType = cred.getAuthType() != null ? cred.getAuthType() : "";
                 String src = resolved.getSource() != null ? resolved.getSource().name() : "";
-                row.source = src.contains("SERVER") ? "Per-Server" :
-                             src.contains("PROFILE") ? "Profile" :
-                             src.contains("PROVIDER") ? "Provider" :
-                             src.contains("GLOBAL") ? "Global" :
-                             src.contains("HOST") ? "Host Match" :
-                             src.contains("LABEL") ? "Label Match" : src;
+                row.source = switch (src) {
+                    case "SERVER_ID" -> "Per-Server";
+                    case "PROFILE" -> "Custom Profile";
+                    case "PROVIDER_PROFILE" -> "Provider Profile";
+                    case "PROVIDER_DEFAULT" -> "Provider";
+                    case "GLOBAL_PROFILE" -> "Global Profile";
+                    case "GLOBAL_DEFAULT" -> "Global";
+                    case "HOST_IP" -> "Host Match";
+                    case "LABEL_MAP" -> "Label Match";
+                    default -> src;
+                };
                 row.status = "Configured";
             } else {
                 row.username = "";
@@ -2924,18 +2967,32 @@ public class MainController {
                 row.source = "None";
                 row.status = "None";
             }
-            // Populate profile name
-            String assignedPid = vault != null ? vault.getAssignedProfileId(s.getId()) : null;
-            if (assignedPid == null && s.getDisplayName() != null) assignedPid = vault.getAssignedProfileId(s.getDisplayName());
-            if (assignedPid != null) {
-                SshCredentialProfile prof = vault.findSshProfile(assignedPid);
-                row.profileName = prof != null ? prof.getName() : "";
-            } else {
-                row.profileName = "";
-            }
-            // Override source to show Profile when profile is assigned
-            if (row.profileName != null && !row.profileName.isEmpty()) {
-                row.source = "Profile";
+            // Populate profile name from resolution source
+            row.profileName = "";
+            if (resolved != null && resolved.getSource() != null) {
+                String rsrc = resolved.getSource().name();
+                if ("PROFILE".equals(rsrc) || "PROVIDER_PROFILE".equals(rsrc) || "GLOBAL_PROFILE".equals(rsrc)) {
+                    // Find which profile was resolved for this server
+                    if ("PROFILE".equals(rsrc)) {
+                        // Custom profile - look up by assignment
+                        String assignedPid = vault.getAssignedProfileId(s.getId());
+                        if (assignedPid == null && s.getDisplayName() != null) assignedPid = vault.getAssignedProfileId(s.getDisplayName());
+                        if (assignedPid != null) {
+                            SshCredentialProfile prof = vault.findSshProfile(assignedPid);
+                            row.profileName = prof != null ? prof.getName() : "";
+                        }
+                    } else if ("PROVIDER_PROFILE".equals(rsrc) && s.getProvider() != null) {
+                        java.util.List<SshCredentialProfile> provProfs = vault.getProviderProfiles(s.getProvider());
+                        for (SshCredentialProfile pp : provProfs) {
+                            if (pp.isConfigured()) { row.profileName = pp.getName(); break; }
+                        }
+                    } else if ("GLOBAL_PROFILE".equals(rsrc)) {
+                        java.util.List<SshCredentialProfile> globalProfs = vault.getGlobalProfiles();
+                        for (SshCredentialProfile gp : globalProfs) {
+                            if (gp.isConfigured()) { row.profileName = gp.getName(); break; }
+                        }
+                    }
+                }
             }
             sshRows.add(row);
         }
@@ -2961,7 +3018,7 @@ public class MainController {
 
         // Row count label
         Label rowCount = new Label(sshRows.size() + " servers");
-        rowCount.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+        rowCount.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
 
         // Toolbar below table
         HBox toolbar = new HBox(8);
@@ -3032,7 +3089,9 @@ public class MainController {
             profileNames.add("\u2014 None \u2014");
             if (vault != null) {
                 for (SshCredentialProfile p : vault.getSshProfiles()) {
-                    profileNames.add(p.getName());
+                    if (p.getScope() == SshCredentialProfile.ProfileScope.CUSTOM) {
+                        profileNames.add(p.getName());
+                    }
                 }
             }
             javafx.scene.control.ChoiceDialog<String> dialog = new javafx.scene.control.ChoiceDialog<>("\u2014 None \u2014", profileNames);
@@ -3084,7 +3143,7 @@ public class MainController {
         TextArea srvKeyArea = new TextArea();
         srvKeyArea.setPromptText("Paste private key content or browse for file...");
         srvKeyArea.setPrefRowCount(4);
-        srvKeyArea.setStyle("-fx-font-family: monospace; -fx-font-size: 11px;");
+        srvKeyArea.setStyle("-fx-font-family: monospace; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
         Button srvBrowseBtn = new Button("Browse...");
         srvBrowseBtn.setStyle(AppTheme.buttonStyle(AppTheme.NEUTRAL, AppTheme.textPrimary()));
         srvBrowseBtn.setOnAction(ev -> {
@@ -3127,14 +3186,16 @@ public class MainController {
                 new VBox(4, new Label("Auth Type:"), srvAuthCombo));
         formFieldsRow.setAlignment(Pos.CENTER_LEFT);
 
-        // Profile assignment
+        // Profile assignment (only Custom-scope profiles can be manually assigned)
         Label profileLabel = new Label("Assign Profile:");
         profileLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         ComboBox<String> profileCombo = new ComboBox<>();
         profileCombo.getItems().add("\u2014 None \u2014");
         if (vault != null) {
             for (SshCredentialProfile p : vault.getSshProfiles()) {
-                profileCombo.getItems().add(p.getName() + " (" + p.getUsername() + ")");
+                if (p.getScope() == SshCredentialProfile.ProfileScope.CUSTOM) {
+                    profileCombo.getItems().add(p.getName() + " (" + p.getUsername() + ")");
+                }
             }
         }
         profileCombo.setValue("\u2014 None \u2014");
@@ -3192,7 +3253,7 @@ public class MainController {
 
         Button collapseBtn = new Button("\u25bc Hide Details");
         collapseBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + AppTheme.textTertiary() +
-            "; -fx-font-size: 11px; -fx-cursor: hand;");
+            "; -fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-cursor: hand;");
         collapseBtn.setOnAction(ev -> {
             credFormBody.setVisible(!credFormBody.isVisible());
             credFormBody.setManaged(!credFormBody.isManaged());
@@ -3338,10 +3399,10 @@ public class MainController {
         globalContent.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
 
         Label globalInfo = new Label("Applied to all servers without provider or per-server overrides");
-        globalInfo.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-style: italic;");
+        globalInfo.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-style: italic;");
 
         Label globalTitle = new Label("Global SSH Default Credentials");
-        globalTitle.setStyle("-fx-font-size: 16px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        globalTitle.setStyle("-fx-font-size: " + (int)AppTheme.FONT_LG + "px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         TextField globalUsernameField = new TextField();
         globalUsernameField.setPromptText("SSH Username");
@@ -3591,7 +3652,7 @@ public class MainController {
         TextArea keyArea = new TextArea();
         keyArea.setPromptText("Paste private key content or browse for file...");
         keyArea.setPrefRowCount(4);
-        keyArea.setStyle("-fx-font-family: monospace; -fx-font-size: 11px;");
+        keyArea.setStyle("-fx-font-family: monospace; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
         keyArea.getStyleClass().add("text-area"); // for lookup
 
         Button browseBtn = new Button("Browse...");
@@ -3630,36 +3691,108 @@ public class MainController {
     }
 
     private javafx.scene.Node buildSshProfilesTab(Vault vault, VBox parentPane) {
-        VBox content = new VBox(16);
+        VBox content = new VBox(20);
         content.setPadding(new Insets(16));
         content.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
 
-        // Toolbar
-        HBox toolbar = new HBox(8);
-        toolbar.setAlignment(Pos.CENTER_LEFT);
-        Button addBtn = new Button("+ New Profile");
-        addBtn.setStyle(AppTheme.buttonStyle(AppTheme.SUCCESS, "white"));
-        toolbar.getChildren().add(addBtn);
+        // --- Section 1: Global Profiles ---
+        content.getChildren().add(buildScopedProfileSection(
+                vault, parentPane,
+                "Global Profiles",
+                "Applied to all servers as a fallback when no higher-priority credential matches",
+                FontAwesomeSolid.GLOBE, AppTheme.INFO,
+                SshCredentialProfile.ProfileScope.GLOBAL, null,
+                vault != null ? vault.getGlobalProfiles() : java.util.List.of()));
 
-        // Profile cards
-        VBox profileList = new VBox(12);
+        // --- Section 2: Provider Profiles ---
+        VBox providerSection = new VBox(12);
+        Label provSectionTitle = new Label("Provider Profiles");
+        provSectionTitle.setStyle("-fx-font-size: 17px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        Label provSectionSub = new Label("Applied to all servers of a specific cloud provider");
+        provSectionSub.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-style: italic;");
+        providerSection.getChildren().addAll(provSectionTitle, provSectionSub);
 
-        if (vault != null) {
-            for (SshCredentialProfile profile : vault.getSshProfiles()) {
-                profileList.getChildren().add(buildProfileCard(profile, vault, parentPane));
-            }
+        com.agency.mtacontrol.model.CloudProvider[] providers = {
+            com.agency.mtacontrol.model.CloudProvider.AWS,
+            com.agency.mtacontrol.model.CloudProvider.AZURE,
+            com.agency.mtacontrol.model.CloudProvider.MANUAL
+        };
+        FontAwesomeSolid[] provIcons = {FontAwesomeSolid.CLOUD, FontAwesomeSolid.CLOUD, FontAwesomeSolid.SERVER};
+        String[] provColors = {AppTheme.ACCENT, AppTheme.INFO, AppTheme.NEUTRAL};
+
+        for (int pi = 0; pi < providers.length; pi++) {
+            com.agency.mtacontrol.model.CloudProvider provider = providers[pi];
+            java.util.List<SshCredentialProfile> provProfiles = vault != null
+                    ? vault.getProviderProfiles(provider) : java.util.List.of();
+
+            providerSection.getChildren().add(buildScopedProfileSection(
+                    vault, parentPane,
+                    provider.getDisplayName(),
+                    null,
+                    provIcons[pi], provColors[pi],
+                    SshCredentialProfile.ProfileScope.PROVIDER, provider.name(),
+                    provProfiles));
         }
+        content.getChildren().add(providerSection);
 
-        if (profileList.getChildren().isEmpty()) {
-            Label empty = new Label("No SSH profiles created yet. Click '+ New Profile' to get started.");
-            empty.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-style: italic;");
-            profileList.getChildren().add(empty);
-        }
+        // --- Section 3: Custom Profiles ---
+        content.getChildren().add(buildScopedProfileSection(
+                vault, parentPane,
+                "Custom Profiles",
+                "Manually assigned to specific servers",
+                FontAwesomeSolid.ID_CARD, AppTheme.PRIMARY,
+                SshCredentialProfile.ProfileScope.CUSTOM, null,
+                vault != null ? vault.getCustomProfiles() : java.util.List.of()));
 
-        // Add profile action
+        ScrollPane scroll = new ScrollPane(content);
+        scroll.setFitToWidth(true);
+        scroll.setStyle("-fx-background-color: transparent;");
+        return scroll;
+    }
+
+    /**
+     * Build a collapsible section for a given scope with its profile cards and an "Add" button.
+     */
+    private VBox buildScopedProfileSection(Vault vault, VBox parentPane,
+                                            String title, String subtitle,
+                                            FontAwesomeSolid icon, String accentColor,
+                                            SshCredentialProfile.ProfileScope scope, String scopeProvider,
+                                            java.util.List<SshCredentialProfile> profiles) {
+        VBox section = new VBox(10);
+        section.setPadding(new Insets(12));
+        section.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + accentColor +
+                " " + AppTheme.border() + " " + AppTheme.border() + " " + accentColor +
+                "; -fx-border-width: 1 1 1 3; -fx-border-radius: 8; -fx-background-radius: 8;");
+
+        // Section header
+        HBox header = new HBox(8);
+        header.setAlignment(Pos.CENTER_LEFT);
+        FontIcon sIcon = new FontIcon(icon);
+        sIcon.setIconSize(16);
+        sIcon.setIconColor(Color.web(accentColor));
+        Label titleLabel = new Label(title);
+        titleLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+
+        Label countLabel = new Label(profiles.size() + " profile(s)");
+        countLabel.setStyle("-fx-background-color: " + accentColor + "22; -fx-text-fill: " + accentColor +
+                "; -fx-padding: 2 8; -fx-background-radius: 10; -fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-font-weight: 600;");
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        Button addBtn = new Button("+ Add Profile");
+        addBtn.setStyle("-fx-background-color: " + accentColor + "; -fx-text-fill: white; " +
+                "-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-padding: 4 12; -fx-background-radius: 4; -fx-cursor: hand;");
         addBtn.setOnAction(e -> {
             if (vault == null) { ToastNotification.error("No vault available"); return; }
-            SshCredentialProfile newProfile = new SshCredentialProfile("New Profile", "root");
+            String defaultUser = "root";
+            if (scopeProvider != null) {
+                if ("AWS".equalsIgnoreCase(scopeProvider)) defaultUser = "ec2-user";
+                else if ("AZURE".equalsIgnoreCase(scopeProvider)) defaultUser = "azureuser";
+            }
+            SshCredentialProfile newProfile = new SshCredentialProfile("New " + title.replace(" Profiles", "").replace("Profiles", "").trim() + " Profile", defaultUser, scope);
+            if (scopeProvider != null) newProfile.setScopeProvider(scopeProvider);
+            newProfile.setPriority(profiles.size()); // append at end
             vault.addSshProfile(newProfile);
             try { vaultService.saveCurrentVault(); } catch (Exception ex) {
                 ToastNotification.error("Save failed: " + ex.getMessage()); return;
@@ -3667,42 +3800,262 @@ public class MainController {
             showSshCredentialManager();
         });
 
-        ScrollPane scroll = new ScrollPane(profileList);
-        scroll.setFitToWidth(true);
-        scroll.setStyle("-fx-background-color: transparent;");
-        VBox.setVgrow(scroll, Priority.ALWAYS);
+        header.getChildren().addAll(sIcon, titleLabel, countLabel, spacer, addBtn);
+        section.getChildren().add(header);
 
-        content.getChildren().addAll(toolbar, scroll);
-        return content;
+        if (subtitle != null && !subtitle.isEmpty()) {
+            Label sub = new Label(subtitle);
+            sub.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-style: italic;");
+            section.getChildren().add(sub);
+        }
+
+        // Profile cards body (collapsible)
+        VBox body = new VBox(8);
+        if (profiles.isEmpty()) {
+            Label empty = new Label("No profiles yet. Click '+ Add Profile' to create one.");
+            empty.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-style: italic; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
+            body.getChildren().add(empty);
+        } else {
+            for (SshCredentialProfile profile : profiles) {
+                body.getChildren().add(buildProfileCard(profile, vault, parentPane));
+            }
+        }
+        section.getChildren().add(body);
+
+        // Collapse toggle
+        Button collapseBtn = new Button(profiles.isEmpty() ? "\u25b6 Expand" : "\u25bc Collapse");
+        collapseBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + AppTheme.textTertiary() +
+            "; -fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-cursor: hand; -fx-padding: 0;");
+        collapseBtn.setOnAction(ev -> {
+            body.setVisible(!body.isVisible());
+            body.setManaged(!body.isManaged());
+            collapseBtn.setText(body.isVisible() ? "\u25bc Collapse" : "\u25b6 Expand");
+        });
+        // Insert collapse toggle right after header
+        section.getChildren().add(1, collapseBtn);
+
+        return section;
     }
 
     private VBox buildProfileCard(SshCredentialProfile profile, Vault vault, VBox parentPane) {
         VBox card = new VBox(10);
-        card.setPadding(new Insets(16));
-        card.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() +
-            "; -fx-border-radius: 8; -fx-background-radius: 8;");
+        card.setPadding(new Insets(12));
+        card.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + "; -fx-border-color: " + AppTheme.border() +
+            "; -fx-border-radius: 6; -fx-background-radius: 6;");
 
-        // Header: name + delete button
+        // --- Header Row 1: name + scope badge + coverage ---
         HBox header = new HBox(8);
         header.setAlignment(Pos.CENTER_LEFT);
 
         TextField nameField = new TextField(profile.getName());
-        nameField.setStyle("-fx-font-size: 15px; -fx-font-weight: 600;");
-        nameField.setPrefWidth(250);
+        nameField.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-font-weight: 600;");
+        nameField.setPrefWidth(220);
+
+        // Scope badge
+        String scopeColor = switch (profile.getScope()) {
+            case GLOBAL -> AppTheme.INFO;
+            case PROVIDER -> AppTheme.ACCENT;
+            case CUSTOM -> "#8B5CF6";
+        };
+        String scopeText = profile.getScope().getDisplayName();
+        if (profile.getScope() == SshCredentialProfile.ProfileScope.PROVIDER && profile.getScopeProvider() != null) {
+            try {
+                scopeText += " / " + com.agency.mtacontrol.model.CloudProvider.valueOf(profile.getScopeProvider()).getDisplayName();
+            } catch (Exception ignored) {
+                scopeText += " / " + profile.getScopeProvider();
+            }
+        }
+        Label scopeBadge = new Label(scopeText);
+        scopeBadge.setStyle("-fx-background-color: " + scopeColor + "22; -fx-text-fill: " + scopeColor +
+                "; -fx-padding: 2 8; -fx-background-radius: 10; -fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-font-weight: 600;");
+
+        // Priority badge
+        Label priorityLabel = new Label("#" + (profile.getPriority() + 1));
+        priorityLabel.setStyle("-fx-background-color: " + AppTheme.textTertiary() + "22; -fx-text-fill: " +
+                AppTheme.textTertiary() + "; -fx-padding: 2 6; -fx-background-radius: 10; -fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-font-weight: 600;");
+        priorityLabel.setTooltip(new Tooltip("Priority #" + (profile.getPriority() + 1) + " within scope (lower = higher priority)"));
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        // Server count badge
+        // Coverage / assigned count badge
+        java.util.List<Server> allSvrs = getAllCombinedServers();
         long assignedCount = vault.getServerProfileAssignments().values().stream()
             .filter(pid -> profile.getId().equals(pid)).count();
-        Label countBadge = new Label(assignedCount + " server(s)");
-        countBadge.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; " +
-            "-fx-padding: 2 8; -fx-background-radius: 10; -fx-font-size: 10px;");
+        String coverageText;
+        if (profile.getScope() == SshCredentialProfile.ProfileScope.CUSTOM) {
+            coverageText = assignedCount + " server(s) assigned";
+        } else if (profile.getScope() == SshCredentialProfile.ProfileScope.GLOBAL) {
+            coverageText = "covers " + allSvrs.size() + " server(s)";
+        } else if (profile.getScope() == SshCredentialProfile.ProfileScope.PROVIDER && profile.getScopeProvider() != null) {
+            long c = allSvrs.stream()
+                .filter(s -> s.getProvider() != null && profile.getScopeProvider().equalsIgnoreCase(s.getProvider().name()))
+                .count();
+            coverageText = "covers " + c + " server(s)";
+        } else {
+            coverageText = "";
+        }
+        Label countBadge = new Label(coverageText);
+        countBadge.setStyle("-fx-background-color: " + scopeColor + "22; -fx-text-fill: " + scopeColor +
+            "; -fx-padding: 2 8; -fx-background-radius: 10; -fx-font-size: " + (int)AppTheme.FONT_XXS + "px;");
 
+        header.getChildren().addAll(nameField, scopeBadge, priorityLabel, spacer, countBadge);
+
+        // --- Header Row 2: action buttons ---
+        HBox actionBar = new HBox(6);
+        actionBar.setAlignment(Pos.CENTER_LEFT);
+
+        // Move Up / Down priority
+        Button moveUpBtn = new Button("\u25b2");
+        moveUpBtn.setTooltip(new Tooltip("Move up (higher priority)"));
+        moveUpBtn.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-text-fill: " + AppTheme.textSecondary() +
+            "; -fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-padding: 2 6; -fx-background-radius: 4; -fx-cursor: hand; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4;");
+        moveUpBtn.setDisable(profile.getPriority() <= 0);
+        moveUpBtn.setOnAction(e -> {
+            // Swap priority with the profile above
+            java.util.List<SshCredentialProfile> siblings = vault.getProfilesByScope(profile.getScope()).stream()
+                .filter(p -> profile.getScope() != SshCredentialProfile.ProfileScope.PROVIDER
+                        || (profile.getScopeProvider() != null && profile.getScopeProvider().equalsIgnoreCase(p.getScopeProvider())))
+                .sorted(java.util.Comparator.comparingInt(SshCredentialProfile::getPriority))
+                .collect(java.util.stream.Collectors.toList());
+            int idx = -1;
+            for (int i = 0; i < siblings.size(); i++) {
+                if (siblings.get(i).getId().equals(profile.getId())) { idx = i; break; }
+            }
+            if (idx > 0) {
+                SshCredentialProfile above = siblings.get(idx - 1);
+                int tmp = profile.getPriority();
+                profile.setPriority(above.getPriority());
+                above.setPriority(tmp);
+                try { vaultService.saveCurrentVault(); } catch (Exception ex) { ToastNotification.error("Save failed"); return; }
+                showSshCredentialManager();
+            }
+        });
+
+        Button moveDownBtn = new Button("\u25bc");
+        moveDownBtn.setTooltip(new Tooltip("Move down (lower priority)"));
+        moveDownBtn.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-text-fill: " + AppTheme.textSecondary() +
+            "; -fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-padding: 2 6; -fx-background-radius: 4; -fx-cursor: hand; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4;");
+        moveDownBtn.setOnAction(e -> {
+            java.util.List<SshCredentialProfile> siblings = vault.getProfilesByScope(profile.getScope()).stream()
+                .filter(p -> profile.getScope() != SshCredentialProfile.ProfileScope.PROVIDER
+                        || (profile.getScopeProvider() != null && profile.getScopeProvider().equalsIgnoreCase(p.getScopeProvider())))
+                .sorted(java.util.Comparator.comparingInt(SshCredentialProfile::getPriority))
+                .collect(java.util.stream.Collectors.toList());
+            int idx = -1;
+            for (int i = 0; i < siblings.size(); i++) {
+                if (siblings.get(i).getId().equals(profile.getId())) { idx = i; break; }
+            }
+            if (idx >= 0 && idx < siblings.size() - 1) {
+                SshCredentialProfile below = siblings.get(idx + 1);
+                int tmp = profile.getPriority();
+                profile.setPriority(below.getPriority());
+                below.setPriority(tmp);
+                try { vaultService.saveCurrentVault(); } catch (Exception ex) { ToastNotification.error("Save failed"); return; }
+                showSshCredentialManager();
+            }
+        });
+
+        // Duplicate
+        Button dupBtn = new Button("Duplicate");
+        FontIcon dupIcon = new FontIcon(FontAwesomeSolid.CLONE);
+        dupIcon.setIconSize(10); dupIcon.setIconColor(Color.web(AppTheme.textSecondary()));
+        dupBtn.setGraphic(dupIcon);
+        dupBtn.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-text-fill: " + AppTheme.textSecondary() +
+            "; -fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-padding: 3 8; -fx-background-radius: 4; -fx-cursor: hand; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4;");
+        dupBtn.setOnAction(e -> {
+            SshCredentialProfile dup = new SshCredentialProfile(profile.getName() + " (Copy)", profile.getUsername(), profile.getScope());
+            dup.setScopeProvider(profile.getScopeProvider());
+            dup.setPort(profile.getPort());
+            dup.setAuthType(profile.getAuthType());
+            dup.setPrivateKey(profile.getPrivateKey());
+            dup.setPassphrase(profile.getPassphrase());
+            dup.setPassword(profile.getPassword());
+            dup.setDescription(profile.getDescription());
+            dup.setColor(profile.getColor());
+            dup.setPriority(profile.getPriority() + 1);
+            // Shift priorities of profiles below
+            for (SshCredentialProfile p : vault.getSshProfiles()) {
+                if (p.getScope() == profile.getScope() && p.getPriority() > profile.getPriority()
+                        && !p.getId().equals(profile.getId())) {
+                    p.setPriority(p.getPriority() + 1);
+                }
+            }
+            vault.addSshProfile(dup);
+            try { vaultService.saveCurrentVault(); } catch (Exception ex) { ToastNotification.error("Save failed"); return; }
+            ToastNotification.success("Profile duplicated as '" + dup.getName() + "'");
+            showSshCredentialManager();
+        });
+
+        // Test Connection
+        Button testBtn = new Button("Test");
+        FontIcon testIcon = new FontIcon(FontAwesomeSolid.PLUG);
+        testIcon.setIconSize(10); testIcon.setIconColor(Color.web(AppTheme.SUCCESS));
+        testBtn.setGraphic(testIcon);
+        testBtn.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-text-fill: " + AppTheme.SUCCESS +
+            "; -fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-padding: 3 8; -fx-background-radius: 4; -fx-cursor: hand; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4;");
+        testBtn.setOnAction(e -> {
+            // Pick the first server that would use this profile to test
+            Server testServer = null;
+            if (profile.getScope() == SshCredentialProfile.ProfileScope.CUSTOM) {
+                // Find a server assigned to this profile
+                for (var entry : vault.getServerProfileAssignments().entrySet()) {
+                    if (profile.getId().equals(entry.getValue())) {
+                        for (Server s : allSvrs) {
+                            if (entry.getKey().equals(s.getId()) || entry.getKey().equals(s.getDisplayName())) {
+                                testServer = s; break;
+                            }
+                        }
+                        if (testServer != null) break;
+                    }
+                }
+            } else if (profile.getScope() == SshCredentialProfile.ProfileScope.PROVIDER && profile.getScopeProvider() != null) {
+                for (Server s : allSvrs) {
+                    if (s.getProvider() != null && profile.getScopeProvider().equalsIgnoreCase(s.getProvider().name())) {
+                        testServer = s; break;
+                    }
+                }
+            } else {
+                // Global — pick first server with a public IP
+                for (Server s : allSvrs) {
+                    if (s.getPrimaryPublicIp() != null) { testServer = s; break; }
+                }
+            }
+            if (testServer == null) {
+                ToastNotification.warning("No matching server found to test this profile");
+                return;
+            }
+            String host = com.agency.mtacontrol.service.ssh.SshCredentialResolver.resolveHost(testServer);
+            if (host == null || host.isBlank()) {
+                ToastNotification.warning("No host/IP available for test server");
+                return;
+            }
+            Credentials.SshCredentials testCreds = profile.toCredentials(host);
+            ToastNotification.info("Testing SSH to " + host + "...");
+            Server finalTestServer = testServer;
+            CompletableFuture.runAsync(() -> {
+                var result = new com.agency.mtacontrol.service.ssh.SshConnectionService().testConnection(testCreds);
+                Platform.runLater(() -> {
+                    if (result.connected) {
+                        ToastNotification.success("SSH OK to " + finalTestServer.getDisplayName() + " (" + host + ")");
+                    } else {
+                        ToastNotification.error("SSH failed to " + host + ": " +
+                                com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(new Exception(result.error)));
+                    }
+                });
+            });
+        });
+
+        Region actionSpacer = new Region();
+        HBox.setHgrow(actionSpacer, Priority.ALWAYS);
+
+        // Delete
         Button deleteBtn = new Button("Delete");
+        FontIcon delIcon = new FontIcon(FontAwesomeSolid.TRASH);
+        delIcon.setIconSize(10); delIcon.setIconColor(Color.WHITE);
+        deleteBtn.setGraphic(delIcon);
         deleteBtn.setStyle("-fx-background-color: " + AppTheme.DANGER + "; -fx-text-fill: white; " +
-            "-fx-font-size: 11px; -fx-padding: 4 10; -fx-background-radius: 4;");
+            "-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-padding: 3 10; -fx-background-radius: 4;");
         deleteBtn.setOnAction(e -> {
             vault.removeSshProfile(profile.getId());
             try { vaultService.saveCurrentVault(); } catch (Exception ex) {
@@ -3712,9 +4065,9 @@ public class MainController {
             showSshCredentialManager();
         });
 
-        header.getChildren().addAll(nameField, spacer, countBadge, deleteBtn);
+        actionBar.getChildren().addAll(moveUpBtn, moveDownBtn, dupBtn, testBtn, actionSpacer, deleteBtn);
 
-        // Form fields: Username, Port, Auth Type
+        // --- Form fields: Username, Port, Auth Type ---
         HBox formRow = new HBox(12);
         formRow.setAlignment(Pos.CENTER_LEFT);
 
@@ -3738,7 +4091,7 @@ public class MainController {
         TextArea keyArea = new TextArea(profile.getPrivateKey() != null ? profile.getPrivateKey() : "");
         keyArea.setPromptText("Paste private key or browse...");
         keyArea.setPrefRowCount(3);
-        keyArea.setStyle("-fx-font-family: monospace; -fx-font-size: 11px;");
+        keyArea.setStyle("-fx-font-family: monospace; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
 
         Button browseBtn = new Button("Browse...");
         browseBtn.setStyle(AppTheme.buttonStyle(AppTheme.NEUTRAL, AppTheme.textPrimary()));
@@ -3780,8 +4133,110 @@ public class MainController {
             passwordSection.setVisible(!k); passwordSection.setManaged(!k);
         });
 
-        // Save button
+        // --- Assigned Servers section (Custom profiles only) ---
+        VBox assignedServersSection = new VBox(6);
+        if (profile.getScope() == SshCredentialProfile.ProfileScope.CUSTOM) {
+            Label assignedLabel = new Label("Assigned Servers:");
+            assignedLabel.setStyle("-fx-font-weight: 600; -fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+
+            FlowPane serverChips = new FlowPane(6, 4);
+            java.util.List<String> assignedServerKeys = new java.util.ArrayList<>();
+            for (var entry : vault.getServerProfileAssignments().entrySet()) {
+                if (profile.getId().equals(entry.getValue())) {
+                    assignedServerKeys.add(entry.getKey());
+                }
+            }
+            // Resolve server names and show as chips with remove button
+            java.util.Set<String> shownServers = new java.util.LinkedHashSet<>();
+            for (String key : assignedServerKeys) {
+                for (Server s : allSvrs) {
+                    if (key.equals(s.getId()) || key.equals(s.getDisplayName())) {
+                        if (shownServers.add(s.getDisplayName())) {
+                            String sName = s.getDisplayName();
+                            String sIp = s.getPrimaryPublicIp() != null ? s.getPrimaryPublicIp() : "";
+                            HBox chip = new HBox(4);
+                            chip.setAlignment(Pos.CENTER_LEFT);
+                            chip.setStyle("-fx-background-color: " + scopeColor + "15; -fx-border-color: " + scopeColor + "44; " +
+                                "-fx-border-radius: 12; -fx-background-radius: 12; -fx-padding: 2 8;");
+                            Label chipLabel = new Label(sName + (sIp.isEmpty() ? "" : " (" + sIp + ")"));
+                            chipLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+                            Button chipRemove = new Button("\u00d7");
+                            chipRemove.setStyle("-fx-background-color: transparent; -fx-text-fill: " + AppTheme.DANGER +
+                                "; -fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-padding: 0 2; -fx-cursor: hand;");
+                            chipRemove.setTooltip(new Tooltip("Remove assignment"));
+                            chipRemove.setOnAction(ev -> {
+                                vault.removeProfileAssignment(s.getId());
+                                vault.removeProfileAssignment(s.getDisplayName());
+                                try { vaultService.saveCurrentVault(); } catch (Exception ex) { return; }
+                                ToastNotification.success("Removed " + sName + " from profile");
+                                showSshCredentialManager();
+                            });
+                            chip.getChildren().addAll(chipLabel, chipRemove);
+                            serverChips.getChildren().add(chip);
+                        }
+                    }
+                }
+            }
+            if (serverChips.getChildren().isEmpty()) {
+                Label noServers = new Label("No servers assigned yet. Use the All Servers tab to assign.");
+                noServers.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-style: italic;");
+                serverChips.getChildren().add(noServers);
+            }
+
+            // Quick-assign button
+            Button quickAssignBtn = new Button("+ Assign Server");
+            quickAssignBtn.setStyle("-fx-background-color: " + scopeColor + "; -fx-text-fill: white; " +
+                "-fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-padding: 2 8; -fx-background-radius: 4; -fx-cursor: hand;");
+            quickAssignBtn.setOnAction(ev -> {
+                // Build list of unassigned servers (or servers assigned to other profiles)
+                java.util.List<String> available = new java.util.ArrayList<>();
+                for (Server s : allSvrs) {
+                    String name = s.getDisplayName();
+                    String existingPid = vault.getAssignedProfileId(s.getId());
+                    if (existingPid == null && s.getDisplayName() != null)
+                        existingPid = vault.getAssignedProfileId(s.getDisplayName());
+                    if (!profile.getId().equals(existingPid)) {
+                        String ip = s.getPrimaryPublicIp() != null ? " (" + s.getPrimaryPublicIp() + ")" : "";
+                        available.add(name + ip);
+                    }
+                }
+                if (available.isEmpty()) {
+                    ToastNotification.info("All servers are already assigned to this profile");
+                    return;
+                }
+                javafx.scene.control.ChoiceDialog<String> dialog = new javafx.scene.control.ChoiceDialog<>(available.get(0), available);
+                dialog.setTitle("Assign Server");
+                dialog.setHeaderText("Select a server to assign to '" + profile.getName() + "'");
+                dialog.setContentText("Server:");
+                dialog.showAndWait().ifPresent(choice -> {
+                    // Find the server by display name
+                    String selectedName = choice.replaceAll("\\s*\\(.*\\)$", "").trim();
+                    for (Server s : allSvrs) {
+                        if (selectedName.equals(s.getDisplayName())) {
+                            // Remove any existing per-server override
+                            if (s.getId() != null) {
+                                vault.removeCredentialsIf(c -> c instanceof Credentials.SshCredentials ssh
+                                        && s.getId().equals(ssh.getServerId()));
+                            }
+                            if (s.getId() != null) vault.assignProfileToServer(s.getId(), profile.getId());
+                            if (s.getDisplayName() != null) vault.assignProfileToServer(s.getDisplayName(), profile.getId());
+                            break;
+                        }
+                    }
+                    try { vaultService.saveCurrentVault(); } catch (Exception ex) { ToastNotification.error("Save failed"); return; }
+                    ToastNotification.success("Server assigned to '" + profile.getName() + "'");
+                    showSshCredentialManager();
+                });
+            });
+
+            assignedServersSection.getChildren().addAll(assignedLabel, serverChips, quickAssignBtn);
+        }
+
+        // --- Save button (refreshes the page) ---
         Button saveBtn = new Button("Save Profile");
+        FontIcon saveIcon = new FontIcon(FontAwesomeSolid.SAVE);
+        saveIcon.setIconSize(12); saveIcon.setIconColor(Color.WHITE);
+        saveBtn.setGraphic(saveIcon);
         saveBtn.setStyle(AppTheme.buttonStyle(AppTheme.PRIMARY, "white"));
         saveBtn.setOnAction(e -> {
             profile.setName(nameField.getText());
@@ -3795,9 +4250,14 @@ public class MainController {
                 ToastNotification.error("Save failed: " + ex.getMessage()); return;
             }
             ToastNotification.success("Profile '" + profile.getName() + "' saved");
+            showSshCredentialManager(); // refresh page to update stats and resolution
         });
 
-        card.getChildren().addAll(header, formRow, keySection, passwordSection, saveBtn);
+        card.getChildren().addAll(header, actionBar, formRow, keySection, passwordSection);
+        if (!assignedServersSection.getChildren().isEmpty()) {
+            card.getChildren().add(assignedServersSection);
+        }
+        card.getChildren().add(saveBtn);
         return card;
     }
 
@@ -3814,9 +4274,9 @@ public class MainController {
                 AppTheme.border() + " " + AppTheme.border() + " " + color + "; " +
                 "-fx-border-width: 1 1 1 3; -fx-border-radius: 8; -fx-background-radius: 8;");
         Label valLabel = new Label(value);
-        valLabel.setStyle("-fx-font-size: 20px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        valLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XXL + "px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         Label nameLabel = new Label(label);
-        nameLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        nameLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         card.getChildren().addAll(valLabel, nameLabel);
         return card;
     }
@@ -3923,10 +4383,10 @@ public class MainController {
         fi.setIconColor(Color.web(color));
 
         Label titleLabel = new Label(title);
-        titleLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        titleLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         Label descLabel = new Label(description);
-        descLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        descLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         descLabel.setWrapText(true);
 
         card.getChildren().addAll(fi, titleLabel, descLabel);
@@ -4286,7 +4746,7 @@ public class MainController {
                         Label noIpsLabel = new Label("No secondary private IPs found for the selected instances.\n\n" +
                                 "Secondary IPs are private IPs beyond the primary IP that can have Elastic IPs attached.");
                         noIpsLabel.setWrapText(true);
-                        noIpsLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+                        noIpsLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
                         VBox emptyContent = new VBox(noIpsLabel);
                         emptyContent.setPadding(new Insets(24));
                         emptyContent.setPrefWidth(400);
@@ -4302,11 +4762,11 @@ public class MainController {
                     content.setPrefHeight(400);
 
                     Label formatLabel = new Label("Format: privateIP|rdns");
-                    formatLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+                    formatLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
 
                     TextArea textArea = new TextArea(result);
                     textArea.setEditable(false);
-                    textArea.setStyle("-fx-font-family: 'Monospace'; -fx-font-size: 12px; " +
+                    textArea.setStyle("-fx-font-family: 'Monospace'; -fx-font-size: " + (int)AppTheme.FONT_SM + "px; " +
                             "-fx-control-inner-background: #1E1E2E; -fx-text-fill: #CDD6F4;");
                     VBox.setVgrow(textArea, Priority.ALWAYS);
 
@@ -4317,7 +4777,7 @@ public class MainController {
                     copyIcon.setIconColor(Color.WHITE);
                     copyBtn.setGraphic(copyIcon);
                     copyBtn.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; " +
-                            "-fx-font-size: 13px; -fx-font-weight: 600; -fx-padding: 8 18; " +
+                            "-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: 600; -fx-padding: 8 18; " +
                             "-fx-background-radius: 6; -fx-cursor: hand;");
                     copyBtn.setOnAction(ev -> {
                         javafx.scene.input.Clipboard clipboard = javafx.scene.input.Clipboard.getSystemClipboard();
@@ -4340,7 +4800,7 @@ public class MainController {
                     dialog.setHeaderText("Error");
                     Label errorLabel = new Label("Failed to fetch IPs: " + e.getMessage());
                     errorLabel.setWrapText(true);
-                    errorLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.DANGER + ";");
+                    errorLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-text-fill: " + AppTheme.DANGER + ";");
                     VBox errorContent = new VBox(errorLabel);
                     errorContent.setPadding(new Insets(24));
                     errorContent.setPrefWidth(400);
@@ -4765,7 +5225,7 @@ public class MainController {
         subtitle.getStyleClass().add("page-subtitle");
 
         Label dashboardRefreshLabel = new Label("Last refreshed: " + java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")));
-        dashboardRefreshLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+        dashboardRefreshLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
 
         VBox header = new VBox(6, title, subtitle, dashboardRefreshLabel);
         header.getStyleClass().add("page-header");
@@ -4778,7 +5238,7 @@ public class MainController {
         emailSectionIcon.setIconSize(14);
         emailSectionIcon.setIconColor(Color.web(AppTheme.textTertiary()));
         Label emailSectionLabel = new Label("EMAIL PERFORMANCE");
-        emailSectionLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: " +
+        emailSectionLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-font-weight: 600; -fx-text-fill: " +
                 AppTheme.textTertiary() + "; -fx-letter-spacing: 0.5;");
         emailSectionHeader.getChildren().addAll(emailSectionIcon, emailSectionLabel);
 
@@ -4815,7 +5275,7 @@ public class MainController {
         infraSectionIcon.setIconSize(14);
         infraSectionIcon.setIconColor(Color.web(AppTheme.textTertiary()));
         Label infraSectionLabel = new Label("INFRASTRUCTURE");
-        infraSectionLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: " +
+        infraSectionLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-font-weight: 600; -fx-text-fill: " +
                 AppTheme.textTertiary() + "; -fx-letter-spacing: 0.5;");
         infraSectionHeader.getChildren().addAll(infraSectionIcon, infraSectionLabel);
 
@@ -4861,7 +5321,7 @@ public class MainController {
         qaIcon.setIconSize(16);
         qaIcon.setIconColor(Color.web(AppTheme.WARNING));
         Label qaTitle = new Label("Quick Actions");
-        qaTitle.setStyle("-fx-font-size: 16px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        qaTitle.setStyle("-fx-font-size: " + (int)AppTheme.FONT_LG + "px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         qaHeader.getChildren().addAll(qaIcon, qaTitle);
 
         // Quick action buttons using QuickActionButton component
@@ -5151,7 +5611,7 @@ public class MainController {
         // Delivery rate
         VBox deliveryBox = new VBox(2);
         Label deliveryLabel = new Label("Delivery");
-        deliveryLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+        deliveryLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
         Label deliveryValue = new Label(String.format("%.1f%%", deliveryRate));
         deliveryValue.setStyle("-fx-font-weight: bold; -fx-text-fill: " +
                 (deliveryRate >= 95 ? "#1d8102" : deliveryRate >= 90 ? AppTheme.WARNING : AppTheme.DANGER) + ";");
@@ -5160,7 +5620,7 @@ public class MainController {
         // Bounce rate
         VBox bounceBox = new VBox(2);
         Label bounceLabel = new Label("Bounce");
-        bounceLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+        bounceLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
         Label bounceValue = new Label(String.format("%.1f%%", bounceRate));
         bounceValue.setStyle("-fx-font-weight: bold; -fx-text-fill: " +
                 (bounceRate <= 2 ? "#1d8102" : bounceRate <= 5 ? AppTheme.WARNING : AppTheme.DANGER) + ";");
@@ -5169,7 +5629,7 @@ public class MainController {
         // Queue size
         VBox queueBox = new VBox(2);
         Label queueLabel = new Label("Queue");
-        queueLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+        queueLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
         Label queueValue = new Label(String.format("%,d", queueSize));
         queueValue.setStyle("-fx-font-weight: bold; -fx-text-fill: " +
                 (queueSize < 1000 ? "#1d8102" : queueSize < 5000 ? AppTheme.WARNING : AppTheme.DANGER) + ";");
@@ -5306,7 +5766,7 @@ public class MainController {
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         Label timeLabel = new Label(time);
-        timeLabel.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: 12px;");
+        timeLabel.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
 
         item.getChildren().addAll(dot, textLabel, spacer, timeLabel);
 
@@ -5400,7 +5860,7 @@ public class MainController {
         lastCheckedCol.setPrefWidth(150);
 
         rblTable.getColumns().addAll(ipCol, rblStatusCol, blacklistsCol, lastCheckedCol);
-        rblTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        rblTable.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
 
         VBox rblContent = new VBox(rblTable);
         rblContent.getStyleClass().add("card-content");
@@ -5501,7 +5961,7 @@ public class MainController {
         rateCol.setPrefWidth(120);
 
         table.getColumns().addAll(serverCol, pendingCol, deferredCol, failedCol, rateCol);
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
 
         // Sample data
         table.getItems().addAll(
@@ -5567,12 +6027,12 @@ public class MainController {
         countLabel.getStyleClass().add("page-count");
 
         Label filteredLabel = new Label();
-        filteredLabel.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: 14px;");
+        filteredLabel.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: " + (int)AppTheme.FONT_BASE + "px;");
         filteredLabel.setVisible(false);
         filteredLabel.setManaged(false);
 
         Label ec2RefreshLabel = new Label();
-        ec2RefreshLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+        ec2RefreshLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
 
         HBox titleBox = new HBox(8, title, countLabel, filteredLabel, ec2RefreshLabel);
         titleBox.setAlignment(Pos.CENTER_LEFT);
@@ -5886,7 +6346,7 @@ public class MainController {
                 } else {
                     Label badge = new Label(item);
                     badge.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "20; -fx-text-fill: " + AppTheme.PRIMARY +
-                        "; -fx-padding: 2 8; -fx-background-radius: 10; -fx-font-size: 11px; -fx-font-weight: 600;");
+                        "; -fx-padding: 2 8; -fx-background-radius: 10; -fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-font-weight: 600;");
                     setGraphic(badge);
                     setText(null);
                 }
@@ -5952,7 +6412,7 @@ public class MainController {
                 super.updateItem(item, empty);
                 setText(empty ? null : item);
                 if (!empty && item != null && !item.equals("\u2014")) {
-                    setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: 11px;");
+                    setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
                 } else {
                     setStyle("-fx-text-fill: " + AppTheme.textTertiary() + ";");
                 }
@@ -5979,13 +6439,117 @@ public class MainController {
                 if (empty || item == null || item.equals("\u2014")) {
                     setStyle("-fx-text-fill: " + AppTheme.textTertiary() + ";");
                 } else {
-                    setStyle("-fx-text-fill: " + AppTheme.SUCCESS + "; -fx-font-weight: 600; -fx-font-size: 11px;");
+                    setStyle("-fx-text-fill: " + AppTheme.SUCCESS + "; -fx-font-weight: 600; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
                 }
             }
         });
 
-        table.getColumns().addAll(checkCol, nameCol, idCol, stateCol, typeCol, zoneCol, publicIpCol, privateIpCol, ipCountCol, ptrCoverageCol, launchTimeCol, pmtaCol);
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        // SSH credential status column
+        TableColumn<Server, String> sshCol = new TableColumn<>("SSH");
+        sshCol.setCellValueFactory(data -> {
+            Server server = data.getValue();
+            com.agency.mtacontrol.model.Vault v = vaultService != null ? vaultService.getCurrentVault() : null;
+            if (v == null) return new javafx.beans.property.SimpleStringProperty("\u2014");
+            var resolved = com.agency.mtacontrol.service.ssh.SshCredentialResolver.resolve(v, server);
+            if (resolved != null && resolved.getCredentials() != null) {
+                String src = resolved.getSource().getDisplayName();
+                return new javafx.beans.property.SimpleStringProperty(src);
+            }
+            return new javafx.beans.property.SimpleStringProperty("None");
+        });
+        sshCol.setPrefWidth(90);
+        sshCol.setMinWidth(60);
+        sshCol.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) { setText(null); setGraphic(null); return; }
+                javafx.scene.shape.Circle dot = new javafx.scene.shape.Circle(3);
+                String color;
+                if ("None".equals(item) || "\u2014".equals(item)) {
+                    color = AppTheme.DANGER;
+                } else {
+                    color = AppTheme.SUCCESS;
+                }
+                dot.setFill(javafx.scene.paint.Color.web(color));
+                Label lbl = new Label(item);
+                lbl.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-text-fill: " + color + "; -fx-font-weight: 600;");
+                HBox box = new HBox(4, dot, lbl);
+                box.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+                setGraphic(box);
+                setText(null);
+            }
+        });
+
+        // SPF Record column — from DNS Registry
+        TableColumn<Server, String> spfCol = new TableColumn<>("SPF");
+        spfCol.setCellValueFactory(data -> {
+            com.agency.mtacontrol.model.Vault v = vaultService != null ? vaultService.getCurrentVault() : null;
+            if (v == null) return new javafx.beans.property.SimpleStringProperty("\u2014");
+            var records = v.findDnsRecordsByServer(data.getValue().getId());
+            for (var r : records) {
+                if (r.getStatus() == com.agency.mtacontrol.model.ServerDnsRecord.DnsRecordStatus.ACTIVE && r.hasSpf()) {
+                    String spf = r.getSpfSubdomain();
+                    if (r.getSpfDomain() != null) spf += "." + r.getSpfDomain();
+                    return new javafx.beans.property.SimpleStringProperty(spf);
+                }
+            }
+            return new javafx.beans.property.SimpleStringProperty("\u2014");
+        });
+        spfCol.setPrefWidth(130);
+        spfCol.setMinWidth(80);
+        spfCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null || "\u2014".equals(item)) {
+                    setText("\u2014"); setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: " + (int)AppTheme.FONT_XXS + "px;");
+                    setOnMouseClicked(null); setCursor(null);
+                } else {
+                    setText(item);
+                    setStyle("-fx-text-fill: " + AppTheme.INFO + "; -fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-cursor: hand;");
+                    setTooltip(new Tooltip("Click to copy: " + item));
+                    setOnMouseClicked(ev -> { copyToClipboard(item); ToastNotification.info("Copied SPF: " + item); });
+                }
+            }
+        });
+
+        // DKIM Status column — from DNS Registry
+        TableColumn<Server, String> dkimCol = new TableColumn<>("DKIM");
+        dkimCol.setCellValueFactory(data -> {
+            com.agency.mtacontrol.model.Vault v = vaultService != null ? vaultService.getCurrentVault() : null;
+            if (v == null) return new javafx.beans.property.SimpleStringProperty("\u2014");
+            var records = v.findDnsRecordsByServer(data.getValue().getId());
+            for (var r : records) {
+                if (r.getStatus() == com.agency.mtacontrol.model.ServerDnsRecord.DnsRecordStatus.ACTIVE && r.hasDkim()) {
+                    return new javafx.beans.property.SimpleStringProperty(r.getDkimSelector());
+                }
+            }
+            // Also check DkimKeyRecord
+            var dkimKeys = v.getDkimKeys();
+            for (var k : dkimKeys) {
+                if (data.getValue().getId() != null && data.getValue().getId().equals(k.getServerId())) {
+                    return new javafx.beans.property.SimpleStringProperty(k.getSelector());
+                }
+            }
+            return new javafx.beans.property.SimpleStringProperty("\u2014");
+        });
+        dkimCol.setPrefWidth(60);
+        dkimCol.setMinWidth(45);
+        dkimCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null || "\u2014".equals(item)) {
+                    setText("\u2014"); setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: " + (int)AppTheme.FONT_XXS + "px;");
+                } else {
+                    setText(item);
+                    setStyle("-fx-text-fill: " + AppTheme.ACCENT + "; -fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-font-weight: 600;");
+                    setTooltip(new Tooltip("DKIM selector: " + item));
+                }
+            }
+        });
+
+        table.getColumns().addAll(checkCol, nameCol, idCol, stateCol, typeCol, zoneCol, publicIpCol, privateIpCol, ipCountCol, ptrCoverageCol, spfCol, dkimCol, launchTimeCol, pmtaCol, sshCol);
+        table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
 
         // Populate column visibility toggle
         for (TableColumn<Server, ?> col : table.getColumns()) {
@@ -6091,8 +6655,30 @@ public class MainController {
             }
         });
 
+        MenuItem copyDnsRecords = new MenuItem("Copy DNS Records (PTR, SPF, DKIM)");
+        copyDnsRecords.setOnAction(e -> {
+            Server s = table.getSelectionModel().getSelectedItem();
+            if (s == null || vaultService == null || vaultService.getCurrentVault() == null) return;
+            var records = vaultService.getCurrentVault().findDnsRecordsByServer(s.getId());
+            if (records.isEmpty()) { ToastNotification.info("No DNS records for " + s.getDisplayName()); return; }
+            StringBuilder sb = new StringBuilder();
+            sb.append("Server: ").append(s.getDisplayName()).append("\n");
+            sb.append("IP: ").append(s.getPrimaryPublicIp()).append("\n");
+            for (var r : records) {
+                if (r.hasPtr()) sb.append("PTR: ").append(r.getPtrHostname()).append("\n");
+                if (r.hasSpf()) {
+                    sb.append("SPF Record: ").append(r.getSpfSubdomain()).append("\n");
+                    if (r.getSpfDomain() != null) sb.append("SPF Domain: ").append(r.getSpfSubdomain()).append(".").append(r.getSpfDomain()).append("\n");
+                    if (r.getSpfPolicy() != null) sb.append("SPF Policy: ").append(r.getSpfPolicy()).append("\n");
+                }
+                if (r.hasDkim()) sb.append("DKIM: ").append(r.getDkimSelector()).append("._domainkey.").append(r.getDkimDomain()).append("\n");
+            }
+            copyToClipboard(sb.toString());
+            ToastNotification.success("Copied DNS records for " + s.getDisplayName());
+        });
+
         copyMenu.getItems().addAll(copyName, copyInstanceId, copyPublicIp, copyPrivateIp,
-            new SeparatorMenuItem(), copyAllSelected);
+            new SeparatorMenuItem(), copyDnsRecords, copyAllSelected);
 
         SeparatorMenuItem sep3 = new SeparatorMenuItem();
 
@@ -6440,7 +7026,7 @@ public class MainController {
 
         // Row count footer
         Label rowCountLabel = new Label();
-        rowCountLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + "; -fx-padding: 4 8;");
+        rowCountLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + AppTheme.textTertiary() + "; -fx-padding: 4 8;");
         table.getItems().addListener((javafx.collections.ListChangeListener<? super Server>) c -> {
             int total = cachedServers.size();
             int showing = table.getItems().size();
@@ -6458,7 +7044,7 @@ public class MainController {
      */
     private void showInstanceDetailsDialog(Server server) {
         new InstanceDetailsDialog(contentArea.getScene().getWindow(), server,
-            new java.util.ArrayList<>(cachedElasticIps)).showAndWait();
+            new java.util.ArrayList<>(cachedElasticIps), vaultService).showAndWait();
     }
 
     @SuppressWarnings("unused")
@@ -6472,7 +7058,7 @@ public class MainController {
         grid.setHgap(15);
         grid.setVgap(12);
         grid.setPadding(new Insets(20));
-        grid.setStyle("-fx-font-size: 13px;");
+        grid.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px;");
 
         int row = 0;
 
@@ -6557,7 +7143,7 @@ public class MainController {
         Label valueNode = new Label(value);
         String style = "-fx-text-fill: " + valueColor + ";";
         if (monospace) {
-            style += " -fx-font-family: 'Courier New', monospace; -fx-font-size: 12px;";
+            style += " -fx-font-family: 'Courier New', monospace; -fx-font-size: " + (int)AppTheme.FONT_SM + "px;";
         }
         valueNode.setStyle(style);
         valueNode.setWrapText(true);
@@ -6677,12 +7263,12 @@ public class MainController {
         countLabel.getStyleClass().add("page-count");
 
         Label filteredLabel = new Label();
-        filteredLabel.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: 14px;");
+        filteredLabel.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: " + (int)AppTheme.FONT_BASE + "px;");
         filteredLabel.setVisible(false);
         filteredLabel.setManaged(false);
 
         Label eipRefreshLabel = new Label();
-        eipRefreshLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+        eipRefreshLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
 
         HBox titleBox = new HBox(8, title, countLabel, filteredLabel, eipRefreshLabel);
         titleBox.setAlignment(Pos.CENTER_LEFT);
@@ -7010,7 +7596,7 @@ public class MainController {
                 } else {
                     setText(null);
                     Label link = new Label("Verify");
-                    link.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-font-size: 11px; -fx-cursor: hand; -fx-underline: true;");
+                    link.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-cursor: hand; -fx-underline: true;");
                     link.setOnMouseClicked(e -> {
                         IpAllocation ip = getTableView().getItems().get(getIndex());
                         verifyFcrDns(ip);
@@ -7021,7 +7607,7 @@ public class MainController {
         });
 
         table.getColumns().addAll(checkCol, ipCol, privateIpCol, allocIdCol, assocCol, eniCol, instanceCol, ptrCol, domainCol, rblCol, fcrDnsCol);
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
 
         // Populate column visibility toggle
         for (TableColumn<IpAllocation, ?> col : table.getColumns()) {
@@ -7342,9 +7928,9 @@ public class MainController {
 
             VBox headerTextBox = new VBox(2);
             Label headerTitle = new Label("Release Elastic IP Addresses");
-            headerTitle.setStyle("-fx-text-fill: white; -fx-font-size: 18px; -fx-font-weight: bold;");
+            headerTitle.setStyle("-fx-text-fill: white; -fx-font-size: " + (int)AppTheme.FONT_XL + "px; -fx-font-weight: bold;");
             Label headerSubtitle = new Label("Permanently release " + totalCount + " IP(s) back to Amazon's pool");
-            headerSubtitle.setStyle("-fx-text-fill: rgba(255,255,255,0.9); -fx-font-size: 13px;");
+            headerSubtitle.setStyle("-fx-text-fill: rgba(255,255,255,0.9); -fx-font-size: " + (int)AppTheme.FONT_MD + "px;");
             headerTextBox.getChildren().addAll(headerTitle, headerSubtitle);
             headerRow.getChildren().addAll(headerIcon, headerTextBox);
             header.getChildren().add(headerRow);
@@ -7358,7 +7944,7 @@ public class MainController {
             VBox ipsCard = new VBox(8);
             ipsCard.setStyle("-fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 8; -fx-padding: 12;");
             Label ipsTitle = new Label("Selected IPs (" + totalCount + ")");
-            ipsTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+            ipsTitle.setStyle("-fx-font-weight: bold; -fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
 
             StringBuilder ipsList = new StringBuilder();
             for (int i = 0; i < Math.min(releaseInfoList.size(), 5); i++) {
@@ -7373,7 +7959,7 @@ public class MainController {
             }
 
             Label ipsListLabel = new Label(ipsList.toString().trim());
-            ipsListLabel.setStyle("-fx-font-family: monospace; -fx-font-size: 11px;");
+            ipsListLabel.setStyle("-fx-font-family: monospace; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
             ipsCard.getChildren().addAll(ipsTitle, ipsListLabel);
 
             // Actions summary card (if any pre-release actions needed)
@@ -7382,32 +7968,32 @@ public class MainController {
 
             if (finalAssociatedCount > 0 || finalWithPtrCount > 0) {
                 Label actionsTitle = new Label("Pre-Release Actions");
-                actionsTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: " + AppTheme.WARNING_DARK + ";");
+                actionsTitle.setStyle("-fx-font-weight: bold; -fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.WARNING_DARK + ";");
 
                 VBox actionsList = new VBox(4);
                 int step = 1;
                 if (finalAssociatedCount > 0) {
                     Label assocAction = new Label(step + ". Disassociate " + finalAssociatedCount + " IP(s) from instances");
-                    assocAction.setStyle("-fx-font-size: 12px;");
+                    assocAction.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
                     actionsList.getChildren().add(assocAction);
                     step++;
                 }
                 if (finalWithPtrCount > 0) {
                     Label ptrAction = new Label(step + ". Clear PTR records for " + finalWithPtrCount + " IP(s)");
-                    ptrAction.setStyle("-fx-font-size: 12px;");
+                    ptrAction.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
                     actionsList.getChildren().add(ptrAction);
                     step++;
                 }
                 Label releaseAction2 = new Label(step + ". Release all " + totalCount + " IP(s)");
-                releaseAction2.setStyle("-fx-font-size: 12px;");
+                releaseAction2.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
                 actionsList.getChildren().add(releaseAction2);
 
                 actionsCard.getChildren().addAll(actionsTitle, actionsList);
             } else {
                 Label actionsTitle = new Label("Action");
-                actionsTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 12px; -fx-text-fill: " + AppTheme.WARNING_DARK + ";");
+                actionsTitle.setStyle("-fx-font-weight: bold; -fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.WARNING_DARK + ";");
                 Label releaseOnly = new Label("Release " + totalCount + " IP(s) directly (no pre-release actions needed)");
-                releaseOnly.setStyle("-fx-font-size: 12px;");
+                releaseOnly.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
                 actionsCard.getChildren().addAll(actionsTitle, releaseOnly);
             }
 
@@ -7423,7 +8009,7 @@ public class MainController {
             Label warnText = new Label("Once released, these IP addresses will return to Amazon's pool.\n" +
                     "You may not be able to recover the same IPs. This action cannot be undone.");
             warnText.setWrapText(true);
-            warnText.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+            warnText.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
             HBox.setHgrow(warnText, Priority.ALWAYS);
             warningBox.getChildren().addAll(warnIcon, warnText);
 
@@ -7432,22 +8018,22 @@ public class MainController {
             optionsCard.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-background-radius: 8; -fx-padding: 12;");
 
             Label optionsTitle = new Label("Options");
-            optionsTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 12px;");
+            optionsTitle.setStyle("-fx-font-weight: bold; -fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
 
             HBox delayBox = new HBox(10);
             delayBox.setAlignment(Pos.CENTER_LEFT);
             Label delayLabel = new Label("PTR Check Delay:");
-            delayLabel.setStyle("-fx-font-size: 12px;");
+            delayLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
             Spinner<Integer> delaySpinner = new Spinner<>(0, 300,
                     ElasticIPReleaseWorkflow.DEFAULT_PTR_CHECK_DELAY_SECONDS, 10);
             delaySpinner.setEditable(true);
             delaySpinner.setPrefWidth(80);
             Label delayUnit = new Label("seconds");
-            delayUnit.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+            delayUnit.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
             delayBox.getChildren().addAll(delayLabel, delaySpinner, delayUnit);
 
             Label delayHint = new Label("Time to wait between PTR status checks. Set to 0 to skip waiting.");
-            delayHint.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+            delayHint.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
 
             optionsCard.getChildren().addAll(optionsTitle, delayBox, delayHint);
 
@@ -7618,12 +8204,12 @@ public class MainController {
         selectionBar.setManaged(false);
 
         Label selCountLabel = new Label();
-        selCountLabel.setStyle("-fx-text-fill: white; -fx-font-size: 13px; -fx-font-weight: 600;");
+        selCountLabel.setStyle("-fx-text-fill: white; -fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: 600;");
         Region selSpacer = new Region();
         HBox.setHgrow(selSpacer, Priority.ALWAYS);
 
         String ghostBtnStyle = "-fx-background-color: rgba(255,255,255,0.2); -fx-text-fill: white; " +
-            "-fx-background-radius: 8; -fx-padding: 4 12; -fx-font-size: 12px; -fx-cursor: hand;";
+            "-fx-background-radius: 8; -fx-padding: 4 12; -fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-cursor: hand;";
 
         Button selPtrBtn = new Button("Set PTR");
         selPtrBtn.setStyle(ghostBtnStyle);
@@ -7641,7 +8227,7 @@ public class MainController {
 
         Button selClearBtn = new Button("Clear");
         selClearBtn.setStyle("-fx-background-color: rgba(255,255,255,0.1); -fx-text-fill: rgba(255,255,255,0.8); " +
-            "-fx-background-radius: 8; -fx-padding: 4 12; -fx-font-size: 12px; -fx-cursor: hand;");
+            "-fx-background-radius: 8; -fx-padding: 4 12; -fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-cursor: hand;");
         selClearBtn.setOnAction(ev -> table.getSelectionModel().clearSelection());
 
         selectionBar.getChildren().addAll(selCountLabel, selSpacer, selPtrBtn, selCopyBtn, selClearBtn);
@@ -7662,7 +8248,7 @@ public class MainController {
 
         // Row count footer
         Label eipRowCountLabel = new Label();
-        eipRowCountLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + "; -fx-padding: 4 8;");
+        eipRowCountLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + AppTheme.textTertiary() + "; -fx-padding: 4 8;");
         table.getItems().addListener((javafx.collections.ListChangeListener<? super IpAllocation>) c -> {
             int total = cachedElasticIps.size();
             int showing = table.getItems().size();
@@ -7706,7 +8292,7 @@ public class MainController {
         countLabel.getStyleClass().add("page-count");
 
         Label filteredLabel = new Label();
-        filteredLabel.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: 14px;");
+        filteredLabel.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: " + (int)AppTheme.FONT_BASE + "px;");
         filteredLabel.setVisible(false);
         filteredLabel.setManaged(false);
 
@@ -7863,7 +8449,7 @@ public class MainController {
 
         table.getColumns().addAll(checkCol, requestIdCol, instanceIdCol, typeCol, stateCol,
                                    statusCol, priceCol, maxPriceCol, createdCol, azCol);
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
 
         // Toolbar
         HBox toolbar = new HBox(8);
@@ -8136,7 +8722,7 @@ public class MainController {
     }
 
     private String getStateStyle(String state) {
-        if (state == null) return "-fx-padding: 4 8; -fx-background-radius: 4; -fx-font-size: 12px; -fx-background-color: " + AppTheme.NEUTRAL_LIGHT + ";";
+        if (state == null) return "-fx-padding: 4 8; -fx-background-radius: 4; -fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-background-color: " + AppTheme.NEUTRAL_LIGHT + ";";
 
         String bgColor = switch (state.toLowerCase()) {
             case "active" -> AppTheme.SUCCESS_BG;
@@ -8155,7 +8741,7 @@ public class MainController {
         };
 
         return String.format(
-            "-fx-padding: 4 8; -fx-background-radius: 4; -fx-font-size: 12px; " +
+            "-fx-padding: 4 8; -fx-background-radius: 4; -fx-font-size: " + (int)AppTheme.FONT_SM + "px; " +
             "-fx-background-color: %s; -fx-text-fill: %s; -fx-font-weight: 600;",
             bgColor, textColor
         );
@@ -8265,8 +8851,46 @@ public class MainController {
                 data.getValue().getPrimaryPublicIp() != null ? data.getValue().getPrimaryPublicIp() : "-"));
         ipCol.setPrefWidth(130);
 
-        table.getColumns().addAll(nameCol, stateCol, sizeCol, regionCol, ipCol);
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        // SSH status column
+        TableColumn<Server, String> azureSshCol = new TableColumn<>("SSH");
+        azureSshCol.setCellValueFactory(data -> {
+            com.agency.mtacontrol.model.Vault v = vaultService != null ? vaultService.getCurrentVault() : null;
+            if (v == null) return new javafx.beans.property.SimpleStringProperty("\u2014");
+            var resolved = com.agency.mtacontrol.service.ssh.SshCredentialResolver.resolve(v, data.getValue());
+            if (resolved != null) return new javafx.beans.property.SimpleStringProperty(resolved.getSource().getDisplayName());
+            return new javafx.beans.property.SimpleStringProperty("None");
+        });
+        azureSshCol.setPrefWidth(90);
+        azureSshCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) { setText(null); setGraphic(null); return; }
+                String c = "None".equals(item) ? AppTheme.DANGER : AppTheme.SUCCESS;
+                javafx.scene.shape.Circle dot = new javafx.scene.shape.Circle(3);
+                dot.setFill(javafx.scene.paint.Color.web(c));
+                Label l = new Label(item);
+                l.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-text-fill: " + c + "; -fx-font-weight: 600;");
+                HBox b = new HBox(4, dot, l); b.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+                setGraphic(b); setText(null);
+            }
+        });
+
+        // SPF column for Azure VMs
+        TableColumn<Server, String> azureSpfCol = new TableColumn<>("SPF");
+        azureSpfCol.setCellValueFactory(data -> {
+            com.agency.mtacontrol.model.Vault v = vaultService != null ? vaultService.getCurrentVault() : null;
+            if (v == null) return new javafx.beans.property.SimpleStringProperty("\u2014");
+            var recs = v.findDnsRecordsByServer(data.getValue().getId());
+            for (var r : recs) {
+                if (r.getStatus() == com.agency.mtacontrol.model.ServerDnsRecord.DnsRecordStatus.ACTIVE && r.hasSpf())
+                    return new javafx.beans.property.SimpleStringProperty(r.getSpfSubdomain());
+            }
+            return new javafx.beans.property.SimpleStringProperty("\u2014");
+        });
+        azureSpfCol.setPrefWidth(100);
+
+        table.getColumns().addAll(nameCol, stateCol, sizeCol, regionCol, ipCol, azureSpfCol, azureSshCol);
+        table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
 
         // Double-click to open details
         table.setRowFactory(tv -> {
@@ -8671,7 +9295,7 @@ public class MainController {
         assocCol.setPrefWidth(180);
 
         table.getColumns().addAll(ipCol, rgCol, assocCol);
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
 
         // Action toolbar
         HBox actionBar = createProfessionalToolbar();
@@ -8849,8 +9473,46 @@ public class MainController {
         });
         statusCol.setPrefWidth(100);
 
-        table.getColumns().addAll(labelCol, hostCol, portCol, userCol, authCol, statusCol);
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        // SSH credential source column
+        TableColumn<Server, String> vpsSshCol = new TableColumn<>("SSH Source");
+        vpsSshCol.setCellValueFactory(data -> {
+            com.agency.mtacontrol.model.Vault v = vaultService != null ? vaultService.getCurrentVault() : null;
+            if (v == null) return new javafx.beans.property.SimpleStringProperty("\u2014");
+            var resolved = com.agency.mtacontrol.service.ssh.SshCredentialResolver.resolve(v, data.getValue());
+            if (resolved != null) return new javafx.beans.property.SimpleStringProperty(resolved.getSource().getDisplayName());
+            return new javafx.beans.property.SimpleStringProperty("None");
+        });
+        vpsSshCol.setPrefWidth(100);
+        vpsSshCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) { setText(null); setGraphic(null); return; }
+                String c = "None".equals(item) ? AppTheme.DANGER : AppTheme.SUCCESS;
+                javafx.scene.shape.Circle dot = new javafx.scene.shape.Circle(3);
+                dot.setFill(javafx.scene.paint.Color.web(c));
+                Label l = new Label(item);
+                l.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-text-fill: " + c + "; -fx-font-weight: 600;");
+                HBox b = new HBox(4, dot, l); b.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+                setGraphic(b); setText(null);
+            }
+        });
+
+        // SPF column for VPS
+        TableColumn<Server, String> vpsSpfCol = new TableColumn<>("SPF");
+        vpsSpfCol.setCellValueFactory(data -> {
+            com.agency.mtacontrol.model.Vault v = vaultService != null ? vaultService.getCurrentVault() : null;
+            if (v == null) return new javafx.beans.property.SimpleStringProperty("\u2014");
+            var recs = v.findDnsRecordsByServer(data.getValue().getId());
+            for (var r : recs) {
+                if (r.getStatus() == com.agency.mtacontrol.model.ServerDnsRecord.DnsRecordStatus.ACTIVE && r.hasSpf())
+                    return new javafx.beans.property.SimpleStringProperty(r.getSpfSubdomain());
+            }
+            return new javafx.beans.property.SimpleStringProperty("\u2014");
+        });
+        vpsSpfCol.setPrefWidth(100);
+
+        table.getColumns().addAll(labelCol, hostCol, portCol, userCol, authCol, vpsSpfCol, vpsSshCol, statusCol);
+        table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
 
         // Double-click to open details
         table.setRowFactory(tv -> {
@@ -9190,7 +9852,7 @@ public class MainController {
             keepPrivateIpsCheckbox.setSelected(true); // Default: keep existing private IPs
             Label keepPrivateIpsHint = new Label("When checked: only public Elastic IPs are renewed, private IPs stay the same.\n" +
                     "When unchecked: both private and public IPs are renewed.");
-            keepPrivateIpsHint.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: 11px; -fx-padding: 0 0 0 24;");
+            keepPrivateIpsHint.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-padding: 0 0 0 24;");
             keepPrivateIpsHint.setWrapText(true);
 
             // Disable IP count spinner when keeping private IPs
@@ -9227,7 +9889,7 @@ public class MainController {
             postReleaseSpinner.setEditable(true);
             postReleaseSpinner.setPrefWidth(100);
             Label postReleaseUnit = new Label("seconds (prevents old IP re-allocation)");
-            postReleaseUnit.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: 11px;");
+            postReleaseUnit.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
             postReleaseBox.getChildren().addAll(postReleaseLabel, postReleaseSpinner, postReleaseUnit);
 
             // Separator
@@ -9251,7 +9913,7 @@ public class MainController {
             ptrConfigBox.setManaged(false);
 
             Label ptrHint = new Label("PTR records will be configured using DeSec after IPs are allocated.");
-            ptrHint.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: 11px;");
+            ptrHint.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
             ptrHint.setWrapText(true);
 
             ptrConfigBox.getChildren().add(ptrHint);
@@ -9364,7 +10026,7 @@ public class MainController {
         detailsArea.setEditable(false);
         detailsArea.setPrefRowCount(12);
         detailsArea.setWrapText(true);
-        detailsArea.setStyle("-fx-font-family: monospace; -fx-font-size: 11px;");
+        detailsArea.setStyle("-fx-font-family: monospace; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
         detailsArea.setMaxWidth(Double.MAX_VALUE);
         VBox.setVgrow(detailsArea, Priority.ALWAYS);
 
@@ -9511,11 +10173,11 @@ public class MainController {
         content.setPrefHeight(400);
 
         Label formatLabel = new Label("Format: publicIP|privateIP|ptrRecord");
-        formatLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        formatLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
 
         TextArea textArea = new TextArea(result);
         textArea.setEditable(false);
-        textArea.setStyle("-fx-font-family: 'Monospace'; -fx-font-size: 12px; " +
+        textArea.setStyle("-fx-font-family: 'Monospace'; -fx-font-size: " + (int)AppTheme.FONT_SM + "px; " +
                 "-fx-control-inner-background: #1E1E2E; -fx-text-fill: #CDD6F4;");
         VBox.setVgrow(textArea, Priority.ALWAYS);
 
@@ -9526,7 +10188,7 @@ public class MainController {
         copyIcon.setIconColor(Color.WHITE);
         copyBtn.setGraphic(copyIcon);
         copyBtn.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; " +
-                "-fx-font-size: 13px; -fx-font-weight: 600; -fx-padding: 8 18; " +
+                "-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: 600; -fx-padding: 8 18; " +
                 "-fx-background-radius: 6; -fx-cursor: hand;");
         int finalCountTotal = countTotal;
         copyBtn.setOnAction(ev -> {
@@ -9675,7 +10337,7 @@ public class MainController {
 
         if (records.isEmpty()) {
             Label emptyLabel = new Label("No notifications yet");
-            emptyLabel.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: 14px; -fx-padding: 40;");
+            emptyLabel.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-padding: 40;");
             emptyLabel.setAlignment(Pos.CENTER);
             emptyLabel.setMaxWidth(Double.MAX_VALUE);
             content.getChildren().add(emptyLabel);
@@ -9693,11 +10355,11 @@ public class MainController {
                 Label msgLabel = new Label(record.message);
                 msgLabel.setWrapText(true);
                 msgLabel.setMaxWidth(340);
-                msgLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+                msgLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
                 HBox.setHgrow(msgLabel, Priority.ALWAYS);
 
                 Label timeLabel = new Label(record.getFormattedTime());
-                timeLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+                timeLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
 
                 row.getChildren().addAll(icon, msgLabel, timeLabel);
                 content.getChildren().add(row);
@@ -9714,7 +10376,7 @@ public class MainController {
         header.setAlignment(Pos.CENTER_LEFT);
         header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
         Label titleLabel = new Label("Recent Notifications (" + records.size() + ")");
-        titleLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        titleLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         Region hSpacer = new Region();
         HBox.setHgrow(hSpacer, Priority.ALWAYS);
         Button clearBtn = new Button("Clear All");
@@ -9765,7 +10427,7 @@ public class MainController {
         content.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
 
         Label title = new Label("History for " + publicIp);
-        title.setStyle("-fx-font-size: 16px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        title.setStyle("-fx-font-size: " + (int)AppTheme.FONT_LG + "px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         title.getStyleClass().add("mono");
 
         if (events.isEmpty()) {
@@ -9774,7 +10436,7 @@ public class MainController {
             content.getChildren().addAll(title, empty);
         } else {
             Label count = new Label(events.size() + " events");
-            count.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+            count.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
 
             VBox timeline = new VBox(8);
             for (com.agency.mtacontrol.service.db.IpEventRepository.IpEvent event : events) {
@@ -9784,15 +10446,15 @@ public class MainController {
                 row.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 8;");
 
                 Label typeLabel = new Label(event.eventType != null ? event.eventType.replace("_", " ") : "Event");
-                typeLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+                typeLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
                 typeLabel.setMinWidth(100);
 
                 Label detailLabel = new Label(event.details != null ? event.details : "");
-                detailLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+                detailLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
                 HBox.setHgrow(detailLabel, Priority.ALWAYS);
 
                 Label timeLabel = new Label(event.timestamp != null ? event.timestamp.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM HH:mm")) : "");
-                timeLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+                timeLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
 
                 row.getChildren().addAll(typeLabel, detailLabel, timeLabel);
                 timeline.getChildren().add(row);
@@ -9902,7 +10564,7 @@ public class MainController {
         newDomainBox.getChildren().addAll(newDomainLabel, newDomainField);
 
         Label domainNote = new Label("Note: Free DeSec accounts allow only 1 domain. Creating a new domain will delete the existing one.");
-        domainNote.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.DANGER + ";");
+        domainNote.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + AppTheme.DANGER + ";");
         domainNote.setWrapText(true);
         domainNote.setVisible(false);
         domainNote.setManaged(false);
@@ -9931,7 +10593,7 @@ public class MainController {
 
         // Pattern help text
         Label patternHelp = new Label("Patterns: {ip} = full IP (1-2-3-4), {ip_last} = last octet, {index} = sequence number");
-        patternHelp.setStyle("-fx-font-size: 11px; -fx-text-fill: #666;");
+        patternHelp.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: #666;");
         patternHelp.setWrapText(true);
         patternHelp.setMaxWidth(Double.MAX_VALUE);
 
@@ -9951,7 +10613,7 @@ public class MainController {
         Label ipCountUnit = new Label("IP(s)");
         ipCountUnit.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
         Label ipCountHelp = new Label("(Number of Elastic IPs to add to DeSec domain before setting PTR)");
-        ipCountHelp.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+        ipCountHelp.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
         ipCountHelp.setWrapText(true);
         ipCountHelp.setMaxWidth(Double.MAX_VALUE);
         ipCountBox.getChildren().addAll(ipCountLabel, ipCountSpinner, ipCountUnit);
@@ -9973,7 +10635,7 @@ public class MainController {
         Label propagationUnit = new Label("seconds");
         propagationUnit.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
         Label propagationHelp = new Label("(AWS requires A record to propagate before setting PTR)");
-        propagationHelp.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+        propagationHelp.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
         propagationBox.getChildren().addAll(propagationLabel, propagationSpinner, propagationUnit);
 
         // Hostname Mode option
@@ -9991,7 +10653,7 @@ public class MainController {
         hostnameModeBox.getChildren().addAll(hostnameModeLabel, hostnameModeCombo);
 
         Label hostnameModeHelp = new Label("Single: mail.domain.io → all IPs | Unique: mail-1.domain.io, mail-2.domain.io, etc.");
-        hostnameModeHelp.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+        hostnameModeHelp.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
         hostnameModeHelp.setWrapText(true);
 
         // Preview table (responsive)
@@ -10003,7 +10665,7 @@ public class MainController {
         previewTable.setPrefHeight(200);
         previewTable.setMaxHeight(Double.MAX_VALUE);
         previewTable.setMaxWidth(Double.MAX_VALUE);
-        previewTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        previewTable.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
 
         TableColumn<PtrPreviewRow, String> ipCol = new TableColumn<>("IP Address");
         ipCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().ip));
@@ -10306,7 +10968,7 @@ public class MainController {
         TextArea detailsArea = new TextArea();
         detailsArea.setEditable(false);
         detailsArea.setPrefHeight(300);
-        detailsArea.setStyle("-fx-font-family: monospace; -fx-font-size: 12px;");
+        detailsArea.setStyle("-fx-font-family: monospace; -fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
         detailsArea.setMaxWidth(Double.MAX_VALUE);
         VBox.setVgrow(detailsArea, Priority.ALWAYS);
 
@@ -10704,7 +11366,7 @@ public class MainController {
         TextArea detailsArea = new TextArea();
         detailsArea.setEditable(false);
         detailsArea.setPrefHeight(300);
-        detailsArea.setStyle("-fx-font-family: monospace; -fx-font-size: 12px;");
+        detailsArea.setStyle("-fx-font-family: monospace; -fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
         detailsArea.setMaxWidth(Double.MAX_VALUE);
         VBox.setVgrow(detailsArea, Priority.ALWAYS);
 
@@ -11092,7 +11754,7 @@ public class MainController {
 
         // Quick Actions Section
         Label quickActionsLabel = new Label("Quick Actions");
-        quickActionsLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        quickActionsLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         HBox quickActions = new HBox(12);
         quickActions.setAlignment(Pos.CENTER_LEFT);
@@ -11150,7 +11812,7 @@ public class MainController {
 
         // DNS Health Dashboard
         Label dashboardLabel = new Label("Domain Health Dashboard");
-        dashboardLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        dashboardLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         DnsHealthDashboard healthDashboard = new DnsHealthDashboard(new DnsAuditService());
         VBox.setVgrow(healthDashboard, Priority.ALWAYS);
@@ -11202,7 +11864,7 @@ public class MainController {
         resultsBox.getStyleClass().add("card");
 
         Label statusLabel = new Label("Enter an IP or domain and click Check");
-        statusLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: " + AppTheme.NEUTRAL + ";");
+        statusLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-text-fill: " + AppTheme.NEUTRAL + ";");
 
         TableView<BlacklistResultRow> resultsTable = new TableView<>();
         resultsTable.setPlaceholder(EmptyState.noSearchResults().compact());
@@ -11244,7 +11906,7 @@ public class MainController {
         responseCol.setPrefWidth(150);
 
         resultsTable.getColumns().addAll(blCol, statusCol, severityCol, responseCol);
-        resultsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        resultsTable.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
 
         resultsBox.getChildren().addAll(statusLabel, resultsTable);
         VBox.setVgrow(resultsBox, Priority.ALWAYS);
@@ -11255,12 +11917,12 @@ public class MainController {
             String query = queryField.getText().trim();
             if (query.isEmpty()) {
                 statusLabel.setText("Please enter an IP or domain");
-                statusLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: " + AppTheme.DANGER + ";");
+                statusLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-text-fill: " + AppTheme.DANGER + ";");
                 return;
             }
 
             statusLabel.setText("Checking blacklists...");
-            statusLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: #0969DA;");
+            statusLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-text-fill: #0969DA;");
             resultsTable.getItems().clear();
             checkBtn.setDisable(true);
 
@@ -11277,10 +11939,10 @@ public class MainController {
                         if (!report.isClean()) {
                             statusLabel.setText(String.format("⚠ Listed on %d blacklist(s) - Risk: %s",
                                     report.getListedCount(), report.getStatus()));
-                            statusLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.DANGER + ";");
+                            statusLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.DANGER + ";");
                         } else {
                             statusLabel.setText("✓ Not listed on any blacklists");
-                            statusLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+                            statusLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
                         }
 
                         for (DnsBlacklistService.BlacklistCheckResult result : report.getResults()) {
@@ -11296,7 +11958,7 @@ public class MainController {
                 } catch (Exception ex) {
                     Platform.runLater(() -> {
                         statusLabel.setText("Error: " + ex.getMessage());
-                        statusLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: " + AppTheme.DANGER + ";");
+                        statusLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-text-fill: " + AppTheme.DANGER + ";");
                         checkBtn.setDisable(false);
                     });
                 }
@@ -11359,13 +12021,13 @@ public class MainController {
         resultsBox.getStyleClass().add("card");
 
         Label statusLabel = new Label("Enter a hostname and select record type");
-        statusLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: " + AppTheme.NEUTRAL + ";");
+        statusLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-text-fill: " + AppTheme.NEUTRAL + ";");
 
         TextArea resultsArea = new TextArea();
         resultsArea.setEditable(false);
         resultsArea.setWrapText(true);
         resultsArea.setPrefHeight(250);
-        resultsArea.setStyle("-fx-font-family: 'Consolas', 'Monaco', monospace; -fx-font-size: 12px;");
+        resultsArea.setStyle("-fx-font-family: 'Consolas', 'Monaco', monospace; -fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
 
         resultsBox.getChildren().addAll(statusLabel, resultsArea);
         VBox.setVgrow(resultsBox, Priority.ALWAYS);
@@ -11376,12 +12038,12 @@ public class MainController {
             String hostname = hostnameField.getText().trim();
             if (hostname.isEmpty()) {
                 statusLabel.setText("Please enter a hostname");
-                statusLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: " + AppTheme.DANGER + ";");
+                statusLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-text-fill: " + AppTheme.DANGER + ";");
                 return;
             }
 
             statusLabel.setText("Looking up...");
-            statusLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: #0969DA;");
+            statusLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-text-fill: #0969DA;");
             resultsArea.clear();
             lookupBtn.setDisable(true);
 
@@ -11395,7 +12057,7 @@ public class MainController {
                         if (result.isSuccess()) {
                             statusLabel.setText(String.format("✓ Found %d record(s) in %dms",
                                     result.getRecords().size(), result.getResponseTimeMs()));
-                            statusLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+                            statusLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
 
                             StringBuilder sb = new StringBuilder();
                             sb.append("Hostname: ").append(hostname).append("\n");
@@ -11409,7 +12071,7 @@ public class MainController {
                             resultsArea.setText(sb.toString());
                         } else {
                             statusLabel.setText("No records found or lookup failed");
-                            statusLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: " + AppTheme.WARNING_DARK + ";");
+                            statusLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-text-fill: " + AppTheme.WARNING_DARK + ";");
                             resultsArea.setText("Error: " + (result.getError() != null ? result.getError() : "No records found"));
                         }
                         lookupBtn.setDisable(false);
@@ -11417,7 +12079,7 @@ public class MainController {
                 } catch (Exception ex) {
                     Platform.runLater(() -> {
                         statusLabel.setText("Error: " + ex.getMessage());
-                        statusLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: " + AppTheme.DANGER + ";");
+                        statusLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-text-fill: " + AppTheme.DANGER + ";");
                         lookupBtn.setDisable(false);
                     });
                 }
@@ -11464,7 +12126,7 @@ public class MainController {
         statusHeader.setPadding(new Insets(12));
         statusHeader.getStyleClass().add("section-status-header");
         Label statusTitle = new Label("Account Status");
-        statusTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 14px;");
+        statusTitle.setStyle("-fx-font-weight: bold; -fx-font-size: " + (int)AppTheme.FONT_BASE + "px;");
         statusHeader.getChildren().add(statusTitle);
 
         VBox statusContent = new VBox(8);
@@ -11525,7 +12187,7 @@ public class MainController {
         statusCol.setCellFactory(col -> createStatusCell());
 
         accountsTable.getColumns().addAll(nameCol, zoneCol, statusCol);
-        accountsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        accountsTable.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
 
         // Enable/disable buttons based on selection
         accountsTable.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
@@ -11619,7 +12281,7 @@ public class MainController {
         tokenBox.getChildren().addAll(tokenLabel, tokenField);
 
         Label tokenHelp = new Label("Get your API token from: https://dash.cloudflare.com/profile/api-tokens");
-        tokenHelp.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.PRIMARY + "; -fx-cursor: hand;");
+        tokenHelp.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + AppTheme.PRIMARY + "; -fx-cursor: hand;");
 
         // Zone ID
         HBox zoneIdBox = new HBox(12);
@@ -11786,7 +12448,7 @@ public class MainController {
         statusHeader.setPadding(new Insets(12));
         statusHeader.getStyleClass().add("section-status-header");
         Label statusTitle = new Label("Account Status");
-        statusTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 14px;");
+        statusTitle.setStyle("-fx-font-weight: bold; -fx-font-size: " + (int)AppTheme.FONT_BASE + "px;");
         statusHeader.getChildren().add(statusTitle);
 
         VBox statusContent = new VBox(8);
@@ -11847,7 +12509,7 @@ public class MainController {
         statusCol.setCellFactory(col -> createStatusCell());
 
         accountsTable.getColumns().addAll(nameCol, userCol, statusCol);
-        accountsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        accountsTable.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
 
         accountsTable.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
             boolean hasSelection = newVal != null;
@@ -11970,7 +12632,7 @@ public class MainController {
         clientIpBox.getChildren().addAll(clientIpLabel, clientIpField);
 
         Label helpLabel = new Label("Enable API access and whitelist your IP at: Profile → Tools → API Access");
-        helpLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: #666;");
+        helpLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: #666;");
         helpLabel.setWrapText(true);
 
         content.getChildren().addAll(nameBox, apiUserBox, usernameBox, apiKeyBox, clientIpBox, helpLabel);
@@ -12129,7 +12791,7 @@ public class MainController {
         statusHeader.setPadding(new Insets(12));
         statusHeader.getStyleClass().add("section-status-header");
         Label statusTitle = new Label("Account Status");
-        statusTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 14px;");
+        statusTitle.setStyle("-fx-font-weight: bold; -fx-font-size: " + (int)AppTheme.FONT_BASE + "px;");
         statusHeader.getChildren().add(statusTitle);
 
         VBox statusContent = new VBox(8);
@@ -12190,7 +12852,7 @@ public class MainController {
         statusCol.setCellFactory(col -> createStatusCell());
 
         accountsTable.getColumns().addAll(nameCol, domainCol, statusCol);
-        accountsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        accountsTable.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
 
         accountsTable.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
             boolean hasSelection = newVal != null;
@@ -12303,7 +12965,7 @@ public class MainController {
         domainBox.getChildren().addAll(domainLabel, domainField);
 
         Label helpLabel = new Label("Create API keys at: https://developer.godaddy.com/keys");
-        helpLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.PRIMARY + "; -fx-cursor: hand;");
+        helpLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + AppTheme.PRIMARY + "; -fx-cursor: hand;");
 
         content.getChildren().addAll(nameBox, apiKeyBox, apiSecretBox, domainBox, helpLabel);
 
@@ -12558,7 +13220,7 @@ public class MainController {
         statusHeader.setPadding(new Insets(12));
         statusHeader.getStyleClass().add("section-status-header");
         Label statusTitle = new Label("Account Status");
-        statusTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 14px;");
+        statusTitle.setStyle("-fx-font-weight: bold; -fx-font-size: " + (int)AppTheme.FONT_BASE + "px;");
         statusHeader.getChildren().add(statusTitle);
 
         VBox statusContent = new VBox(8);
@@ -12650,7 +13312,7 @@ public class MainController {
         });
 
         accountsTable.getColumns().addAll(nameCol, emailCol, domainCol, statusCol);
-        accountsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        accountsTable.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
 
         // Enable/disable buttons based on selection
         accountsTable.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
@@ -12818,7 +13480,7 @@ public class MainController {
 
         // Token help
         Label tokenHelp = new Label("Get your API token from: https://desec.io/tokens");
-        tokenHelp.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.PRIMARY + "; -fx-cursor: hand;");
+        tokenHelp.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + AppTheme.PRIMARY + "; -fx-cursor: hand;");
         tokenHelp.setOnMouseClicked(e -> {
             try {
                 java.awt.Desktop.getDesktop().browse(new java.net.URI("https://desec.io/tokens"));
@@ -12839,7 +13501,7 @@ public class MainController {
         domainBox.getChildren().addAll(domainLabel, domainField);
 
         Label domainHelp = new Label("Leave empty to use existing domain, or enter new domain name to create");
-        domainHelp.setStyle("-fx-font-size: 11px; -fx-text-fill: #666;");
+        domainHelp.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: #666;");
         domainHelp.setWrapText(true);
 
         // Validation status
@@ -13093,7 +13755,7 @@ public class MainController {
         domainBox.getChildren().addAll(domainLabel, domainField);
 
         Label warningLabel = new Label("⚠ Warning: Changing domain will DELETE the old domain and all its DNS records!");
-        warningLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-size: 11px;");
+        warningLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
         warningLabel.setWrapText(true);
 
         content.getChildren().addAll(currentLabel, domainBox, warningLabel);
@@ -13165,7 +13827,7 @@ public class MainController {
         Label domainInfo = new Label("Current domain: " +
                 (cred.getDomain() != null ? cred.getDomain() + ".dedyn.io" : "None") +
                 "  (use 'Change Domain' button to modify)");
-        domainInfo.setStyle("-fx-font-size: 11px; -fx-text-fill: #666;");
+        domainInfo.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: #666;");
         domainInfo.setWrapText(true);
 
         content.getChildren().addAll(nameBox, tokenBox, domainInfo);
@@ -13381,10 +14043,10 @@ public class MainController {
         nameLabel.setStyle("-fx-font-weight: bold;");
 
         Label serversLabel = new Label("Servers: " + servers);
-        serversLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        serversLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
 
         Label domainLabel = new Label("Domain: " + domain);
-        domainLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.PRIMARY + ";");
+        domainLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.PRIMARY + ";");
 
         info.getChildren().addAll(nameLabel, serversLabel, domainLabel);
 
@@ -13443,9 +14105,9 @@ public class MainController {
         StackPane passIconBox = buildSettingsIconBox(FontAwesomeSolid.KEY, AppTheme.NEUTRAL);
         VBox passInfo = new VBox(2);
         Label passName = new Label("My Password");
-        passName.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        passName.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         Label passDesc = new Label("Change your login password");
-        passDesc.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        passDesc.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         passInfo.getChildren().addAll(passName, passDesc);
         HBox.setHgrow(passInfo, Priority.ALWAYS);
 
@@ -13462,9 +14124,9 @@ public class MainController {
         StackPane lockIconBox = buildSettingsIconBox(FontAwesomeSolid.CLOCK, AppTheme.NEUTRAL);
         VBox lockInfo = new VBox(2);
         Label lockName = new Label("Auto-Lock Timeout");
-        lockName.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        lockName.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         Label lockDesc = new Label("Automatically lock the vault after inactivity");
-        lockDesc.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        lockDesc.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         lockInfo.getChildren().addAll(lockName, lockDesc);
         HBox.setHgrow(lockInfo, Priority.ALWAYS);
 
@@ -13513,9 +14175,9 @@ public class MainController {
         StackPane themeIconBox = buildSettingsIconBox(FontAwesomeSolid.ADJUST, AppTheme.ACCENT);
         VBox themeInfo = new VBox(2);
         Label themeName = new Label("Dark Mode");
-        themeName.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        themeName.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         Label themeDesc = new Label("Toggle between light and dark theme (Ctrl+D)");
-        themeDesc.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        themeDesc.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         themeInfo.getChildren().addAll(themeName, themeDesc);
         HBox.setHgrow(themeInfo, Priority.ALWAYS);
 
@@ -13546,9 +14208,9 @@ public class MainController {
         StackPane verIconBox = buildSettingsIconBox(FontAwesomeSolid.INFO_CIRCLE, AppTheme.INFO);
         VBox verInfo = new VBox(2);
         Label verName = new Label("MTA Control Center");
-        verName.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        verName.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         Label verDesc = new Label("Version 1.0.0 - Professional Email Infrastructure Management");
-        verDesc.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        verDesc.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         verInfo.getChildren().addAll(verName, verDesc);
         versionRow.getChildren().addAll(verIconBox, verInfo);
 
@@ -13596,10 +14258,10 @@ public class MainController {
             StackPane statusIconBox = buildSettingsIconBox(FontAwesomeSolid.CHECK_CIRCLE, AppTheme.SUCCESS);
             VBox statusInfo = new VBox(2);
             Label statusName = new Label("Connected");
-            statusName.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+            statusName.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
             String bucketDisplay = config != null ? config.getBucket() + " / " + config.getRegion() : "Configured";
             Label statusDesc = new Label(bucketDisplay);
-            statusDesc.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+            statusDesc.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
             statusInfo.getChildren().addAll(statusName, statusDesc);
             HBox.setHgrow(statusInfo, Priority.ALWAYS);
 
@@ -13613,9 +14275,9 @@ public class MainController {
             StackPane syncIconBox = buildSettingsIconBox(FontAwesomeSolid.SYNC, AppTheme.PRIMARY);
             VBox syncInfo = new VBox(2);
             Label syncName = new Label("Sync Now");
-            syncName.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+            syncName.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
             Label syncDesc = new Label("Push current vault to remote");
-            syncDesc.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+            syncDesc.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
             syncInfo.getChildren().addAll(syncName, syncDesc);
             HBox.setHgrow(syncInfo, Priority.ALWAYS);
 
@@ -13658,9 +14320,9 @@ public class MainController {
             StackPane codeIconBox = buildSettingsIconBox(FontAwesomeSolid.SHARE_ALT, AppTheme.ACCENT);
             VBox codeInfo = new VBox(2);
             Label codeName = new Label("Team Join Code");
-            codeName.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+            codeName.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
             Label codeDesc = new Label("Generate a code for team members to join");
-            codeDesc.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+            codeDesc.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
             codeInfo.getChildren().addAll(codeName, codeDesc);
             HBox.setHgrow(codeInfo, Priority.ALWAYS);
 
@@ -13685,13 +14347,13 @@ public class MainController {
 
                     Label instructions = new Label("Team members can use this code to join your shared vault.\nThe code contains your S3 bucket, region, and credentials.");
                     instructions.setWrapText(true);
-                    instructions.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+                    instructions.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
 
                     javafx.scene.control.TextArea codeArea = new javafx.scene.control.TextArea(code);
                     codeArea.setEditable(false);
                     codeArea.setWrapText(true);
                     codeArea.setPrefRowCount(4);
-                    codeArea.setStyle("-fx-font-family: monospace; -fx-font-size: 12px;");
+                    codeArea.setStyle("-fx-font-family: monospace; -fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
 
                     Button copyBtn = new Button("Copy to Clipboard");
                     copyBtn.getStyleClass().addAll("button", "button-primary");
@@ -13723,9 +14385,9 @@ public class MainController {
             StackPane leaveIconBox = buildSettingsIconBox(FontAwesomeSolid.SIGN_OUT_ALT, AppTheme.DANGER);
             VBox leaveInfo = new VBox(2);
             Label leaveName = new Label("Leave Team");
-            leaveName.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+            leaveName.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
             Label leaveDesc = new Label("Disconnect from remote vault (local data preserved)");
-            leaveDesc.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+            leaveDesc.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
             leaveInfo.getChildren().addAll(leaveName, leaveDesc);
             HBox.setHgrow(leaveInfo, Priority.ALWAYS);
 
@@ -13759,9 +14421,9 @@ public class MainController {
             StackPane setupIconBox = buildSettingsIconBox(FontAwesomeSolid.CLOUD_UPLOAD_ALT, AppTheme.INFO);
             VBox setupInfo = new VBox(2);
             Label setupName = new Label("Not Configured");
-            setupName.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+            setupName.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
             Label setupDesc = new Label("Set up S3-based team vault synchronization");
-            setupDesc.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+            setupDesc.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
             setupInfo.getChildren().addAll(setupName, setupDesc);
             HBox.setHgrow(setupInfo, Priority.ALWAYS);
 
@@ -13812,7 +14474,7 @@ public class MainController {
             emptyRow.setAlignment(Pos.CENTER);
             emptyRow.setPadding(new Insets(24, 16, 24, 16));
             Label emptyLabel = new Label("No cloud accounts configured");
-            emptyLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+            emptyLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
             emptyRow.getChildren().add(emptyLabel);
             accountRows.getChildren().add(emptyRow);
         } else {
@@ -13858,7 +14520,7 @@ public class MainController {
         // Account info: alias + role/subscription
         VBox info = new VBox(2);
         Label nameLabel = new Label(account.getDisplayName());
-        nameLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        nameLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         String detail;
         if (isAzure) {
@@ -13869,7 +14531,7 @@ public class MainController {
             detail = (account.getRoleArn() != null ? truncateMiddle(account.getRoleArn(), 36) : "AWS");
         }
         Label detailLabel = new Label(detail);
-        detailLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        detailLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         info.getChildren().addAll(nameLabel, detailLabel);
         HBox.setHgrow(info, Priority.ALWAYS);
 
@@ -13947,7 +14609,7 @@ public class MainController {
         StackPane iconBox = buildSettingsIconBox(icon, iconColor);
 
         Label cardTitle = new Label(titleText);
-        cardTitle.setStyle("-fx-font-size: 16px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        cardTitle.setStyle("-fx-font-size: " + (int)AppTheme.FONT_LG + "px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         header.getChildren().addAll(iconBox, cardTitle);
         card.getChildren().add(header);
@@ -13983,11 +14645,11 @@ public class MainController {
         rowIcon.setIconColor(Color.web(AppTheme.NEUTRAL));
 
         Label nameLabel = new Label(label);
-        nameLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        nameLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         nameLabel.setMinWidth(120);
 
         Label valueLabel = new Label(value);
-        valueLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        valueLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         HBox.setHgrow(valueLabel, Priority.ALWAYS);
 
         row.getChildren().addAll(rowIcon, nameLabel, valueLabel);
@@ -14016,7 +14678,7 @@ public class MainController {
         iconBox.getChildren().add(providerIcon);
 
         Label nameLabel = new Label(name);
-        nameLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        nameLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         HBox.setHgrow(nameLabel, Priority.ALWAYS);
 
         // Check if configured
@@ -14317,7 +14979,7 @@ public class MainController {
         });
 
         table.getColumns().addAll(usernameCol, displayNameCol, roleCol, statusCol, createdCol, lastLoginCol, actionsCol);
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
 
         // Double-click to open details
         table.setRowFactory(tv -> {
@@ -14443,7 +15105,7 @@ public class MainController {
         legendContainer.setStyle("-fx-padding: 12; -fx-background-color: " + AppTheme.bgPrimary() + "; -fx-background-radius: 4;");
 
         Label legendTitle = new Label("Vault-Based Roles:");
-        legendTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 12px;");
+        legendTitle.setStyle("-fx-font-weight: bold; -fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
 
         HBox legendBox = new HBox(24);
         legendBox.getChildren().addAll(
@@ -14453,7 +15115,7 @@ public class MainController {
         );
 
         Label licenseTitle = new Label("License-Based Roles (click 'License & Security' for details):");
-        licenseTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 12px; -fx-padding: 8 0 0 0;");
+        licenseTitle.setStyle("-fx-font-weight: bold; -fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-padding: 8 0 0 0;");
 
         HBox licenseBox = new HBox(16);
         licenseBox.getChildren().addAll(
@@ -14592,7 +15254,7 @@ public class MainController {
         grid.add(confirmPwd, 1, 1);
 
         Label hint = new Label("Password must be at least 8 characters");
-        hint.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL + "; -fx-font-size: 11px;");
+        hint.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL + "; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
         grid.add(hint, 1, 2);
 
         dialog.getDialogPane().setContent(grid);
@@ -14724,10 +15386,10 @@ public class MainController {
 
         Label badge = new Label(role);
         badge.setStyle("-fx-background-color: " + color +
-                      "; -fx-text-fill: white; -fx-padding: 2 8; -fx-background-radius: 4; -fx-font-size: 11px;");
+                      "; -fx-text-fill: white; -fx-padding: 2 8; -fx-background-radius: 4; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
 
         Label desc = new Label(description);
-        desc.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        desc.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
 
         item.getChildren().addAll(badge, desc);
         return item;
@@ -14838,13 +15500,13 @@ public class MainController {
         appIcon.setIconColor(Color.web(AppTheme.PRIMARY));
 
         Label nameLabel = new Label("MTA Control Center");
-        nameLabel.setStyle("-fx-font-size: 22px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        nameLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XXXL + "px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         Label versionLabel = new Label("Version 1.3.0");
-        versionLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        versionLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
 
         Label descLabel = new Label("Enterprise Control Panel for Email Infrastructure Management");
-        descLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textSecondary() + "; -fx-wrap-text: true; -fx-text-alignment: center;");
+        descLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-text-fill: " + AppTheme.textSecondary() + "; -fx-wrap-text: true; -fx-text-alignment: center;");
         descLabel.setWrapText(true);
         descLabel.setMaxWidth(350);
 
@@ -14864,7 +15526,7 @@ public class MainController {
         );
 
         Label copyrightLabel = new Label("Copyright 2024-2026 Agency. All rights reserved.");
-        copyrightLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+        copyrightLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
 
         aboutContent.getChildren().addAll(appIcon, nameLabel, versionLabel, descLabel, sep, sysInfo, copyrightLabel);
 
@@ -14877,9 +15539,9 @@ public class MainController {
     private HBox createInfoRow(String label, String value) {
         HBox row = new HBox(8);
         Label lbl = new Label(label + ":");
-        lbl.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textSecondary() + "; -fx-min-width: 120;");
+        lbl.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textSecondary() + "; -fx-min-width: 120;");
         Label val = new Label(value != null ? value : "N/A");
-        val.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        val.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         row.getChildren().addAll(lbl, val);
         return row;
     }
@@ -14904,7 +15566,7 @@ public class MainController {
         profileContent.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
 
         Label header = new Label("User Profile");
-        header.setStyle("-fx-font-size: 18px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        header.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XL + "px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         profileContent.getChildren().addAll(header,
             createProfileRow("Username", user != null ? user.getUsername() : "N/A"),
@@ -14923,9 +15585,9 @@ public class MainController {
         HBox row = new HBox(8);
         row.setAlignment(Pos.CENTER_LEFT);
         Label l = new Label(label + ":");
-        l.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textSecondary() + "; -fx-min-width: 100;");
+        l.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textSecondary() + "; -fx-min-width: 100;");
         Label v = new Label(value);
-        v.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        v.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
         row.getChildren().addAll(l, v);
         return row;
     }
@@ -14996,17 +15658,17 @@ public class MainController {
         content.setPrefWidth(500);
 
         Label title = new Label("Activation Code for " + username);
-        title.setStyle("-fx-font-size: 16px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        title.setStyle("-fx-font-size: " + (int)AppTheme.FONT_LG + "px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         Label instructions = new Label("Send this code along with the username and password to the operator.\nThe code expires in 7 days and can only be used once.");
         instructions.setWrapText(true);
-        instructions.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        instructions.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
 
         javafx.scene.control.TextArea codeArea = new javafx.scene.control.TextArea(code);
         codeArea.setEditable(false);
         codeArea.setWrapText(true);
         codeArea.setPrefRowCount(4);
-        codeArea.setStyle("-fx-font-family: 'Consolas', monospace; -fx-font-size: 11px; -fx-background-color: " + AppTheme.bgSecondary() + ";");
+        codeArea.setStyle("-fx-font-family: 'Consolas', monospace; -fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-background-color: " + AppTheme.bgSecondary() + ";");
 
         Button copyBtn = new Button("Copy to Clipboard");
         copyBtn.setStyle(AppTheme.buttonStyle(AppTheme.PRIMARY, "white"));

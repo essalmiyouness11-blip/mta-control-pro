@@ -41,15 +41,15 @@ import java.util.concurrent.CompletableFuture;
 public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
 
     // Azure Colors
-    private static final String COLOR_HEADER = "#0078D4";
-    private static final String COLOR_AZURE_BLUE = "#0078D4";
+    private static final String COLOR_HEADER = AppTheme.PRIMARY;
+    private static final String COLOR_AZURE_BLUE = AppTheme.PRIMARY;
     private static final String COLOR_AZURE_HOVER = "#106EBE";
-    private static final String COLOR_SUCCESS = "#4CAF50";
-    private static final String COLOR_DANGER = "#D32F2F";
-    private static final String COLOR_WARNING = "#FF9800";
-    private static final String COLOR_TEXT_PRIMARY = "#FFFFFF";
-    private static final String COLOR_TEXT_SECONDARY = "#879596";
-    private static final String COLOR_CARD_BG = "#F5F5F5";
+    private static final String COLOR_SUCCESS = AppTheme.SUCCESS;
+    private static final String COLOR_DANGER = AppTheme.DANGER;
+    private static final String COLOR_WARNING = AppTheme.WARNING;
+    private static final String COLOR_TEXT_PRIMARY = AppTheme.SURFACE;
+    private static final String COLOR_TEXT_SECONDARY = AppTheme.TEXT_SECONDARY;
+    private static final String COLOR_CARD_BG = AppTheme.BG_PRIMARY;
 
     private final AzureCredentialsManager credentialsManager;
     private final CloudAccount account;
