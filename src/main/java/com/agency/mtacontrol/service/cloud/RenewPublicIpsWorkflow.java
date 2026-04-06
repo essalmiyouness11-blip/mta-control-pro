@@ -254,7 +254,8 @@ public class RenewPublicIpsWorkflow {
             // Wait for ALL releases to complete
             for (Future<Integer> future : releaseFutures) {
                 try {
-                    int released = future.get();
+                    // [AGENT-FIX] Added 60s timeout to prevent indefinite blocking
+                    int released = future.get(60, java.util.concurrent.TimeUnit.SECONDS);
                     totalReleasedIps.addAndGet(released);
                 } catch (Exception e) {
                     log.error("Error waiting for release", e);
@@ -387,7 +388,8 @@ public class RenewPublicIpsWorkflow {
             // Wait for ALL allocations to complete
             for (Future<?> future : allocationFutures) {
                 try {
-                    future.get();
+                    // [AGENT-FIX] Added 60s timeout to prevent indefinite blocking
+                    future.get(60, java.util.concurrent.TimeUnit.SECONDS);
                 } catch (Exception e) {
                     log.error("Error waiting for allocation", e);
                 }

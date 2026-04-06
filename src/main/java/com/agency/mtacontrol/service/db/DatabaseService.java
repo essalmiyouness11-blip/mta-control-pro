@@ -325,20 +325,20 @@ public class DatabaseService {
     public void cleanupOldRecords(int retentionDays) {
         if (!initialized) return;
 
-        try (Connection conn = getConnection();
-             Statement stmt = conn.createStatement()) {
+        // [AGENT-FIX] Replaced string-concatenated SQL with parameterized queries
+        try (Connection conn = getConnection()) {
+            java.sql.Timestamp cutoffTs = java.sql.Timestamp.valueOf(
+                    java.time.LocalDateTime.now().minusDays(retentionDays));
 
-            String cutoff = "DATEADD('DAY', -" + retentionDays + ", CURRENT_TIMESTAMP)";
-
-            int opLogs = stmt.executeUpdate("DELETE FROM operation_logs WHERE timestamp < " + cutoff);
-            int opErrors = stmt.executeUpdate("DELETE FROM operation_errors WHERE operation_id IN " +
-                    "(SELECT id FROM operations WHERE start_time < " + cutoff + ")");
-            int ops = stmt.executeUpdate("DELETE FROM operations WHERE start_time < " + cutoff);
-            int ipEvents = stmt.executeUpdate("DELETE FROM ip_events WHERE timestamp < " + cutoff);
-            int dnsAudit = stmt.executeUpdate("DELETE FROM dns_audit WHERE timestamp < " + cutoff);
-            int secAudit = stmt.executeUpdate("DELETE FROM security_audit WHERE timestamp < " + cutoff);
-            int cloudAudit = stmt.executeUpdate("DELETE FROM cloud_audit WHERE timestamp < " + cutoff);
-            int health = stmt.executeUpdate("DELETE FROM server_health_snapshots WHERE timestamp < " + cutoff);
+            int opLogs = executeParamDelete(conn, "DELETE FROM operation_logs WHERE timestamp < ?", cutoffTs);
+            int opErrors = executeParamDelete(conn,
+                    "DELETE FROM operation_errors WHERE operation_id IN (SELECT id FROM operations WHERE start_time < ?)", cutoffTs);
+            int ops = executeParamDelete(conn, "DELETE FROM operations WHERE start_time < ?", cutoffTs);
+            int ipEvents = executeParamDelete(conn, "DELETE FROM ip_events WHERE timestamp < ?", cutoffTs);
+            int dnsAudit = executeParamDelete(conn, "DELETE FROM dns_audit WHERE timestamp < ?", cutoffTs);
+            int secAudit = executeParamDelete(conn, "DELETE FROM security_audit WHERE timestamp < ?", cutoffTs);
+            int cloudAudit = executeParamDelete(conn, "DELETE FROM cloud_audit WHERE timestamp < ?", cutoffTs);
+            int health = executeParamDelete(conn, "DELETE FROM server_health_snapshots WHERE timestamp < ?", cutoffTs);
 
             int total = ops + opErrors + opLogs + ipEvents + dnsAudit + secAudit + cloudAudit + health;
             if (total > 0) {
@@ -346,6 +346,14 @@ public class DatabaseService {
             }
         } catch (SQLException e) {
             log.warn("Database cleanup failed: {}", e.getMessage());
+        }
+    }
+
+    // [AGENT-GENERATED] Parameterized delete helper to prevent SQL injection
+    private int executeParamDelete(Connection conn, String sql, java.sql.Timestamp cutoff) throws SQLException {
+        try (java.sql.PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setTimestamp(1, cutoff);
+            return ps.executeUpdate();
         }
     }
 
