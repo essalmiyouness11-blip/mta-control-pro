@@ -346,7 +346,7 @@ public class DkimCheckerDialog extends BaseDialog<Void> {
                 int done = completed.incrementAndGet();
                 appendOutput("[" + done + "/" + selectedServers.size() + " completed]");
                 appendOutput("");
-            }, executor, ThreadPoolManager.get().ioPool()));
+            }, executor, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool()));
         }
 
         CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).whenComplete((v, ex) -> {

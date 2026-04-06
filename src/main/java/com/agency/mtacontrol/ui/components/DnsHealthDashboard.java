@@ -221,7 +221,7 @@ public class DnsHealthDashboard extends VBox {
             }
 
             return new AnalysisResult(authReport, blacklistReport);
-        }, ThreadPoolManager.get().ioPool()).thenAcceptAsync(result -> Platform.runLater(() -> {
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool()).thenAcceptAsync(result -> Platform.runLater(() -> {
             displayResults(result);
             analyzeButton.setDisable(false);
             progressIndicator.setVisible(false);

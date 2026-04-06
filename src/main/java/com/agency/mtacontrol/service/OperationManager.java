@@ -207,7 +207,7 @@ public class OperationManager {
                 operationFutures.remove(operation.getId());
                 return OperationResult.failure(e.getMessage());
             }
-        }, executor, ThreadPoolManager.get().ioPool());
+        }, executor, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool());
 
         // Store future for potential cancellation
         operationFutures.put(operation.getId(), future);

@@ -540,7 +540,7 @@ public class LoginController {
                 } finally {
                     if (masterPwd != null) SecureMemory.wipe(masterPwd);
                 }
-            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
         });
 
         licenseForm.getChildren().addAll(licFileLabel, licFileRow, licInfoBox, licErrorLabel, licSignInBtn);
@@ -736,7 +736,7 @@ public class LoginController {
                 SecureMemory.wipe(adminPassword);
                 SecureMemory.wipe(confirmAdmin);
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private void handleActivation() {
@@ -847,7 +847,7 @@ public class LoginController {
                 if (masterPwd != null) SecureMemory.wipe(masterPwd);
                 SecureMemory.wipe(password);
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private void handleLogin() {
@@ -971,7 +971,7 @@ public class LoginController {
                 if (masterPassword != null) SecureMemory.wipe(masterPassword);
                 SecureMemory.wipe(password);
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     /**
@@ -1046,7 +1046,7 @@ public class LoginController {
                 if (masterPassword != password) SecureMemory.wipe(masterPassword);
                 SecureMemory.wipe(password);
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     /**

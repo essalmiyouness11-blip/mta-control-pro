@@ -848,7 +848,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
                 loadIpsButton.setDisable(false);
                 updateSelectionCount();
             });
-        }, ThreadPoolManager.get().ioPool()).exceptionally(ex -> {
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool()).exceptionally(ex -> {
             Platform.runLater(() -> {
                 statusLabel.setText("✗ Failed to load IPs");
                 statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: bold;");
@@ -924,7 +924,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
                     progressLabel.setVisible(false);
                 });
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private void executeResetPTR(List<IPRow> selectedIPs) {

@@ -287,7 +287,7 @@ public class DmarcManagerDialog extends BaseDialog<Void> {
                 String friendlyMsg = com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e);
                 Platform.runLater(() -> showStatus("Error loading domains: " + friendlyMsg, false));
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private List<String> loadDomainsForAccount(String provider, String accountLabel) throws Exception {

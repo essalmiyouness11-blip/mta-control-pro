@@ -427,7 +427,7 @@ public class AWSNetworkService {
                     } catch (Exception e) {
                         log.error("Failed to allocate/associate IP for {}: {}", privateIp, e.getMessage());
                     }
-                }, executor, ThreadPoolManager.get().ioPool());
+                }, executor, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool());
 
                 futures.add(future);
             }

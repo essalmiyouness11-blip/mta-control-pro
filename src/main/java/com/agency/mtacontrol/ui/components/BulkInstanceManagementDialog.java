@@ -530,7 +530,7 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
                     executeButton.setDisable(false);
                 });
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private void executeStart(List<String> instanceIds) {

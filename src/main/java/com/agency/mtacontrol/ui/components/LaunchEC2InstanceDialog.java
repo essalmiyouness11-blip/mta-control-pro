@@ -19,6 +19,7 @@ import software.amazon.awssdk.services.ec2.model.*;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.agency.mtacontrol.service.ThreadPoolManager;
 
 /**
  * Dialog for launching new EC2 instances (On-Demand or Spot).
@@ -240,7 +241,7 @@ public class LaunchEC2InstanceDialog extends BaseDialog<ServerCreationConfig> {
     // ==================== AWS Resource Loading ====================
 
     private void loadAwsResources() {
-        Thread loader = new Thread(() -> {
+        Thread loader = ThreadPoolManager.get().ioPool().submit(() -> {
             try { Ec2Client ec2 = clientFactory.createEc2Client();
                 // Key pairs
                 List<String> keyPairs = new ArrayList<>();
@@ -303,7 +304,6 @@ public class LaunchEC2InstanceDialog extends BaseDialog<ServerCreationConfig> {
             }
         }, "ec2-resource-loader");
         loader.setDaemon(true);
-        loader.start();
     }
 
     // ==================== Button Configuration ====================

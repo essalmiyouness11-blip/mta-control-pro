@@ -591,7 +591,7 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
                     analyzeButton.setDisable(false);
                 });
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private void executeMigrateAllSecondary() {

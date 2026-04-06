@@ -704,7 +704,7 @@ public class PmtaDkimPane extends VBox {
             } finally {
                 scanning = false;
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private void scanSelectedServers(List<DkimKeyInfo> selected) {
@@ -860,7 +860,7 @@ public class PmtaDkimPane extends VBox {
                 } else {
                     Platform.runLater(() -> publicKeyArea.setText("SSH credentials not available"));
                 }
-            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
         } else {
             publicKeyArea.setText("Key file does not exist at: " + keyInfo.keyPath);
         }

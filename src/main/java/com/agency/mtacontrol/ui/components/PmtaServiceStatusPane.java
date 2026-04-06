@@ -580,7 +580,7 @@ public class PmtaServiceStatusPane extends VBox {
             SshConnectionService.CommandResult result = sshService.executeSudoCommand(creds,
                 "tail -10 /var/log/pmta/pmta.log 2>/dev/null || tail -10 /var/log/pmta.log 2>/dev/null || echo 'Log file not found'");
             return result.isSuccess() ? result.stdout.trim() : "Failed to read log: " + result.error;
-        }, ThreadPoolManager.get().ioPool()).thenAccept(logText -> Platform.runLater(() -> detailLogTailArea.setText(logText)));
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool()).thenAccept(logText -> Platform.runLater(() -> detailLogTailArea.setText(logText)));
     }
 
     // ==================== Core Operations ====================
@@ -647,7 +647,7 @@ public class PmtaServiceStatusPane extends VBox {
                     // Store result
                     statusMap.put(status.serverName, status);
                     return status;
-                }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+                }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
                 futures.add(future);
             }
 
@@ -729,7 +729,7 @@ public class PmtaServiceStatusPane extends VBox {
                     if (operation != null) {
                         operation.setItemProgress(done, totalServers);
                     }
-                }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+                }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
                 .collect(Collectors.toList());
             CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
 
@@ -809,7 +809,7 @@ public class PmtaServiceStatusPane extends VBox {
                     if (operation != null) {
                         operation.setItemProgress(done, totalServers);
                     }
-                }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+                }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
                 .collect(Collectors.toList());
             CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
 

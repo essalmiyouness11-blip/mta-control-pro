@@ -435,7 +435,7 @@ public class SpfRecordsViewerDialog extends Dialog<Void> {
                     loadingIndicator.setVisible(false);
                 });
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private List<String> getIpsForInstances(List<String> instanceIds) {
@@ -513,7 +513,7 @@ public class SpfRecordsViewerDialog extends Dialog<Void> {
                         groupRows.size(), matching, notSet));
                 applyFilter(activeFilter);
             });
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private String determineMatchStatus(String expected, String actual) {

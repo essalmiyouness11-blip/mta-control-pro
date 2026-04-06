@@ -658,7 +658,7 @@ public class DomainHealthDashboard extends VBox {
                 scanProgress.setVisible(false);
                 lastCheckedLabel.setText("Last checked: " + LocalDateTime.now().format(TIME_FMT));
             });
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     /**
@@ -701,7 +701,7 @@ public class DomainHealthDashboard extends VBox {
                 scanProgressLabel.setVisible(false);
                 lastCheckedLabel.setText("Last checked: " + LocalDateTime.now().format(TIME_FMT));
             });
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     /**
@@ -719,7 +719,7 @@ public class DomainHealthDashboard extends VBox {
                 scanProgress.setVisible(false);
                 lastCheckedLabel.setText("Last checked: " + LocalDateTime.now().format(TIME_FMT));
             });
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     /**

@@ -435,7 +435,7 @@ public class SpfDmarcService {
                                 log.debug("Deleted TXT record: {} -> {}", record.name, record.content);
                             }
                         }
-                    }, executor, ThreadPoolManager.get().ioPool());
+                    }, executor, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool());
                     futures.add(future);
                 }
 
@@ -599,7 +599,7 @@ public class SpfDmarcService {
                         } catch (Exception e) {
                             log.warn("Failed to delete DeSec record {}: {}", record.subname, e.getMessage());
                         }
-                    }, executor, ThreadPoolManager.get().ioPool());
+                    }, executor, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool());
                     futures.add(future);
                 }
 
@@ -841,7 +841,7 @@ public class SpfDmarcService {
                     } catch (Exception e) {
                         log.warn("GoDaddy: Failed to delete A record {}: {}", name, e.getMessage());
                     }
-                }, executor, ThreadPoolManager.get().ioPool()));
+                }, executor, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool()));
             }
 
             // Delete TXT records - group by name and delete all at once
@@ -864,7 +864,7 @@ public class SpfDmarcService {
                     } catch (Exception e) {
                         log.warn("GoDaddy: Failed to delete TXT record {}: {}", name, e.getMessage());
                     }
-                }, executor, ThreadPoolManager.get().ioPool()));
+                }, executor, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool()));
             }
 
             CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();

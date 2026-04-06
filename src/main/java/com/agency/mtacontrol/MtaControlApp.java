@@ -141,7 +141,7 @@ public class MtaControlApp extends Application {
                 } catch (Exception e) {
                     log.error("Phase 2 initialization failed", e);
                 }
-            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
 
             // JVM shutdown hook
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {
@@ -377,7 +377,7 @@ public class MtaControlApp extends Application {
                     } catch (Exception e) {
                         log.warn("Failed to push vault after save", e);
                     }
-                }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+                }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
             }
         });
 
@@ -395,7 +395,7 @@ public class MtaControlApp extends Application {
                     } catch (Exception e) {
                         log.warn("Failed to push users vault after save", e);
                     }
-                }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+                }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
             }
         });
 

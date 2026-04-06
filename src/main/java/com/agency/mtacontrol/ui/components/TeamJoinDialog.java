@@ -204,7 +204,7 @@ public class TeamJoinDialog extends BaseDialog<TeamSyncConfig> {
                     setJoining(false);
                 });
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private void showStatus(String message, boolean isError) {

@@ -926,7 +926,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
                     domainCombo.setPromptText("Error loading domains");
                 });
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     /**
@@ -1311,7 +1311,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
                         statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
                     });
                 }
-            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
         });
 
         refreshDomainsBtn.setOnAction(e -> {
@@ -2246,7 +2246,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
                     domainCombo.setValue(domains.get(0));
                 }
             });
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private void autoGroupInstances(int groupSize, List<SpfGroupPanel> groupPanels, VBox groupsContainer, ObservableList<InstanceRowData> instances) {
@@ -2648,7 +2648,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
                     resultArea.setText("Error loading instances: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e));
                 });
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     // ==================== Execution ====================
@@ -2991,7 +2991,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
                 // Refresh the instance list
                 autoLoadInstances();
             });
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     // ==================== SPF Record Creation ====================

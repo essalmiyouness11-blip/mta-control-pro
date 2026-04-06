@@ -69,7 +69,7 @@ public class ResilientExecutor {
                     return;
                 }
                 submitInternal(task);
-            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
         }
 
         return submitInternal(task);
@@ -120,7 +120,7 @@ public class ResilientExecutor {
             }
 
             throw new CompletionException("All " + (maxRetries + 1) + " attempts failed", lastException);
-        }, getOrRecreateExecutor(), ThreadPoolManager.get().ioPool());
+        }, getOrRecreateExecutor(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool());
     }
 
     /**

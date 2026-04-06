@@ -99,7 +99,7 @@ public class WorkflowExecutor {
                 activeExecutions.remove(execution.getId());
             }
             return execution;
-        }, executorService, ThreadPoolManager.get().ioPool());
+        }, executorService, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool());
     }
 
     /**

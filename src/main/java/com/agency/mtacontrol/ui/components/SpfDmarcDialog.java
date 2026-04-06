@@ -798,7 +798,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
                 String friendlyMsg = ErrorSuggestionEngine.friendly(e);
                 Platform.runLater(() -> updateConnectionStatus("error", "Error: " + friendlyMsg));
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private void updateConnectionStatus(String type, String message) {
@@ -1122,7 +1122,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
                     }
                 });
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private SpfDmarcResult applyRecordsInternal(String provider, String accountLabel, String domain) {
@@ -1635,7 +1635,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
                 } catch (Exception ex) {
                     Platform.runLater(() -> domCombo.setPromptText("Error loading"));
                 }
-            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
             scheduleAutoSave();
         });
 

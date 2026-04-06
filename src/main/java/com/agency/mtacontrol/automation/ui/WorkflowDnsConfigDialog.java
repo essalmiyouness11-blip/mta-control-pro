@@ -672,7 +672,7 @@ public class WorkflowDnsConfigDialog extends Stage {
                     domainCombo.setPromptText("Error loading domains");
                 });
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     // ============= Group Management =============

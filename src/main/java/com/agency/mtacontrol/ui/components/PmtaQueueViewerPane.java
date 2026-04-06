@@ -559,7 +559,7 @@ public class PmtaQueueViewerPane extends VBox {
                                     int done = completed.incrementAndGet();
                                     operation.setItemProgress(done, totalServers);
                                 }
-                            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+                            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
                             .collect(Collectors.toList());
 
                     CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();

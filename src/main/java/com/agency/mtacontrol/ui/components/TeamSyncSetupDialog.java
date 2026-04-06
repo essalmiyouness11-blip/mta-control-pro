@@ -222,7 +222,7 @@ public class TeamSyncSetupDialog extends BaseDialog<TeamSyncConfig> {
                     showStatus("Connection error: " + e.getMessage(), true);
                 });
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private void handleInitialize() {
@@ -263,7 +263,7 @@ public class TeamSyncSetupDialog extends BaseDialog<TeamSyncConfig> {
                     showStatus("Error: " + e.getMessage(), true);
                 });
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private TeamSyncConfig buildConfig() {

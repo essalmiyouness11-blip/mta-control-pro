@@ -23,6 +23,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.function.Supplier;
+import com.agency.mtacontrol.service.ThreadPoolManager;
 
 /**
  * Professional dialog for disassociating Elastic IPs from EC2 instances.
@@ -324,7 +325,7 @@ public class ElasticIPDisassociateDialog extends Dialog<Void> {
         OperationManager.getInstance().addOperation(currentOperation);
 
         // Execute in background thread
-        Thread thread = new Thread(() -> {
+        Thread thread = ThreadPoolManager.get().ioPool().submit(() -> {
             try {
                 currentOperation.logInfo("Disassociating " + elasticIp.getPublicIp() + " from " + instanceName);
                 updateProgress(30, "Connecting to AWS...");
@@ -375,7 +376,6 @@ public class ElasticIPDisassociateDialog extends Dialog<Void> {
         });
         thread.setDaemon(true);
         thread.setName("disassociate-ip-" + elasticIp.getPublicIp());
-        thread.start();
     }
 
     private void updateProgress(int percent, String message) {

@@ -1141,7 +1141,7 @@ public class SetPtrDialog extends Dialog<Void> {
                 log.warn("Failed to load domains for {}: {}", provider, e.getMessage());
                 Platform.runLater(() -> existingDomainCombo.setPromptText("Failed to load"));
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
 
@@ -1995,7 +1995,7 @@ public class SetPtrDialog extends Dialog<Void> {
                     log.warn("Failed to load domains for {}", provider, e);
                     Platform.runLater(() -> existingDomainCombo.setPromptText("Failed to load"));
                 }
-            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
         }
 
         private void showAddInstanceDialog(List<IpAllocation> allIps) {

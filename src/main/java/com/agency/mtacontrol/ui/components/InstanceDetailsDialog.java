@@ -707,7 +707,7 @@ public class InstanceDetailsDialog extends Dialog<Void> {
                     content.getChildren().add(error);
                 });
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
 
         return tab;
     }

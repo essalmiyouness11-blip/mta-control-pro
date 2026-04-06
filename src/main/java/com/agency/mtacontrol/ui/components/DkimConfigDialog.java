@@ -897,7 +897,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
             } catch (Exception e) {
                 log.error("Error loading domains from {}", provider, e);
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private void onDnsDomainSelected() {
@@ -1186,7 +1186,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
                                     op.logError(server.getDisplayName() + ": " + friendlyMsg);
                                     appendLog("  " + server.getDisplayName() + " (" + serverIp + "): Error - " + friendlyMsg);
                                 }
-                            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool()).toList();
+                            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool()).toList();
 
                     try {
                         CompletableFuture.allOf(connectionTests.toArray(new CompletableFuture[0])).join();
@@ -1334,7 +1334,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
                                     executionPanel.setFailed(failedCount.get());
                                     executionPanel.setPending(connectableServers.size() - completed);
                                 });
-                            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool()).toList();
+                            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool()).toList();
 
                     try {
                         CompletableFuture.allOf(deployFutures.toArray(new CompletableFuture[0])).join();

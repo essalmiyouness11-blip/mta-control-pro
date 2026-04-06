@@ -532,7 +532,7 @@ public class PTRManagementDialog extends Dialog<Void> {
                 resultArea.setText("Loaded " + ptrMappingsData.size() + " PTR record(s)");
                 analyzeButton.setDisable(false);
             });
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private void generatePtrHostnames() {
@@ -579,7 +579,7 @@ public class PTRManagementDialog extends Dialog<Void> {
                 resultArea.setText("Generated " + generated.size() + " PTR hostname(s)");
                 generateButton.setDisable(false);
             });
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private void executeOperation() {
@@ -643,7 +643,7 @@ public class PTRManagementDialog extends Dialog<Void> {
                     executeButton.setDisable(false);
                 });
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private void executeAnalyze() {
