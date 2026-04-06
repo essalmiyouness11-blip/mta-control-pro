@@ -38,6 +38,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import com.agency.mtacontrol.service.ThreadPoolManager;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
@@ -558,7 +559,7 @@ public class PmtaQueueViewerPane extends VBox {
                                     int done = completed.incrementAndGet();
                                     operation.setItemProgress(done, totalServers);
                                 }
-                            }))
+                            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
                             .collect(Collectors.toList());
 
                     CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();

@@ -30,11 +30,13 @@ import com.agency.mtacontrol.ui.components.ToastNotification;
 import com.agency.mtacontrol.security.AuditLogger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.agency.mtacontrol.service.ThreadPoolManager;
 
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import com.agency.mtacontrol.service.ThreadPoolManager;
 
 /**
  * Login screen controller with support for:
@@ -538,7 +540,7 @@ public class LoginController {
                 } finally {
                     if (masterPwd != null) SecureMemory.wipe(masterPwd);
                 }
-            });
+            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
         });
 
         licenseForm.getChildren().addAll(licFileLabel, licFileRow, licInfoBox, licErrorLabel, licSignInBtn);
@@ -734,7 +736,7 @@ public class LoginController {
                 SecureMemory.wipe(adminPassword);
                 SecureMemory.wipe(confirmAdmin);
             }
-        });
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private void handleActivation() {
@@ -845,7 +847,7 @@ public class LoginController {
                 if (masterPwd != null) SecureMemory.wipe(masterPwd);
                 SecureMemory.wipe(password);
             }
-        });
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private void handleLogin() {
@@ -969,7 +971,7 @@ public class LoginController {
                 if (masterPassword != null) SecureMemory.wipe(masterPassword);
                 SecureMemory.wipe(password);
             }
-        });
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     /**
@@ -1044,7 +1046,7 @@ public class LoginController {
                 if (masterPassword != password) SecureMemory.wipe(masterPassword);
                 SecureMemory.wipe(password);
             }
-        });
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     /**

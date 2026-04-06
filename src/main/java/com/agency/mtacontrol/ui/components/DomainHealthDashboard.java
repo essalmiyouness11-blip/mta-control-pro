@@ -10,11 +10,13 @@ import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.agency.mtacontrol.service.ThreadPoolManager;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import com.agency.mtacontrol.service.ThreadPoolManager;
 
 /**
  * Unified domain health dashboard showing SPF, DKIM, DMARC, and PTR status
@@ -656,7 +658,7 @@ public class DomainHealthDashboard extends VBox {
                 scanProgress.setVisible(false);
                 lastCheckedLabel.setText("Last checked: " + LocalDateTime.now().format(TIME_FMT));
             });
-        });
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     /**
@@ -699,7 +701,7 @@ public class DomainHealthDashboard extends VBox {
                 scanProgressLabel.setVisible(false);
                 lastCheckedLabel.setText("Last checked: " + LocalDateTime.now().format(TIME_FMT));
             });
-        });
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     /**
@@ -717,7 +719,7 @@ public class DomainHealthDashboard extends VBox {
                 scanProgress.setVisible(false);
                 lastCheckedLabel.setText("Last checked: " + LocalDateTime.now().format(TIME_FMT));
             });
-        });
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     /**

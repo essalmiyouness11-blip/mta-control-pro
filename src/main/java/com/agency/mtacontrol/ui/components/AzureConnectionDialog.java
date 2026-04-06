@@ -29,6 +29,7 @@ import java.awt.Desktop;
 import java.io.File;
 import java.net.URI;
 import java.util.concurrent.CompletableFuture;
+import com.agency.mtacontrol.service.ThreadPoolManager;
 
 /**
  * Professional Azure Connection Dialog with MFA support.
@@ -880,7 +881,7 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
             showStatus("Waiting for browser authentication...", true);
         }
 
-        CompletableFuture.supplyAsync(() -> credentialsManager.testConnection())
+        CompletableFuture.supplyAsync(() -> credentialsManager.testConnection(), ThreadPoolManager.get().ioPool())
                 .thenAccept(result -> Platform.runLater(() -> handleResult(result)));
     }
 

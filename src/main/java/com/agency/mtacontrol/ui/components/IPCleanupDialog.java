@@ -21,6 +21,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import com.agency.mtacontrol.service.ThreadPoolManager;
 import java.util.stream.Collectors;
 
 /**
@@ -415,7 +416,7 @@ public class IPCleanupDialog extends Dialog<Void> {
         orphanedIpsData.clear();
         resultArea.clear();
 
-        CompletableFuture.supplyAsync(() -> workflow.analyzeOrphanedIps())
+        CompletableFuture.supplyAsync(() -> workflow.analyzeOrphanedIps(), ThreadPoolManager.get().ioPool())
                 .thenAccept(analysis -> Platform.runLater(() -> {
                     if (analysis.error != null) {
                         statusLabel.setText("✗ Scan Failed");
@@ -470,7 +471,7 @@ public class IPCleanupDialog extends Dialog<Void> {
                     cleanupButton.setDisable(false);
                 });
             }
-        });
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private void executeOrphanedCleanup() {

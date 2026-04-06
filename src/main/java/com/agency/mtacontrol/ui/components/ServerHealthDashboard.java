@@ -29,6 +29,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import com.agency.mtacontrol.service.ThreadPoolManager;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -382,7 +383,7 @@ public class ServerHealthDashboard extends VBox {
             futures.add(CompletableFuture.supplyAsync(() -> {
                 refreshServer(server);
                 return null;
-            }));
+            }, ThreadPoolManager.get().ioPool());
         }
 
         CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]))

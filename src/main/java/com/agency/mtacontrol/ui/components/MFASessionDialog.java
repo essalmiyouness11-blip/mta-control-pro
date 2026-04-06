@@ -21,6 +21,7 @@ import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import com.agency.mtacontrol.service.ThreadPoolManager;
 
 import com.agency.mtacontrol.model.RoleConfig;
 
@@ -580,7 +581,7 @@ public class MFASessionDialog extends Dialog<SessionResult> {
 
         setLoading(true);
 
-        CompletableFuture.supplyAsync(() -> sessionManager.startSession(mfaCode.toCharArray()))
+        CompletableFuture.supplyAsync(() -> sessionManager.startSession(mfaCode.toCharArray()), ThreadPoolManager.get().ioPool())
                 .thenAccept(result -> Platform.runLater(() -> handleResult(result)))
                 .exceptionally(ex -> {
                     Platform.runLater(() -> {

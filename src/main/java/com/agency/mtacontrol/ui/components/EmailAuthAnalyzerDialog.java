@@ -16,6 +16,7 @@ import org.kordamp.ikonli.javafx.FontIcon;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import com.agency.mtacontrol.service.ThreadPoolManager;
 
 /**
  * Dialog for comprehensive email authentication analysis.
@@ -225,7 +226,7 @@ public class EmailAuthAnalyzerDialog extends Dialog<EmailAuthAnalyzerService.Ema
         analyzeButton.setDisable(true);
         progressIndicator.setVisible(true);
 
-        CompletableFuture.supplyAsync(() -> analyzerService.analyzeEmailAuth(cleanDomain, dkimSelectors))
+        CompletableFuture.supplyAsync(() -> analyzerService.analyzeEmailAuth(cleanDomain, dkimSelectors), ThreadPoolManager.get().ioPool())
                 .thenAcceptAsync(report -> Platform.runLater(() -> {
                     currentReport = report;
                     displayResults(report);

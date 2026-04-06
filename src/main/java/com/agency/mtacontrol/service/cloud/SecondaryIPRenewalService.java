@@ -11,6 +11,7 @@ import software.amazon.awssdk.services.ec2.model.*;
 
 import java.util.*;
 import java.util.concurrent.*;
+import com.agency.mtacontrol.service.ThreadPoolManager;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -619,7 +620,7 @@ public class SecondaryIPRenewalService {
                             notifyProgress(progressCallback, -1,
                                     "⚠️ RDNS Remove | WARN: " + ip.publicIp + " - " + e.getMessage());
                         }
-                    }, executorService);
+                    }, executorService, ThreadPoolManager.get().ioPool());
                     rdnsFutures.add(future);
                 }
 
@@ -713,7 +714,7 @@ public class SecondaryIPRenewalService {
                             notifyProgress(progressCallback, -1,
                                     "❌ Release ERROR | " + ip.publicIp + " - " + e.getMessage());
                         }
-                    }, executorService);
+                    }, executorService, ThreadPoolManager.get().ioPool());
                     releaseFutures.add(future);
                 }
 
@@ -914,7 +915,7 @@ public class SecondaryIPRenewalService {
                         notifyProgress(progressCallback, -1,
                                 "❌ Allocate FAILED | " + ip.privateIp + " - " + e.getMessage());
                     }
-                }, executorService);
+                }, executorService, ThreadPoolManager.get().ioPool());
                 allocFutures.add(future);
             }
 
@@ -942,7 +943,7 @@ public class SecondaryIPRenewalService {
                                 detail.error = "Retry alloc failed: " + e.getMessage();
                                 notifyProgress(progressCallback, -1, "❌ Retry Alloc FAILED | " + ip.privateIp);
                             }
-                        }, executorService));
+                        }, executorService, ThreadPoolManager.get().ioPool()));
                     }
                 }
                 if (!retryFutures.isEmpty()) {
@@ -1010,7 +1011,7 @@ public class SecondaryIPRenewalService {
                             log.error("[{}] RDNS DNS failed: {}", group.name, e.getMessage());
                             notifyProgress(progressCallback, -1, "❌ RDNS " + group.name + " | DNS failed: " + e.getMessage());
                         }
-                    }, executorService));
+                    }, executorService, ThreadPoolManager.get().ioPool()));
                 }
                 rdnsDnsFuture = groupFutures.isEmpty()
                         ? CompletableFuture.completedFuture(null)
@@ -1071,7 +1072,7 @@ public class SecondaryIPRenewalService {
                             notifyProgress(progressCallback, -1,
                                     "❌ SPF " + spfGroup.name + " | A records failed: " + e.getMessage());
                         }
-                    }, executorService));
+                    }, executorService, ThreadPoolManager.get().ioPool()));
                 }
                 spfDnsFuture = spfFutures.isEmpty()
                         ? CompletableFuture.completedFuture(null)
@@ -1129,7 +1130,7 @@ public class SecondaryIPRenewalService {
                         log.error("Failed to associate IP for {}: {}", ip.privateIp, e.getMessage());
                         notifyProgress(progressCallback, -1, "❌ Associate FAILED | " + ip.privateIp + " - " + e.getMessage());
                     }
-                }, executorService));
+                }, executorService, ThreadPoolManager.get().ioPool()));
             }
             CompletableFuture<Void> assocFuture = CompletableFuture.allOf(assocFutures.toArray(new CompletableFuture[0]));
 
@@ -1159,7 +1160,7 @@ public class SecondaryIPRenewalService {
                                 detail.error = "Retry failed: " + e.getMessage();
                                 notifyProgress(progressCallback, -1, "❌ Retry FAILED | " + ip.privateIp + " - " + e.getMessage());
                             }
-                        }, executorService));
+                        }, executorService, ThreadPoolManager.get().ioPool()));
                     }
                 }
                 if (!retryFutures.isEmpty()) {
@@ -1293,7 +1294,7 @@ public class SecondaryIPRenewalService {
                             log.error("Failed to set PTR for {}: {}", detail.newPublicIp, e.getMessage());
                             notifyProgress(progressCallback, -1, "❌ PTR FAILED | " + detail.newPublicIp + " - " + e.getMessage());
                         }
-                    }, executorService));
+                    }, executorService, ThreadPoolManager.get().ioPool()));
                 }
                 ptrFuture = ptrSetFutures.isEmpty()
                         ? CompletableFuture.completedFuture(null)
@@ -1344,7 +1345,7 @@ public class SecondaryIPRenewalService {
                             notifyProgress(progressCallback, -1,
                                     "❌ SPF " + spfGroup.name + " | TXT failed: " + e.getMessage());
                         }
-                    }, executorService));
+                    }, executorService, ThreadPoolManager.get().ioPool()));
                 }
                 spfTxtFuture = txtFutures.isEmpty()
                         ? CompletableFuture.completedFuture(null)
@@ -1631,7 +1632,7 @@ public class SecondaryIPRenewalService {
                             rdnsCount.incrementAndGet();
                             log.warn("Failed to remove RDNS for {}: {}", ip.publicIp, e.getMessage());
                         }
-                    }, executorService);
+                    }, executorService, ThreadPoolManager.get().ioPool());
                     rdnsFutures.add(future);
                 }
 
@@ -1704,7 +1705,7 @@ public class SecondaryIPRenewalService {
                             failedReleases.incrementAndGet();
                             releaseCount.incrementAndGet();
                         }
-                    }, executorService);
+                    }, executorService, ThreadPoolManager.get().ioPool());
                     releaseFutures.add(future);
                 }
 

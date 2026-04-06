@@ -31,6 +31,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import com.agency.mtacontrol.service.ThreadPoolManager;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
@@ -847,7 +848,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
                 loadIpsButton.setDisable(false);
                 updateSelectionCount();
             });
-        }).exceptionally(ex -> {
+        }, ThreadPoolManager.get().ioPool()).exceptionally(ex -> {
             Platform.runLater(() -> {
                 statusLabel.setText("✗ Failed to load IPs");
                 statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: bold;");
@@ -855,7 +856,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
                 loadIpsButton.setDisable(false);
             });
             return null;
-        });
+        }, ThreadPoolManager.get().ioPool())
     }
 
     private void executeOperation() {
@@ -923,7 +924,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
                     progressLabel.setVisible(false);
                 });
             }
-        });
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private void executeResetPTR(List<IPRow> selectedIPs) {

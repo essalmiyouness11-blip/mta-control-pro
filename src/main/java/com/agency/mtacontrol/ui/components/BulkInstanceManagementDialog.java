@@ -20,6 +20,7 @@ import com.agency.mtacontrol.ui.theme.AppTheme;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import com.agency.mtacontrol.service.ThreadPoolManager;
 import java.util.stream.Collectors;
 
 /**
@@ -431,7 +432,7 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
         instancesData.clear();
         resultArea.clear();
 
-        CompletableFuture.supplyAsync(() -> workflow.analyzeInstances(instanceIds))
+        CompletableFuture.supplyAsync(() -> workflow.analyzeInstances(instanceIds), ThreadPoolManager.get().ioPool())
                 .thenAccept(analysis -> Platform.runLater(() -> {
                     if (analysis.error != null) {
                         statusLabel.setText("✗ Analysis Failed");
@@ -529,7 +530,7 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
                     executeButton.setDisable(false);
                 });
             }
-        });
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private void executeStart(List<String> instanceIds) {

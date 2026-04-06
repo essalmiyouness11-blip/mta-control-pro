@@ -18,6 +18,7 @@ import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import com.agency.mtacontrol.service.ThreadPoolManager;
 
 /**
  * DNS Health Dashboard providing comprehensive DNS monitoring and analysis.
@@ -220,7 +221,7 @@ public class DnsHealthDashboard extends VBox {
             }
 
             return new AnalysisResult(authReport, blacklistReport);
-        }).thenAcceptAsync(result -> Platform.runLater(() -> {
+        }, ThreadPoolManager.get().ioPool()).thenAcceptAsync(result -> Platform.runLater(() -> {
             displayResults(result);
             analyzeButton.setDisable(false);
             progressIndicator.setVisible(false);
@@ -231,7 +232,7 @@ public class DnsHealthDashboard extends VBox {
                 progressIndicator.setVisible(false);
             });
             return null;
-        });
+        }, ThreadPoolManager.get().ioPool())
     }
 
     private void displayResults(AnalysisResult result) {

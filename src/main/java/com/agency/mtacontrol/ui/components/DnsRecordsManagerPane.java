@@ -34,6 +34,7 @@ import java.io.File;
 import java.nio.file.Files;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import com.agency.mtacontrol.service.ThreadPoolManager;
 import java.util.stream.Collectors;
 
 /**
@@ -1092,7 +1093,7 @@ public class DnsRecordsManagerPane extends VBox {
                         loadRecordsForDomain(domainToReload);
                     }
                 });
-            });
+            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
 
             ToastNotification.info("Deleting " + total + " records in background — check Operation Center for progress");
         } catch (Exception e) {

@@ -20,6 +20,7 @@ import com.agency.mtacontrol.ui.theme.AppTheme;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import com.agency.mtacontrol.service.ThreadPoolManager;
 import java.util.stream.Collectors;
 
 /**
@@ -484,7 +485,7 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
         targetIpsData.clear();
         migrateButton.setDisable(true);
 
-        CompletableFuture.supplyAsync(() -> workflow.analyzeMigration(sourceId, targetId))
+        CompletableFuture.supplyAsync(() -> workflow.analyzeMigration(sourceId, targetId), ThreadPoolManager.get().ioPool())
                 .thenAccept(analysis -> Platform.runLater(() -> {
                     currentAnalysis = analysis;
 
@@ -590,7 +591,7 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
                     analyzeButton.setDisable(false);
                 });
             }
-        });
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private void executeMigrateAllSecondary() {

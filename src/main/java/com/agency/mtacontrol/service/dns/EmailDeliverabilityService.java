@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory;
 import java.net.InetAddress;
 import java.util.*;
 import java.util.concurrent.*;
+import com.agency.mtacontrol.service.ThreadPoolManager;
 
 /**
  * Email deliverability analysis service.
@@ -75,7 +76,7 @@ public class EmailDeliverabilityService {
      */
     public List<FCrDNSResult> checkFCrDNSBatch(List<String> ips) {
         List<CompletableFuture<FCrDNSResult>> futures = ips.stream()
-                .map(ip -> CompletableFuture.supplyAsync(() -> checkFCrDNS(ip)))
+                .map(ip -> CompletableFuture.supplyAsync(() -> checkFCrDNS(ip), ThreadPoolManager.get().ioPool()))
                 .toList();
         return futures.stream()
                 .map(CompletableFuture::join)
@@ -251,7 +252,7 @@ public class EmailDeliverabilityService {
                                                      String dkimSelector, Map<String, Boolean> rblStatus) {
         return ips.stream()
                 .map(ip -> CompletableFuture.supplyAsync(() ->
-                    scoreIp(ip, domain, dkimSelector, rblStatus.getOrDefault(ip, true))))
+                    scoreIp(ip, domain, dkimSelector, rblStatus.getOrDefault(ip, true)), ThreadPoolManager.get().ioPool()))
                 .map(CompletableFuture::join)
                 .toList();
     }

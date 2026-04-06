@@ -8,6 +8,7 @@ import software.amazon.awssdk.services.ec2.model.*;
 
 import java.util.*;
 import java.util.concurrent.*;
+import com.agency.mtacontrol.service.ThreadPoolManager;
 
 /**
  * AWS Network Service - Manages Elastic IPs and network interfaces.
@@ -426,7 +427,7 @@ public class AWSNetworkService {
                     } catch (Exception e) {
                         log.error("Failed to allocate/associate IP for {}: {}", privateIp, e.getMessage());
                     }
-                }, executor);
+                }, executor, ThreadPoolManager.get().ioPool());
 
                 futures.add(future);
             }

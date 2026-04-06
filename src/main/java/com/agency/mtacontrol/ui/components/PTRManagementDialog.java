@@ -14,12 +14,15 @@ import javafx.scene.paint.Color;
 import javafx.stage.Modality;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
+import com.agency.mtacontrol.service.ThreadPoolManager;
 
 import com.agency.mtacontrol.ui.theme.AppTheme;
+import com.agency.mtacontrol.service.ThreadPoolManager;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
+import com.agency.mtacontrol.service.ThreadPoolManager;
 
 /**
  * PTR Management Dialog - UI for PTRManagementWorkflow.
@@ -529,7 +532,7 @@ public class PTRManagementDialog extends Dialog<Void> {
                 resultArea.setText("Loaded " + ptrMappingsData.size() + " PTR record(s)");
                 analyzeButton.setDisable(false);
             });
-        });
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private void generatePtrHostnames() {
@@ -576,7 +579,7 @@ public class PTRManagementDialog extends Dialog<Void> {
                 resultArea.setText("Generated " + generated.size() + " PTR hostname(s)");
                 generateButton.setDisable(false);
             });
-        });
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private void executeOperation() {
@@ -640,7 +643,7 @@ public class PTRManagementDialog extends Dialog<Void> {
                     executeButton.setDisable(false);
                 });
             }
-        });
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private void executeAnalyze() {

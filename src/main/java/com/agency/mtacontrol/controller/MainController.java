@@ -139,13 +139,16 @@ import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.agency.mtacontrol.service.ThreadPoolManager;
 
 import javafx.scene.Node;
 import javafx.scene.input.*;
+import com.agency.mtacontrol.service.ThreadPoolManager;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import com.agency.mtacontrol.service.ThreadPoolManager;
 
 /**
  * Main application controller with AWS-style layout:
@@ -1129,7 +1132,7 @@ public class MainController {
                                 log.error("Conflict resolution failed", syncEx);
                                 Platform.runLater(() -> ToastNotification.error("Sync failed: " + syncEx.getMessage()));
                             }
-                        });
+                        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
                     }
                 } else if (s3SyncService.isSyncEnabled()) {
                     // Trigger manual sync
@@ -1152,7 +1155,7 @@ public class MainController {
                             log.warn("Manual sync failed", ex);
                             Platform.runLater(() -> ToastNotification.error("Sync failed: " + ex.getMessage()));
                         }
-                    });
+                    }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
                 }
             });
         }
@@ -3053,7 +3056,7 @@ public class MainController {
                         ToastNotification.error("SSH failed: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(new Exception(result.error)));
                     }
                 });
-            });
+            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
         });
 
         Button removeOverrideBtn = new Button("Remove Override");
@@ -3380,7 +3383,7 @@ public class MainController {
                         ToastNotification.error("SSH failed: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(new Exception(result.error)));
                     }
                 });
-            });
+            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
         });
 
         HBox searchBar = new HBox(12, searchField, rowCount);
@@ -3505,7 +3508,7 @@ public class MainController {
                     if (result.connected) ToastNotification.success("SSH connection OK to " + testHost);
                     else ToastNotification.error("SSH failed: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(new Exception(result.error)));
                 });
-            });
+            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
         });
 
         globalContent.getChildren().addAll(globalTitle, globalInfo, globalFieldsRow, globalKeySection, globalPasswordSection, globalTestRow, globalButtons);
@@ -4043,7 +4046,7 @@ public class MainController {
                                 com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(new Exception(result.error)));
                     }
                 });
-            });
+            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
         });
 
         Region actionSpacer = new Region();
@@ -4302,7 +4305,7 @@ public class MainController {
             } catch (Exception ex) {
                 Platform.runLater(() -> { row.status = "Failed"; table.refresh(); ToastNotification.error(row.name + ": " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(ex)); });
             }
-        });
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private void testAllSshConnections(List<Server> servers, TableView<SshServerRow> table) {
@@ -4368,7 +4371,7 @@ public class MainController {
                 }
                 table.refresh();
             });
-        });
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private VBox createQuickInfoCard(String title, String description, FontAwesomeSolid icon, String color) {
@@ -8276,7 +8279,7 @@ public class MainController {
                     ToastNotification.error("FCrDNS Mismatch: " + msg);
                 }
             });
-        });
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     /**
@@ -14307,7 +14310,7 @@ public class MainController {
                             ToastNotification.error("Sync failed");
                         });
                     }
-                });
+                }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
             });
             PermissionGuard.bindDisable(syncBtn, Permission.TEAM_SYNC_MANAGE);
             syncRow.getChildren().addAll(syncIconBox, syncInfo, syncBtn);

@@ -27,6 +27,7 @@ import org.xbill.DNS.*;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import com.agency.mtacontrol.service.ThreadPoolManager;
 import java.util.stream.Collectors;
 
 /**
@@ -434,7 +435,7 @@ public class SpfRecordsViewerDialog extends Dialog<Void> {
                     loadingIndicator.setVisible(false);
                 });
             }
-        });
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private List<String> getIpsForInstances(List<String> instanceIds) {
@@ -512,7 +513,7 @@ public class SpfRecordsViewerDialog extends Dialog<Void> {
                         groupRows.size(), matching, notSet));
                 applyFilter(activeFilter);
             });
-        });
+        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
     }
 
     private String determineMatchStatus(String expected, String actual) {
