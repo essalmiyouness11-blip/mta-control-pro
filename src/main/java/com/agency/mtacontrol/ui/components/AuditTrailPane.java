@@ -21,7 +21,6 @@ import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 import java.io.File;
 import java.io.FileWriter;
@@ -34,7 +33,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 /**
  * Unified Audit Trail viewer that queries H2 database.

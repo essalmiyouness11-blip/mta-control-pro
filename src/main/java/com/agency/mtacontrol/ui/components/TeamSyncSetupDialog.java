@@ -1,6 +1,5 @@
 package com.agency.mtacontrol.ui.components;
 import com.agency.mtacontrol.ui.theme.AppTheme;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 import com.agency.mtacontrol.model.TeamSyncConfig;
 import com.agency.mtacontrol.security.UserService;
@@ -17,12 +16,10 @@ import javafx.scene.layout.*;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 import java.nio.file.Path;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 /**
  * Admin dialog for configuring S3-based team vault synchronization.
@@ -222,7 +219,7 @@ public class TeamSyncSetupDialog extends BaseDialog<TeamSyncConfig> {
                     showStatus("Connection error: " + e.getMessage(), true);
                 });
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        });
     }
 
     private void handleInitialize() {
@@ -263,7 +260,7 @@ public class TeamSyncSetupDialog extends BaseDialog<TeamSyncConfig> {
                     showStatus("Error: " + e.getMessage(), true);
                 });
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        });
     }
 
     private TeamSyncConfig buildConfig() {

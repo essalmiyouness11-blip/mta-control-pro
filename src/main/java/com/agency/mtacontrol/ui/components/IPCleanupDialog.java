@@ -21,7 +21,6 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 import java.util.stream.Collectors;
 
 /**
@@ -116,7 +115,7 @@ public class IPCleanupDialog extends Dialog<Void> {
     private void buildUI() {
         DialogPane dialogPane = getDialogPane();
         dialogPane.getButtonTypes().addAll(ButtonType.CLOSE);
-        // [AGENT-FIX] Responsive sizing — adapts to screen resolution
+        // [AGENT-FIX] Responsive sizing
         javafx.geometry.Rectangle2D screenBounds = javafx.stage.Screen.getPrimary().getVisualBounds();
         dialogPane.setPrefWidth(Math.min(screenBounds.getWidth() * 0.6, screenBounds.getWidth() - 100));
         dialogPane.setPrefHeight(Math.min(screenBounds.getHeight() * 0.8, screenBounds.getHeight() - 80));
@@ -420,7 +419,7 @@ public class IPCleanupDialog extends Dialog<Void> {
         orphanedIpsData.clear();
         resultArea.clear();
 
-        CompletableFuture.supplyAsync(() -> workflow.analyzeOrphanedIps(), ThreadPoolManager.get().ioPool())
+        CompletableFuture.supplyAsync(() -> workflow.analyzeOrphanedIps())
                 .thenAccept(analysis -> Platform.runLater(() -> {
                     if (analysis.error != null) {
                         statusLabel.setText("✗ Scan Failed");
@@ -475,7 +474,7 @@ public class IPCleanupDialog extends Dialog<Void> {
                     cleanupButton.setDisable(false);
                 });
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        });
     }
 
     private void executeOrphanedCleanup() {

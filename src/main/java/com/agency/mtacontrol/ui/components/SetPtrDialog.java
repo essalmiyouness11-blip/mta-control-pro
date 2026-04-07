@@ -5,7 +5,6 @@ import com.agency.mtacontrol.model.IpAllocation;
 import com.agency.mtacontrol.model.Vault;
 import com.agency.mtacontrol.service.OperationManager;
 import com.agency.mtacontrol.service.OperationManager.OperationType;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 import com.agency.mtacontrol.security.VaultService;
 import com.agency.mtacontrol.service.cloud.AWSClientFactory;
@@ -34,12 +33,10 @@ import com.agency.mtacontrol.ui.theme.AppTheme;
 import com.agency.mtacontrol.ui.theme.StyleUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 /**
  * Professional Set PTR Records Dialog with modern styling.
@@ -132,7 +129,7 @@ public class SetPtrDialog extends Dialog<Void> {
     private void buildUI() {
         DialogPane dialogPane = getDialogPane();
         dialogPane.getButtonTypes().addAll(ButtonType.CANCEL);
-        // [AGENT-FIX] Responsive sizing — adapts to screen resolution
+        // [AGENT-FIX] Responsive sizing
         javafx.geometry.Rectangle2D screenBounds = javafx.stage.Screen.getPrimary().getVisualBounds();
         dialogPane.setPrefWidth(Math.min(screenBounds.getWidth() * 0.5, screenBounds.getWidth() - 100));
         dialogPane.setPrefHeight(Math.min(screenBounds.getHeight() * 0.8, screenBounds.getHeight() - 80));
@@ -1145,7 +1142,7 @@ public class SetPtrDialog extends Dialog<Void> {
                 log.warn("Failed to load domains for {}: {}", provider, e.getMessage());
                 Platform.runLater(() -> existingDomainCombo.setPromptText("Failed to load"));
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        });
     }
 
 
@@ -1999,7 +1996,7 @@ public class SetPtrDialog extends Dialog<Void> {
                     log.warn("Failed to load domains for {}", provider, e);
                     Platform.runLater(() -> existingDomainCombo.setPromptText("Failed to load"));
                 }
-            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+            });
         }
 
         private void showAddInstanceDialog(List<IpAllocation> allIps) {

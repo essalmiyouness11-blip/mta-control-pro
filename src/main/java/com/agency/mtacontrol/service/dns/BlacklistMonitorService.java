@@ -9,7 +9,6 @@ import java.net.InetAddress;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.*;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 /**
  * Continuous blacklist monitoring service.
@@ -80,7 +79,7 @@ public class BlacklistMonitorService {
     public List<BlacklistCheckResult> checkIpsBatch(List<String> ips) {
         ExecutorService executor = Executors.newFixedThreadPool(Math.min(ips.size(), 8));
         List<CompletableFuture<BlacklistCheckResult>> futures = ips.stream()
-            .map(ip -> CompletableFuture.supplyAsync(() -> checkIp(ip), executor, ThreadPoolManager.get().ioPool()))
+            .map(ip -> CompletableFuture.supplyAsync(() -> checkIp(ip), executor))
             .toList();
 
         List<BlacklistCheckResult> results = futures.stream()

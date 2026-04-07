@@ -416,8 +416,7 @@ public class ExecutionConsole extends VBox {
 
     private Text createText(String content, String color, boolean bold) {
         Text text = new Text(content);
-        // [AGENT-FIX] Cross-platform monospace font with AppTheme size
-        text.setFont(Font.font("Monospaced", bold ? javafx.scene.text.FontWeight.BOLD : javafx.scene.text.FontWeight.NORMAL, AppTheme.FONT_SM));
+        text.setFont(Font.font("Monospaced", bold ? javafx.scene.text.FontWeight.BOLD : javafx.scene.text.FontWeight.NORMAL, 12));
         text.setFill(javafx.scene.paint.Color.web(color));
         return text;
     }

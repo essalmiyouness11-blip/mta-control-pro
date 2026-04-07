@@ -8,7 +8,6 @@ import java.awt.*;
 import java.awt.TrayIcon.MessageType;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 /**
  * Service for managing desktop and email notifications.
@@ -151,7 +150,7 @@ public class NotificationService {
 
             // Remove tray icon after a delay
             if (wasAdded) {
-                ThreadPoolManager.get().ioPool().submit(() -> {
+                new Thread(() -> {
                     try {
                         Thread.sleep(5000);
                         systemTray.remove(trayIcon);

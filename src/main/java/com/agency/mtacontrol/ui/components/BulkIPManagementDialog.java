@@ -31,7 +31,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
@@ -231,7 +230,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
     private void buildUI() {
         DialogPane dialogPane = getDialogPane();
         dialogPane.getButtonTypes().addAll(ButtonType.CLOSE);
-        // [AGENT-FIX] Responsive sizing — adapts to screen resolution
+        // [AGENT-FIX] Responsive sizing
         javafx.geometry.Rectangle2D screenBounds = javafx.stage.Screen.getPrimary().getVisualBounds();
         dialogPane.setPrefWidth(Math.min(screenBounds.getWidth() * 0.7, screenBounds.getWidth() - 100));
         dialogPane.setPrefHeight(Math.min(screenBounds.getHeight() * 0.85, screenBounds.getHeight() - 80));
@@ -852,7 +851,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
                 loadIpsButton.setDisable(false);
                 updateSelectionCount();
             });
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool()).exceptionally(ex -> {
+        }).exceptionally(ex -> {
             Platform.runLater(() -> {
                 statusLabel.setText("✗ Failed to load IPs");
                 statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: bold;");
@@ -860,7 +859,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
                 loadIpsButton.setDisable(false);
             });
             return null;
-        }, ThreadPoolManager.get().ioPool())
+        });
     }
 
     private void executeOperation() {
@@ -928,7 +927,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
                     progressLabel.setVisible(false);
                 });
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        });
     }
 
     private void executeResetPTR(List<IPRow> selectedIPs) {

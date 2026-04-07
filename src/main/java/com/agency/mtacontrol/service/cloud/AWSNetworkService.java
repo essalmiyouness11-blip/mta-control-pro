@@ -8,7 +8,6 @@ import software.amazon.awssdk.services.ec2.model.*;
 
 import java.util.*;
 import java.util.concurrent.*;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 /**
  * AWS Network Service - Manages Elastic IPs and network interfaces.
@@ -315,11 +314,6 @@ public class AWSNetworkService {
      * Adds IPs to the ban list (anti-stickiness).
      */
     public void addToBanList(Collection<String> ips) {
-        // [AGENT-FIX] Cap ban list at 500 to prevent unbounded memory growth
-        if (bannedIps.size() > 500) {
-            log.info("Ban list exceeded 500 entries — clearing stale entries");
-            bannedIps.clear();
-        }
         bannedIps.addAll(ips);
         log.debug("Added {} IPs to ban list, total: {}", ips.size(), bannedIps.size());
     }
@@ -432,7 +426,7 @@ public class AWSNetworkService {
                     } catch (Exception e) {
                         log.error("Failed to allocate/associate IP for {}: {}", privateIp, e.getMessage());
                     }
-                }, executor, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool());
+                }, executor);
 
                 futures.add(future);
             }

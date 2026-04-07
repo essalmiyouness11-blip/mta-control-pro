@@ -14,15 +14,12 @@ import javafx.scene.paint.Color;
 import javafx.stage.Modality;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 import com.agency.mtacontrol.ui.theme.AppTheme;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 /**
  * PTR Management Dialog - UI for PTRManagementWorkflow.
@@ -132,7 +129,7 @@ public class PTRManagementDialog extends Dialog<Void> {
     private void buildUI() {
         DialogPane dialogPane = getDialogPane();
         dialogPane.getButtonTypes().addAll(ButtonType.CLOSE);
-        // [AGENT-FIX] Responsive sizing — adapts to screen resolution
+        // [AGENT-FIX] Responsive sizing
         javafx.geometry.Rectangle2D screenBounds = javafx.stage.Screen.getPrimary().getVisualBounds();
         dialogPane.setPrefWidth(Math.min(screenBounds.getWidth() * 0.6, screenBounds.getWidth() - 100));
         dialogPane.setPrefHeight(Math.min(screenBounds.getHeight() * 0.85, screenBounds.getHeight() - 80));
@@ -536,7 +533,7 @@ public class PTRManagementDialog extends Dialog<Void> {
                 resultArea.setText("Loaded " + ptrMappingsData.size() + " PTR record(s)");
                 analyzeButton.setDisable(false);
             });
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        });
     }
 
     private void generatePtrHostnames() {
@@ -583,7 +580,7 @@ public class PTRManagementDialog extends Dialog<Void> {
                 resultArea.setText("Generated " + generated.size() + " PTR hostname(s)");
                 generateButton.setDisable(false);
             });
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        });
     }
 
     private void executeOperation() {
@@ -647,7 +644,7 @@ public class PTRManagementDialog extends Dialog<Void> {
                     executeButton.setDisable(false);
                 });
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        });
     }
 
     private void executeAnalyze() {

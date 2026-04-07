@@ -56,17 +56,6 @@ public final class ThreadPoolManager {
 
         log.info("[ThreadPoolManager] Initialized: ioPool(core={}, max={}), cpuPool(core={}), scheduler(2)",
                 ioPool.getCorePoolSize(), ioPool.getMaximumPoolSize(), cpuPool.getCorePoolSize());
-
-        // [AGENT-GENERATED] Periodic health logging every 5 minutes
-        scheduler.scheduleAtFixedRate(() -> {
-            if (ioPool.getActiveCount() > 0 || cpuPool.getActiveCount() > 0) {
-                log.debug("[POOL-HEALTH] {}", getStats());
-            }
-            // Warn if queues are getting full
-            if (ioPool.getQueue().size() > 500) {
-                log.warn("[POOL-HEALTH] IO pool queue high: {}/1000", ioPool.getQueue().size());
-            }
-        }, 5, 5, TimeUnit.MINUTES);
     }
 
     public static ThreadPoolManager get() {

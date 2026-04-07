@@ -23,7 +23,6 @@ import software.amazon.awssdk.auth.credentials.ProfileCredentialsProvider;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 /**
  * Dialog for adding or editing a cloud account.
@@ -925,7 +924,7 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
                     testBtn.setDisable(false);
                 });
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        });
     }
 
     /**

@@ -5,7 +5,6 @@ import com.agency.mtacontrol.model.Vault;
 import com.agency.mtacontrol.security.VaultService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -13,7 +12,6 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 /**
  * Core DNS record management service that mediates between the UI and all 4 DNS providers.
@@ -253,7 +251,7 @@ public class DnsRecordService {
                 log.error("Failed to list records for {}: {}", providerInfo, e.getMessage(), e);
                 return List.<UnifiedDnsRecord>of();
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        });
     }
 
     // ==================== 4. Create Record ====================
@@ -309,7 +307,7 @@ public class DnsRecordService {
                 log.error("Failed to create record on {}: {}", providerInfo, e.getMessage(), e);
                 return OperationResult.fail("Failed to create record", e.getMessage());
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        });
     }
 
     // ==================== 5. Update Record ====================
@@ -367,7 +365,7 @@ public class DnsRecordService {
                 log.error("Failed to update record on {}: {}", providerInfo, e.getMessage(), e);
                 return OperationResult.fail("Failed to update record", e.getMessage());
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        });
     }
 
     // ==================== 6. Delete Record ====================
@@ -409,7 +407,7 @@ public class DnsRecordService {
                 log.error("Failed to delete record on {}: {}", providerInfo, e.getMessage(), e);
                 return OperationResult.fail("Failed to delete record", e.getMessage());
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        });
     }
 
     // ==================== 7. Bulk Delete ====================
@@ -444,7 +442,7 @@ public class DnsRecordService {
             log.info("Bulk delete completed: {}/{} succeeded for {}",
                     bulk.successCount, bulk.totalRequested, providerInfo);
             return bulk;
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        });
     }
 
     // ==================== 8. Export Zone File ====================
@@ -1044,7 +1042,7 @@ public class DnsRecordService {
 
             log.info("Resolved {} total providers (after Namecheap expansion)", resolved.size());
             return resolved;
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        });
     }
 
     // ==================== Helper Methods ====================

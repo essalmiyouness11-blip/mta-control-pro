@@ -20,7 +20,6 @@ import com.agency.mtacontrol.ui.theme.AppTheme;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 import java.util.stream.Collectors;
 
 /**
@@ -120,7 +119,7 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
     private void buildUI() {
         DialogPane dialogPane = getDialogPane();
         dialogPane.getButtonTypes().addAll(ButtonType.CLOSE);
-        // [AGENT-FIX] Responsive sizing — adapts to screen resolution
+        // [AGENT-FIX] Responsive sizing
         javafx.geometry.Rectangle2D screenBounds = javafx.stage.Screen.getPrimary().getVisualBounds();
         dialogPane.setPrefWidth(Math.min(screenBounds.getWidth() * 0.6, screenBounds.getWidth() - 100));
         dialogPane.setPrefHeight(Math.min(screenBounds.getHeight() * 0.85, screenBounds.getHeight() - 80));
@@ -489,7 +488,7 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
         targetIpsData.clear();
         migrateButton.setDisable(true);
 
-        CompletableFuture.supplyAsync(() -> workflow.analyzeMigration(sourceId, targetId), ThreadPoolManager.get().ioPool())
+        CompletableFuture.supplyAsync(() -> workflow.analyzeMigration(sourceId, targetId))
                 .thenAccept(analysis -> Platform.runLater(() -> {
                     currentAnalysis = analysis;
 
@@ -595,7 +594,7 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
                     analyzeButton.setDisable(false);
                 });
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        });
     }
 
     private void executeMigrateAllSecondary() {

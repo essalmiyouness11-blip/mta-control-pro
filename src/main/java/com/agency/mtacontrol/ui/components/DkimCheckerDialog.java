@@ -17,7 +17,6 @@ import org.slf4j.LoggerFactory;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -346,7 +345,7 @@ public class DkimCheckerDialog extends BaseDialog<Void> {
                 int done = completed.incrementAndGet();
                 appendOutput("[" + done + "/" + selectedServers.size() + " completed]");
                 appendOutput("");
-            }, executor, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool()));
+            }, executor));
         }
 
         CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).whenComplete((v, ex) -> {

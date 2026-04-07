@@ -53,7 +53,7 @@ public class OperationsCenterDialog extends Dialog<Void> {
         initStyle(StageStyle.DECORATED);
 
         DialogPane dialogPane = getDialogPane();
-        // [AGENT-FIX] Responsive sizing — adapts to screen resolution
+        // [AGENT-FIX] Responsive sizing
         javafx.geometry.Rectangle2D screenBounds = javafx.stage.Screen.getPrimary().getVisualBounds();
         dialogPane.setPrefWidth(Math.min(screenBounds.getWidth() * 0.5, screenBounds.getWidth() - 100));
         dialogPane.setPrefHeight(Math.min(screenBounds.getHeight() * 0.65, screenBounds.getHeight() - 80));

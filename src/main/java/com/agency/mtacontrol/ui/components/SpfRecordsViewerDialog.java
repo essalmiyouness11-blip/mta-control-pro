@@ -27,7 +27,6 @@ import org.xbill.DNS.*;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 import java.util.stream.Collectors;
 
 /**
@@ -62,7 +61,7 @@ public class SpfRecordsViewerDialog extends Dialog<Void> {
         setResizable(true);
 
         DialogPane dialogPane = getDialogPane();
-        // [AGENT-FIX] Responsive sizing — adapts to screen resolution
+        // [AGENT-FIX] Responsive sizing
         javafx.geometry.Rectangle2D screenBounds = javafx.stage.Screen.getPrimary().getVisualBounds();
         dialogPane.setPrefWidth(Math.min(screenBounds.getWidth() * 0.7, screenBounds.getWidth() - 100));
         dialogPane.setPrefHeight(Math.min(screenBounds.getHeight() * 0.75, screenBounds.getHeight() - 80));
@@ -439,7 +438,7 @@ public class SpfRecordsViewerDialog extends Dialog<Void> {
                     loadingIndicator.setVisible(false);
                 });
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        });
     }
 
     private List<String> getIpsForInstances(List<String> instanceIds) {
@@ -517,7 +516,7 @@ public class SpfRecordsViewerDialog extends Dialog<Void> {
                         groupRows.size(), matching, notSet));
                 applyFilter(activeFilter);
             });
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        });
     }
 
     private String determineMatchStatus(String expected, String actual) {

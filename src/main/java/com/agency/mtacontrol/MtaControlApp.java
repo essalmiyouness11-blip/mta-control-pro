@@ -28,13 +28,11 @@ import javafx.scene.image.Image;
 import javafx.stage.Stage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.concurrent.CompletableFuture;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 /**
  * MTA Control Center - Main Application Entry Point
@@ -141,7 +139,7 @@ public class MtaControlApp extends Application {
                 } catch (Exception e) {
                     log.error("Phase 2 initialization failed", e);
                 }
-            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+            });
 
             // JVM shutdown hook
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {
@@ -377,7 +375,7 @@ public class MtaControlApp extends Application {
                     } catch (Exception e) {
                         log.warn("Failed to push vault after save", e);
                     }
-                }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+                });
             }
         });
 
@@ -395,7 +393,7 @@ public class MtaControlApp extends Application {
                     } catch (Exception e) {
                         log.warn("Failed to push users vault after save", e);
                     }
-                }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+                });
             }
         });
 

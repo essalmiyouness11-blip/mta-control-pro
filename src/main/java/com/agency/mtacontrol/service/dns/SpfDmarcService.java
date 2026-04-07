@@ -7,14 +7,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import okhttp3.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 /**
  * Service for managing SPF and DMARC DNS TXT records.
@@ -435,7 +433,7 @@ public class SpfDmarcService {
                                 log.debug("Deleted TXT record: {} -> {}", record.name, record.content);
                             }
                         }
-                    }, executor, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool());
+                    }, executor);
                     futures.add(future);
                 }
 
@@ -599,7 +597,7 @@ public class SpfDmarcService {
                         } catch (Exception e) {
                             log.warn("Failed to delete DeSec record {}: {}", record.subname, e.getMessage());
                         }
-                    }, executor, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool());
+                    }, executor);
                     futures.add(future);
                 }
 
@@ -841,7 +839,7 @@ public class SpfDmarcService {
                     } catch (Exception e) {
                         log.warn("GoDaddy: Failed to delete A record {}: {}", name, e.getMessage());
                     }
-                }, executor, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool()));
+                }, executor));
             }
 
             // Delete TXT records - group by name and delete all at once
@@ -864,7 +862,7 @@ public class SpfDmarcService {
                     } catch (Exception e) {
                         log.warn("GoDaddy: Failed to delete TXT record {}: {}", name, e.getMessage());
                     }
-                }, executor, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool()));
+                }, executor));
             }
 
             CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();

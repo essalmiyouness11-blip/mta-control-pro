@@ -26,7 +26,6 @@ import org.slf4j.LoggerFactory;
 
 import java.time.LocalDateTime;
 import java.util.function.Supplier;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 /**
  * Professional dialog for allocating new Elastic IP addresses.
@@ -373,7 +372,7 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
         OperationManager.getInstance().addOperation(currentOperation);
 
         // Execute in background thread
-        Thread thread = ThreadPoolManager.get().ioPool().submit(() -> {
+        Thread thread = new Thread(() -> {
             try {
                 AWSClientFactory factory = clientFactorySupplier.get();
                 ElasticIPService service = new ElasticIPService(factory);
@@ -464,6 +463,7 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
         });
         thread.setDaemon(true);
         thread.setName("allocate-elastic-ips");
+        thread.start();
     }
 
     private void updateProgress(int percent, String message) {

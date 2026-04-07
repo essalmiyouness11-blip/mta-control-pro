@@ -40,7 +40,6 @@ import com.agency.mtacontrol.ui.components.execution.ExecutionPanel;
 import com.agency.mtacontrol.service.resilience.ResilientOperationController;
 import com.agency.mtacontrol.ui.theme.AppTheme;
 import com.agency.mtacontrol.ui.theme.StyleUtils;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 import java.io.*;
 import java.nio.file.*;
@@ -48,7 +47,6 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 /**
  * Wizard-based IP Renewal dialog for a professional, step-by-step user experience.

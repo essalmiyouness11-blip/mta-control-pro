@@ -28,7 +28,6 @@ import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -36,7 +35,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 /**
  * Standalone JavaFX VBox pane that shows real-time PMTA service status across all servers.
@@ -580,7 +578,7 @@ public class PmtaServiceStatusPane extends VBox {
             SshConnectionService.CommandResult result = sshService.executeSudoCommand(creds,
                 "tail -10 /var/log/pmta/pmta.log 2>/dev/null || tail -10 /var/log/pmta.log 2>/dev/null || echo 'Log file not found'");
             return result.isSuccess() ? result.stdout.trim() : "Failed to read log: " + result.error;
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool()).thenAccept(logText -> Platform.runLater(() -> detailLogTailArea.setText(logText)));
+        }).thenAccept(logText -> Platform.runLater(() -> detailLogTailArea.setText(logText)));
     }
 
     // ==================== Core Operations ====================
@@ -647,7 +645,7 @@ public class PmtaServiceStatusPane extends VBox {
                     // Store result
                     statusMap.put(status.serverName, status);
                     return status;
-                }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+                });
                 futures.add(future);
             }
 
@@ -729,7 +727,7 @@ public class PmtaServiceStatusPane extends VBox {
                     if (operation != null) {
                         operation.setItemProgress(done, totalServers);
                     }
-                }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+                }))
                 .collect(Collectors.toList());
             CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
 
@@ -809,7 +807,7 @@ public class PmtaServiceStatusPane extends VBox {
                     if (operation != null) {
                         operation.setItemProgress(done, totalServers);
                     }
-                }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+                }))
                 .collect(Collectors.toList());
             CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
 

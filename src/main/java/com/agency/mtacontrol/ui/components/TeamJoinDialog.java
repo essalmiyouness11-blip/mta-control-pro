@@ -15,7 +15,6 @@ import org.slf4j.LoggerFactory;
 
 import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 /**
  * Dialog for team members to join a shared vault by pasting a Team Join Code.
@@ -204,7 +203,7 @@ public class TeamJoinDialog extends BaseDialog<TeamSyncConfig> {
                     setJoining(false);
                 });
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        });
     }
 
     private void showStatus(String message, boolean isError) {

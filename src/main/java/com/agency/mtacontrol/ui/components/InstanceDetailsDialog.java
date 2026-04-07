@@ -17,12 +17,10 @@ import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 public class InstanceDetailsDialog extends Dialog<Void> {
     private static final Logger log = LoggerFactory.getLogger(InstanceDetailsDialog.class);
@@ -707,7 +705,7 @@ public class InstanceDetailsDialog extends Dialog<Void> {
                     content.getChildren().add(error);
                 });
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        });
 
         return tab;
     }

@@ -30,7 +30,6 @@ import com.agency.mtacontrol.ui.theme.AppTheme;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -672,7 +671,7 @@ public class WorkflowDnsConfigDialog extends Stage {
                     domainCombo.setPromptText("Error loading domains");
                 });
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        });
     }
 
     // ============= Group Management =============

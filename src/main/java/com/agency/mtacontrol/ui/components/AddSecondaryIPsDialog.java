@@ -119,7 +119,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
     private void buildUI() {
         DialogPane dialogPane = getDialogPane();
         dialogPane.getButtonTypes().add(ButtonType.CLOSE);
-        // [AGENT-FIX] Responsive sizing — adapts to screen resolution
+        // [AGENT-FIX] Responsive sizing
         javafx.geometry.Rectangle2D screenBounds = javafx.stage.Screen.getPrimary().getVisualBounds();
         dialogPane.setPrefWidth(Math.min(screenBounds.getWidth() * 0.55, screenBounds.getWidth() - 100));
         dialogPane.setPrefHeight(Math.min(screenBounds.getHeight() * 0.8, screenBounds.getHeight() - 80));
@@ -132,20 +132,16 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
         defaultClose.setVisible(false);
         defaultClose.setManaged(false);
 
-        // [AGENT-FIX] Use BorderPane for proper layout — header fixed, content scrolls
-        javafx.scene.layout.BorderPane root = new javafx.scene.layout.BorderPane();
-        root.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+        javafx.scene.layout.VBox container = new javafx.scene.layout.VBox(0);
+        container.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
 
-        // Header (fixed at top)
-        root.setTop(buildHeader());
+        // Header
+        container.getChildren().add(buildHeader());
 
-        // Content (scrollable center)
-        javafx.scene.control.ScrollPane scrollPane = new javafx.scene.control.ScrollPane(buildContent());
-        scrollPane.setFitToWidth(true);
-        scrollPane.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
-        root.setCenter(scrollPane);
+        // Content
+        container.getChildren().add(buildContent());
 
-        dialogPane.setContent(root);
+        dialogPane.setContent(container);
     }
 
     private javafx.scene.layout.HBox buildHeader() {

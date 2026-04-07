@@ -14,7 +14,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.*;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 import java.util.function.Consumer;
 
 /**
@@ -207,7 +206,7 @@ public class OperationManager {
                 operationFutures.remove(operation.getId());
                 return OperationResult.failure(e.getMessage());
             }
-        }, executor, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool());
+        }, executor);
 
         // Store future for potential cancellation
         operationFutures.put(operation.getId(), future);

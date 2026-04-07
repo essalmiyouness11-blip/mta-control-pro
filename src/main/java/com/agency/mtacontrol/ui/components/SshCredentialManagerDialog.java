@@ -37,7 +37,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 /**
  * Professional SSH credential management dialog for the MTA Control Center.
@@ -1046,7 +1045,7 @@ public class SshCredentialManagerDialog extends BaseDialog<Void> {
         CompletableFuture.supplyAsync(() -> {
             SshConnectionService sshService = new SshConnectionService(false);
             return sshService.testConnection(creds);
-        }, ThreadPoolManager.get().ioPool()).thenAcceptAsync(info -> {
+        }).thenAcceptAsync(info -> {
             Platform.runLater(() -> {
                 if (info.connected) {
                     ToastNotification.success("Connection to " + label + " (" + creds.getHost() + ") successful");
@@ -1061,7 +1060,7 @@ public class SshCredentialManagerDialog extends BaseDialog<Void> {
                 ToastNotification.error("Connection test error: " + friendlyMsg);
             });
             return null;
-        }, ThreadPoolManager.get().ioPool())
+        });
     }
 
     private void toggleAuthFields(ComboBox<String> authCombo, VBox keyFields, VBox passwordFields) {

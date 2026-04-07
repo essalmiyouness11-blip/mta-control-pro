@@ -4,7 +4,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.concurrent.*;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -69,7 +68,7 @@ public class ResilientExecutor {
                     return;
                 }
                 submitInternal(task);
-            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+            });
         }
 
         return submitInternal(task);
@@ -120,7 +119,7 @@ public class ResilientExecutor {
             }
 
             throw new CompletionException("All " + (maxRetries + 1) + " attempts failed", lastException);
-        }, getOrRecreateExecutor(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool());
+        }, getOrRecreateExecutor());
     }
 
     /**

@@ -15,7 +15,6 @@ import com.agency.mtacontrol.service.ssh.SshConnectionService;
 import com.agency.mtacontrol.service.ssh.SshCredentialResolver;
 import com.agency.mtacontrol.ui.theme.AppTheme;
 import com.agency.mtacontrol.ui.theme.StyleUtils;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 import javafx.application.Platform;
 import javafx.beans.property.SimpleIntegerProperty;
@@ -28,7 +27,6 @@ import javafx.scene.control.*;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.layout.*;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 import javafx.stage.DirectoryChooser;
 import javafx.scene.paint.Color;
@@ -36,10 +34,8 @@ import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 import com.agency.mtacontrol.model.DkimKeyRecord;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 import java.io.File;
 import java.io.IOException;
@@ -52,7 +48,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 /**
  * Standalone JavaFX VBox pane for managing DKIM keys and signing configuration
@@ -704,7 +699,7 @@ public class PmtaDkimPane extends VBox {
             } finally {
                 scanning = false;
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        });
     }
 
     private void scanSelectedServers(List<DkimKeyInfo> selected) {
@@ -860,7 +855,7 @@ public class PmtaDkimPane extends VBox {
                 } else {
                     Platform.runLater(() -> publicKeyArea.setText("SSH credentials not available"));
                 }
-            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+            });
         } else {
             publicKeyArea.setText("Key file does not exist at: " + keyInfo.keyPath);
         }

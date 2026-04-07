@@ -32,20 +32,17 @@ import javafx.stage.Modality;
 import javafx.stage.Stage;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 import com.agency.mtacontrol.service.OperationManager;
 import com.agency.mtacontrol.service.OperationManager.OperationType;
 import com.agency.mtacontrol.service.OperationManager.OperationStatus;
 import com.agency.mtacontrol.service.OperationManager.OperationResult;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 import com.agency.mtacontrol.ui.components.execution.ExecutionPanel;
 import com.agency.mtacontrol.ui.theme.AppTheme;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 /**
  * Instance IP Renewal Dialog - Automated IP renewal for EC2 instances.
@@ -135,7 +132,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
     private void buildUI() {
         DialogPane dialogPane = getDialogPane();
         dialogPane.getButtonTypes().addAll(ButtonType.CLOSE);
-        // [AGENT-FIX] Responsive sizing — adapts to screen resolution
+        // [AGENT-FIX] Responsive sizing
         javafx.geometry.Rectangle2D screenBounds = javafx.stage.Screen.getPrimary().getVisualBounds();
         dialogPane.setPrefWidth(Math.min(screenBounds.getWidth() * 0.65, screenBounds.getWidth() - 100));
         dialogPane.setPrefHeight(Math.min(screenBounds.getHeight() * 0.85, screenBounds.getHeight() - 80));
@@ -930,7 +927,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
                     domainCombo.setPromptText("Error loading domains");
                 });
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        });
     }
 
     /**
@@ -1315,7 +1312,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
                         statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
                     });
                 }
-            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+            });
         });
 
         refreshDomainsBtn.setOnAction(e -> {
@@ -1772,12 +1769,8 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         DialogPane dialogPane = dialog.getDialogPane();
         dialogPane.setMinWidth(900);
         dialogPane.setMinHeight(650);
-        // [AGENT-FIX] Responsive sizing — adapts to screen resolution
-        javafx.geometry.Rectangle2D screenBounds = javafx.stage.Screen.getPrimary().getVisualBounds();
-        dialogPane.setPrefWidth(Math.min(screenBounds.getWidth() * 0.65, screenBounds.getWidth() - 100));
-        dialogPane.setPrefHeight(Math.min(screenBounds.getHeight() * 0.85, screenBounds.getHeight() - 80));
-        dialogPane.setMinWidth(900);
-        dialogPane.setMinHeight(650);
+        dialogPane.setPrefWidth(950);
+        dialogPane.setPrefHeight(700);
 
         // Use TabPane for organization
         TabPane tabPane = new TabPane();
@@ -2254,7 +2247,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
                     domainCombo.setValue(domains.get(0));
                 }
             });
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        });
     }
 
     private void autoGroupInstances(int groupSize, List<SpfGroupPanel> groupPanels, VBox groupsContainer, ObservableList<InstanceRowData> instances) {
@@ -2656,7 +2649,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
                     resultArea.setText("Error loading instances: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e));
                 });
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        });
     }
 
     // ==================== Execution ====================
@@ -2999,7 +2992,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
                 // Refresh the instance list
                 autoLoadInstances();
             });
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        });
     }
 
     // ==================== SPF Record Creation ====================

@@ -10,7 +10,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 import java.util.function.Consumer;
 
 /**
@@ -99,7 +98,7 @@ public class WorkflowExecutor {
                 activeExecutions.remove(execution.getId());
             }
             return execution;
-        }, executorService, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool());
+        }, executorService);
     }
 
     /**

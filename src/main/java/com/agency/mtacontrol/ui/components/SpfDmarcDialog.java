@@ -32,11 +32,9 @@ import com.agency.mtacontrol.ui.components.execution.ExecutionPanel;
 import com.agency.mtacontrol.ui.theme.AppTheme;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 /**
  * Professional SPF & DMARC Configuration Dialog with modern UI design.
@@ -128,7 +126,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
         DialogPane dialogPane = getDialogPane();
         dialogPane.setContent(buildContent());
         dialogPane.getButtonTypes().add(ButtonType.CLOSE);
-        // [AGENT-FIX] Responsive sizing — adapts to screen resolution
+        // [AGENT-FIX] Responsive sizing
         javafx.geometry.Rectangle2D screenBounds = javafx.stage.Screen.getPrimary().getVisualBounds();
         dialogPane.setPrefWidth(Math.min(screenBounds.getWidth() * 0.55, screenBounds.getWidth() - 100));
         dialogPane.setPrefHeight(Math.min(screenBounds.getHeight() * 0.85, screenBounds.getHeight() - 80));
@@ -802,7 +800,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
                 String friendlyMsg = ErrorSuggestionEngine.friendly(e);
                 Platform.runLater(() -> updateConnectionStatus("error", "Error: " + friendlyMsg));
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        });
     }
 
     private void updateConnectionStatus(String type, String message) {
@@ -1126,7 +1124,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
                     }
                 });
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        });
     }
 
     private SpfDmarcResult applyRecordsInternal(String provider, String accountLabel, String domain) {
@@ -1639,7 +1637,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
                 } catch (Exception ex) {
                     Platform.runLater(() -> domCombo.setPromptText("Error loading"));
                 }
-            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+            });
             scheduleAutoSave();
         });
 

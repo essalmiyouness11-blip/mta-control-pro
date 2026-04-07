@@ -26,7 +26,6 @@ import com.agency.mtacontrol.ui.components.execution.ExecutionPanel;
 import com.agency.mtacontrol.ui.theme.AppTheme;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -34,7 +33,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
-import com.agency.mtacontrol.service.ThreadPoolManager;
 
 /**
  * Professional DKIM configuration dialog for PowerMTA servers.
@@ -137,7 +135,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
 
         dialogPane.setContent(scrollPane);
         dialogPane.getButtonTypes().addAll(ButtonType.APPLY, ButtonType.CANCEL);
-        // [AGENT-FIX] Responsive sizing — adapts to screen resolution
+        // [AGENT-FIX] Responsive sizing
         javafx.geometry.Rectangle2D screenBounds = javafx.stage.Screen.getPrimary().getVisualBounds();
         dialogPane.setPrefWidth(Math.min(screenBounds.getWidth() * 0.6, screenBounds.getWidth() - 100));
         dialogPane.setPrefHeight(Math.min(screenBounds.getHeight() * 0.8, screenBounds.getHeight() - 80));
@@ -901,7 +899,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
             } catch (Exception e) {
                 log.error("Error loading domains from {}", provider, e);
             }
-        }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool())
+        });
     }
 
     private void onDnsDomainSelected() {
@@ -1190,7 +1188,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
                                     op.logError(server.getDisplayName() + ": " + friendlyMsg);
                                     appendLog("  " + server.getDisplayName() + " (" + serverIp + "): Error - " + friendlyMsg);
                                 }
-                            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool()).toList();
+                            })).toList();
 
                     try {
                         CompletableFuture.allOf(connectionTests.toArray(new CompletableFuture[0])).join();
@@ -1338,7 +1336,7 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
                                     executionPanel.setFailed(failedCount.get());
                                     executionPanel.setPending(connectableServers.size() - completed);
                                 });
-                            }, ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool(), ThreadPoolManager.get().ioPool()).toList();
+                            })).toList();
 
                     try {
                         CompletableFuture.allOf(deployFutures.toArray(new CompletableFuture[0])).join();
