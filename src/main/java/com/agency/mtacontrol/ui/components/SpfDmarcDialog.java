@@ -1590,7 +1590,8 @@ public class SpfDmarcDialog extends Dialog<Void> {
         subBox.setAlignment(Pos.CENTER_LEFT);
 
         // Provider → load accounts
-        provCombo.setOnAction(e -> {
+        // [AGENT-FIX] Load accounts when provider changes — handles null labels
+        Runnable loadAccounts = () -> {
             String prov = provCombo.getValue();
             acctCombo.getItems().clear();
             domCombo.getItems().clear();
@@ -1606,12 +1607,19 @@ public class SpfDmarcDialog extends Dialog<Void> {
                         case "DeSec" -> cred instanceof Credentials.DesecCredentials;
                         default -> false;
                     };
-                    if (matches && cred.getLabel() != null) acctCombo.getItems().add(cred.getLabel());
+                    if (matches) {
+                        String label = cred.getLabel() != null ? cred.getLabel() :
+                                (cred.getId() != null ? cred.getId().substring(0, Math.min(8, cred.getId().length())) : prov);
+                        if (!acctCombo.getItems().contains(label)) acctCombo.getItems().add(label);
+                    }
                 }
-                if (acctCombo.getItems().size() == 1) acctCombo.setValue(acctCombo.getItems().get(0));
+                // Auto-select if only one account
+                if (acctCombo.getItems().size() == 1) {
+                    acctCombo.setValue(acctCombo.getItems().get(0));
+                }
             }
-            scheduleAutoSave();
-        });
+        };
+        provCombo.setOnAction(e -> { loadAccounts.run(); scheduleAutoSave(); });
 
         // Account → load domains async
         acctCombo.setOnAction(e -> {
@@ -1756,16 +1764,24 @@ public class SpfDmarcDialog extends Dialog<Void> {
             ToastNotification.success("Group config copied to clipboard");
         });
 
-        // Restore saved provider/account/domain if available
+        // Restore saved provider/account/domain — trigger account + domain loading
         if (saved != null && saved.provider != null) {
             provCombo.setValue(saved.provider);
+            // Manually trigger account loading (setOnAction doesn't fire for setValue)
+            loadAccounts.run();
             if (saved.account != null) {
                 Platform.runLater(() -> {
                     if (acctCombo.getItems().contains(saved.account)) {
                         acctCombo.setValue(saved.account);
+                    } else if (!acctCombo.getItems().isEmpty()) {
+                        acctCombo.setValue(acctCombo.getItems().get(0));
                     }
                 });
             }
+        } else {
+            // No saved config — auto-select Cloudflare if it's the default
+            provCombo.setValue("Cloudflare");
+            loadAccounts.run();
         }
 
         card.getChildren().addAll(header, configSection, ipFooterContainer);
