@@ -1233,7 +1233,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
                         }
                     } else {
                         failedGroups++;
-                        executionPanel.logError(gName + ": FAILED — " + (result != null ? result.message : "unknown error"));
+                        executionPanel.logError(gName + ": FAILED — " + (result != null ? (result.spfError != null ? result.spfError : result.dmarcError) : "unknown error"));
                     }
                 } catch (Exception ex) {
                     failedGroups++;
