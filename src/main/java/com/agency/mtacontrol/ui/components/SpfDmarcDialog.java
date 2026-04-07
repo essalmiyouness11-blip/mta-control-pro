@@ -1503,8 +1503,8 @@ public class SpfDmarcDialog extends Dialog<Void> {
                 "-fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
 
         TextField nameField = new TextField(name);
-        nameField.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-background-color: transparent; -fx-border-color: transparent; -fx-padding: 0;");
-        nameField.setPrefWidth(140);
+        nameField.setStyle("-fx-font-size: 16px; -fx-font-weight: 800; -fx-background-color: transparent; -fx-border-color: transparent; -fx-padding: 0; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        nameField.setPrefWidth(160);
 
         Label ipCount = new Label(ips.size() + " IPs");
         ipCount.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; " +
@@ -1532,15 +1532,15 @@ public class SpfDmarcDialog extends Dialog<Void> {
         header.getChildren().addAll(nameField, ipCount, spacer, copyBtn, removeBtn);
 
         // ─── Config section ───
-        VBox configSection = new VBox(10);
-        configSection.setPadding(new Insets(14, 16, 14, 16));
+        VBox configSection = new VBox(14);
+        configSection.setPadding(new Insets(16, 20, 16, 20));
 
         // Row 1: Provider + Account + Domain + Subdomain (with Random)
         javafx.scene.layout.GridPane grid = new javafx.scene.layout.GridPane();
-        grid.setHgap(12);
-        grid.setVgap(6);
+        grid.setHgap(14);
+        grid.setVgap(8);
 
-        String labelStyle = "-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textTertiary() + ";";
+        String labelStyle = "-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.textPrimary() + ";";
 
         Label provLabel = new Label("Provider");
         provLabel.setStyle(labelStyle);
@@ -1658,13 +1658,16 @@ public class SpfDmarcDialog extends Dialog<Void> {
         cc4.setPercentWidth(23);
         grid.getColumnConstraints().addAll(cc1, cc2, cc3, cc4);
 
-        // Row 2: SPF + DMARC + Wipe checkbox
+        // Row 2: SPF + DMARC policies
+        Separator policySep = new Separator();
+        policySep.setStyle("-fx-background-color: " + AppTheme.border() + ";");
+
         HBox policyRow = new HBox(16);
         policyRow.setAlignment(Pos.CENTER_LEFT);
 
-        VBox spfBox = new VBox(4);
+        VBox spfBox = new VBox(6);
         Label spfLabel = new Label("SPF Policy");
-        spfLabel.setStyle(labelStyle);
+        spfLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.PRIMARY + ";");
         ComboBox<String> spfCombo = new ComboBox<>();
         spfCombo.getItems().addAll("~all (SoftFail)", "-all (Fail)", "?all (Neutral)");
         spfCombo.setValue(saved != null && saved.spfPolicy != null ? saved.spfPolicy : "~all (SoftFail)");
@@ -1674,9 +1677,9 @@ public class SpfDmarcDialog extends Dialog<Void> {
         spfBox.getChildren().addAll(spfLabel, spfCombo);
         HBox.setHgrow(spfBox, Priority.ALWAYS);
 
-        VBox dmarcBox = new VBox(4);
+        VBox dmarcBox = new VBox(6);
         Label dmarcLabel = new Label("DMARC Policy");
-        dmarcLabel.setStyle(labelStyle);
+        dmarcLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.PRIMARY + ";");
         ComboBox<String> dmarcCombo = new ComboBox<>();
         dmarcCombo.getItems().addAll("none", "quarantine", "reject");
         dmarcCombo.setValue(saved != null && saved.dmarcPolicy != null ? saved.dmarcPolicy : "quarantine");
@@ -1688,7 +1691,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
 
         policyRow.getChildren().addAll(spfBox, dmarcBox);
 
-        configSection.getChildren().addAll(grid, policyRow);
+        configSection.getChildren().addAll(grid, policySep, policyRow);
 
         // Auto-save on name/subdomain text changes
         nameField.textProperty().addListener((o, ov, nv) -> scheduleAutoSave());
