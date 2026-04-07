@@ -993,11 +993,14 @@ public class SpfDmarcDialog extends Dialog<Void> {
     }
 
     private void applyRecordsAsync() {
+        // [AGENT-FIX] In group mode, skip single-mode validation — each group validates independently
+        boolean isGroupMode = groupModeCheck != null && groupModeCheck.isSelected();
+
         String provider = providerCombo.getValue();
         String accountLabel = accountCombo.getValue();
         String domain = domainCombo.getValue();
 
-        if (provider == null || accountLabel == null || domain == null) {
+        if (!isGroupMode && (provider == null || accountLabel == null || domain == null)) {
             ToastNotification.warning("Please select a provider, account, and domain");
             return;
         }
