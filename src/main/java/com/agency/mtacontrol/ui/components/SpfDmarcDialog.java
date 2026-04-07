@@ -126,12 +126,8 @@ public class SpfDmarcDialog extends Dialog<Void> {
         DialogPane dialogPane = getDialogPane();
         dialogPane.setContent(buildContent());
         dialogPane.getButtonTypes().add(ButtonType.CLOSE);
-        // [AGENT-FIX] Responsive sizing
-        javafx.geometry.Rectangle2D screenBounds = javafx.stage.Screen.getPrimary().getVisualBounds();
-        dialogPane.setPrefWidth(Math.min(screenBounds.getWidth() * 0.55, screenBounds.getWidth() - 100));
-        dialogPane.setPrefHeight(Math.min(screenBounds.getHeight() * 0.85, screenBounds.getHeight() - 80));
-        dialogPane.setMinWidth(750);
-        dialogPane.setMinHeight(650);
+        dialogPane.setPrefWidth(850);
+        dialogPane.setPrefHeight(780);
 
         // Style dialog
         dialogPane.setStyle("-fx-background-color: " + AppTheme.surface() + ";");

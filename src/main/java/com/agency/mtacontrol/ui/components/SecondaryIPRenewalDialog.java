@@ -132,12 +132,8 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
     private void buildUI() {
         DialogPane dialogPane = getDialogPane();
         dialogPane.getButtonTypes().addAll(ButtonType.CLOSE);
-        // [AGENT-FIX] Responsive sizing
-        javafx.geometry.Rectangle2D screenBounds = javafx.stage.Screen.getPrimary().getVisualBounds();
-        dialogPane.setPrefWidth(Math.min(screenBounds.getWidth() * 0.65, screenBounds.getWidth() - 100));
-        dialogPane.setPrefHeight(Math.min(screenBounds.getHeight() * 0.85, screenBounds.getHeight() - 80));
-        dialogPane.setMinWidth(900);
-        dialogPane.setMinHeight(650);
+        dialogPane.setPrefWidth(1000);
+        dialogPane.setPrefHeight(750);
 
         // Use BorderPane: Center=scrollable config+table, Bottom=action buttons (always visible)
         javafx.scene.layout.BorderPane root = new javafx.scene.layout.BorderPane();

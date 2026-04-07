@@ -129,12 +129,8 @@ public class SetPtrDialog extends Dialog<Void> {
     private void buildUI() {
         DialogPane dialogPane = getDialogPane();
         dialogPane.getButtonTypes().addAll(ButtonType.CANCEL);
-        // [AGENT-FIX] Responsive sizing
-        javafx.geometry.Rectangle2D screenBounds = javafx.stage.Screen.getPrimary().getVisualBounds();
-        dialogPane.setPrefWidth(Math.min(screenBounds.getWidth() * 0.5, screenBounds.getWidth() - 100));
-        dialogPane.setPrefHeight(Math.min(screenBounds.getHeight() * 0.8, screenBounds.getHeight() - 80));
-        dialogPane.setMinWidth(650);
-        dialogPane.setMinHeight(550);
+        dialogPane.setPrefWidth(750);
+        dialogPane.setPrefHeight(700);
         dialogPane.setMinWidth(600);
         dialogPane.setMinHeight(550);
 
