@@ -73,6 +73,20 @@ public class ServerDnsRecordService {
         Vault vault = vaultService.getCurrentVault();
         if (vault == null) return;
 
+        // [AGENT-FIX] Mark ALL existing records for renewed servers as STALE first
+        // This ensures old SPF/PTR records don't persist as ACTIVE
+        Set<String> renewedServerIds = details.stream()
+                .filter(d -> d.instanceId != null)
+                .map(d -> d.instanceId)
+                .collect(Collectors.toSet());
+        for (ServerDnsRecord existing : vault.getServerDnsRecords()) {
+            if (existing.getStatus() == ServerDnsRecord.DnsRecordStatus.ACTIVE
+                    && existing.getServerId() != null
+                    && renewedServerIds.contains(existing.getServerId())) {
+                existing.setStatus(ServerDnsRecord.DnsRecordStatus.STALE);
+            }
+        }
+
         int registered = 0;
         for (SecondaryIPRenewalService.IPRenewalDetail detail : details) {
             if (!detail.success || detail.newPublicIp == null) continue;

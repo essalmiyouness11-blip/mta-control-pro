@@ -1671,9 +1671,13 @@ public class SetPtrExecutionDialog extends Stage {
                                         break;
                                     }
                                 }
+                                // [AGENT-FIX] Don't double-append domain if hostname already contains it
+                                String fullHostname = ipResult.hostname;
+                                if (!fullHostname.endsWith("." + entry.getDomain())) {
+                                    fullHostname = fullHostname + "." + entry.getDomain();
+                                }
                                 dnsService.registerPtrRecord(instanceId, instanceName, ipResult.publicIp,
-                                        ipResult.hostname + "." + entry.getDomain(),
-                                        entry.getDomain(), entry.getConfig().providerType);
+                                        fullHostname, entry.getDomain(), entry.getConfig().providerType);
                             }
                         }
                     }
