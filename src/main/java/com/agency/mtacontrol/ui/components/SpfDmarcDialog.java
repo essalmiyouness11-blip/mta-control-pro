@@ -1035,6 +1035,14 @@ public class SpfDmarcDialog extends Dialog<Void> {
         executionPanel.setTotal(publicIps.size());
 
         executionPanel.logPhase("SPF & DMARC Configuration");
+
+        // In group mode, collect group configs and execute each group
+        if (isGroupMode) {
+            executionPanel.logInfo("Group mode — processing " + groupsContainer.getChildren().size() + " groups");
+            executeGroupMode();
+            return;
+        }
+
         executionPanel.logInfo("Provider: " + provider);
         executionPanel.logInfo("Account: " + accountLabel);
         executionPanel.logInfo("Domain: " + domain);
@@ -1123,6 +1131,136 @@ public class SpfDmarcDialog extends Dialog<Void> {
                     }
                 });
             }
+        });
+    }
+
+    /**
+     * Execute SPF/DMARC in group mode — each group has its own provider/account/domain.
+     */
+    private void executeGroupMode() {
+        // Collect group data from UI cards
+        List<Map<String, String>> groupConfigs = new ArrayList<>();
+        for (javafx.scene.Node child : groupsContainer.getChildren()) {
+            if (!(child instanceof VBox card) || card.getUserData() == null) continue;
+
+            // Extract provider, account, domain, subdomain from each card
+            String gProvider = null, gAccount = null, gDomain = null, gSubdomain = null;
+            String gSpfPolicy = null, gDmarcPolicy = null, gName = null;
+
+            for (javafx.scene.Node node : card.lookupAll(".combo-box")) {
+                if (node instanceof ComboBox<?> combo && combo.getValue() != null) {
+                    String val = combo.getValue().toString();
+                    if (gProvider == null && (val.equals("Cloudflare") || val.equals("DeSec") || val.equals("GoDaddy") || val.equals("Namecheap"))) {
+                        gProvider = val;
+                    } else if (gProvider != null && gAccount == null && !val.contains("all") && !val.equals("quarantine") && !val.equals("none") && !val.equals("reject")) {
+                        gAccount = val;
+                    } else if (gAccount != null && gDomain == null && val.contains(".")) {
+                        gDomain = val;
+                    }
+                    if (val.contains("all")) gSpfPolicy = val;
+                    if (val.equals("quarantine") || val.equals("none") || val.equals("reject")) gDmarcPolicy = val;
+                }
+            }
+            for (javafx.scene.Node node : card.lookupAll(".text-field")) {
+                if (node instanceof TextField tf) {
+                    if (tf.getPrefWidth() >= 140) gName = tf.getText();
+                    else if (tf.getPrefHeight() == 34) gSubdomain = tf.getText();
+                }
+            }
+
+            if (gProvider != null && gAccount != null && gDomain != null) {
+                Map<String, String> gc = new LinkedHashMap<>();
+                gc.put("provider", gProvider);
+                gc.put("account", gAccount);
+                gc.put("domain", gDomain);
+                gc.put("subdomain", gSubdomain != null ? gSubdomain : "default");
+                gc.put("spfPolicy", gSpfPolicy);
+                gc.put("dmarcPolicy", gDmarcPolicy);
+                gc.put("name", gName != null ? gName : "Group");
+                groupConfigs.add(gc);
+            }
+        }
+
+        if (groupConfigs.isEmpty()) {
+            ToastNotification.warning("No valid group configurations found. Select provider, account, and domain for each group.");
+            setControlsRunning(false);
+            executionPanel.stopTimer();
+            return;
+        }
+
+        executionPanel.logInfo("Found " + groupConfigs.size() + " configured groups");
+
+        String operationName = "SPF/DMARC: " + groupConfigs.size() + " groups";
+        currentOperation = OperationManager.getInstance().submit(operationName, OperationType.SPF_DMARC, () -> OperationResult.success("Submitted"));
+        final var trackedOp = currentOperation;
+
+        CompletableFuture.runAsync(() -> {
+            int successGroups = 0;
+            int failedGroups = 0;
+
+            for (Map<String, String> gc : groupConfigs) {
+                String gName = gc.get("name");
+                String gDomain = gc.get("domain");
+                executionPanel.logPhase("Group: " + gName);
+                executionPanel.logInfo("Provider: " + gc.get("provider") + " | Account: " + gc.get("account") + " | Domain: " + gDomain);
+
+                try {
+                    // Override the hostname/subdomain for this group
+                    String savedHostname = spfHostnameField.getText();
+                    spfHostnameField.setText(gc.get("subdomain"));
+
+                    SpfDmarcResult result = applyRecordsInternal(gc.get("provider"), gc.get("account"), gDomain);
+
+                    // Restore
+                    Platform.runLater(() -> spfHostnameField.setText(savedHostname));
+
+                    if (result != null && result.isSuccess()) {
+                        successGroups++;
+                        executionPanel.logSuccess(gName + ": SPF " + (result.spfSuccess ? "OK" : "-") +
+                                ", DMARC " + (result.dmarcSuccess ? "OK" : "-"));
+
+                        // Register in DNS Registry
+                        try {
+                            var dnsService = new com.agency.mtacontrol.service.dns.ServerDnsRecordService(vaultService);
+                            for (String ip : publicIps) {
+                                dnsService.registerSpfRecordByIp(ip, gName, gc.get("subdomain"), gDomain,
+                                        gc.get("spfPolicy") != null ? gc.get("spfPolicy") : "",
+                                        gc.get("dmarcPolicy") != null ? gc.get("dmarcPolicy") : "");
+                            }
+                            dnsService.syncUsedNamesToVault();
+                        } catch (Exception dnsEx) {
+                            log.warn("Failed to register SPF in DNS Registry for group {}", gName, dnsEx);
+                        }
+                    } else {
+                        failedGroups++;
+                        executionPanel.logError(gName + ": FAILED — " + (result != null ? result.message : "unknown error"));
+                    }
+                } catch (Exception ex) {
+                    failedGroups++;
+                    executionPanel.logError(gName + ": ERROR — " + ex.getMessage());
+                }
+            }
+
+            final int ok = successGroups;
+            final int fail = failedGroups;
+            Platform.runLater(() -> {
+                setControlsRunning(false);
+                executionPanel.stopTimer();
+                if (fail == 0) {
+                    executionPanel.completeAllPhases();
+                    executionPanel.logSuccess("All " + ok + " groups configured successfully");
+                    ToastNotification.success("SPF/DMARC configured for " + ok + " groups");
+                } else {
+                    executionPanel.logWarning(ok + " groups OK, " + fail + " failed");
+                    ToastNotification.error("SPF/DMARC: " + fail + " group(s) failed");
+                }
+                if (trackedOp != null) {
+                    trackedOp.setProgress(100);
+                    trackedOp.setEndTime(java.time.LocalDateTime.now());
+                    trackedOp.setStatus(fail == 0 ? OperationStatus.COMPLETED : OperationStatus.FAILED);
+                    trackedOp.setMessage(ok + " OK, " + fail + " failed");
+                }
+            });
         });
     }
 
