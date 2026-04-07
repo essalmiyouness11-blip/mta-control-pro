@@ -47,9 +47,10 @@
 }
 
 .table-view .column-header .label {
-    -fx-font-size: 13px;
-    -fx-font-weight: 700;
-    -fx-text-fill: #24292F;
+    -fx-font-size: 12px;
+    -fx-font-weight: 800;
+    -fx-text-fill: #1A1D21;
+    -fx-text-overrun: clip;
     -fx-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
 }
 
@@ -114,9 +115,10 @@
 
 /* ==================== Table Cells ==================== */
 .table-view .table-cell {
-    -fx-padding: 4 12;
+    -fx-padding: 6 12;
     -fx-font-size: 13px;
-    -fx-text-fill: #1F2328;
+    -fx-font-weight: 500;
+    -fx-text-fill: #1A1D21;
     -fx-alignment: center-left;
     -fx-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
 }

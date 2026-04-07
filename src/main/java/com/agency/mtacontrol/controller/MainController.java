@@ -6277,14 +6277,14 @@ public class MainController {
         });
 
         TableColumn<Server, String> nameCol = new TableColumn<>("Name");
-        nameCol.setPrefWidth(140);
+        nameCol.setPrefWidth(120);
         nameCol.setMinWidth(100);
         nameCol.setCellValueFactory(data -> new SimpleStringProperty(
                 data.getValue().getLabel() != null ? data.getValue().getLabel() : "-"));
         nameCol.setCellFactory(col -> TableViewStyler.createPrimaryTextCell());
 
         TableColumn<Server, String> idCol = new TableColumn<>("Instance ID");
-        idCol.setPrefWidth(180);
+        idCol.setPrefWidth(150);
         idCol.setMinWidth(140);
         idCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getId()));
         idCol.setCellFactory(col -> TableViewStyler.createLinkCell());
@@ -6496,7 +6496,7 @@ public class MainController {
             }
             return new javafx.beans.property.SimpleStringProperty("\u2014");
         });
-        spfCol.setPrefWidth(130);
+        spfCol.setPrefWidth(180);
         spfCol.setMinWidth(80);
         spfCol.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(String item, boolean empty) {
@@ -6506,7 +6506,7 @@ public class MainController {
                     setOnMouseClicked(null); setCursor(null);
                 } else {
                     setText(item);
-                    setStyle("-fx-text-fill: " + AppTheme.INFO + "; -fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-cursor: hand;");
+                    setStyle("-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-cursor: hand;");
                     setTooltip(new Tooltip("Click to copy: " + item));
                     setOnMouseClicked(ev -> { copyToClipboard(item); ToastNotification.info("Copied SPF: " + item); });
                 }
@@ -6533,7 +6533,7 @@ public class MainController {
             }
             return new javafx.beans.property.SimpleStringProperty("\u2014");
         });
-        dkimCol.setPrefWidth(60);
+        dkimCol.setPrefWidth(80);
         dkimCol.setMinWidth(45);
         dkimCol.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(String item, boolean empty) {
@@ -6542,7 +6542,7 @@ public class MainController {
                     setText("\u2014"); setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: " + (int)AppTheme.FONT_XXS + "px;");
                 } else {
                     setText(item);
-                    setStyle("-fx-text-fill: " + AppTheme.ACCENT + "; -fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-font-weight: 600;");
+                    setStyle("-fx-text-fill: " + AppTheme.ACCENT + "; -fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-font-weight: 600;");
                     setTooltip(new Tooltip("DKIM selector: " + item));
                 }
             }
