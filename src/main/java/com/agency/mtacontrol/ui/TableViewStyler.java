@@ -239,7 +239,7 @@ public class TableViewStyler {
      */
     public static <T> TableCell<T, String> createMonospaceCell() {
         return createCopyableCell(
-            "-fx-text-fill: " + COLOR_TEXT_SECONDARY + "; -fx-font-size: 12px; -fx-font-family: 'SF Mono', 'Consolas', monospace;"
+            "-fx-text-fill: " + COLOR_TEXT_SECONDARY + "; -fx-font-size: 12px; -fx-font-family: 'SF Mono', 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace;"
         );
     }
 
@@ -248,7 +248,7 @@ public class TableViewStyler {
      */
     public static <T> TableCell<T, String> createIPCell() {
         return createCopyableCell(
-            "-fx-text-fill: " + COLOR_TEXT_PRIMARY + "; -fx-font-size: 13px; -fx-font-weight: 500; -fx-font-family: 'SF Mono', 'Consolas', monospace;"
+            "-fx-text-fill: " + COLOR_TEXT_PRIMARY + "; -fx-font-size: 13px; -fx-font-weight: 500; -fx-font-family: 'SF Mono', 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace;"
         );
     }
 
@@ -383,7 +383,7 @@ public class TableViewStyler {
                     "-fx-background-radius: 4; " +
                     "-fx-padding: 4 10; " +
                     "-fx-font-size: 11px; " +
-                    "-fx-font-family: 'SF Mono', 'Consolas', monospace; " +
+                    "-fx-font-family: 'SF Mono', 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace; " +
                     "-fx-text-fill: " + COLOR_TEXT_SECONDARY + ";"
                 );
             }

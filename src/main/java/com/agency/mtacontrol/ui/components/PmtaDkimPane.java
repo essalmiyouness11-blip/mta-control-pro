@@ -305,7 +305,7 @@ public class PmtaDkimPane extends VBox {
         scanLogArea.setEditable(false);
         scanLogArea.setPrefRowCount(5);
         scanLogArea.setMaxHeight(150);
-        scanLogArea.setStyle("-fx-font-family: 'Consolas', monospace; -fx-font-size: 11px; " +
+        scanLogArea.setStyle("-fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace; -fx-font-size: 11px; " +
                 "-fx-background-color: #1E1E1E; -fx-text-fill: #D4D4D4; " +
                 "-fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 1 1 1; -fx-border-radius: 0 0 6 6;");
 

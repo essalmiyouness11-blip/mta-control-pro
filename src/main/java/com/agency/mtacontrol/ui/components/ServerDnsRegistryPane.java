@@ -409,7 +409,7 @@ public class ServerDnsRegistryPane extends VBox {
                 if (empty || item == null) { setGraphic(null); return; }
                 Label label = new Label(safe(item.getPublicIp()));
                 label.setStyle(String.format(
-                        "-fx-font-family: 'Consolas', 'Monaco', monospace; -fx-font-size: %.0fpx; -fx-text-fill: %s;",
+                        "-fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace; -fx-font-size: %.0fpx; -fx-text-fill: %s;",
                         AppTheme.FONT_SM, AppTheme.textSecondary()));
                 setGraphic(label);
             }
@@ -475,7 +475,7 @@ public class ServerDnsRegistryPane extends VBox {
                         : item.getSpfDomain();
                 Label label = new Label(fqdn);
                 label.setStyle(String.format(
-                        "-fx-font-family: 'Consolas', 'Monaco', monospace; -fx-font-size: %.0fpx; -fx-text-fill: %s;",
+                        "-fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace; -fx-font-size: %.0fpx; -fx-text-fill: %s;",
                         AppTheme.FONT_XS, AppTheme.INFO));
                 label.setTooltip(new Tooltip("SPF TXT: " + fqdn + "\nDMARC: _dmarc." + fqdn +
                         "\nPolicy: " + safe(item.getSpfPolicy())));

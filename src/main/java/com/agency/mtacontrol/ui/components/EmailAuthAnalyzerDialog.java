@@ -604,7 +604,7 @@ public class EmailAuthAnalyzerDialog extends Dialog<EmailAuthAnalyzerService.Ema
         textArea.setPrefRowCount(2);
         textArea.setStyle(
             "-fx-background-color: #F6F8FA; " +
-            "-fx-font-family: 'SF Mono', 'Consolas', monospace; " +
+            "-fx-font-family: 'SF Mono', 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace; " +
             "-fx-font-size: 11px;"
         );
 

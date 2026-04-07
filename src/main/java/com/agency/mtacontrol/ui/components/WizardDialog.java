@@ -207,10 +207,12 @@ public class WizardDialog {
         Scene scene = new Scene(mainLayout);
         scene.getRoot().setStyle("-fx-background-color: " + COLOR_BACKGROUND + ";");
         stage.setScene(scene);
-        stage.setWidth(1200);
-        stage.setHeight(750);
-        stage.setMinWidth(1150);
-        stage.setMinHeight(700);
+        // [AGENT-FIX] Responsive sizing — adapts to screen resolution
+        javafx.geometry.Rectangle2D screenBounds = javafx.stage.Screen.getPrimary().getVisualBounds();
+        stage.setWidth(Math.min(screenBounds.getWidth() * 0.75, screenBounds.getWidth() - 100));
+        stage.setHeight(Math.min(screenBounds.getHeight() * 0.85, screenBounds.getHeight() - 80));
+        stage.setMinWidth(Math.min(1000, screenBounds.getWidth() * 0.6));
+        stage.setMinHeight(Math.min(600, screenBounds.getHeight() * 0.6));
 
         // Intercept window close (X button)
         stage.setOnCloseRequest(event -> {

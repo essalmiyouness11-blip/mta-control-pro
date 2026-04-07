@@ -12030,7 +12030,7 @@ public class MainController {
         resultsArea.setEditable(false);
         resultsArea.setWrapText(true);
         resultsArea.setPrefHeight(250);
-        resultsArea.setStyle("-fx-font-family: 'Consolas', 'Monaco', monospace; -fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
+        resultsArea.setStyle("-fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace; -fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
 
         resultsBox.getChildren().addAll(statusLabel, resultsArea);
         VBox.setVgrow(resultsBox, Priority.ALWAYS);
@@ -15673,7 +15673,7 @@ public class MainController {
         codeArea.setEditable(false);
         codeArea.setWrapText(true);
         codeArea.setPrefRowCount(4);
-        codeArea.setStyle("-fx-font-family: 'Consolas', monospace; -fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-background-color: " + AppTheme.bgSecondary() + ";");
+        codeArea.setStyle("-fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace; -fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-background-color: " + AppTheme.bgSecondary() + ";");
 
         Button copyBtn = new Button("Copy to Clipboard");
         copyBtn.setStyle(AppTheme.buttonStyle(AppTheme.PRIMARY, "white"));

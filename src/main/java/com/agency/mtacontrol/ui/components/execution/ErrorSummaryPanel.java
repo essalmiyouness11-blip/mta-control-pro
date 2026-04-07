@@ -319,7 +319,7 @@ public class ErrorSummaryPanel extends VBox {
                     if (count > 5) affected += " + " + (count - 5) + " more";
                     Label affectedLabel = new Label(affected);
                     affectedLabel.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: 9px; " +
-                            "-fx-font-family: 'Consolas', monospace; -fx-padding: 0 0 0 18;");
+                            "-fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace; -fx-padding: 0 0 0 18;");
                     affectedLabel.setWrapText(true);
                     groupBox.getChildren().add(affectedLabel);
                 }

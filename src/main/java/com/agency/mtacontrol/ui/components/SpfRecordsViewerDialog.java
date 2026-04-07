@@ -62,8 +62,12 @@ public class SpfRecordsViewerDialog extends Dialog<Void> {
         setResizable(true);
 
         DialogPane dialogPane = getDialogPane();
-        dialogPane.setPrefWidth(1150);
-        dialogPane.setPrefHeight(650);
+        // [AGENT-FIX] Responsive sizing — adapts to screen resolution
+        javafx.geometry.Rectangle2D screenBounds = javafx.stage.Screen.getPrimary().getVisualBounds();
+        dialogPane.setPrefWidth(Math.min(screenBounds.getWidth() * 0.7, screenBounds.getWidth() - 100));
+        dialogPane.setPrefHeight(Math.min(screenBounds.getHeight() * 0.75, screenBounds.getHeight() - 80));
+        dialogPane.setMinWidth(900);
+        dialogPane.setMinHeight(550);
         dialogPane.getButtonTypes().addAll(ButtonType.CLOSE);
         dialogPane.setContent(buildContent());
         dialogPane.setStyle("-fx-background-color: " + AppTheme.surface() + ";");

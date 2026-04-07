@@ -586,7 +586,7 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
 
         // Device code display
         deviceCodeLabel = new Label("--------");
-        deviceCodeLabel.setStyle("-fx-font-size: 28px; -fx-font-weight: bold; -fx-font-family: 'Consolas', monospace; " +
+        deviceCodeLabel.setStyle("-fx-font-size: 28px; -fx-font-weight: bold; -fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace; " +
                 "-fx-text-fill: " + COLOR_AZURE_BLUE + "; -fx-background-color: " + AppTheme.surface() + "; " +
                 "-fx-padding: 12 24; -fx-background-radius: 6; -fx-border-color: #DDDDDD; -fx-border-radius: 6;");
 

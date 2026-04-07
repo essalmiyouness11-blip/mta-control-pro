@@ -227,7 +227,7 @@ public class ExecutionConsole extends VBox {
                 // For errors/warnings, add a count text placeholder that can be updated
                 if (level == LogLevel.ERROR || level == LogLevel.WARN) {
                     lastErrorCountText = new Text("");
-                    lastErrorCountText.setStyle("-fx-fill: " + (level == LogLevel.ERROR ? COLOR_ERROR : COLOR_WARN) + "; -fx-font-family: 'Consolas', monospace; -fx-font-size: 12px; -fx-font-weight: bold;");
+                    lastErrorCountText.setStyle("-fx-fill: " + (level == LogLevel.ERROR ? COLOR_ERROR : COLOR_WARN) + "; -fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace; -fx-font-size: 12px; -fx-font-weight: bold;");
                     // Insert AFTER the message text, BEFORE the newline (last child)
                     int insertIdx = textFlow.getChildren().size() - 1;
                     if (insertIdx >= 0) {
@@ -416,7 +416,8 @@ public class ExecutionConsole extends VBox {
 
     private Text createText(String content, String color, boolean bold) {
         Text text = new Text(content);
-        text.setFont(Font.font("Consolas", bold ? javafx.scene.text.FontWeight.BOLD : javafx.scene.text.FontWeight.NORMAL, 12));
+        // [AGENT-FIX] Cross-platform monospace font with AppTheme size
+        text.setFont(Font.font("Monospaced", bold ? javafx.scene.text.FontWeight.BOLD : javafx.scene.text.FontWeight.NORMAL, AppTheme.FONT_SM));
         text.setFill(javafx.scene.paint.Color.web(color));
         return text;
     }

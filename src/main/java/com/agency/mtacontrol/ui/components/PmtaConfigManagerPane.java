@@ -630,7 +630,7 @@ public class PmtaConfigManagerPane extends VBox {
         configPreview.setEditable(false);
         configPreview.setWrapText(false);
         configPreview.setPrefHeight(250);
-        configPreview.setStyle("-fx-font-family: 'Consolas', 'Monaco', 'Courier New', monospace; " +
+        configPreview.setStyle("-fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace, monospace; " +
                 "-fx-font-size: 12px; -fx-control-inner-background: " + AppTheme.bgSecondary() + ";");
         VBox.setVgrow(configPreview, Priority.ALWAYS);
 
@@ -1678,7 +1678,7 @@ public class PmtaConfigManagerPane extends VBox {
                                 TextArea outputArea = new TextArea(result);
                                 outputArea.setEditable(false);
                                 outputArea.setWrapText(true);
-                                outputArea.setStyle("-fx-font-family: 'Consolas', 'Monaco', 'Courier New', monospace; " +
+                                outputArea.setStyle("-fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace, monospace; " +
                                         "-fx-font-size: 12px; -fx-control-inner-background: " + AppTheme.bgSecondary() + ";");
                                 VBox.setVgrow(outputArea, Priority.ALWAYS);
 
@@ -1717,7 +1717,7 @@ public class PmtaConfigManagerPane extends VBox {
                                 TextArea outputArea = new TextArea(result);
                                 outputArea.setEditable(false);
                                 outputArea.setWrapText(true);
-                                outputArea.setStyle("-fx-font-family: 'Consolas', 'Monaco', 'Courier New', monospace; " +
+                                outputArea.setStyle("-fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace, monospace; " +
                                         "-fx-font-size: 12px; -fx-control-inner-background: " + AppTheme.bgSecondary() + ";");
                                 VBox.setVgrow(outputArea, Priority.ALWAYS);
 
@@ -1828,7 +1828,7 @@ public class PmtaConfigManagerPane extends VBox {
                             TextArea serverArea = new TextArea(result.currentConfig != null ? result.currentConfig : "");
                             serverArea.setEditable(false);
                             serverArea.setWrapText(false);
-                            serverArea.setStyle("-fx-font-family: 'Consolas', 'Monaco', 'Courier New', monospace; " +
+                            serverArea.setStyle("-fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace, monospace; " +
                                     "-fx-font-size: 12px; -fx-control-inner-background: " + AppTheme.bgSecondary() + ";");
                             VBox.setVgrow(serverArea, Priority.ALWAYS);
                             HBox.setHgrow(serverSide, Priority.ALWAYS);
@@ -1842,7 +1842,7 @@ public class PmtaConfigManagerPane extends VBox {
                             TextArea localArea = new TextArea(result.proposedConfig != null ? result.proposedConfig : "");
                             localArea.setEditable(false);
                             localArea.setWrapText(false);
-                            localArea.setStyle("-fx-font-family: 'Consolas', 'Monaco', 'Courier New', monospace; " +
+                            localArea.setStyle("-fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace, monospace; " +
                                     "-fx-font-size: 12px; -fx-control-inner-background: " + AppTheme.bgSecondary() + ";");
                             VBox.setVgrow(localArea, Priority.ALWAYS);
                             HBox.setHgrow(localSide, Priority.ALWAYS);
@@ -1858,7 +1858,7 @@ public class PmtaConfigManagerPane extends VBox {
                             diffArea.setEditable(false);
                             diffArea.setWrapText(false);
                             diffArea.setPrefHeight(200);
-                            diffArea.setStyle("-fx-font-family: 'Consolas', 'Monaco', 'Courier New', monospace; " +
+                            diffArea.setStyle("-fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace, monospace; " +
                                     "-fx-font-size: 12px; -fx-control-inner-background: " + AppTheme.bgSecondary() + ";");
                             unifiedDiff.setContent(diffArea);
 
@@ -1969,7 +1969,7 @@ public class PmtaConfigManagerPane extends VBox {
                             TextArea rawArea = new TextArea(rawConfig);
                             rawArea.setEditable(false);
                             rawArea.setWrapText(false);
-                            rawArea.setStyle("-fx-font-family: 'Consolas', 'Monaco', 'Courier New', monospace; " +
+                            rawArea.setStyle("-fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace, monospace; " +
                                     "-fx-font-size: 12px; -fx-control-inner-background: " + AppTheme.bgSecondary() + ";");
                             VBox.setVgrow(rawArea, Priority.ALWAYS);
 

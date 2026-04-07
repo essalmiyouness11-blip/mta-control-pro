@@ -276,7 +276,7 @@ public class MFASessionDialog extends Dialog<SessionResult> {
         mfaCodeField.setMaxWidth(200);
         mfaCodeField.setAlignment(Pos.CENTER);
         mfaCodeField.setPrefHeight(40);
-        mfaCodeField.setStyle("-fx-font-size: 24px; -fx-font-family: 'Consolas', monospace; " +
+        mfaCodeField.setStyle("-fx-font-size: 24px; -fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace; " +
                 "-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8; " +
                 "-fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 8; -fx-border-width: 1; " +
                 "-fx-padding: 12; -fx-alignment: center;");
@@ -284,12 +284,12 @@ public class MFASessionDialog extends Dialog<SessionResult> {
         // Focus style
         mfaCodeField.focusedProperty().addListener((obs, wasFocused, isFocused) -> {
             if (isFocused) {
-                mfaCodeField.setStyle("-fx-font-size: 24px; -fx-font-family: 'Consolas', monospace; " +
+                mfaCodeField.setStyle("-fx-font-size: 24px; -fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace; " +
                         "-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8; " +
                         "-fx-border-color: " + COLOR_ORANGE + "; -fx-border-radius: 8; -fx-border-width: 2; " +
                         "-fx-padding: 12; -fx-alignment: center;");
             } else {
-                mfaCodeField.setStyle("-fx-font-size: 24px; -fx-font-family: 'Consolas', monospace; " +
+                mfaCodeField.setStyle("-fx-font-size: 24px; -fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace; " +
                         "-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8; " +
                         "-fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 8; -fx-border-width: 1; " +
                         "-fx-padding: 12; -fx-alignment: center;");

@@ -231,8 +231,12 @@ public class BulkIPManagementDialog extends Dialog<Void> {
     private void buildUI() {
         DialogPane dialogPane = getDialogPane();
         dialogPane.getButtonTypes().addAll(ButtonType.CLOSE);
-        dialogPane.setPrefWidth(1100);
-        dialogPane.setPrefHeight(800);
+        // [AGENT-FIX] Responsive sizing — adapts to screen resolution
+        javafx.geometry.Rectangle2D screenBounds = javafx.stage.Screen.getPrimary().getVisualBounds();
+        dialogPane.setPrefWidth(Math.min(screenBounds.getWidth() * 0.7, screenBounds.getWidth() - 100));
+        dialogPane.setPrefHeight(Math.min(screenBounds.getHeight() * 0.85, screenBounds.getHeight() - 80));
+        dialogPane.setMinWidth(900);
+        dialogPane.setMinHeight(650);
 
         VBox content = new VBox(12);
         content.setPadding(new Insets(16));

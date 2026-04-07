@@ -128,8 +128,12 @@ public class SpfDmarcDialog extends Dialog<Void> {
         DialogPane dialogPane = getDialogPane();
         dialogPane.setContent(buildContent());
         dialogPane.getButtonTypes().add(ButtonType.CLOSE);
-        dialogPane.setPrefWidth(850);
-        dialogPane.setPrefHeight(780);
+        // [AGENT-FIX] Responsive sizing — adapts to screen resolution
+        javafx.geometry.Rectangle2D screenBounds = javafx.stage.Screen.getPrimary().getVisualBounds();
+        dialogPane.setPrefWidth(Math.min(screenBounds.getWidth() * 0.55, screenBounds.getWidth() - 100));
+        dialogPane.setPrefHeight(Math.min(screenBounds.getHeight() * 0.85, screenBounds.getHeight() - 80));
+        dialogPane.setMinWidth(750);
+        dialogPane.setMinHeight(650);
 
         // Style dialog
         dialogPane.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
@@ -469,7 +473,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
         spfPreviewLabel = new Label();
         spfPreviewLabel.setWrapText(true);
         spfPreviewLabel.setStyle("-fx-background-color: " + AppTheme.DARK_BG + "; -fx-text-fill: " + AppTheme.DARK_PRIMARY + "; -fx-padding: 10; " +
-                "-fx-background-radius: 4; -fx-font-family: 'Consolas', 'Monaco', monospace; -fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
+                "-fx-background-radius: 4; -fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace; -fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
         spfPreviewLabel.setMaxWidth(Double.MAX_VALUE);
 
         previewBox.getChildren().addAll(previewTitle, spfPreviewLabel);
@@ -566,7 +570,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
         dmarcPreviewLabel = new Label();
         dmarcPreviewLabel.setWrapText(true);
         dmarcPreviewLabel.setStyle("-fx-background-color: " + AppTheme.DARK_BG + "; -fx-text-fill: " + AppTheme.DARK_WARNING + "; -fx-padding: 10; " +
-                "-fx-background-radius: 4; -fx-font-family: 'Consolas', 'Monaco', monospace; -fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
+                "-fx-background-radius: 4; -fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace; -fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
         dmarcPreviewLabel.setMaxWidth(Double.MAX_VALUE);
 
         previewBox.getChildren().addAll(previewTitle, dmarcPreviewLabel);
@@ -1718,7 +1722,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
         for (String ip : ips) {
             Label tag = new Label(ip);
             tag.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-text-fill: " + AppTheme.textPrimary() +
-                    "; -fx-padding: 2 8; -fx-background-radius: 4; -fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-font-family: 'Consolas', monospace; " +
+                    "; -fx-padding: 2 8; -fx-background-radius: 4; -fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace; " +
                     "-fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4;");
             ipTags.getChildren().add(tag);
         }

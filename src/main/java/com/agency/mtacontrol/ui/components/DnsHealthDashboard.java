@@ -627,7 +627,7 @@ public class DnsHealthDashboard extends VBox {
             "-fx-background-color: " + AppTheme.surface() + "; " +
             "-fx-border-color: #D0D7DE; " +
             "-fx-border-radius: 6; " +
-            "-fx-font-family: 'SF Mono', 'Consolas', monospace; " +
+            "-fx-font-family: 'SF Mono', 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace; " +
             "-fx-font-size: 12px;"
         );
 

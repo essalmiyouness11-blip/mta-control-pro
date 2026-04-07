@@ -535,7 +535,7 @@ public class SetPtrExecutionDialog extends Stage {
                 if (empty || item == null) { setText(null); setStyle(""); }
                 else {
                     setText(item);
-                    setStyle("-fx-font-family: 'Consolas', 'Monaco', monospace; -fx-font-size: 11px;");
+                    setStyle("-fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace; -fx-font-size: 11px;");
                 }
             }
         });
@@ -556,7 +556,7 @@ public class SetPtrExecutionDialog extends Stage {
                 if (empty || item == null) { setText(null); setGraphic(null); setTooltip(null); }
                 else {
                     setText(item);
-                    setStyle("-fx-font-family: 'Consolas', 'Monaco', monospace; -fx-font-size: 11px;");
+                    setStyle("-fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace; -fx-font-size: 11px;");
                     setTooltip(new Tooltip(item));
                 }
             }

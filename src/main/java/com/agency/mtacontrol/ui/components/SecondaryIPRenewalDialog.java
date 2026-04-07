@@ -135,8 +135,12 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
     private void buildUI() {
         DialogPane dialogPane = getDialogPane();
         dialogPane.getButtonTypes().addAll(ButtonType.CLOSE);
-        dialogPane.setPrefWidth(1000);
-        dialogPane.setPrefHeight(750);
+        // [AGENT-FIX] Responsive sizing — adapts to screen resolution
+        javafx.geometry.Rectangle2D screenBounds = javafx.stage.Screen.getPrimary().getVisualBounds();
+        dialogPane.setPrefWidth(Math.min(screenBounds.getWidth() * 0.65, screenBounds.getWidth() - 100));
+        dialogPane.setPrefHeight(Math.min(screenBounds.getHeight() * 0.85, screenBounds.getHeight() - 80));
+        dialogPane.setMinWidth(900);
+        dialogPane.setMinHeight(650);
 
         // Use BorderPane: Center=scrollable config+table, Bottom=action buttons (always visible)
         javafx.scene.layout.BorderPane root = new javafx.scene.layout.BorderPane();
@@ -579,7 +583,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         resultArea.setEditable(false);
         resultArea.setPrefHeight(100);
         resultArea.setWrapText(true);
-        resultArea.setStyle("-fx-font-family: 'Consolas', 'Monaco', monospace; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
+        resultArea.setStyle("-fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
         resultArea.setPromptText("Select instances and click 'Start Renewal' to begin...");
 
         section.getChildren().addAll(executionPanel, resultLabel, resultArea);
@@ -1768,8 +1772,12 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         DialogPane dialogPane = dialog.getDialogPane();
         dialogPane.setMinWidth(900);
         dialogPane.setMinHeight(650);
-        dialogPane.setPrefWidth(950);
-        dialogPane.setPrefHeight(700);
+        // [AGENT-FIX] Responsive sizing — adapts to screen resolution
+        javafx.geometry.Rectangle2D screenBounds = javafx.stage.Screen.getPrimary().getVisualBounds();
+        dialogPane.setPrefWidth(Math.min(screenBounds.getWidth() * 0.65, screenBounds.getWidth() - 100));
+        dialogPane.setPrefHeight(Math.min(screenBounds.getHeight() * 0.85, screenBounds.getHeight() - 80));
+        dialogPane.setMinWidth(900);
+        dialogPane.setMinHeight(650);
 
         // Use TabPane for organization
         TabPane tabPane = new TabPane();
@@ -3182,7 +3190,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         TextArea recordsArea = new TextArea(recordsSummary.toString());
         recordsArea.setEditable(false);
         recordsArea.setPrefRowCount(15);
-        recordsArea.setStyle("-fx-font-family: 'Consolas', 'Monaco', monospace; -fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
+        recordsArea.setStyle("-fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace; -fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
         VBox.setVgrow(recordsArea, Priority.ALWAYS);
 
         // Copy button

@@ -116,8 +116,12 @@ public class IPCleanupDialog extends Dialog<Void> {
     private void buildUI() {
         DialogPane dialogPane = getDialogPane();
         dialogPane.getButtonTypes().addAll(ButtonType.CLOSE);
-        dialogPane.setPrefWidth(900);
-        dialogPane.setPrefHeight(750);
+        // [AGENT-FIX] Responsive sizing — adapts to screen resolution
+        javafx.geometry.Rectangle2D screenBounds = javafx.stage.Screen.getPrimary().getVisualBounds();
+        dialogPane.setPrefWidth(Math.min(screenBounds.getWidth() * 0.6, screenBounds.getWidth() - 100));
+        dialogPane.setPrefHeight(Math.min(screenBounds.getHeight() * 0.8, screenBounds.getHeight() - 80));
+        dialogPane.setMinWidth(800);
+        dialogPane.setMinHeight(600);
 
         VBox content = new VBox(16);
         content.setPadding(new Insets(16));

@@ -457,7 +457,7 @@ public class DnsPropagationDialog extends Dialog<Void> {
 
         HBox detailsRow = new HBox(8);
         Label ipLabel = new Label(result.getResolverIp());
-        ipLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: #656d76; -fx-font-family: 'Consolas', 'Monaco', monospace;");
+        ipLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: #656d76; -fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace;");
 
         Label responseLabel = new Label(result.getResponseTimeMs() + "ms");
         responseLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: #656d76;");
@@ -473,13 +473,13 @@ public class DnsPropagationDialog extends Dialog<Void> {
                 recordText = recordText.substring(0, 27) + "...";
             }
             Label recordLabel = new Label(recordText);
-            recordLabel.setStyle("-fx-font-size: 9px; -fx-text-fill: #656d76; -fx-font-family: 'Consolas', 'Monaco', monospace;");
+            recordLabel.setStyle("-fx-font-size: 9px; -fx-text-fill: #656d76; -fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace;");
             recordLabel.setMaxWidth(180);
             info.getChildren().add(recordLabel);
 
             // Tooltip with full records
             Tooltip tooltip = new Tooltip(String.join("\n", result.getRecords()));
-            tooltip.setStyle("-fx-font-family: 'Consolas', 'Monaco', monospace;");
+            tooltip.setStyle("-fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace;");
             Tooltip.install(card, tooltip);
         } else if (result.getError() != null) {
             Label errorLabel = new Label(result.getError());

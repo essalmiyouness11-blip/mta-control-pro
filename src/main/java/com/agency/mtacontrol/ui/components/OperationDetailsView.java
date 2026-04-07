@@ -386,7 +386,7 @@ public final class OperationDetailsView {
         Label messageLabel = new Label();
         messageLabel.setId("op-detail-message");
         messageLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.DARK_INFO + "; " +
-                "-fx-font-family: 'Consolas', 'Monaco', monospace;");
+                "-fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace;");
         messageLabel.setWrapText(true);
         String msg = op.getMessage();
         if (msg != null && !msg.isEmpty()) {
