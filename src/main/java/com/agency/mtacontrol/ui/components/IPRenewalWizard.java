@@ -2128,23 +2128,6 @@ public class IPRenewalWizard extends WizardDialog {
                         resultEntry.setPhase(detail.phase);
                         if (detail.error != null) resultEntry.setError(detail.error);
 
-                        // Enrich from DNS Registry if this renewal didn't set PTR/SPF
-                        // (shows previous config so user knows what WAS configured)
-                        if (vaultService != null && vaultService.getCurrentVault() != null) {
-                            var dnsRecords = vaultService.getCurrentVault().findDnsRecordsByServer(detail.instanceId);
-                            for (var dr : dnsRecords) {
-                                if (resultEntry.getPtrHostname() == null && dr.hasPtr()) {
-                                    resultEntry.setPtrHostname("(prev) " + dr.getPtrHostname());
-                                    resultEntry.setPtrDomain(dr.getPtrDomain());
-                                }
-                                if (resultEntry.getSpfSubdomain() == null && dr.hasSpf()) {
-                                    resultEntry.setSpfSubdomain(dr.getSpfSubdomain());
-                                    resultEntry.setSpfDomain(dr.getSpfDomain());
-                                }
-                                break;
-                            }
-                        }
-
                         operation.addResult(resultEntry);
                     }
                 }
@@ -2931,22 +2914,6 @@ public class IPRenewalWizard extends WizardDialog {
                             re.setSpfDomain(detail.spfDomain);
                             re.setPhase(detail.phase);
                             if (detail.error != null) re.setError(detail.error);
-
-                            // Enrich from DNS Registry if PTR/SPF weren't set in this renewal
-                            if (vaultService != null && vaultService.getCurrentVault() != null) {
-                                var dnsRecs = vaultService.getCurrentVault().findDnsRecordsByServer(detail.instanceId);
-                                for (var dr : dnsRecs) {
-                                    if (re.getPtrHostname() == null && dr.hasPtr()) {
-                                        re.setPtrHostname("(prev) " + dr.getPtrHostname());
-                                        re.setPtrDomain(dr.getPtrDomain());
-                                    }
-                                    if (re.getSpfSubdomain() == null && dr.hasSpf()) {
-                                        re.setSpfSubdomain(dr.getSpfSubdomain());
-                                        re.setSpfDomain(dr.getSpfDomain());
-                                    }
-                                    break;
-                                }
-                            }
 
                             currentOperation.addResult(re);
                         }
@@ -4835,22 +4802,6 @@ public class IPRenewalWizard extends WizardDialog {
             entry.setSpfDomain(detail.spfDomain);
             entry.setPhase(detail.phase);
             if (detail.error != null) entry.setError(detail.error);
-
-            // Enrich from DNS Registry
-            if (vaultService != null && vaultService.getCurrentVault() != null) {
-                var dnsRecords = vaultService.getCurrentVault().findDnsRecordsByServer(detail.instanceId);
-                for (var dr : dnsRecords) {
-                    if (entry.getPtrHostname() == null && dr.hasPtr()) {
-                        entry.setPtrHostname("(prev) " + dr.getPtrHostname());
-                        entry.setPtrDomain(dr.getPtrDomain());
-                    }
-                    if (entry.getSpfSubdomain() == null && dr.hasSpf()) {
-                        entry.setSpfSubdomain(dr.getSpfSubdomain());
-                        entry.setSpfDomain(dr.getSpfDomain());
-                    }
-                    break;
-                }
-            }
 
             liveResultsData.add(entry);
         }
