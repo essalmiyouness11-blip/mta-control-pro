@@ -118,11 +118,11 @@ public class DnsRecordsManagerPane extends VBox {
         Region sep = new Region();
         sep.setMinHeight(1);
         sep.setMaxHeight(1);
-        sep.setStyle("-fx-background-color: " + AppTheme.border() + ";");
+        sep.getStyleClass().add("separator-line");
 
         // SplitPane: sidebar | records panel
         SplitPane splitPane = new SplitPane();
-        splitPane.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
+        splitPane.getStyleClass().add("bg-primary");
 
         VBox sidebar = buildProviderSidebar();
         sidebar.setMinWidth(220);
@@ -149,9 +149,9 @@ public class DnsRecordsManagerPane extends VBox {
 
         VBox headerText = new VBox(4);
         Label title = new Label("DNS Records Manager");
-        title.setStyle("-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        title.getStyleClass().add("label-page-header");
         Label subtitle = new Label("Manage DNS records across all configured providers");
-        subtitle.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        subtitle.getStyleClass().add("label-caption");
         headerText.getChildren().addAll(title, subtitle);
 
         header.getChildren().addAll(headerIcon, headerText);
@@ -326,7 +326,7 @@ public class DnsRecordsManagerPane extends VBox {
 
     private VBox buildRecordsPanel() {
         VBox panel = new VBox(0);
-        panel.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
+        panel.getStyleClass().add("bg-primary");
 
         // Toolbar
         HBox toolbar = buildToolbar();

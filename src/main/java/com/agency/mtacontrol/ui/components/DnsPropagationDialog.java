@@ -136,8 +136,7 @@ public class DnsPropagationDialog extends Dialog<Void> {
     private VBox createInputSection() {
         VBox section = new VBox(12);
         section.setPadding(new Insets(16));
-        section.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8; " +
-                "-fx-border-color: #d0d7de; -fx-border-radius: 8; -fx-border-width: 1;");
+        section.getStyleClass().add("form-section");
 
         // Row 1: Hostname and Record Type
         HBox row1 = new HBox(12);
@@ -149,8 +148,7 @@ public class DnsPropagationDialog extends Dialog<Void> {
         hostnameField = new TextField();
         hostnameField.setPromptText("example.com or mail.example.com");
         hostnameField.setPrefWidth(350);
-        hostnameField.setStyle("-fx-background-radius: 6; -fx-border-radius: 6; " +
-                "-fx-border-color: #d0d7de; -fx-padding: 8 12;");
+        hostnameField.getStyleClass().add("styled-input");
         hostnameBox.getChildren().addAll(hostnameLabel, hostnameField);
         HBox.setHgrow(hostnameBox, Priority.ALWAYS);
 
@@ -161,7 +159,7 @@ public class DnsPropagationDialog extends Dialog<Void> {
         recordTypeCombo.getItems().addAll(DnsVerificationService.RecordType.values());
         recordTypeCombo.setValue(DnsVerificationService.RecordType.A);
         recordTypeCombo.setPrefWidth(120);
-        recordTypeCombo.setStyle("-fx-background-radius: 6; -fx-border-radius: 6;");
+        recordTypeCombo.getStyleClass().add("styled-combo");
         typeBox.getChildren().addAll(typeLabel, recordTypeCombo);
 
         row1.getChildren().addAll(hostnameBox, typeBox);
@@ -172,8 +170,7 @@ public class DnsPropagationDialog extends Dialog<Void> {
         expectedLabel.getStyleClass().add("label-field");
         expectedValueField = new TextField();
         expectedValueField.setPromptText("Enter expected record value to verify propagation");
-        expectedValueField.setStyle("-fx-background-radius: 6; -fx-border-radius: 6; " +
-                "-fx-border-color: #d0d7de; -fx-padding: 8 12;");
+        expectedValueField.getStyleClass().add("styled-input");
         expectedBox.getChildren().addAll(expectedLabel, expectedValueField);
 
         // Row 3: Buttons
@@ -227,22 +224,20 @@ public class DnsPropagationDialog extends Dialog<Void> {
         HBox section = new HBox(16);
         section.setPadding(new Insets(16));
         section.setAlignment(Pos.CENTER_LEFT);
-        section.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8; " +
-                "-fx-border-color: #d0d7de; -fx-border-radius: 8; -fx-border-width: 1;");
+        section.getStyleClass().add("form-section");
 
         statusLabel = new Label("Enter a hostname and click 'Check Now' to start");
-        statusLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: #656d76;");
+        statusLabel.getStyleClass().add("label-caption");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         progressBar = new ProgressBar(0);
         progressBar.setPrefWidth(200);
-        progressBar.setStyle("-fx-accent: #0969DA;");
         progressBar.setVisible(false);
 
         progressLabel = new Label("0%");
-        progressLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #1f2328;");
+        progressLabel.getStyleClass().add("label-section-header");
         progressLabel.setVisible(false);
 
         section.getChildren().addAll(statusLabel, spacer, progressBar, progressLabel);
@@ -384,8 +379,7 @@ public class DnsPropagationDialog extends Dialog<Void> {
     private VBox createRegionSection(String region, List<DnsPropagationService.ResolverResult> results) {
         VBox section = new VBox(8);
         section.setPadding(new Insets(12));
-        section.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8; " +
-                "-fx-border-color: #d0d7de; -fx-border-radius: 8; -fx-border-width: 1;");
+        section.getStyleClass().add("form-section");
 
         // Region header
         HBox header = new HBox(8);
@@ -393,10 +387,10 @@ public class DnsPropagationDialog extends Dialog<Void> {
 
         FontIcon regionIcon = getRegionIcon(region);
         regionIcon.setIconSize(16);
-        regionIcon.setIconColor(Color.web("#656d76"));
+        regionIcon.setIconColor(Color.web(AppTheme.NEUTRAL));
 
         Label regionLabel = new Label(region);
-        regionLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #1f2328;");
+        regionLabel.getStyleClass().add("label-section-header");
 
         // Region stats
         long propagated = results.stream().filter(DnsPropagationService.ResolverResult::isPropagated).count();
@@ -448,7 +442,7 @@ public class DnsPropagationDialog extends Dialog<Void> {
 
         String name = result.getResolverInfo() != null ? result.getResolverInfo().getName() : result.getResolverIp();
         Label nameLabel = new Label(name);
-        nameLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #1f2328;");
+        nameLabel.getStyleClass().add("label-field");
         nameLabel.setMaxWidth(170);
         nameLabel.setEllipsisString("...");
 
@@ -457,7 +451,7 @@ public class DnsPropagationDialog extends Dialog<Void> {
         ipLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: #656d76; -fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace;");
 
         Label responseLabel = new Label(result.getResponseTimeMs() + "ms");
-        responseLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: #656d76;");
+        responseLabel.getStyleClass().add("label-helper");
 
         detailsRow.getChildren().addAll(ipLabel, responseLabel);
 
@@ -480,7 +474,7 @@ public class DnsPropagationDialog extends Dialog<Void> {
             Tooltip.install(card, tooltip);
         } else if (result.getError() != null) {
             Label errorLabel = new Label(result.getError());
-            errorLabel.setStyle("-fx-font-size: 9px; -fx-text-fill: #CF222E;");
+            errorLabel.getStyleClass().add("label-error");
             errorLabel.setMaxWidth(180);
             info.getChildren().add(errorLabel);
         }
