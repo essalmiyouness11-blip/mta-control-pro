@@ -79,7 +79,7 @@ public class ConfirmationDialog extends Dialog<Boolean> {
         setResizable(false);
 
         DialogPane dialogPane = getDialogPane();
-        dialogPane.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+        dialogPane.getStyleClass().add("bg-surface");
         dialogPane.setMinWidth(400);
         dialogPane.setMaxWidth(500);
 
@@ -111,17 +111,11 @@ public class ConfirmationDialog extends Dialog<Boolean> {
         HBox.setHgrow(textContent, Priority.ALWAYS);
 
         Label titleLabel = new Label(title);
-        titleLabel.setStyle(String.format(
-            "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-            AppTheme.FONT_LG, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textPrimary()
-        ));
+        titleLabel.getStyleClass().add("label-subtitle");
 
         Label messageLabel = new Label(message);
         messageLabel.setWrapText(true);
-        messageLabel.setStyle(String.format(
-            "-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-            AppTheme.FONT_BASE, AppTheme.textSecondary()
-        ));
+        messageLabel.getStyleClass().add("label-caption");
 
         textContent.getChildren().addAll(titleLabel, messageLabel);
         header.getChildren().addAll(iconContainer, textContent);
@@ -134,10 +128,7 @@ public class ConfirmationDialog extends Dialog<Boolean> {
         HBox footer = new HBox(AppTheme.SPACING_MD);
         footer.setAlignment(Pos.CENTER_RIGHT);
         footer.setPadding(new Insets(AppTheme.SPACING_LG, AppTheme.SPACING_XL, AppTheme.SPACING_XL, AppTheme.SPACING_XL));
-        footer.setStyle(String.format(
-            "-fx-background-color: %s; -fx-border-color: %s; -fx-border-width: 1 0 0 0;",
-            AppTheme.bgSecondary(), AppTheme.border()
-        ));
+        footer.getStyleClass().add("dialog-footer");
 
         Button cancelBtn = new Button(cancelLabel);
         StyleUtils.applySecondaryButton(cancelBtn);

@@ -75,9 +75,7 @@ public class DomainHealthDashboard extends VBox {
         globeIcon.setIconColor(AppTheme.color(AppTheme.PRIMARY));
 
         Label title = new Label("Domain Health");
-        title.setStyle(String.format(
-                "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                AppTheme.FONT_XXXL, AppTheme.FONT_WEIGHT_BOLD, AppTheme.textPrimary()));
+        title.getStyleClass().add("label-page-header");
 
         Label subtitle = new Label("Email authentication status for all domains");
         subtitle.getStyleClass().add("label-caption");
@@ -105,9 +103,7 @@ public class DomainHealthDashboard extends VBox {
         HBox header = new HBox(titleRow, spacer, rightBox);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(AppTheme.SPACING_LG, AppTheme.SPACING_XL, AppTheme.SPACING_LG, AppTheme.SPACING_XL));
-        header.setStyle(String.format(
-                "-fx-background-color: %s; -fx-background-radius: %.0fpx; -fx-border-color: %s; -fx-border-radius: %.0fpx; -fx-effect: %s;",
-                AppTheme.surface(), AppTheme.RADIUS_XL, AppTheme.border(), AppTheme.RADIUS_XL, AppTheme.SHADOW_SM));
+        header.getStyleClass().add("card");
         return header;
     }
 
@@ -132,13 +128,9 @@ public class DomainHealthDashboard extends VBox {
         fi.setIconColor(AppTheme.color(color));
 
         Label lbl = new Label(label);
-        lbl.setStyle(String.format(
-                "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                AppTheme.FONT_SM, AppTheme.FONT_WEIGHT_MEDIUM, AppTheme.textSecondary()));
+        lbl.getStyleClass().add("label-caption");
 
-        valueLabel.setStyle(String.format(
-                "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                AppTheme.FONT_XXL, AppTheme.FONT_WEIGHT_BOLD, AppTheme.textPrimary()));
+        valueLabel.getStyleClass().add("label-display-sm");
 
         HBox iconRow = new HBox(AppTheme.SPACING_SM, fi, lbl);
         iconRow.setAlignment(Pos.CENTER_LEFT);

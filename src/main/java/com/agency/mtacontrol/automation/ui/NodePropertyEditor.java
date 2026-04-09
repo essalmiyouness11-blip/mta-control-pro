@@ -97,7 +97,7 @@ public class NodePropertyEditor extends VBox {
         // Enabled checkbox
         enabledCheckbox = new CheckBox("Enabled");
         enabledCheckbox.setSelected(true);
-        enabledCheckbox.setStyle("-fx-text-fill: " + AppTheme.textPrimary() + ";");
+        enabledCheckbox.getStyleClass().add("styled-checkbox");
         enabledCheckbox.selectedProperty().addListener((obs, old, val) -> {
             if (currentNode != null) {
                 currentNode.setEnabled(val);
@@ -151,7 +151,7 @@ public class NodePropertyEditor extends VBox {
     private VBox createGuidanceSection() {
         VBox section = new VBox(8);
         section.setPadding(new Insets(12));
-        section.setStyle("-fx-background-color: #E6F2FF; -fx-background-radius: 6; -fx-border-color: #B3D4FF; -fx-border-radius: 6;");
+        section.getStyleClass().addAll("alert-box", "alert-box-info");
 
         HBox headerRow = new HBox(8);
         headerRow.setAlignment(Pos.CENTER_LEFT);
@@ -337,7 +337,7 @@ public class NodePropertyEditor extends VBox {
                 Label exampleValue = new Label(example);
                 exampleValue.setFont(Font.font("Monospace", FontWeight.NORMAL, 10));
                 exampleValue.setTextFill(Color.web(AppTheme.PRIMARY));
-                exampleValue.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-padding: 1 4; -fx-background-radius: 2;");
+                exampleValue.getStyleClass().add("chip");
 
                 exampleBox.getChildren().addAll(exampleLabel, exampleValue);
                 guidanceBox.getChildren().add(exampleBox);
@@ -436,7 +436,7 @@ public class NodePropertyEditor extends VBox {
             for (String field : help.outputFields()) {
                 Label fieldBadge = new Label("{{" + field + "}}");
                 fieldBadge.setFont(Font.font("Monospace", FontWeight.NORMAL, 9));
-                fieldBadge.setStyle("-fx-background-color: #DEEBFF; -fx-padding: 2 6; -fx-background-radius: 10; -fx-text-fill: " + AppTheme.PRIMARY + ";");
+                fieldBadge.getStyleClass().add("chip");
                 fieldsRow.getChildren().add(fieldBadge);
             }
             outputBox.getChildren().add(fieldsRow);
@@ -495,7 +495,7 @@ public class NodePropertyEditor extends VBox {
             VBox noConfig = new VBox(6);
             noConfig.setAlignment(Pos.CENTER);
             noConfig.setPadding(new Insets(12));
-            noConfig.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-background-radius: 4;");
+            noConfig.getStyleClass().add("bg-secondary");
 
             FontIcon icon = new FontIcon(FontAwesomeSolid.CHECK_CIRCLE);
             icon.setIconSize(20);
@@ -570,7 +570,7 @@ public class NodePropertyEditor extends VBox {
                 }
                 combo.setValue(currentValue != null ? currentValue.toString() : "");
                 combo.setMaxWidth(Double.MAX_VALUE);
-                combo.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 3;");
+                combo.getStyleClass().add("styled-combo");
                 combo.valueProperty().addListener((obs, old, val) -> {
                     node.setConfigValue(field.key(), val);
                     notifyNodeChanged();
@@ -595,7 +595,7 @@ public class NodePropertyEditor extends VBox {
                 String[] cronLabels = {"1m", "5m", "1h", "Daily"};
                 for (int i = 0; i < cronPresets.length; i++) {
                     Button preset = new Button(cronLabels[i]);
-                    preset.setStyle("-fx-font-size: 9; -fx-padding: 2 6; -fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 2; -fx-background-radius: 2;");
+                    preset.getStyleClass().addAll("button", "button-ghost", "button-sm");
                     String cronValue = cronPresets[i];
                     preset.setOnAction(e -> tf.setText(cronValue));
                     presets.getChildren().add(preset);
@@ -637,7 +637,7 @@ public class NodePropertyEditor extends VBox {
                 combo.setPromptText("Select or enter...");
                 combo.setValue(currentValue != null ? currentValue.toString() : "");
                 combo.setMaxWidth(Double.MAX_VALUE);
-                combo.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 3;");
+                combo.getStyleClass().add("styled-combo");
                 combo.valueProperty().addListener((obs, old, val) -> {
                     node.setConfigValue(field.key(), val);
                     notifyNodeChanged();
@@ -648,29 +648,11 @@ public class NodePropertyEditor extends VBox {
     }
 
     private void styleTextField(TextField tf) {
-        tf.setStyle(
-                "-fx-background-color: " + AppTheme.surface() + "; " +
-                "-fx-border-color: " + AppTheme.border() + "; " +
-                "-fx-border-radius: 4; " +
-                "-fx-background-radius: 4; " +
-                "-fx-padding: 6 8;"
-        );
-        tf.focusedProperty().addListener((obs, old, focused) -> {
-            if (focused) {
-                tf.setStyle(tf.getStyle().replace("-fx-border-color: #DFE1E6", "-fx-border-color: #0052CC"));
-            } else {
-                tf.setStyle(tf.getStyle().replace("-fx-border-color: #0052CC", "-fx-border-color: #DFE1E6"));
-            }
-        });
+        tf.getStyleClass().add("styled-input");
     }
 
     private void styleTextArea(TextArea ta) {
-        ta.setStyle(
-                "-fx-background-color: " + AppTheme.surface() + "; " +
-                "-fx-border-color: " + AppTheme.border() + "; " +
-                "-fx-border-radius: 4; " +
-                "-fx-background-radius: 4;"
-        );
+        ta.getStyleClass().add("styled-textarea");
     }
 
     private void showEmptyState() {

@@ -94,7 +94,8 @@ public class LoginDialog extends Dialog<UserSession> {
 
     private VBox buildContent() {
         VBox root = new VBox(0);
-        root.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 12;");
+        root.getStyleClass().add("bg-surface");
+        root.setStyle("-fx-background-radius: 12;");
         root.setEffect(new DropShadow(20, Color.rgb(0, 0, 0, 0.3)));
 
         // Header with gradient
@@ -116,7 +117,7 @@ public class LoginDialog extends Dialog<UserSession> {
 
         // Status label
         statusLabel = new Label();
-        statusLabel.setStyle("-fx-font-size: 12px;");
+        statusLabel.getStyleClass().add("label-caption");
         statusLabel.setWrapText(true);
         statusLabel.setMaxWidth(400);
         content.getChildren().add(statusLabel);
@@ -164,7 +165,7 @@ public class LoginDialog extends Dialog<UserSession> {
         closeIcon.setIconSize(16);
         closeIcon.setIconColor(Color.web(AppTheme.TEXT_MUTED));
         closeBtn.setGraphic(closeIcon);
-        closeBtn.setStyle("-fx-background-color: transparent; -fx-cursor: hand;");
+        closeBtn.getStyleClass().addAll("button", "button-ghost", "button-icon");
         closeBtn.setOnMouseEntered(e -> closeIcon.setIconColor(Color.web(AppTheme.textPrimary())));
         closeBtn.setOnMouseExited(e -> closeIcon.setIconColor(Color.web(AppTheme.TEXT_MUTED)));
         closeBtn.setOnAction(e -> {
@@ -193,8 +194,7 @@ public class LoginDialog extends Dialog<UserSession> {
         licensePathField.setPrefWidth(320);
         licensePathField.setEditable(false);
         licensePathField.setPrefHeight(40);
-        licensePathField.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + "; -fx-border-color: " + AppTheme.border() + "; " +
-                "-fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 10;");
+        licensePathField.getStyleClass().add("styled-input");
 
         Button browseBtn = new Button("Browse");
         FontIcon browseIcon = new FontIcon(FontAwesomeSolid.FOLDER_OPEN);
@@ -217,8 +217,7 @@ public class LoginDialog extends Dialog<UserSession> {
     private VBox buildLicenseInfoBox() {
         VBox box = new VBox(12);
         box.setPadding(new Insets(16));
-        box.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + "; -fx-background-radius: 8; " +
-                "-fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 8;");
+        box.getStyleClass().add("card-flat");
         return box;
     }
 
@@ -261,7 +260,8 @@ public class LoginDialog extends Dialog<UserSession> {
         statusIcon.setIconColor(Color.web(statusColor));
 
         Label statusLabel = new Label(statusText);
-        statusLabel.setStyle("-fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: " + statusColor + ";");
+        statusLabel.getStyleClass().addAll("label-section-header");
+        statusLabel.setStyle("-fx-text-fill: " + statusColor + ";");
 
         header.getChildren().addAll(statusIcon, statusLabel);
 
@@ -300,7 +300,7 @@ public class LoginDialog extends Dialog<UserSession> {
         labelNode.getStyleClass().add("label-caption");
 
         Label valueNode = new Label(value != null ? value : "—");
-        valueNode.setStyle("-fx-font-size: 12px; -fx-font-weight: bold;");
+        valueNode.getStyleClass().add("label-field");
 
         grid.add(labelNode, 0, row);
         grid.add(valueNode, 1, row);
@@ -318,20 +318,7 @@ public class LoginDialog extends Dialog<UserSession> {
         FontIcon loginIcon = new FontIcon(FontAwesomeSolid.SIGN_IN_ALT);
         loginIcon.setIconColor(Color.WHITE);
         loginButton.setGraphic(loginIcon);
-        loginButton.setStyle("-fx-background-color: " + COLOR_SUCCESS + "; -fx-text-fill: white; " +
-                "-fx-font-size: 14px; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;");
-        loginButton.setOnMouseEntered(e -> {
-            if (!loginButton.isDisabled()) {
-                loginButton.setStyle("-fx-background-color: " + AppTheme.SUCCESS_DARK + "; -fx-text-fill: white; " +
-                        "-fx-font-size: 14px; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;");
-            }
-        });
-        loginButton.setOnMouseExited(e -> {
-            if (!loginButton.isDisabled()) {
-                loginButton.setStyle("-fx-background-color: " + COLOR_SUCCESS + "; -fx-text-fill: white; " +
-                        "-fx-font-size: 14px; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;");
-            }
-        });
+        loginButton.getStyleClass().addAll("button", "button-success", "button-lg");
         loginButton.setOnAction(e -> performLogin());
 
         buttons.getChildren().add(loginButton);
@@ -346,24 +333,24 @@ public class LoginDialog extends Dialog<UserSession> {
         Separator sep = new Separator();
 
         Label helpLabel = new Label("Don't have a license? Contact your administrator.");
-        helpLabel.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: 11px;");
+        helpLabel.getStyleClass().add("label-helper");
 
         // Machine ID info (for admin reference)
         HBox machineInfo = new HBox(8);
         machineInfo.setAlignment(Pos.CENTER);
 
         Label machineLabel = new Label("Machine ID:");
-        machineLabel.setStyle("-fx-text-fill: " + AppTheme.TEXT_MUTED + "; -fx-font-size: 10px;");
+        machineLabel.getStyleClass().add("label-helper");
 
         Label machineValue = new Label(LicenseManager.getMachineId());
-        machineValue.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: 10px; -fx-font-family: monospace;");
+        machineValue.getStyleClass().addAll("label-helper", "mono");
 
         Button copyBtn = new Button();
         FontIcon copyIcon = new FontIcon(FontAwesomeSolid.COPY);
         copyIcon.setIconSize(10);
         copyIcon.setIconColor(Color.web(AppTheme.textSecondary()));
         copyBtn.setGraphic(copyIcon);
-        copyBtn.setStyle("-fx-background-color: transparent; -fx-cursor: hand; -fx-padding: 2;");
+        copyBtn.getStyleClass().addAll("button", "button-ghost", "button-icon");
         copyBtn.setTooltip(new Tooltip("Copy Machine ID"));
         copyBtn.setOnAction(e -> {
             javafx.scene.input.ClipboardContent content = new javafx.scene.input.ClipboardContent();
