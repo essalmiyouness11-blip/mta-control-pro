@@ -8,6 +8,7 @@ import com.agency.mtacontrol.service.db.IpEventRepository.IpEvent;
 import com.agency.mtacontrol.service.db.OperationRepository.OperationRecord;
 import com.agency.mtacontrol.security.Role;
 import com.agency.mtacontrol.security.UserSession;
+import com.agency.mtacontrol.ui.TableViewEnhancer;
 import com.agency.mtacontrol.ui.theme.AppTheme;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
@@ -154,6 +155,10 @@ public class AuditTrailPane extends VBox {
         buildColumns();
         VBox.setVgrow(table, Priority.ALWAYS);
 
+        // --- Enhanced table toolbar (columns toggle + export) ---
+        TableViewEnhancer<AuditEvent> tableEnhancer = new TableViewEnhancer<>(table);
+        HBox tableToolbar = tableEnhancer.buildCompactToolbar();
+
         // --- Status bar ---
         statusLabel = new Label("Showing 0 of 0 events");
         statusLabel.getStyleClass().add("label-caption");
@@ -166,7 +171,7 @@ public class AuditTrailPane extends VBox {
         statusBar.setPadding(new Insets(AppTheme.SPACING_SM, AppTheme.SPACING_XL, AppTheme.SPACING_SM, AppTheme.SPACING_XL));
         statusBar.getStyleClass().add("dialog-footer");
 
-        getChildren().addAll(headerBox, filterBar, table, statusBar);
+        getChildren().addAll(headerBox, filterBar, tableToolbar, table, statusBar);
 
         // --- Listeners ---
         refreshBtn.setOnAction(e -> loadData());

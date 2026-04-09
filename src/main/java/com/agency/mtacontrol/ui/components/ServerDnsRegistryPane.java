@@ -7,6 +7,7 @@ import com.agency.mtacontrol.security.Permission;
 import com.agency.mtacontrol.security.PermissionGuard;
 import com.agency.mtacontrol.security.UserSession;
 import com.agency.mtacontrol.security.VaultService;
+import com.agency.mtacontrol.ui.TableViewEnhancer;
 import com.agency.mtacontrol.ui.theme.AppTheme;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleObjectProperty;
@@ -102,6 +103,10 @@ public class ServerDnsRegistryPane extends VBox {
         buildContextMenu();
         VBox.setVgrow(table, Priority.ALWAYS);
 
+        // --- Enhanced table toolbar (column toggle + CSV export + row count) ---
+        TableViewEnhancer<ServerDnsRecord> tableEnhancer = new TableViewEnhancer<>(table);
+        HBox tableToolbar = tableEnhancer.buildToolbar();
+
         // --- Group summary ---
         VBox groupSection = buildGroupSummarySection();
 
@@ -117,7 +122,7 @@ public class ServerDnsRegistryPane extends VBox {
                     batchToolbar.setManaged(sel > 1);
                 });
 
-        getChildren().addAll(header, statsPane, filterBar, batchToolbar, table, groupSection);
+        getChildren().addAll(header, statsPane, filterBar, batchToolbar, tableToolbar, table, groupSection);
 
         // --- Listeners ---
         searchField.textProperty().addListener((obs, o, n) -> applyFilters());
