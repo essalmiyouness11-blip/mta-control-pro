@@ -58,6 +58,7 @@ import com.agency.mtacontrol.ui.components.SetPtrDialog;
 import com.agency.mtacontrol.ui.components.IPOperationDialog;
 import com.agency.mtacontrol.ui.components.ElasticIPReleaseExecutionDialog;
 import com.agency.mtacontrol.ui.components.ToastNotification;
+import com.agency.mtacontrol.ui.TableViewEnhancer;
 import com.agency.mtacontrol.ui.TableViewStyler;
 import com.agency.mtacontrol.ui.components.OperationCenterPanel;
 import com.agency.mtacontrol.ui.components.GlobalStatusBar;
@@ -269,6 +270,7 @@ public class MainController {
     private HBox accountContextBar;
     private KeyboardShortcutLegend shortcutLegend;
     private boolean sidebarCollapsed = false;
+    private FontIcon sidebarCollapseIcon;
 
     // Automation
     private WorkflowService workflowService;
@@ -791,12 +793,17 @@ public class MainController {
             }
         });
 
-        // Command palette (Ctrl+K) — via scene event filter
+        // Command palette (Ctrl+K) and Sidebar toggle (Ctrl+B) — via scene event filter
         if (contentArea.getScene() != null) {
             contentArea.getScene().addEventFilter(KeyEvent.KEY_PRESSED, e -> {
                 if (e.isControlDown() && e.getCode() == KeyCode.K) {
                     if (commandPalette != null) {
                         commandPalette.showCentered(contentArea.getScene().getWindow());
+                    }
+                    e.consume();
+                } else if (e.isControlDown() && e.getCode() == KeyCode.B) {
+                    if (sidebarCollapseIcon != null) {
+                        toggleSidebar(sidebarCollapseIcon);
                     }
                     e.consume();
                 }
@@ -1992,16 +1999,16 @@ public class MainController {
         HBox collapseToggle = new HBox();
         collapseToggle.setAlignment(Pos.CENTER_RIGHT);
         collapseToggle.setPadding(new Insets(0, 4, 4, 4));
-        FontIcon collapseIcon = new FontIcon(FontAwesomeSolid.ANGLE_DOUBLE_LEFT);
-        collapseIcon.setIconSize(14);
-        collapseIcon.setIconColor(Color.web(AppTheme.NEUTRAL));
+        sidebarCollapseIcon = new FontIcon(FontAwesomeSolid.ANGLE_DOUBLE_LEFT);
+        sidebarCollapseIcon.setIconSize(14);
+        sidebarCollapseIcon.setIconColor(Color.web(AppTheme.NEUTRAL));
         Label collapseLabel = new Label();
-        collapseLabel.setGraphic(collapseIcon);
+        collapseLabel.setGraphic(sidebarCollapseIcon);
         collapseLabel.setCursor(javafx.scene.Cursor.HAND);
-        collapseLabel.setTooltip(new Tooltip("Collapse sidebar"));
-        collapseLabel.setOnMouseClicked(e -> toggleSidebar(collapseIcon));
-        collapseLabel.setOnMouseEntered(e -> collapseIcon.setIconColor(Color.web(AppTheme.PRIMARY)));
-        collapseLabel.setOnMouseExited(e -> collapseIcon.setIconColor(Color.web(AppTheme.NEUTRAL)));
+        collapseLabel.setTooltip(new Tooltip("Collapse sidebar (Ctrl+B)"));
+        collapseLabel.setOnMouseClicked(e -> toggleSidebar(sidebarCollapseIcon));
+        collapseLabel.setOnMouseEntered(e -> sidebarCollapseIcon.setIconColor(Color.web(AppTheme.PRIMARY)));
+        collapseLabel.setOnMouseExited(e -> sidebarCollapseIcon.setIconColor(Color.web(AppTheme.NEUTRAL)));
         collapseToggle.getChildren().add(collapseLabel);
         sideNav.getChildren().add(collapseToggle);
 
@@ -7052,7 +7059,10 @@ public class MainController {
         });
         rowCountLabel.setText(table.getItems().size() + " items");
 
-        view.getChildren().addAll(titleBox, searchBar, statusLabel, actionBar, table, rowCountLabel);
+        // Enhanced table toolbar (column toggle + CSV export)
+        HBox tableEnhancerBar = new TableViewEnhancer<>(table).buildCompactToolbar();
+
+        view.getChildren().addAll(titleBox, searchBar, statusLabel, actionBar, tableEnhancerBar, table, rowCountLabel);
 
         return view;
     }
@@ -8276,7 +8286,10 @@ public class MainController {
         });
         eipRowCountLabel.setText(table.getItems().size() + " items");
 
-        view.getChildren().addAll(titleBox, searchBar, statusLabel, selectionBar, actionBar, table, eipRowCountLabel);
+        // Enhanced table toolbar (column toggle + CSV export)
+        HBox eipEnhancerBar = new TableViewEnhancer<>(table).buildCompactToolbar();
+
+        view.getChildren().addAll(titleBox, searchBar, statusLabel, selectionBar, actionBar, eipEnhancerBar, table, eipRowCountLabel);
 
         return view;
     }
