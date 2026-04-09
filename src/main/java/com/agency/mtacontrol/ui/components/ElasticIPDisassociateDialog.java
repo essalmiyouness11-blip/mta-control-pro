@@ -76,10 +76,10 @@ public class ElasticIPDisassociateDialog extends Dialog<Void> {
     private void buildUI() {
         DialogPane dialogPane = getDialogPane();
         dialogPane.setPrefWidth(480);
-        dialogPane.setStyle("-fx-background-color: " + COLOR_BG_DARK + ";");
+        dialogPane.getStyleClass().add("bg-primary");
 
         VBox mainContent = new VBox(0);
-        mainContent.setStyle("-fx-background-color: " + COLOR_BG_DARK + ";");
+        mainContent.getStyleClass().add("bg-primary");
 
         // Clean header
         HBox header = buildHeader();
@@ -110,7 +110,7 @@ public class ElasticIPDisassociateDialog extends Dialog<Void> {
         HBox header = new HBox(14);
         header.setPadding(new Insets(20, 24, 20, 24));
         header.setAlignment(Pos.CENTER_LEFT);
-        header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
+        header.getStyleClass().add("dialog-header");
 
         FontIcon headerIcon = new FontIcon(FontAwesomeSolid.UNLINK);
         headerIcon.setIconSize(22);
@@ -118,9 +118,9 @@ public class ElasticIPDisassociateDialog extends Dialog<Void> {
 
         VBox headerText = new VBox(3);
         Label titleLabel = new Label("Disassociate Elastic IP");
-        titleLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        titleLabel.getStyleClass().add("label-section-header");
         Label subtitleLabel = new Label("Remove IP from instance");
-        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        subtitleLabel.getStyleClass().add("label-caption");
         headerText.getChildren().addAll(titleLabel, subtitleLabel);
 
         header.getChildren().addAll(headerIcon, headerText);
@@ -133,7 +133,7 @@ public class ElasticIPDisassociateDialog extends Dialog<Void> {
         // Details card
         VBox detailsCard = new VBox(14);
         detailsCard.setPadding(new Insets(20, 24, 20, 24));
-        detailsCard.setStyle("-fx-background-color: " + COLOR_BG_CARD + ";");
+        detailsCard.getStyleClass().add("bg-surface");
 
         // IP row with prominent styling
         HBox ipRow = new HBox(0);
@@ -141,9 +141,10 @@ public class ElasticIPDisassociateDialog extends Dialog<Void> {
 
         VBox ipInfo = new VBox(2);
         Label ipLabel = new Label("Elastic IP");
-        ipLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_TEXT_MUTED + "; -fx-font-weight: bold;");
+        ipLabel.getStyleClass().addAll("label-helper", "font-bold");
         Label ipValue = new Label(elasticIp.getPublicIp());
-        ipValue.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_ACCENT + "; -fx-font-family: 'JetBrains Mono', monospace;");
+        ipValue.getStyleClass().addAll("label-title", "mono");
+        ipValue.setStyle("-fx-text-fill: " + COLOR_ACCENT + ";");
         ipInfo.getChildren().addAll(ipLabel, ipValue);
 
         ipRow.getChildren().add(ipInfo);
@@ -179,7 +180,8 @@ public class ElasticIPDisassociateDialog extends Dialog<Void> {
         warnIcon.setIconColor(Color.web(COLOR_WARNING));
 
         Label warnLabel = new Label("Instance may lose public connectivity after disassociation");
-        warnLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.WARNING_DARK + ";");
+        warnLabel.getStyleClass().add("label-caption");
+        warnLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING_DARK + ";");
         warnLabel.setWrapText(true);
         HBox.setHgrow(warnLabel, Priority.ALWAYS);
 
@@ -194,11 +196,12 @@ public class ElasticIPDisassociateDialog extends Dialog<Void> {
 
     private void addDetailRow(GridPane grid, int row, String label, String value, String valueColor) {
         Label labelNode = new Label(label);
-        labelNode.setStyle("-fx-font-size: 12px; -fx-text-fill: " + COLOR_TEXT_MUTED + ";");
+        labelNode.getStyleClass().add("label-caption");
         labelNode.setMinWidth(100);
 
         Label valueNode = new Label(value);
-        valueNode.setStyle("-fx-font-size: 12px; -fx-text-fill: " + valueColor + "; -fx-font-family: 'JetBrains Mono', monospace;");
+        valueNode.getStyleClass().addAll("label-caption", "mono");
+        valueNode.setStyle("-fx-text-fill: " + valueColor + ";");
 
         grid.add(labelNode, 0, row);
         grid.add(valueNode, 1, row);
@@ -208,15 +211,13 @@ public class ElasticIPDisassociateDialog extends Dialog<Void> {
         HBox actionRow = new HBox(10);
         actionRow.setPadding(new Insets(16, 24, 16, 24));
         actionRow.setAlignment(Pos.CENTER_RIGHT);
-        actionRow.setStyle("-fx-background-color: " + COLOR_BG_CARD + "; -fx-border-color: " + COLOR_BORDER + "; -fx-border-width: 1 0 0 0;");
+        actionRow.getStyleClass().add("dialog-footer");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         Button cancelBtn = new Button("Cancel");
-        cancelBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + COLOR_TEXT_MUTED + "; " +
-                "-fx-padding: 8 18; -fx-background-radius: 8; -fx-cursor: hand; " +
-                "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 8;");
+        cancelBtn.getStyleClass().addAll("button", "button-ghost");
         cancelBtn.setOnAction(e -> close());
 
         disassociateBtn = new Button("Disassociate");
@@ -224,8 +225,7 @@ public class ElasticIPDisassociateDialog extends Dialog<Void> {
         unlinkIcon.setIconSize(11);
         unlinkIcon.setIconColor(Color.WHITE);
         disassociateBtn.setGraphic(unlinkIcon);
-        disassociateBtn.setStyle("-fx-background-color: " + COLOR_WARNING + "; -fx-text-fill: white; " +
-                "-fx-padding: 8 18; -fx-background-radius: 8; -fx-font-weight: bold; -fx-cursor: hand;");
+        disassociateBtn.getStyleClass().addAll("button", "button-warning");
         disassociateBtn.setOnAction(e -> startExecution());
 
         actionRow.getChildren().addAll(spacer, cancelBtn, disassociateBtn);
@@ -240,7 +240,7 @@ public class ElasticIPDisassociateDialog extends Dialog<Void> {
         VBox progressSection = new VBox(20);
         progressSection.setPadding(new Insets(50, 24, 50, 24));
         progressSection.setAlignment(Pos.CENTER);
-        progressSection.setStyle("-fx-background-color: " + COLOR_BG_CARD + ";");
+        progressSection.getStyleClass().add("bg-surface");
         VBox.setVgrow(progressSection, Priority.ALWAYS);
 
         // Status icon
@@ -250,7 +250,7 @@ public class ElasticIPDisassociateDialog extends Dialog<Void> {
 
         // Status label
         statusLabel = new Label("Disassociating...");
-        statusLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_TEXT + ";");
+        statusLabel.getStyleClass().add("label-section-header");
 
         // Progress bar
         progressBar = new ProgressBar(0);
@@ -261,7 +261,7 @@ public class ElasticIPDisassociateDialog extends Dialog<Void> {
         // Details label
         String instanceName = elasticIp.getInstanceName() != null ? elasticIp.getInstanceName() : elasticIp.getInstanceId();
         detailsLabel = new Label(elasticIp.getPublicIp() + " \u2192 " + instanceName);
-        detailsLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + COLOR_TEXT_MUTED + "; -fx-font-family: 'JetBrains Mono', monospace;");
+        detailsLabel.getStyleClass().addAll("label-caption", "mono");
 
         progressSection.getChildren().addAll(spinnerIcon, statusLabel, progressBar, detailsLabel);
 
@@ -269,7 +269,7 @@ public class ElasticIPDisassociateDialog extends Dialog<Void> {
         HBox actionRow = new HBox(10);
         actionRow.setPadding(new Insets(16, 24, 16, 24));
         actionRow.setAlignment(Pos.CENTER_RIGHT);
-        actionRow.setStyle("-fx-background-color: " + COLOR_BG_CARD + "; -fx-border-color: " + COLOR_BORDER + "; -fx-border-width: 1 0 0 0;");
+        actionRow.getStyleClass().add("dialog-footer");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -279,13 +279,11 @@ public class ElasticIPDisassociateDialog extends Dialog<Void> {
         bgIcon.setIconSize(11);
         bgIcon.setIconColor(Color.WHITE);
         moveToBackgroundBtn.setGraphic(bgIcon);
-        moveToBackgroundBtn.setStyle("-fx-background-color: " + AppTheme.NEUTRAL_DARK + "; -fx-text-fill: white; " +
-                "-fx-padding: 8 16; -fx-background-radius: 8; -fx-cursor: hand;");
+        moveToBackgroundBtn.getStyleClass().addAll("button", "button-primary");
         moveToBackgroundBtn.setOnAction(e -> moveToBackground());
 
         closeBtn = new Button("Done");
-        closeBtn.setStyle("-fx-background-color: " + COLOR_SUCCESS + "; -fx-text-fill: white; " +
-                "-fx-padding: 8 18; -fx-background-radius: 8; -fx-font-weight: bold; -fx-cursor: hand;");
+        closeBtn.getStyleClass().addAll("button", "button-success");
         closeBtn.setOnAction(e -> close());
         closeBtn.setVisible(false);
         closeBtn.setManaged(false);
@@ -399,7 +397,7 @@ public class ElasticIPDisassociateDialog extends Dialog<Void> {
                 (success ? COLOR_SUCCESS : COLOR_DANGER) + ";");
 
         detailsLabel.setText(success ? elasticIp.getPublicIp() + " is now unassociated" : message);
-        detailsLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + COLOR_TEXT_MUTED + ";");
+        detailsLabel.getStyleClass().add("label-caption");
 
         moveToBackgroundBtn.setVisible(false);
         moveToBackgroundBtn.setManaged(false);

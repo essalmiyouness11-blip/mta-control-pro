@@ -178,14 +178,14 @@ public class NodePalette extends VBox {
     public NodePalette() {
         setSpacing(0);
         setPadding(new Insets(0));
-        setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+        getStyleClass().add("bg-surface");
         setPrefWidth(280);
         setMinWidth(260);
 
         // Header
         VBox headerBox = new VBox(4);
         headerBox.setPadding(new Insets(16, 16, 12, 16));
-        headerBox.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
+        headerBox.getStyleClass().add("section-header-bar");
 
         Label header = new Label("Node Library");
         header.setFont(Font.font("System", FontWeight.BOLD, 16));
@@ -201,7 +201,8 @@ public class NodePalette extends VBox {
         HBox searchBox = new HBox(8);
         searchBox.setPadding(new Insets(12, 16, 12, 16));
         searchBox.setAlignment(Pos.CENTER_LEFT);
-        searchBox.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
+        searchBox.getStyleClass().add("bg-surface");
+        searchBox.setStyle("-fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
 
         FontIcon searchIcon = new FontIcon(FontAwesomeSolid.SEARCH);
         searchIcon.setIconSize(14);
@@ -209,41 +210,22 @@ public class NodePalette extends VBox {
 
         searchField = new TextField();
         searchField.setPromptText("Search nodes...");
-        searchField.setStyle(
-                "-fx-background-color: " + AppTheme.bgSecondary() + "; " +
-                "-fx-background-radius: 4; " +
-                "-fx-border-color: transparent; " +
-                "-fx-border-radius: 4; " +
-                "-fx-padding: 8 12; " +
-                "-fx-font-size: 12;"
-        );
+        searchField.getStyleClass().add("styled-input");
         HBox.setHgrow(searchField, Priority.ALWAYS);
 
         searchField.textProperty().addListener((obs, old, val) -> filterNodes(val));
-        searchField.focusedProperty().addListener((obs, old, focused) -> {
-            if (focused) {
-                searchField.setStyle(searchField.getStyle().replace(
-                        "-fx-border-color: transparent",
-                        "-fx-border-color: #0052CC"
-                ));
-            } else {
-                searchField.setStyle(searchField.getStyle().replace(
-                        "-fx-border-color: #0052CC",
-                        "-fx-border-color: transparent"
-                ));
-            }
-        });
+        // Focus styling is handled by CSS .styled-input:focused
 
         searchBox.getChildren().addAll(searchIcon, searchField);
 
         // Content area with scroll
         contentBox = new VBox(0);
-        contentBox.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+        contentBox.getStyleClass().add("bg-surface");
 
         ScrollPane scrollPane = new ScrollPane(contentBox);
         scrollPane.setFitToWidth(true);
         scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        scrollPane.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background: #FFFFFF;");
+        scrollPane.getStyleClass().add("scroll-transparent");
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
 
         getChildren().addAll(headerBox, searchBox, scrollPane);
@@ -316,7 +298,7 @@ public class NodePalette extends VBox {
         // Nodes container
         VBox nodesContainer = new VBox(6);
         nodesContainer.setPadding(new Insets(8, 12, 12, 12));
-        nodesContainer.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+        nodesContainer.getStyleClass().add("bg-surface");
 
         for (NodeTemplate template : templates) {
             nodesContainer.getChildren().add(createNodeItem(template, category));

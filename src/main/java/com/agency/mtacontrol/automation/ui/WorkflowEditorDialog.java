@@ -67,7 +67,7 @@ public class WorkflowEditorDialog extends Stage {
 
     private void buildUI() {
         BorderPane root = new BorderPane();
-        root.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
+        root.getStyleClass().add("bg-primary");
 
         // Top toolbar
         root.setTop(createToolbar());
@@ -88,7 +88,7 @@ public class WorkflowEditorDialog extends Stage {
 
         // Wrap canvas in a container
         StackPane canvasContainer = new StackPane(canvas);
-        canvasContainer.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
+        canvasContainer.getStyleClass().add("bg-primary");
 
         // Execution trace panel at bottom
         executionTracePanel = new ExecutionTracePanel();
@@ -134,11 +134,7 @@ public class WorkflowEditorDialog extends Stage {
         HBox toolbar = new HBox(16);
         toolbar.setPadding(new Insets(14, 20, 14, 20));
         toolbar.setAlignment(Pos.CENTER_LEFT);
-        toolbar.setStyle(
-                "-fx-background-color: " + AppTheme.bgSecondary() + "; " +
-                "-fx-border-color: " + AppTheme.border() + "; " +
-                "-fx-border-width: 0 0 1 0;"
-        );
+        toolbar.getStyleClass().add("toolbar-container");
 
         // Workflow name with better styling
         TextField nameField = new TextField(workflow.getName());
@@ -167,7 +163,7 @@ public class WorkflowEditorDialog extends Stage {
         // Enabled toggle with better styling
         CheckBox enabledToggle = new CheckBox("Enabled");
         enabledToggle.setSelected(workflow.isEnabled());
-        enabledToggle.setStyle("-fx-text-fill: " + AppTheme.textPrimary() + "; -fx-font-weight: bold;");
+        enabledToggle.getStyleClass().addAll("styled-checkbox", "font-bold");
         enabledToggle.selectedProperty().addListener((obs, old, val) -> {
             workflow.setEnabled(val);
         });
@@ -189,7 +185,7 @@ public class WorkflowEditorDialog extends Stage {
         Label zoomLabel = new Label("100%");
         zoomLabel.setMinWidth(50);
         zoomLabel.setAlignment(Pos.CENTER);
-        zoomLabel.setStyle("-fx-text-fill: " + AppTheme.textPrimary() + "; -fx-font-weight: bold;");
+        zoomLabel.getStyleClass().add("font-bold");
 
         Button zoomInButton = createSmallToolbarButton("+", "#6B778C");
         zoomInButton.setOnAction(e -> canvas.zoomIn());
@@ -245,7 +241,7 @@ public class WorkflowEditorDialog extends Stage {
         separator.setMinWidth(1);
         separator.setMaxWidth(1);
         separator.setMinHeight(24);
-        separator.setStyle("-fx-background-color: #DFE1E6;");
+        separator.getStyleClass().add("separator-line");
         return separator;
     }
 
@@ -345,7 +341,7 @@ public class WorkflowEditorDialog extends Stage {
         HBox statusBar = new HBox(12);
         statusBar.setPadding(new Insets(8, 16, 8, 16));
         statusBar.setAlignment(Pos.CENTER_LEFT);
-        statusBar.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 1 0 0 0;");
+        statusBar.getStyleClass().add("dialog-footer");
 
         statusLabel = new Label("Ready");
         statusLabel.setTextFill(Color.web(AppTheme.textSecondary()));

@@ -150,6 +150,7 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
 
     private VBox buildHeader() {
         VBox header = new VBox(0);
+        header.getStyleClass().add("dialog-header");
         header.setStyle("-fx-background-color: " + COLOR_HEADER + ";");
 
         // Top section with logo and title
@@ -159,7 +160,8 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
 
         // Azure icon box
         StackPane iconBox = new StackPane();
-        iconBox.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 6;");
+        iconBox.getStyleClass().add("bg-surface");
+        iconBox.setStyle("-fx-background-radius: 6;");
         iconBox.setMinSize(40, 40);
         iconBox.setMaxSize(40, 40);
 
@@ -553,26 +555,24 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
         card.setMaxWidth(Double.MAX_VALUE);
 
         Label title = new Label("Enter Code in Browser");
-        title.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #333333;");
+        title.getStyleClass().add("label-section-header");
 
         // Device code display
         deviceCodeLabel = new Label("--------");
-        deviceCodeLabel.setStyle("-fx-font-size: 28px; -fx-font-weight: bold; -fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace; " +
-                "-fx-text-fill: " + COLOR_AZURE_BLUE + "; -fx-background-color: " + AppTheme.surface() + "; " +
+        deviceCodeLabel.getStyleClass().addAll("label-display-sm", "mono");
+        deviceCodeLabel.setStyle("-fx-text-fill: " + COLOR_AZURE_BLUE + "; -fx-background-color: " + AppTheme.surface() + "; " +
                 "-fx-padding: 12 24; -fx-background-radius: 6; -fx-border-color: #DDDDDD; -fx-border-radius: 6;");
 
         // Verification URL
         verificationUrlLabel = new Label("https://microsoft.com/devicelogin");
-        verificationUrlLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #666666;");
+        verificationUrlLabel.getStyleClass().add("label-caption");
 
         // Button row
         HBox buttonRow = new HBox(12);
         buttonRow.setAlignment(Pos.CENTER);
 
         copyCodeButton = new Button("Copy Code");
-        copyCodeButton.setStyle("-fx-background-color: transparent; -fx-text-fill: " + COLOR_AZURE_BLUE + "; " +
-                "-fx-font-size: 12px; -fx-padding: 8 16; " +
-                "-fx-border-color: " + COLOR_AZURE_BLUE + "; -fx-border-radius: 4; -fx-background-radius: 4;");
+        copyCodeButton.getStyleClass().addAll("button", "button-outline-primary");
         FontIcon copyIcon = new FontIcon(FontAwesomeSolid.COPY);
         copyIcon.setIconSize(12);
         copyIcon.setIconColor(Color.web(COLOR_AZURE_BLUE));
@@ -580,8 +580,7 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
         copyCodeButton.setOnAction(e -> copyDeviceCode());
 
         openBrowserButton = new Button("Open Browser");
-        openBrowserButton.setStyle("-fx-background-color: " + COLOR_AZURE_BLUE + "; -fx-text-fill: white; " +
-                "-fx-font-size: 12px; -fx-padding: 8 16; -fx-background-radius: 4;");
+        openBrowserButton.getStyleClass().addAll("button", "button-primary");
         FontIcon browserIcon = new FontIcon(FontAwesomeSolid.EXTERNAL_LINK_ALT);
         browserIcon.setIconSize(12);
         browserIcon.setIconColor(Color.WHITE);
@@ -594,7 +593,7 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
                 "2. Enter the code shown above\n" +
                 "3. Sign in with your Azure account (MFA if enabled)\n" +
                 "4. Return here after authentication completes");
-        instructions.setStyle("-fx-font-size: 11px; -fx-text-fill: #666666; -fx-text-alignment: center;");
+        instructions.getStyleClass().add("label-helper");
         instructions.setWrapText(true);
 
         card.getChildren().addAll(title, deviceCodeLabel, verificationUrlLabel, buttonRow, instructions);
@@ -608,7 +607,7 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
 
         // Session info card
         VBox sessionCard = new VBox(12);
-        sessionCard.setStyle("-fx-background-color: #E8F5E9; -fx-background-radius: 8; -fx-padding: 16;");
+        sessionCard.getStyleClass().addAll("alert-box", "alert-box-success");
         sessionCard.setMaxWidth(Double.MAX_VALUE);
 
         HBox statusRow = new HBox(10);
@@ -618,7 +617,8 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
         statusDot.setFill(Color.web(COLOR_SUCCESS));
 
         Label statusText = new Label("Connected & Authenticated");
-        statusText.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #2E7D32;");
+        statusText.getStyleClass().addAll("label-form-field", "font-bold");
+        statusText.setStyle("-fx-text-fill: #2E7D32;");
 
         statusRow.getChildren().addAll(statusDot, statusText);
 
@@ -626,7 +626,8 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
         authRow.setAlignment(Pos.CENTER_LEFT);
 
         Label authMethodLabel = new Label("Auth: " + credentialsManager.getAuthMethod().getDisplayName());
-        authMethodLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: #388E3C;");
+        authMethodLabel.getStyleClass().add("label-helper");
+        authMethodLabel.setStyle("-fx-text-fill: #388E3C;");
 
         // Add security level badge for high-security methods
         String securityLevel = credentialsManager.getSecurityLevel();
@@ -644,11 +645,11 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
 
         // Connection details card
         VBox detailsCard = new VBox(12);
-        detailsCard.setStyle("-fx-background-color: " + COLOR_CARD_BG + "; -fx-background-radius: 8; -fx-padding: 16;");
+        detailsCard.getStyleClass().add("card-flat");
         detailsCard.setMaxWidth(Double.MAX_VALUE);
 
         Label detailsTitle = new Label("Connection Details");
-        detailsTitle.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #666666;");
+        detailsTitle.getStyleClass().add("label-field");
 
         GridPane detailsGrid = new GridPane();
         detailsGrid.setHgap(12);
@@ -667,16 +668,7 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
         buttonBox.setAlignment(Pos.CENTER_RIGHT);
 
         Button disconnectBtn = new Button("Disconnect");
-        disconnectBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + COLOR_DANGER + "; " +
-                "-fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 10 20; " +
-                "-fx-border-color: " + COLOR_DANGER + "; -fx-border-radius: 6; -fx-background-radius: 6; -fx-cursor: hand;");
-
-        disconnectBtn.setOnMouseEntered(e -> disconnectBtn.setStyle("-fx-background-color: " + COLOR_DANGER + "; " +
-                "-fx-text-fill: white; -fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 10 20; " +
-                "-fx-border-color: " + COLOR_DANGER + "; -fx-border-radius: 6; -fx-background-radius: 6; -fx-cursor: hand;"));
-        disconnectBtn.setOnMouseExited(e -> disconnectBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + COLOR_DANGER + "; " +
-                "-fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 10 20; " +
-                "-fx-border-color: " + COLOR_DANGER + "; -fx-border-radius: 6; -fx-background-radius: 6; -fx-cursor: hand;"));
+        disconnectBtn.getStyleClass().addAll("button", "button-outline-danger");
 
         disconnectBtn.setOnAction(e -> {
             credentialsManager.endSession();
@@ -684,16 +676,7 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
         });
 
         Button continueBtn = new Button("Continue");
-        continueBtn.setStyle("-fx-background-color: " + COLOR_AZURE_BLUE + "; -fx-text-fill: white; " +
-                "-fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 10 24; " +
-                "-fx-background-radius: 6; -fx-cursor: hand;");
-
-        continueBtn.setOnMouseEntered(e -> continueBtn.setStyle("-fx-background-color: " + COLOR_AZURE_HOVER + "; " +
-                "-fx-text-fill: white; -fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 10 24; " +
-                "-fx-background-radius: 6; -fx-cursor: hand;"));
-        continueBtn.setOnMouseExited(e -> continueBtn.setStyle("-fx-background-color: " + COLOR_AZURE_BLUE + "; " +
-                "-fx-text-fill: white; -fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 10 24; " +
-                "-fx-background-radius: 6; -fx-cursor: hand;"));
+        continueBtn.getStyleClass().addAll("button", "button-primary");
 
         continueBtn.setOnAction(e -> {
             if (credentialsManager.hasActiveSession() && lastSuccessfulResult == null) {
@@ -793,11 +776,11 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
         rowIcon.setIconColor(Color.web("#888888"));
 
         Label labelNode = new Label(label);
-        labelNode.setStyle("-fx-font-size: 12px; -fx-text-fill: #5E6C84;");
+        labelNode.getStyleClass().add("label-caption");
         labelNode.setMinWidth(80);
 
         Label valueNode = new Label(value);
-        valueNode.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #333333;");
+        valueNode.getStyleClass().addAll("label-field");
 
         HBox labelBox = new HBox(8);
         labelBox.setAlignment(Pos.CENTER_LEFT);
@@ -960,13 +943,8 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
     }
 
     private void updateActionButtonStyle(boolean disabled) {
-        if (disabled) {
-            actionButton.setStyle("-fx-background-color: #CCCCCC; -fx-text-fill: #666666; " +
-                    "-fx-font-size: 13px; -fx-font-weight: bold; -fx-background-radius: 6;");
-        } else {
-            actionButton.setStyle("-fx-background-color: " + COLOR_AZURE_BLUE + "; -fx-text-fill: white; " +
-                    "-fx-font-size: 13px; -fx-font-weight: bold; -fx-background-radius: 6; -fx-cursor: hand;");
-        }
+        actionButton.getStyleClass().removeAll("button", "button-primary");
+        actionButton.getStyleClass().addAll("button", "button-primary");
     }
 
     private String maskId(String id) {

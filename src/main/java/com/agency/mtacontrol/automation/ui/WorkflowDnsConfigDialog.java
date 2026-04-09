@@ -192,7 +192,7 @@ public class WorkflowDnsConfigDialog extends Stage {
         styleComboBox(rdnsDomainCombo);
 
         createNewDomainCheckbox = new CheckBox("Create new domain");
-        createNewDomainCheckbox.setStyle("-fx-text-fill: " + AppTheme.textPrimary() + ";");
+        createNewDomainCheckbox.getStyleClass().add("styled-checkbox");
         createNewDomainCheckbox.setOnAction(e -> {
             newDomainField.setDisable(!createNewDomainCheckbox.isSelected());
             rdnsDomainCombo.setDisable(createNewDomainCheckbox.isSelected());
@@ -216,7 +216,7 @@ public class WorkflowDnsConfigDialog extends Stage {
         styleTextField(newDomainField);
 
         Label suffixLabel = new Label(".dedyn.io (for DeSec)");
-        suffixLabel.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: 11;");
+        suffixLabel.getStyleClass().add("label-helper");
 
         newDomainRow.getChildren().addAll(
                 createFieldLabel("New Domain:"),
@@ -239,7 +239,7 @@ public class WorkflowDnsConfigDialog extends Stage {
         styleTextField(hostnamePatternField);
 
         Label patternHelp = new Label("Variables: {name}=server name, {ip}=IP as dashes, {ip_last}=last octet, {index}=sequence");
-        patternHelp.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: 10;");
+        patternHelp.getStyleClass().add("label-helper");
         patternHelp.setWrapText(true);
 
         patternRow.getChildren().addAll(
@@ -353,10 +353,10 @@ public class WorkflowDnsConfigDialog extends Stage {
         styleComboBox(spfPolicyCombo);
 
         includeARecordCheckbox = new CheckBox("Include 'a' mechanism");
-        includeARecordCheckbox.setStyle("-fx-text-fill: " + AppTheme.textPrimary() + ";");
+        includeARecordCheckbox.getStyleClass().add("styled-checkbox");
 
         includeMxRecordCheckbox = new CheckBox("Include 'mx' mechanism");
-        includeMxRecordCheckbox.setStyle("-fx-text-fill: " + AppTheme.textPrimary() + ";");
+        includeMxRecordCheckbox.getStyleClass().add("styled-checkbox");
 
         spfGrid.add(createFieldLabel("Group Size:"), 0, 0);
         spfGrid.add(spfGroupSizeSpinner, 1, 0);
@@ -435,7 +435,7 @@ public class WorkflowDnsConfigDialog extends Stage {
         // Info box
         HBox infoBox = new HBox(8);
         infoBox.setPadding(new Insets(10));
-        infoBox.setStyle("-fx-background-color: #E6F2FF; -fx-background-radius: 6;");
+        infoBox.getStyleClass().addAll("alert-box", "alert-box-info");
         infoBox.setAlignment(Pos.CENTER_LEFT);
 
         FontIcon infoIcon = new FontIcon(FontAwesomeSolid.INFO_CIRCLE);
@@ -443,7 +443,8 @@ public class WorkflowDnsConfigDialog extends Stage {
         infoIcon.setIconColor(Color.web(AppTheme.PRIMARY));
 
         Label infoLabel = new Label("Create groups of instances that will share the same SPF record. Each group gets its own SPF subdomain.");
-        infoLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-font-size: 11;");
+        infoLabel.getStyleClass().add("label-helper");
+        infoLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + ";");
         infoLabel.setWrapText(true);
 
         infoBox.getChildren().addAll(infoIcon, infoLabel);
@@ -523,16 +524,16 @@ public class WorkflowDnsConfigDialog extends Stage {
 
     private Label createHelpLabel(String text) {
         Label label = new Label(text);
-        label.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: 10;");
+        label.getStyleClass().add("label-helper");
         return label;
     }
 
     private void styleComboBox(ComboBox<?> combo) {
-        combo.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4; -fx-background-radius: 4;");
+        combo.getStyleClass().add("styled-combo");
     }
 
     private void styleTextField(TextField tf) {
-        tf.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4; -fx-background-radius: 4; -fx-padding: 6 8;");
+        tf.getStyleClass().add("styled-input");
     }
 
     private Button createSmallButton(String text, FontAwesomeSolid icon) {
@@ -541,7 +542,7 @@ public class WorkflowDnsConfigDialog extends Stage {
         btnIcon.setIconSize(11);
         btnIcon.setIconColor(Color.web(AppTheme.textSecondary()));
         btn.setGraphic(btnIcon);
-        btn.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 3; -fx-background-radius: 3; -fx-text-fill: " + AppTheme.textPrimary() + "; -fx-font-size: 11; -fx-padding: 4 8;");
+        btn.getStyleClass().addAll("button", "button-ghost", "button-sm");
         return btn;
     }
 
@@ -551,7 +552,8 @@ public class WorkflowDnsConfigDialog extends Stage {
         btnIcon.setIconSize(12);
         btnIcon.setIconColor(Color.WHITE);
         btn.setGraphic(btnIcon);
-        btn.setStyle(String.format("-fx-background-color: %s; -fx-text-fill: white; -fx-border-radius: 4; -fx-background-radius: 4; -fx-padding: 6 12; -fx-font-size: 11;", color));
+        btn.getStyleClass().addAll("button", "button-primary", "button-sm");
+        btn.setStyle(String.format("-fx-background-color: %s;", color));
         return btn;
     }
 
@@ -785,7 +787,7 @@ public class WorkflowDnsConfigDialog extends Stage {
 
             setSpacing(10);
             setPadding(new Insets(12));
-            setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 6; -fx-background-radius: 6;");
+            getStyleClass().add("card");
 
             // Header
             HBox header = new HBox(12);
@@ -799,7 +801,7 @@ public class WorkflowDnsConfigDialog extends Stage {
             HBox.setHgrow(spacer, Priority.ALWAYS);
 
             Button removeBtn = new Button("Remove");
-            removeBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: #DE350B; -fx-border-color: #DE350B; -fx-border-radius: 3; -fx-background-radius: 3; -fx-font-size: 10; -fx-padding: 2 8;");
+            removeBtn.getStyleClass().addAll("button", "button-outline-danger", "button-sm");
             removeBtn.setOnAction(e -> onRemove.accept(this));
 
             header.getChildren().addAll(titleLabel, spacer, removeBtn);
@@ -811,11 +813,11 @@ public class WorkflowDnsConfigDialog extends Stage {
 
             groupNameField = new TextField("spf-group-" + groupNum);
             groupNameField.setPrefWidth(150);
-            groupNameField.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 3;");
+            groupNameField.getStyleClass().add("styled-input");
 
             subdomainField = new TextField("spf" + groupNum);
             subdomainField.setPrefWidth(120);
-            subdomainField.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 3;");
+            subdomainField.getStyleClass().add("styled-input");
 
             settingsRow.getChildren().addAll(
                     createSmallLabel("Name:"), groupNameField,
@@ -831,7 +833,7 @@ public class WorkflowDnsConfigDialog extends Stage {
 
             instanceTable = new TableView<>(tableData);
             instanceTable.setPrefHeight(150);
-            instanceTable.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
+            instanceTable.getStyleClass().add("bg-primary");
 
             TableColumn<InstanceRow, Boolean> selectCol = new TableColumn<>("Select");
             selectCol.setCellValueFactory(data -> data.getValue().selectedProperty());
@@ -859,15 +861,15 @@ public class WorkflowDnsConfigDialog extends Stage {
             // Select all / none buttons
             HBox selectButtons = new HBox(8);
             Button selectAllBtn = new Button("Select All");
-            selectAllBtn.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 2; -fx-font-size: 10; -fx-padding: 2 6;");
+            selectAllBtn.getStyleClass().addAll("button", "button-ghost", "button-sm");
             selectAllBtn.setOnAction(e -> tableData.forEach(r -> r.setSelected(true)));
 
             Button selectNoneBtn = new Button("Select None");
-            selectNoneBtn.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 2; -fx-font-size: 10; -fx-padding: 2 6;");
+            selectNoneBtn.getStyleClass().addAll("button", "button-ghost", "button-sm");
             selectNoneBtn.setOnAction(e -> tableData.forEach(r -> r.setSelected(false)));
 
             Label countLabel = new Label("0 selected");
-            countLabel.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: 10;");
+            countLabel.getStyleClass().add("label-helper");
 
             // Update count when selection changes
             tableData.forEach(row -> row.selectedProperty().addListener((obs, old, val) -> {
@@ -881,7 +883,7 @@ public class WorkflowDnsConfigDialog extends Stage {
 
         private Label createSmallLabel(String text) {
             Label label = new Label(text);
-            label.setStyle("-fx-text-fill: #5E6C84; -fx-font-size: 11;");
+            label.getStyleClass().add("label-helper");
             return label;
         }
 

@@ -71,7 +71,8 @@ public class ErrorSummaryPanel extends VBox {
         errorIcon.setIconColor(Color.web(AppTheme.DANGER));
 
         headerLabel = new Label("Errors");
-        headerLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER_DARK + "; -fx-font-weight: bold; -fx-font-size: 12px;");
+        headerLabel.getStyleClass().add("label-field");
+        headerLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER_DARK + ";");
 
         errorCountBadge = new Label("0");
         errorCountBadge.setStyle(
@@ -96,7 +97,7 @@ public class ErrorSummaryPanel extends VBox {
         // --- Error list ---
         errorListBox = new VBox(2);
         errorListBox.setPadding(new Insets(8));
-        errorListBox.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+        errorListBox.getStyleClass().add("bg-surface");
 
         errorScrollPane = new ScrollPane(errorListBox);
         errorScrollPane.setFitToWidth(true);
@@ -302,7 +303,8 @@ public class ErrorSummaryPanel extends VBox {
             String suggestion = suggestAction(first.message);
             if (suggestion != null) {
                 Label actionLabel = new Label("💡 " + suggestion);
-                actionLabel.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: 10px; -fx-padding: 0 0 0 18;");
+                actionLabel.getStyleClass().add("label-helper");
+            actionLabel.setStyle("-fx-padding: 0 0 0 18;");
                 actionLabel.setWrapText(true);
                 groupBox.getChildren().add(actionLabel);
             }

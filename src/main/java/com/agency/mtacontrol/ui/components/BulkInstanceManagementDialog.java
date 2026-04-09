@@ -183,7 +183,7 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
     private HBox buildInfoBox() {
         HBox info = new HBox(12);
         info.setAlignment(Pos.CENTER_LEFT);
-        info.setStyle("-fx-background-color: " + AppTheme.INFO_BG + "; -fx-padding: 12; -fx-background-radius: 4;");
+        info.getStyleClass().addAll("alert-box", "alert-box-info");
 
         FontIcon icon = new FontIcon(FontAwesomeSolid.SERVER);
         icon.setIconSize(24);
@@ -191,13 +191,14 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
 
         VBox textBox = new VBox(4);
         Label titleLabel = new Label("Bulk Instance Operations");
-        titleLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + AppTheme.PRIMARY + ";");
+        titleLabel.getStyleClass().add("font-bold");
+        titleLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + ";");
 
         Label descLabel = new Label(
                 "Manage multiple EC2 instances simultaneously. Operations are processed in parallel for performance."
         );
         descLabel.setWrapText(true);
-        descLabel.setStyle("-fx-text-fill: " + AppTheme.BG_DARK + ";");
+        descLabel.getStyleClass().add("label-body");
 
         textBox.getChildren().addAll(titleLabel, descLabel);
         HBox.setHgrow(textBox, Priority.ALWAYS);
@@ -210,7 +211,7 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
         VBox section = new VBox(8);
 
         Label label = new Label("Select Operation");
-        label.setStyle("-fx-font-weight: bold; -fx-font-size: 14px;");
+        label.getStyleClass().add("label-section-header");
 
         operationCombo = new ComboBox<>();
         operationCombo.getItems().addAll(OperationType.values());
@@ -228,9 +229,9 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
                 } else {
                     VBox box = new VBox(2);
                     Label name = new Label(item.getDisplayName());
-                    name.setStyle("-fx-font-weight: bold;");
+                    name.getStyleClass().add("font-bold");
                     Label desc = new Label(item.getDescription());
-                    desc.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+                    desc.getStyleClass().add("label-helper");
                     box.getChildren().addAll(name, desc);
                     setGraphic(box);
                 }
@@ -257,7 +258,7 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
         VBox section = new VBox(8);
 
         Label label = new Label("Instance IDs (one per line or comma-separated)");
-        label.setStyle("-fx-font-weight: bold;");
+        label.getStyleClass().add("font-bold");
 
         instanceIdsArea = new TextArea();
         instanceIdsArea.setPromptText("i-xxxxxxxxxxxxx\ni-yyyyyyyyyyy\n...");
@@ -270,10 +271,11 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
 
     private VBox buildForceStopSection() {
         VBox section = new VBox(8);
-        section.setStyle("-fx-background-color: " + AppTheme.WARNING_BG + "; -fx-padding: 12; -fx-background-radius: 4;");
+        section.getStyleClass().addAll("alert-box", "alert-box-warning");
 
         Label titleLabel = new Label("Stop Options");
-        titleLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + AppTheme.WARNING_DARK + ";");
+        titleLabel.getStyleClass().add("font-bold");
+        titleLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING_DARK + ";");
 
         forceStopCheckBox = new CheckBox("Force Stop (No Graceful Shutdown)");
         forceStopCheckBox.setStyle("-fx-text-fill: " + AppTheme.WARNING_DARK + ";");
@@ -283,7 +285,8 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
                 "Use for unresponsive instances only."
         );
         hintLabel.setWrapText(true);
-        hintLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.WARNING_DARK + ";");
+        hintLabel.getStyleClass().add("label-helper");
+        hintLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING_DARK + ";");
 
         section.getChildren().addAll(titleLabel, forceStopCheckBox, hintLabel);
         return section;
@@ -296,7 +299,7 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
         headerBox.setAlignment(Pos.CENTER_LEFT);
 
         Label label = new Label("Instance Analysis");
-        label.setStyle("-fx-font-weight: bold; -fx-font-size: 14px;");
+        label.getStyleClass().add("label-section-header");
 
         analyzeButton = new Button("Analyze Instances");
         FontIcon analyzeIcon = new FontIcon(FontAwesomeSolid.SEARCH);
@@ -370,7 +373,7 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
         progressBar.setPrefWidth(500);
 
         progressLabel = new Label();
-        progressLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        progressLabel.getStyleClass().add("label-caption");
 
         section.getChildren().addAll(progressBar, progressLabel);
         return section;
@@ -380,13 +383,13 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
         VBox section = new VBox(8);
 
         Label label = new Label("Results");
-        label.setStyle("-fx-font-weight: bold;");
+        label.getStyleClass().add("font-bold");
 
         resultArea = new TextArea();
         resultArea.setEditable(false);
         resultArea.setPrefRowCount(6);
         resultArea.setPrefWidth(500);
-        resultArea.setStyle("-fx-font-family: monospace;");
+        resultArea.getStyleClass().add("mono");
 
         section.getChildren().addAll(label, resultArea);
         return section;

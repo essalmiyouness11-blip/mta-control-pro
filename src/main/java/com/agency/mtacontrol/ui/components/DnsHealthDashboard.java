@@ -115,28 +115,13 @@ public class DnsHealthDashboard extends VBox {
         FontIcon icon = new FontIcon(iconType);
         icon.setIconSize(14);
         btn.setGraphic(icon);
-        btn.setStyle(
-            "-fx-background-color: #F6F8FA; " +
-            "-fx-border-color: #D0D7DE; " +
-            "-fx-border-radius: 6; " +
-            "-fx-background-radius: 6; " +
-            "-fx-padding: 8 16; " +
-            "-fx-font-size: 13px; " +
-            "-fx-font-weight: 500; " +
-            "-fx-cursor: hand;"
-        );
+        btn.getStyleClass().addAll("button", "button-ghost");
         return btn;
     }
 
     private VBox createDomainInputSection() {
         VBox section = new VBox(16);
-        section.setStyle(
-            "-fx-background-color: " + AppTheme.surface() + "; " +
-            "-fx-border-color: #D0D7DE; " +
-            "-fx-border-radius: 12; " +
-            "-fx-background-radius: 12; " +
-            "-fx-padding: 24;"
-        );
+        section.getStyleClass().add("card");
 
         Label sectionTitle = new Label("Analyze Domain");
         sectionTitle.getStyleClass().add("label-subtitle");
@@ -242,13 +227,7 @@ public class DnsHealthDashboard extends VBox {
     private HBox createScoreOverview(EmailAuthAnalyzerService.EmailAuthReport report) {
         HBox overview = new HBox(32);
         overview.setAlignment(Pos.CENTER_LEFT);
-        overview.setStyle(
-            "-fx-background-color: " + AppTheme.surface() + "; " +
-            "-fx-border-color: #D0D7DE; " +
-            "-fx-border-radius: 12; " +
-            "-fx-background-radius: 12; " +
-            "-fx-padding: 24;"
-        );
+        overview.getStyleClass().add("card");
 
         // Score circle
         StackPane scorePane = new StackPane();
@@ -371,12 +350,13 @@ public class DnsHealthDashboard extends VBox {
 
             if (!analysis.getIssues().isEmpty()) {
                 Label issuesLabel = new Label(analysis.getIssues().size() + " issue(s) found");
-                issuesLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #9A6700;");
+                issuesLabel.getStyleClass().add("label-caption");
+                issuesLabel.setStyle("-fx-text-fill: #9A6700;");
                 content.getChildren().add(issuesLabel);
             }
         } else {
             Label notFound = new Label("No SPF record found");
-            notFound.setStyle("-fx-font-size: 13px; -fx-text-fill: #CF222E;");
+            notFound.getStyleClass().add("label-error");
             content.getChildren().add(notFound);
         }
 
@@ -404,14 +384,14 @@ public class DnsHealthDashboard extends VBox {
                 icon.setIconColor(Color.web(dkim.isValid() ? "#1A7F37" : "#9A6700"));
 
                 Label selectorLabel = new Label(dkim.getSelector() + " (" + dkim.getKeySize() + " bits)");
-                selectorLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: #1F2328;");
+                selectorLabel.getStyleClass().add("label-form-field");
 
                 row.getChildren().addAll(icon, selectorLabel);
                 content.getChildren().add(row);
             }
         } else {
             Label notFound = new Label("No DKIM records found");
-            notFound.setStyle("-fx-font-size: 13px; -fx-text-fill: #CF222E;");
+            notFound.getStyleClass().add("label-error");
             content.getChildren().add(notFound);
         }
 
@@ -434,12 +414,13 @@ public class DnsHealthDashboard extends VBox {
 
             if (!analysis.getIssues().isEmpty()) {
                 Label issuesLabel = new Label(analysis.getIssues().size() + " issue(s) found");
-                issuesLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #9A6700;");
+                issuesLabel.getStyleClass().add("label-caption");
+                issuesLabel.setStyle("-fx-text-fill: #9A6700;");
                 content.getChildren().add(issuesLabel);
             }
         } else {
             Label notFound = new Label("No DMARC record found");
-            notFound.setStyle("-fx-font-size: 13px; -fx-text-fill: #CF222E;");
+            notFound.getStyleClass().add("label-error");
             content.getChildren().add(notFound);
         }
 
@@ -460,13 +441,13 @@ public class DnsHealthDashboard extends VBox {
             if (!report.isClean()) {
                 for (DnsBlacklistService.BlacklistCheckResult listing : report.getListings()) {
                     Label listingLabel = new Label("• " + listing.getInfo().getName());
-                    listingLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #CF222E;");
+                    listingLabel.getStyleClass().add("label-error");
                     content.getChildren().add(listingLabel);
                 }
             }
         } else {
             Label noCheck = new Label("No IP address to check");
-            noCheck.setStyle("-fx-font-size: 13px; -fx-text-fill: #656D76;");
+            noCheck.getStyleClass().add("label-caption");
             content.getChildren().add(noCheck);
         }
 
@@ -475,13 +456,7 @@ public class DnsHealthDashboard extends VBox {
 
     private VBox createStatusCard(String title, FontAwesomeSolid iconType, String status) {
         VBox card = new VBox(12);
-        card.setStyle(
-            "-fx-background-color: " + AppTheme.surface() + "; " +
-            "-fx-border-color: #D0D7DE; " +
-            "-fx-border-radius: 12; " +
-            "-fx-background-radius: 12; " +
-            "-fx-padding: 20;"
-        );
+        card.getStyleClass().add("card");
 
         // Header
         HBox header = new HBox(12);
@@ -492,7 +467,7 @@ public class DnsHealthDashboard extends VBox {
         icon.setIconColor(Color.web(getStatusIconColor(status)));
 
         Label titleLabel = new Label(title);
-        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: 600; -fx-text-fill: #1F2328;");
+        titleLabel.getStyleClass().add("label-subtitle");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -522,10 +497,11 @@ public class DnsHealthDashboard extends VBox {
         row.setAlignment(Pos.CENTER_LEFT);
 
         Label labelText = new Label(label + ":");
-        labelText.setStyle("-fx-font-size: 13px; -fx-text-fill: #656D76; -fx-min-width: 100;");
+        labelText.getStyleClass().add("label-form-field");
+        labelText.setMinWidth(100);
 
         Label valueText = new Label(value);
-        valueText.setStyle("-fx-font-size: 13px; -fx-text-fill: #1F2328; -fx-font-weight: 500;");
+        valueText.getStyleClass().addAll("label-form-field", "font-bold");
 
         row.getChildren().addAll(labelText, valueText);
         container.getChildren().add(row);
@@ -533,13 +509,7 @@ public class DnsHealthDashboard extends VBox {
 
     private VBox createRecommendationsSection(EmailAuthAnalyzerService.EmailAuthReport report) {
         VBox section = new VBox(12);
-        section.setStyle(
-            "-fx-background-color: #FFF8C5; " +
-            "-fx-border-color: #D4A72C; " +
-            "-fx-border-radius: 12; " +
-            "-fx-background-radius: 12; " +
-            "-fx-padding: 20;"
-        );
+        section.getStyleClass().addAll("alert-box", "alert-box-warning");
 
         HBox header = new HBox(8);
         header.setAlignment(Pos.CENTER_LEFT);
@@ -549,14 +519,14 @@ public class DnsHealthDashboard extends VBox {
         icon.setIconColor(Color.web("#9A6700"));
 
         Label title = new Label("Recommendations");
-        title.setStyle("-fx-font-size: 16px; -fx-font-weight: 600; -fx-text-fill: #9A6700;");
+        title.getStyleClass().add("label-subtitle");
 
         header.getChildren().addAll(icon, title);
         section.getChildren().add(header);
 
         for (String recommendation : report.getRecommendations()) {
             Label recLabel = new Label("• " + recommendation);
-            recLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: #1F2328;");
+            recLabel.getStyleClass().add("label-form-field");
             recLabel.setWrapText(true);
             section.getChildren().add(recLabel);
         }
@@ -566,16 +536,10 @@ public class DnsHealthDashboard extends VBox {
 
     private VBox createRawRecordsSection(EmailAuthAnalyzerService.EmailAuthReport report) {
         VBox section = new VBox(12);
-        section.setStyle(
-            "-fx-background-color: #F6F8FA; " +
-            "-fx-border-color: #D0D7DE; " +
-            "-fx-border-radius: 12; " +
-            "-fx-background-radius: 12; " +
-            "-fx-padding: 20;"
-        );
+        section.getStyleClass().add("card-flat");
 
         Label title = new Label("Raw DNS Records");
-        title.setStyle("-fx-font-size: 16px; -fx-font-weight: 600; -fx-text-fill: #1F2328;");
+        title.getStyleClass().add("label-subtitle");
         section.getChildren().add(title);
 
         // SPF
@@ -600,19 +564,13 @@ public class DnsHealthDashboard extends VBox {
         VBox recordBox = new VBox(4);
 
         Label labelText = new Label(label);
-        labelText.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: #656D76;");
+        labelText.getStyleClass().add("label-field");
 
         TextArea valueArea = new TextArea(value);
         valueArea.setEditable(false);
         valueArea.setWrapText(true);
         valueArea.setPrefRowCount(2);
-        valueArea.setStyle(
-            "-fx-background-color: " + AppTheme.surface() + "; " +
-            "-fx-border-color: #D0D7DE; " +
-            "-fx-border-radius: 6; " +
-            "-fx-font-family: 'SF Mono', 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace; " +
-            "-fx-font-size: 12px;"
-        );
+        valueArea.getStyleClass().addAll("styled-textarea", "mono");
 
         recordBox.getChildren().addAll(labelText, valueArea);
         container.getChildren().add(recordBox);
@@ -620,13 +578,7 @@ public class DnsHealthDashboard extends VBox {
 
     private VBox createRecentActivitySection() {
         VBox section = new VBox(16);
-        section.setStyle(
-            "-fx-background-color: " + AppTheme.surface() + "; " +
-            "-fx-border-color: #D0D7DE; " +
-            "-fx-border-radius: 12; " +
-            "-fx-background-radius: 12; " +
-            "-fx-padding: 24;"
-        );
+        section.getStyleClass().add("card");
 
         HBox header = new HBox(12);
         header.setAlignment(Pos.CENTER_LEFT);
@@ -636,20 +588,13 @@ public class DnsHealthDashboard extends VBox {
         icon.setIconColor(Color.web("#656D76"));
 
         Label title = new Label("Recent DNS Activity");
-        title.setStyle("-fx-font-size: 16px; -fx-font-weight: 600; -fx-text-fill: #1F2328;");
+        title.getStyleClass().add("label-subtitle");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         Button refreshBtn = new Button("Refresh");
-        refreshBtn.setStyle(
-            "-fx-background-color: transparent; " +
-            "-fx-border-color: #D0D7DE; " +
-            "-fx-border-radius: 6; " +
-            "-fx-background-radius: 6; " +
-            "-fx-padding: 6 12; " +
-            "-fx-font-size: 12px;"
-        );
+        refreshBtn.getStyleClass().addAll("button", "button-ghost", "button-sm");
         refreshBtn.setOnAction(e -> loadRecentAuditEntries());
 
         header.getChildren().addAll(icon, title, spacer, refreshBtn);

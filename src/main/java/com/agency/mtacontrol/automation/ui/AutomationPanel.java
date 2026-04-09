@@ -40,7 +40,7 @@ public class AutomationPanel extends BorderPane {
     }
 
     private void buildUI() {
-        setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
+        getStyleClass().add("bg-primary");
 
         // Top header
         setTop(createHeader());
@@ -56,7 +56,7 @@ public class AutomationPanel extends BorderPane {
         HBox header = new HBox(16);
         header.setPadding(new Insets(20, 24, 20, 24));
         header.setAlignment(Pos.CENTER_LEFT);
-        header.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
+        header.getStyleClass().add("section-header-bar");
 
         // Title
         Label title = new Label("Workflow Automation");
@@ -76,8 +76,7 @@ public class AutomationPanel extends BorderPane {
         newButton.setOnAction(e -> createNewWorkflow());
 
         MenuButton templateButton = new MenuButton("From Template");
-        templateButton.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-background-radius: 3; " +
-                "-fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 3; -fx-padding: 8 16;");
+        templateButton.getStyleClass().addAll("button", "button-ghost");
 
         // Populate templates
         for (var template : WorkflowTemplates.getAllTemplates()) {
@@ -94,13 +93,14 @@ public class AutomationPanel extends BorderPane {
     private VBox createWorkflowList() {
         VBox listPane = new VBox();
         listPane.setPrefWidth(300);
-        listPane.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 1 0 0;");
+        listPane.getStyleClass().add("bg-surface");
+        listPane.setStyle("-fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 1 0 0;");
 
         // List header
         HBox listHeader = new HBox();
         listHeader.setPadding(new Insets(12, 16, 12, 16));
         listHeader.setAlignment(Pos.CENTER_LEFT);
-        listHeader.setStyle("-fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
+        listHeader.setStyle("-fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;"); // dynamic border color
 
         Label listTitle = new Label("Workflows");
         listTitle.setFont(Font.font("System", FontWeight.SEMI_BOLD, 14));
@@ -110,7 +110,7 @@ public class AutomationPanel extends BorderPane {
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         Button refreshBtn = new Button("Refresh");
-        refreshBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + AppTheme.PRIMARY + "; -fx-cursor: hand;");
+        refreshBtn.getStyleClass().addAll("button", "button-link");
         refreshBtn.setOnAction(e -> loadWorkflows());
 
         listHeader.getChildren().addAll(listTitle, spacer, refreshBtn);
@@ -228,7 +228,7 @@ public class AutomationPanel extends BorderPane {
         previewLabel.setTextFill(Color.web(AppTheme.textSecondary()));
 
         VBox nodeList = new VBox(4);
-        nodeList.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-background-radius: 4; -fx-padding: 12;");
+        nodeList.getStyleClass().add("section-box");
 
         for (var node : workflow.getNodes()) {
             HBox nodeRow = new HBox(8);
@@ -252,7 +252,7 @@ public class AutomationPanel extends BorderPane {
         ScrollPane scrollPane = new ScrollPane(nodeList);
         scrollPane.setFitToWidth(true);
         scrollPane.setPrefHeight(200);
-        scrollPane.setStyle("-fx-background-color: transparent;");
+        scrollPane.getStyleClass().add("scroll-transparent");
 
         previewBox.getChildren().addAll(previewLabel, scrollPane);
 
@@ -287,14 +287,11 @@ public class AutomationPanel extends BorderPane {
     private Button createActionButton(String text, String color, boolean filled) {
         Button btn = new Button(text);
         if (filled) {
-            btn.setStyle(String.format(
-                    "-fx-background-color: %s; -fx-text-fill: white; " +
-                            "-fx-background-radius: 3; -fx-padding: 8 16; -fx-cursor: hand;", color));
+            btn.getStyleClass().addAll("button", "button-primary");
+            btn.setStyle(String.format("-fx-background-color: %s;", color));
         } else {
-            btn.setStyle(String.format(
-                    "-fx-background-color: transparent; -fx-text-fill: %s; " +
-                            "-fx-border-color: %s; -fx-border-radius: 3; -fx-padding: 8 16; -fx-cursor: hand;",
-                    color, color));
+            btn.getStyleClass().addAll("button", "button-ghost");
+            btn.setStyle(String.format("-fx-text-fill: %s; -fx-border-color: %s;", color, color));
         }
         return btn;
     }
@@ -452,8 +449,8 @@ public class AutomationPanel extends BorderPane {
                 setText(null);
 
                 // Hover effect
-                setOnMouseEntered(e -> setStyle("-fx-background-color: " + AppTheme.bgSecondary() + ";"));
-                setOnMouseExited(e -> setStyle("-fx-background-color: transparent;"));
+                setOnMouseEntered(e -> getStyleClass().add("bg-secondary"));
+                setOnMouseExited(e -> getStyleClass().remove("bg-secondary"));
             }
         }
     }

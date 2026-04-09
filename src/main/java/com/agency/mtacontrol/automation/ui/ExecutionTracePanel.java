@@ -75,7 +75,7 @@ public class ExecutionTracePanel extends VBox {
         // Tab pane for different views
         tabPane = new TabPane();
         tabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-        tabPane.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+        tabPane.getStyleClass().add("bg-surface");
         VBox.setVgrow(tabPane, Priority.ALWAYS);
 
         // Node Status Tab
@@ -83,10 +83,10 @@ public class ExecutionTracePanel extends VBox {
         nodeTab.setGraphic(createTabIcon(FontAwesomeSolid.LIST_UL));
         ScrollPane nodeScroll = new ScrollPane();
         nodeScroll.setFitToWidth(true);
-        nodeScroll.setStyle("-fx-background-color: transparent; -fx-background: #FAFBFC;");
+        nodeScroll.getStyleClass().add("scroll-transparent");
         nodeStatusList = new VBox(2);
         nodeStatusList.setPadding(new Insets(8));
-        nodeStatusList.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
+        nodeStatusList.getStyleClass().add("bg-primary");
         nodeScroll.setContent(nodeStatusList);
         nodeTab.setContent(nodeScroll);
 
@@ -105,10 +105,10 @@ public class ExecutionTracePanel extends VBox {
         outputTab.setGraphic(createTabIcon(FontAwesomeSolid.DATABASE));
         ScrollPane outputScroll = new ScrollPane();
         outputScroll.setFitToWidth(true);
-        outputScroll.setStyle("-fx-background-color: transparent; -fx-background: #FAFBFC;");
+        outputScroll.getStyleClass().add("scroll-transparent");
         outputDataPane = new VBox(8);
         outputDataPane.setPadding(new Insets(8));
-        outputDataPane.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
+        outputDataPane.getStyleClass().add("bg-primary");
         outputScroll.setContent(outputDataPane);
         outputTab.setContent(outputScroll);
 
@@ -121,7 +121,7 @@ public class ExecutionTracePanel extends VBox {
         HBox header = new HBox(12);
         header.setPadding(new Insets(10, 12, 10, 12));
         header.setAlignment(Pos.CENTER_LEFT);
-        header.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
+        header.getStyleClass().add("section-header-bar");
 
         FontIcon icon = new FontIcon(FontAwesomeSolid.PLAY_CIRCLE);
         icon.setIconSize(16);
@@ -154,7 +154,7 @@ public class ExecutionTracePanel extends VBox {
         HBox progressSection = new HBox(12);
         progressSection.setPadding(new Insets(8, 12, 8, 12));
         progressSection.setAlignment(Pos.CENTER_LEFT);
-        progressSection.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+        progressSection.getStyleClass().add("bg-surface");
 
         progressBar = new ProgressBar(0);
         progressBar.setPrefWidth(200);
@@ -360,7 +360,7 @@ public class ExecutionTracePanel extends VBox {
             if (item.getOutputData() != null && !item.getOutputData().isEmpty()) {
                 VBox nodeOutput = new VBox(4);
                 nodeOutput.setPadding(new Insets(8));
-                nodeOutput.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4; -fx-background-radius: 4;");
+                nodeOutput.getStyleClass().add("card-flat");
 
                 Label nodeLabel = new Label(item.getNodeName());
                 nodeLabel.setFont(Font.font("System", FontWeight.BOLD, 12));
@@ -371,7 +371,7 @@ public class ExecutionTracePanel extends VBox {
                 dataArea.setWrapText(true);
                 dataArea.setPrefRowCount(3);
                 dataArea.setFont(Font.font("Monospace", 10));
-                dataArea.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + ";");
+                dataArea.getStyleClass().add("bg-secondary");
 
                 nodeOutput.getChildren().addAll(nodeLabel, dataArea);
                 outputDataPane.getChildren().add(nodeOutput);
@@ -528,7 +528,7 @@ public class ExecutionTracePanel extends VBox {
             typeLabel.setFont(Font.font("System", FontWeight.NORMAL, 9));
             typeLabel.setTextFill(Color.web(AppTheme.textSecondary()));
             typeLabel.setPadding(new Insets(1, 6, 1, 6));
-            typeLabel.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-background-radius: 8;");
+            typeLabel.getStyleClass().add("chip");
 
             // Spacer
             Region spacer = new Region();
