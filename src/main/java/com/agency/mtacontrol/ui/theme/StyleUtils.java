@@ -100,168 +100,180 @@ public final class StyleUtils {
     // ==================== Card Styling ====================
 
     /**
-     * Apply card style to a region.
+     * Apply card style to a region via CSS class.
      */
     public static void applyCard(Region card) {
-        card.setStyle(cardStyle());
+        card.setStyle("");
+        if (!card.getStyleClass().contains("card")) {
+            card.getStyleClass().add("card");
+        }
     }
 
     /**
-     * Apply card style with hover effect.
+     * Apply card style with hover effect via CSS class (no Java event handlers needed).
      */
     public static void applyInteractiveCard(Region card) {
-        card.setStyle(cardStyle());
-        card.setOnMouseEntered(e -> card.setStyle(cardHoverStyle()));
-        card.setOnMouseExited(e -> card.setStyle(cardStyle()));
+        card.setStyle("");
+        card.getStyleClass().removeAll("card", "card-interactive");
+        card.getStyleClass().add("card-interactive");
     }
 
     /**
-     * Apply elevated card style (more shadow).
+     * Apply elevated card style via CSS class.
      */
     public static void applyElevatedCard(Region card) {
-        card.setStyle(String.format(
-            "-fx-background-color: %s; -fx-background-radius: %.0fpx; " +
-            "-fx-border-color: %s; -fx-border-radius: %.0fpx; -fx-effect: %s;",
-            SURFACE, RADIUS_XL, BORDER, RADIUS_XL, SHADOW_MD
-        ));
+        card.setStyle("");
+        card.getStyleClass().removeAll("card", "card-elevated");
+        card.getStyleClass().add("card-elevated");
     }
 
     /**
-     * Apply section header style.
+     * Apply section header style via CSS class.
      */
     public static void applySectionHeader(Region header) {
-        header.setStyle(sectionHeaderStyle());
+        header.setStyle("");
+        if (!header.getStyleClass().contains("section-header-bar")) {
+            header.getStyleClass().add("section-header-bar");
+        }
     }
 
     // ==================== Input Styling ====================
 
     /**
-     * Apply standard text field style.
+     * Apply standard text field style via CSS class.
+     * CSS :focused pseudo-class handles focus states automatically.
      */
     public static void applyTextField(TextField field) {
         field.setPrefHeight(HEIGHT_INPUT);
-        field.setStyle(inputStyle());
-
-        field.focusedProperty().addListener((obs, wasFocused, isFocused) -> {
-            if (isFocused) {
-                field.setStyle(inputFocusedStyle());
-            } else {
-                field.setStyle(inputStyle());
-            }
-        });
+        field.setStyle("");
+        if (!field.getStyleClass().contains("styled-input")) {
+            field.getStyleClass().add("styled-input");
+        }
     }
 
     /**
-     * Apply standard text area style.
+     * Apply standard text area style via CSS class.
      */
     public static void applyTextArea(TextArea area) {
-        area.setStyle(inputStyle());
+        area.setStyle("");
         area.setWrapText(true);
-
-        area.focusedProperty().addListener((obs, wasFocused, isFocused) -> {
-            if (isFocused) {
-                area.setStyle(inputFocusedStyle());
-            } else {
-                area.setStyle(inputStyle());
-            }
-        });
+        if (!area.getStyleClass().contains("styled-textarea")) {
+            area.getStyleClass().add("styled-textarea");
+        }
     }
 
     /**
-     * Apply standard combo box style.
+     * Apply standard combo box style via CSS class.
      */
     public static void applyComboBox(ComboBox<?> combo) {
         combo.setPrefHeight(HEIGHT_INPUT);
         combo.setMaxWidth(Double.MAX_VALUE);
-        combo.setStyle(String.format(
-            "-fx-background-color: %s; -fx-border-color: %s; " +
-            "-fx-border-radius: %.0fpx; -fx-background-radius: %.0fpx;",
-            BG_PRIMARY, BORDER, RADIUS_SM, RADIUS_SM
-        ));
+        combo.setStyle("");
+        if (!combo.getStyleClass().contains("styled-combo")) {
+            combo.getStyleClass().add("styled-combo");
+        }
     }
 
     // ==================== Label Styling ====================
 
+    private static void applyLabelCssClass(Label label, String cssClass) {
+        label.setStyle("");
+        label.getStyleClass().removeAll("label-title", "label-subtitle", "label-body",
+            "label-caption", "label-muted", "label-field", "label-section-header");
+        if (!label.getStyleClass().contains(cssClass)) {
+            label.getStyleClass().add(cssClass);
+        }
+    }
+
     /**
-     * Apply title style to label.
+     * Apply title style to label via CSS class.
      */
     public static void applyTitleLabel(Label label) {
-        label.setStyle(labelStyle(LabelType.TITLE));
+        applyLabelCssClass(label, "label-title");
     }
 
     /**
-     * Apply subtitle style to label.
+     * Apply subtitle style to label via CSS class.
      */
     public static void applySubtitleLabel(Label label) {
-        label.setStyle(labelStyle(LabelType.SUBTITLE));
+        applyLabelCssClass(label, "label-subtitle");
     }
 
     /**
-     * Apply body text style to label.
+     * Apply body text style to label via CSS class.
      */
     public static void applyBodyLabel(Label label) {
-        label.setStyle(labelStyle(LabelType.BODY));
+        applyLabelCssClass(label, "label-body");
     }
 
     /**
-     * Apply caption style to label.
+     * Apply caption style to label via CSS class.
      */
     public static void applyCaptionLabel(Label label) {
-        label.setStyle(labelStyle(LabelType.CAPTION));
+        applyLabelCssClass(label, "label-caption");
     }
 
     /**
-     * Apply muted text style to label.
+     * Apply muted text style to label via CSS class.
      */
     public static void applyMutedLabel(Label label) {
-        label.setStyle(labelStyle(LabelType.MUTED));
+        applyLabelCssClass(label, "label-caption");
     }
 
     /**
-     * Apply field label style.
+     * Apply field label style via CSS class.
      */
     public static void applyFieldLabel(Label label) {
-        label.setStyle(labelStyle(LabelType.LABEL));
+        applyLabelCssClass(label, "label-field");
     }
 
     /**
-     * Create a styled label.
+     * Create a styled label using CSS class.
      */
     public static Label createLabel(String text, LabelType type) {
         Label label = new Label(text);
-        label.setStyle(labelStyle(type));
+        String cssClass = switch (type) {
+            case TITLE -> "label-title";
+            case SUBTITLE -> "label-subtitle";
+            case BODY -> "label-body";
+            case CAPTION -> "label-caption";
+            case MUTED -> "label-caption";
+            case LABEL -> "label-field";
+        };
+        label.getStyleClass().add(cssClass);
         return label;
     }
 
     // ==================== Container Styling ====================
 
     /**
-     * Apply content area style.
+     * Apply content area style via CSS class.
      */
     public static void applyContentArea(Region content) {
-        content.setStyle(String.format("-fx-background-color: %s; -fx-padding: 24 32;", SURFACE));
+        content.setStyle("");
+        if (!content.getStyleClass().contains("content-area")) {
+            content.getStyleClass().add("content-area");
+        }
     }
 
     /**
-     * Apply sidebar style.
+     * Apply sidebar style via CSS class.
      */
     public static void applySidebar(Region sidebar) {
-        sidebar.setStyle(String.format(
-            "-fx-background-color: %s; -fx-border-color: %s; " +
-            "-fx-border-width: 0 1 0 0; -fx-min-width: %.0fpx; -fx-max-width: %.0fpx;",
-            BG_PRIMARY, BORDER, WIDTH_SIDEBAR, WIDTH_SIDEBAR
-        ));
+        sidebar.setStyle("");
+        if (!sidebar.getStyleClass().contains("sidebar-container")) {
+            sidebar.getStyleClass().add("sidebar-container");
+        }
     }
 
     /**
-     * Apply toolbar style.
+     * Apply toolbar style via CSS class.
      */
     public static void applyToolbar(Region toolbar) {
-        toolbar.setStyle(String.format(
-            "-fx-background-color: %s; -fx-border-color: %s; " +
-            "-fx-border-width: 0 0 1 0; -fx-padding: 8 16;",
-            BG_PRIMARY, BORDER
-        ));
+        toolbar.setStyle("");
+        if (!toolbar.getStyleClass().contains("toolbar-container")) {
+            toolbar.getStyleClass().add("toolbar-container");
+        }
     }
 
     /**
@@ -304,38 +316,26 @@ public final class StyleUtils {
     }
 
     /**
-     * Create an alert box with specified status.
+     * Create an alert box with specified status using CSS classes.
      */
     public static HBox createAlertBox(String message, StatusType status) {
         HBox box = new HBox(SPACING_MD);
         box.setAlignment(Pos.CENTER_LEFT);
         box.setPadding(new Insets(SPACING_MD, SPACING_LG, SPACING_MD, SPACING_LG));
 
-        String bgColor = switch (status) {
-            case SUCCESS -> SUCCESS_BG;
-            case WARNING -> WARNING_BG;
-            case DANGER -> DANGER_BG;
-            case INFO -> INFO_BG;
-            case NEUTRAL -> NEUTRAL_BG;
+        box.getStyleClass().add("alert-box");
+        String cls = switch (status) {
+            case SUCCESS -> "alert-box-success";
+            case WARNING -> "alert-box-warning";
+            case DANGER -> "alert-box-danger";
+            case INFO -> "alert-box-info";
+            case NEUTRAL -> "alert-box-neutral";
         };
-
-        String borderColor = switch (status) {
-            case SUCCESS -> SUCCESS;
-            case WARNING -> WARNING;
-            case DANGER -> DANGER;
-            case INFO -> INFO;
-            case NEUTRAL -> NEUTRAL;
-        };
-
-        box.setStyle(String.format(
-            "-fx-background-color: %s; -fx-background-radius: %.0fpx; " +
-            "-fx-border-color: %s; -fx-border-radius: %.0fpx; -fx-border-width: 0 0 0 4;",
-            bgColor, RADIUS_LG, borderColor, RADIUS_LG
-        ));
+        box.getStyleClass().add(cls);
 
         Label label = new Label(message);
         label.setWrapText(true);
-        label.setStyle(labelStyle(LabelType.BODY));
+        label.getStyleClass().add("label-body");
         HBox.setHgrow(label, Priority.ALWAYS);
 
         box.getChildren().add(label);
@@ -345,25 +345,25 @@ public final class StyleUtils {
     // ==================== Separator Styling ====================
 
     /**
-     * Create a horizontal separator.
+     * Create a horizontal separator using CSS class.
      */
     public static Region createSeparator() {
         Region separator = new Region();
         separator.setMinHeight(1);
         separator.setMaxHeight(1);
-        separator.setStyle("-fx-background-color: " + BORDER + ";");
+        separator.getStyleClass().add("separator-line");
         HBox.setHgrow(separator, Priority.ALWAYS);
         return separator;
     }
 
     /**
-     * Create a vertical separator.
+     * Create a vertical separator using CSS class.
      */
     public static Region createVerticalSeparator() {
         Region separator = new Region();
         separator.setMinWidth(1);
         separator.setMaxWidth(1);
-        separator.setStyle("-fx-background-color: " + BORDER + ";");
+        separator.getStyleClass().add("separator-line-vertical");
         VBox.setVgrow(separator, Priority.ALWAYS);
         return separator;
     }
@@ -402,13 +402,12 @@ public final class StyleUtils {
 
     /**
      * Create a titled section box with icon header — for grouping related controls.
+     * Uses CSS classes instead of inline styles.
      */
     public static VBox createSectionBox(String title, Ikon icon) {
         VBox section = new VBox(SPACING_SM);
         section.setPadding(new Insets(SPACING_MD));
-        section.setStyle(String.format(
-            "-fx-background-color: %s; -fx-border-color: %s; -fx-border-radius: %.0f; -fx-background-radius: %.0f;",
-            BG_SECONDARY, BORDER_LIGHT, RADIUS_LG, RADIUS_LG));
+        section.getStyleClass().add("section-box");
 
         HBox header = new HBox(SPACING_SM);
         header.setAlignment(Pos.CENTER_LEFT);
@@ -418,8 +417,7 @@ public final class StyleUtils {
         sectionIcon.setIconColor(Color.web(PRIMARY));
 
         Label titleLabel = new Label(title);
-        titleLabel.setStyle(String.format("-fx-font-weight: %s; -fx-font-size: %.0fpx; -fx-text-fill: %s;",
-            FONT_WEIGHT_SEMIBOLD, FONT_MD, TEXT_PRIMARY));
+        titleLabel.getStyleClass().add("section-box-title");
 
         header.getChildren().addAll(sectionIcon, titleLabel);
         section.getChildren().add(header);

@@ -240,10 +240,10 @@ public class ServerDnsRegistryPane extends VBox {
         headerIcon.setIconColor(AppTheme.color(AppTheme.PRIMARY));
 
         Label titleLabel = new Label("Server DNS Registry");
-        titleLabel.setStyle(AppTheme.labelStyle(AppTheme.LabelType.TITLE));
+        titleLabel.getStyleClass().add("label-title");
 
         subtitleLabel = new Label("Track DNS records across all servers");
-        subtitleLabel.setStyle(AppTheme.labelStyle(AppTheme.LabelType.CAPTION));
+        subtitleLabel.getStyleClass().add("label-caption");
 
         HBox titleRow = new HBox(AppTheme.SPACING_SM, headerIcon, titleLabel);
         titleRow.setAlignment(Pos.CENTER_LEFT);
@@ -258,7 +258,7 @@ public class ServerDnsRegistryPane extends VBox {
         scanIcon.setIconSize(AppTheme.ICON_SM);
         scanIcon.setIconColor(Color.WHITE);
         scanAwsBtn.setGraphic(scanIcon);
-        scanAwsBtn.setStyle(AppTheme.buttonStyle(AppTheme.WARNING, "white"));
+        scanAwsBtn.getStyleClass().addAll("button", "button-warning");
         scanAwsBtn.setTooltip(new Tooltip("Import existing PTR records from AWS Elastic IPs"));
         PermissionGuard.guard(scanAwsBtn, Permission.DNS_MANAGE, "scan AWS PTR records", () -> scanFromAws());
 
@@ -267,7 +267,7 @@ public class ServerDnsRegistryPane extends VBox {
         nameGenIcon.setIconSize(AppTheme.ICON_SM);
         nameGenIcon.setIconColor(Color.WHITE);
         nameGenBtn.setGraphic(nameGenIcon);
-        nameGenBtn.setStyle(AppTheme.buttonStyle(AppTheme.ACCENT, "white"));
+        nameGenBtn.getStyleClass().addAll("button", "button-accent");
         nameGenBtn.setOnAction(e -> {
             new RandomNameGeneratorDialog(vaultService).showAndWait();
             refresh(); // Refresh in case registry changed
@@ -325,7 +325,7 @@ public class ServerDnsRegistryPane extends VBox {
                 AppTheme.FONT_XXL, AppTheme.FONT_WEIGHT_BOLD, AppTheme.textPrimary()));
 
         Label titleLabel = new Label(title);
-        titleLabel.setStyle(AppTheme.labelStyle(AppTheme.LabelType.CAPTION));
+        titleLabel.getStyleClass().add("label-caption");
 
         VBox textBox = new VBox(AppTheme.SPACING_XXS, valueLabel, titleLabel);
 
@@ -352,22 +352,22 @@ public class ServerDnsRegistryPane extends VBox {
         searchIcon.setIconColor(AppTheme.color(AppTheme.textTertiary()));
 
         searchField.setPromptText("Search by server, IP, hostname...");
-        searchField.setStyle(AppTheme.inputStyle());
+        searchField.getStyleClass().add("styled-input");
         searchField.setPrefWidth(280);
 
         statusFilter.setItems(FXCollections.observableArrayList("All", "Active", "Stale", "Pending"));
         statusFilter.setValue("All");
-        statusFilter.setStyle(AppTheme.inputStyle());
+        statusFilter.getStyleClass().add("styled-input");
         statusFilter.setPrefWidth(120);
 
         Label filterLabel = new Label("Status");
-        filterLabel.setStyle(AppTheme.labelStyle(AppTheme.LabelType.LABEL));
+        filterLabel.getStyleClass().add("label-field");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         Label countLabel = new Label();
-        countLabel.setStyle(AppTheme.labelStyle(AppTheme.LabelType.CAPTION));
+        countLabel.getStyleClass().add("label-caption");
         filteredList.addListener((javafx.collections.ListChangeListener<ServerDnsRecord>) c ->
                 countLabel.setText("Showing " + filteredList.size() + " of " + masterList.size() + " records"));
 
@@ -836,7 +836,7 @@ public class ServerDnsRegistryPane extends VBox {
     }
 
     private void saveAndRefresh() {
-        try { vaultService.saveCurrentVault(); } catch (Exception ex) { log.error("Save failed", ex); }
+        vaultService.saveCurrentVaultAsync();
         refresh();
     }
 
@@ -844,7 +844,7 @@ public class ServerDnsRegistryPane extends VBox {
 
     private VBox buildGroupSummarySection() {
         Label sectionTitle = new Label("Group Coverage Summary");
-        sectionTitle.setStyle(AppTheme.labelStyle(AppTheme.LabelType.SUBTITLE));
+        sectionTitle.getStyleClass().add("label-subtitle");
 
         FontIcon groupIcon = new FontIcon(FontAwesomeSolid.LAYER_GROUP);
         groupIcon.setIconSize(AppTheme.ICON_BASE);
@@ -869,7 +869,7 @@ public class ServerDnsRegistryPane extends VBox {
                 AppTheme.FONT_LG, AppTheme.FONT_WEIGHT_BOLD, AppTheme.textPrimary()));
 
         Label totalLabel = new Label(totalInGroup + " server" + (totalInGroup != 1 ? "s" : ""));
-        totalLabel.setStyle(AppTheme.labelStyle(AppTheme.LabelType.CAPTION));
+        totalLabel.getStyleClass().add("label-caption");
 
         HBox ptrRow = buildCoverageRow("PTR", ptrCount, totalInGroup, AppTheme.SUCCESS);
         HBox spfRow = buildCoverageRow("SPF", spfCount, totalInGroup, AppTheme.INFO);
@@ -934,10 +934,10 @@ public class ServerDnsRegistryPane extends VBox {
         icon.setIconColor(AppTheme.color(AppTheme.textTertiary()));
 
         Label title = new Label("No DNS Records");
-        title.setStyle(AppTheme.labelStyle(AppTheme.LabelType.SUBTITLE));
+        title.getStyleClass().add("label-subtitle");
 
         Label desc = new Label("DNS records will appear here after running auto-config or adding servers.");
-        desc.setStyle(AppTheme.labelStyle(AppTheme.LabelType.CAPTION));
+        desc.getStyleClass().add("label-caption");
         desc.setWrapText(true);
 
         VBox box = new VBox(AppTheme.SPACING_SM, icon, title, desc);
@@ -1057,7 +1057,7 @@ public class ServerDnsRegistryPane extends VBox {
 
         if (groups.isEmpty()) {
             Label empty = new Label("No active groups to display");
-            empty.setStyle(AppTheme.labelStyle(AppTheme.LabelType.CAPTION));
+            empty.getStyleClass().add("label-caption");
             groupSummaryFlow.getChildren().add(empty);
             return;
         }
@@ -1108,7 +1108,7 @@ public class ServerDnsRegistryPane extends VBox {
                 record.setLastUpdatedAt(Instant.now());
 
                 try {
-                    vaultService.saveCurrentVault();
+                    vaultService.saveCurrentVaultAsync();
                     log.info("Removed DNS record for server={} ip={}", record.getServerName(), record.getPublicIp());
                 } catch (Exception ex) {
                     log.error("Failed to save vault after removing DNS record", ex);
@@ -1201,7 +1201,7 @@ public class ServerDnsRegistryPane extends VBox {
             }
 
             try {
-                vaultService.saveCurrentVault();
+                vaultService.saveCurrentVaultAsync();
             } catch (Exception ex) {
                 log.error("Failed to save vault after AWS scan", ex);
                 ToastNotification.error("Failed to save: " + ex.getMessage());

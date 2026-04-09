@@ -71,7 +71,8 @@ public class ExecutionStatsBar extends VBox {
         progressBar.setMinHeight(6);
         progressBar.setMaxHeight(6);
 
-        percentLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-weight: 600;");
+        percentLabel.getStyleClass().add("label-helper");
+        percentLabel.setStyle("-fx-font-weight: 600;");
 
         HBox progressRow = new HBox(8, progressBar, percentLabel);
         progressRow.setAlignment(Pos.CENTER_LEFT);

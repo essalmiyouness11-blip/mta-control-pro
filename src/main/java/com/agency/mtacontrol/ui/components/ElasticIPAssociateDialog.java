@@ -81,10 +81,10 @@ public class ElasticIPAssociateDialog extends Dialog<Void> {
         DialogPane dialogPane = getDialogPane();
         dialogPane.setMinWidth(480);
         dialogPane.setPrefWidth(480);
-        dialogPane.setStyle("-fx-background-color: " + COLOR_BG_DARK + ";");
+        dialogPane.getStyleClass().add("bg-surface");
 
         VBox mainContent = new VBox(0);
-        mainContent.setStyle("-fx-background-color: " + COLOR_BG_DARK + ";");
+        mainContent.getStyleClass().add("bg-surface");
 
         // Clean header
         HBox header = buildHeader();
@@ -115,7 +115,7 @@ public class ElasticIPAssociateDialog extends Dialog<Void> {
         HBox header = new HBox(14);
         header.setPadding(new Insets(20, 24, 20, 24));
         header.setAlignment(Pos.CENTER_LEFT);
-        header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
+        header.getStyleClass().add("dialog-header");
 
         FontIcon headerIcon = new FontIcon(FontAwesomeSolid.LINK);
         headerIcon.setIconSize(22);
@@ -123,9 +123,9 @@ public class ElasticIPAssociateDialog extends Dialog<Void> {
 
         VBox headerText = new VBox(3);
         Label titleLabel = new Label("Associate Elastic IP");
-        titleLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        titleLabel.getStyleClass().add("label-subtitle");
         Label subtitleLabel = new Label("Link IP to an EC2 instance");
-        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        subtitleLabel.getStyleClass().add("label-caption");
         headerText.getChildren().addAll(titleLabel, subtitleLabel);
 
         header.getChildren().addAll(headerIcon, headerText);
@@ -138,29 +138,29 @@ public class ElasticIPAssociateDialog extends Dialog<Void> {
         // IP Info Card
         VBox ipCard = new VBox(14);
         ipCard.setPadding(new Insets(20, 24, 20, 24));
-        ipCard.setStyle("-fx-background-color: " + COLOR_BG_CARD + ";");
+        ipCard.getStyleClass().add("bg-surface");
 
         // IP Address display
         VBox ipInfo = new VBox(2);
         Label ipLabel = new Label("Elastic IP");
-        ipLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_TEXT_MUTED + "; -fx-font-weight: bold;");
+        ipLabel.getStyleClass().add("label-field");
         Label ipValue = new Label(elasticIp.getPublicIp());
-        ipValue.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_ACCENT + "; -fx-font-family: 'JetBrains Mono', monospace;");
+        ipValue.getStyleClass().addAll("label-display", "mono");
         ipInfo.getChildren().addAll(ipLabel, ipValue);
 
         // Allocation ID
         Label allocLabel = new Label("Allocation: " + (elasticIp.getAllocationId() != null ? elasticIp.getAllocationId() : "N/A"));
-        allocLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_TEXT_MUTED + "; -fx-font-family: 'JetBrains Mono', monospace;");
+        allocLabel.getStyleClass().addAll("label-caption", "mono");
 
         ipCard.getChildren().addAll(ipInfo, allocLabel);
 
         // Instance Selection Section
         VBox selectionSection = new VBox(12);
         selectionSection.setPadding(new Insets(20, 24, 20, 24));
-        selectionSection.setStyle("-fx-background-color: " + COLOR_BG_DARK + "; -fx-border-color: " + COLOR_BORDER + "; -fx-border-width: 1 0 0 0;");
+        selectionSection.getStyleClass().add("bg-primary");
 
         Label sectionLabel = new Label("Target Instance");
-        sectionLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_TEXT + ";");
+        sectionLabel.getStyleClass().add("label-field");
 
         // Instance dropdown (searchable)
         javafx.collections.ObservableList<Server> instanceItems = javafx.collections.FXCollections.observableArrayList(availableInstances);
@@ -168,12 +168,7 @@ public class ElasticIPAssociateDialog extends Dialog<Void> {
         instanceComboBox.setMaxWidth(Double.MAX_VALUE);
         instanceComboBox.setPromptText("Select an instance...");
         instanceComboBox.setEditable(true);
-        instanceComboBox.setStyle(
-                "-fx-background-color: " + AppTheme.bgSecondary() + "; " +
-                "-fx-border-color: " + COLOR_BORDER + "; " +
-                "-fx-border-radius: 4; " +
-                "-fx-background-radius: 4;"
-        );
+        instanceComboBox.getStyleClass().add("styled-combo");
 
         // Add filtering
         javafx.collections.transformation.FilteredList<Server> filteredInstances =
@@ -206,17 +201,17 @@ public class ElasticIPAssociateDialog extends Dialog<Void> {
 
                     String name = server.getLabel() != null ? server.getLabel() : "Unnamed";
                     Label nameLabel = new Label(name);
-                    nameLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_TEXT + ";");
+                    nameLabel.getStyleClass().add("label-form-field");
 
                     HBox detailsRow = new HBox(8);
                     detailsRow.setAlignment(Pos.CENTER_LEFT);
 
                     Label idLabel = new Label(server.getId());
-                    idLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + COLOR_TEXT_MUTED + "; -fx-font-family: 'JetBrains Mono', monospace;");
+                    idLabel.getStyleClass().addAll("label-helper", "mono");
 
                     String ip = server.getPrimaryPublicIp() != null ? server.getPrimaryPublicIp() : "No IP";
                     Label ipInfoLabel = new Label("\u2022 " + ip);
-                    ipInfoLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + COLOR_ACCENT + ";");
+                    ipInfoLabel.getStyleClass().add("label-helper");
 
                     detailsRow.getChildren().addAll(idLabel, ipInfoLabel);
                     cellContent.getChildren().addAll(nameLabel, detailsRow);
@@ -249,7 +244,7 @@ public class ElasticIPAssociateDialog extends Dialog<Void> {
 
         // Instance count hint
         Label countHint = new Label(availableInstances.size() + " running instance" + (availableInstances.size() != 1 ? "s" : "") + " available");
-        countHint.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_TEXT_MUTED + ";");
+        countHint.getStyleClass().add("label-helper");
 
         selectionSection.getChildren().addAll(sectionLabel, instanceComboBox, countHint);
 
@@ -257,14 +252,14 @@ public class ElasticIPAssociateDialog extends Dialog<Void> {
         HBox warningBox = new HBox(12);
         warningBox.setPadding(new Insets(14, 24, 14, 24));
         warningBox.setAlignment(Pos.CENTER_LEFT);
-        warningBox.setStyle("-fx-background-color: " + AppTheme.WARNING_BG + "; -fx-border-color: " + COLOR_BORDER + "; -fx-border-width: 1 0 0 0;");
+        warningBox.getStyleClass().add("alert-box-warning");
 
         FontIcon warnIcon = new FontIcon(FontAwesomeSolid.EXCLAMATION_CIRCLE);
         warnIcon.setIconSize(14);
         warnIcon.setIconColor(Color.web(AppTheme.WARNING_DARK));
 
         Label warnLabel = new Label("Existing Elastic IP on instance will be replaced");
-        warnLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.WARNING_DARK + ";");
+        warnLabel.getStyleClass().add("label-caption");
 
         warningBox.getChildren().addAll(warnIcon, warnLabel);
 
@@ -279,15 +274,13 @@ public class ElasticIPAssociateDialog extends Dialog<Void> {
         HBox actionRow = new HBox(10);
         actionRow.setPadding(new Insets(16, 24, 16, 24));
         actionRow.setAlignment(Pos.CENTER_RIGHT);
-        actionRow.setStyle("-fx-background-color: " + COLOR_BG_CARD + "; -fx-border-color: " + COLOR_BORDER + "; -fx-border-width: 1 0 0 0;");
+        actionRow.getStyleClass().add("dialog-footer");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         Button cancelBtn = new Button("Cancel");
-        cancelBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + COLOR_TEXT_MUTED + "; " +
-                "-fx-padding: 8 18; -fx-background-radius: 4; -fx-cursor: hand; " +
-                "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 4;");
+        cancelBtn.getStyleClass().addAll("button", "button-ghost");
         cancelBtn.setOnAction(e -> close());
 
         associateBtn = new Button("Associate");
@@ -295,8 +288,7 @@ public class ElasticIPAssociateDialog extends Dialog<Void> {
         linkIcon.setIconSize(11);
         linkIcon.setIconColor(Color.WHITE);
         associateBtn.setGraphic(linkIcon);
-        associateBtn.setStyle("-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: white; " +
-                "-fx-padding: 8 18; -fx-background-radius: 4; -fx-font-weight: bold; -fx-cursor: hand;");
+        associateBtn.getStyleClass().addAll("button", "button-success");
         associateBtn.setDisable(true);
         associateBtn.setOnAction(e -> startExecution());
 
@@ -317,7 +309,7 @@ public class ElasticIPAssociateDialog extends Dialog<Void> {
         VBox progressSection = new VBox(20);
         progressSection.setPadding(new Insets(50, 24, 50, 24));
         progressSection.setAlignment(Pos.CENTER);
-        progressSection.setStyle("-fx-background-color: " + COLOR_BG_CARD + ";");
+        progressSection.getStyleClass().add("bg-surface");
         VBox.setVgrow(progressSection, Priority.ALWAYS);
 
         // Status icon
@@ -327,17 +319,16 @@ public class ElasticIPAssociateDialog extends Dialog<Void> {
 
         // Status label
         statusLabel = new Label("Associating...");
-        statusLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_TEXT + ";");
+        statusLabel.getStyleClass().add("label-subtitle");
 
         // Progress bar
         progressBar = new ProgressBar(0);
         progressBar.setPrefWidth(320);
         progressBar.setPrefHeight(6);
-        progressBar.setStyle("-fx-accent: " + COLOR_PRIMARY + ";");
 
         // Details label
         detailsLabel = new Label("");
-        detailsLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + COLOR_TEXT_MUTED + "; -fx-font-family: 'JetBrains Mono', monospace;");
+        detailsLabel.getStyleClass().addAll("label-caption", "mono");
 
         progressSection.getChildren().addAll(spinnerIcon, statusLabel, progressBar, detailsLabel);
 
@@ -345,7 +336,7 @@ public class ElasticIPAssociateDialog extends Dialog<Void> {
         HBox actionRow = new HBox(10);
         actionRow.setPadding(new Insets(16, 24, 16, 24));
         actionRow.setAlignment(Pos.CENTER_RIGHT);
-        actionRow.setStyle("-fx-background-color: " + COLOR_BG_CARD + "; -fx-border-color: " + COLOR_BORDER + "; -fx-border-width: 1 0 0 0;");
+        actionRow.getStyleClass().add("dialog-footer");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -355,13 +346,11 @@ public class ElasticIPAssociateDialog extends Dialog<Void> {
         bgIcon.setIconSize(11);
         bgIcon.setIconColor(Color.WHITE);
         moveToBackgroundBtn.setGraphic(bgIcon);
-        moveToBackgroundBtn.setStyle("-fx-background-color: " + AppTheme.NEUTRAL_DARK + "; -fx-text-fill: white; " +
-                "-fx-padding: 8 16; -fx-background-radius: 4; -fx-cursor: hand;");
+        moveToBackgroundBtn.getStyleClass().addAll("button", "button-ghost");
         moveToBackgroundBtn.setOnAction(e -> moveToBackground());
 
         closeBtn = new Button("Done");
-        closeBtn.setStyle("-fx-background-color: " + COLOR_SUCCESS + "; -fx-text-fill: white; " +
-                "-fx-padding: 8 18; -fx-background-radius: 4; -fx-font-weight: bold; -fx-cursor: hand;");
+        closeBtn.getStyleClass().addAll("button", "button-success");
         closeBtn.setOnAction(e -> close());
         closeBtn.setVisible(false);
         closeBtn.setManaged(false);
@@ -490,8 +479,8 @@ public class ElasticIPAssociateDialog extends Dialog<Void> {
         closeBtn.setManaged(true);
 
         if (!success) {
-            closeBtn.setStyle("-fx-background-color: " + COLOR_DANGER + "; -fx-text-fill: white; " +
-                    "-fx-padding: 8 18; -fx-background-radius: 4; -fx-font-weight: bold; -fx-cursor: hand;");
+            closeBtn.getStyleClass().removeIf(s -> s.startsWith("button-"));
+            closeBtn.getStyleClass().add("button-danger");
             closeBtn.setText("Close");
         }
     }

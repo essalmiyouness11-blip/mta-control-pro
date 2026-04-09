@@ -86,110 +86,90 @@ public class StatusBadge extends HBox {
 
     // ==================== Styling ====================
 
+    private static final java.util.List<String> ALL_STYLE_CLASSES = java.util.List.of(
+        "badge-pill", "badge-dot", "badge-outline", "badge-minimal", "badge-icon-style",
+        "badge-status-success", "badge-status-warning", "badge-status-danger", "badge-status-info",
+        "badge-status-neutral", "badge-status-active", "badge-status-inactive", "badge-status-pending",
+        "badge-status-running", "badge-status-stopped", "badge-status-error"
+    );
+
+    private String getStatusCssClass(Status status) {
+        return switch (status) {
+            case SUCCESS -> "badge-status-success";
+            case WARNING -> "badge-status-warning";
+            case DANGER -> "badge-status-danger";
+            case INFO -> "badge-status-info";
+            case NEUTRAL -> "badge-status-neutral";
+            case ACTIVE -> "badge-status-active";
+            case INACTIVE -> "badge-status-inactive";
+            case PENDING -> "badge-status-pending";
+            case RUNNING -> "badge-status-running";
+            case STOPPED -> "badge-status-stopped";
+            case ERROR -> "badge-status-error";
+        };
+    }
+
     private void applyStyle(Status status, Style style) {
         getChildren().clear();
+        setStyle("");
+        getStyleClass().removeAll(ALL_STYLE_CLASSES);
+        String statusClass = getStatusCssClass(status);
 
         switch (style) {
-            case PILL -> applyPillStyle(status);
-            case DOT -> applyDotStyle(status);
-            case OUTLINE -> applyOutlineStyle(status);
-            case MINIMAL -> applyMinimalStyle(status);
-            case ICON -> applyIconStyle(status);
+            case PILL -> applyPillStyle(status, statusClass);
+            case DOT -> applyDotStyle(status, statusClass);
+            case OUTLINE -> applyOutlineStyle(status, statusClass);
+            case MINIMAL -> applyMinimalStyle(status, statusClass);
+            case ICON -> applyIconStyle(status, statusClass);
         }
     }
 
-    private void applyPillStyle(Status status) {
+    private void applyPillStyle(Status status, String statusClass) {
         setPadding(new Insets(4, 12, 4, 12));
-        setStyle(String.format(
-            "-fx-background-color: %s; -fx-background-radius: 16;",
-            status.getBgColor()
-        ));
-
-        textLabel.setStyle(String.format(
-            "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-            AppTheme.FONT_XS, AppTheme.FONT_WEIGHT_SEMIBOLD, status.getTextColor()
-        ));
-
+        getStyleClass().addAll("badge-pill", statusClass);
         getChildren().add(textLabel);
     }
 
-    private void applyDotStyle(Status status) {
+    private void applyDotStyle(Status status, String statusClass) {
         setPadding(new Insets(4, 10, 4, 10));
         setSpacing(AppTheme.SPACING_SM);
-        setStyle(String.format(
-            "-fx-background-color: %s; -fx-background-radius: 16;",
-            status.getBgColor()
-        ));
+        getStyleClass().addAll("badge-pill", statusClass);
 
         dot = new Region();
         dot.setMinSize(8, 8);
         dot.setMaxSize(8, 8);
-        dot.setStyle(String.format(
-            "-fx-background-color: %s; -fx-background-radius: 4;",
-            status.getColor()
-        ));
-
-        textLabel.setStyle(String.format(
-            "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-            AppTheme.FONT_XS, AppTheme.FONT_WEIGHT_SEMIBOLD, status.getTextColor()
-        ));
+        dot.getStyleClass().add("badge-dot");
 
         getChildren().addAll(dot, textLabel);
     }
 
-    private void applyOutlineStyle(Status status) {
+    private void applyOutlineStyle(Status status, String statusClass) {
         setPadding(new Insets(4, 12, 4, 12));
-        setStyle(String.format(
-            "-fx-background-color: transparent; -fx-background-radius: 16; " +
-            "-fx-border-color: %s; -fx-border-radius: 16; -fx-border-width: 1.5;",
-            status.getColor()
-        ));
-
-        textLabel.setStyle(String.format(
-            "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-            AppTheme.FONT_XS, AppTheme.FONT_WEIGHT_SEMIBOLD, status.getColor()
-        ));
-
+        getStyleClass().addAll("badge-outline", statusClass);
         getChildren().add(textLabel);
     }
 
-    private void applyMinimalStyle(Status status) {
+    private void applyMinimalStyle(Status status, String statusClass) {
         setPadding(new Insets(0));
         setSpacing(AppTheme.SPACING_XS);
-        setStyle("-fx-background-color: transparent;");
+        getStyleClass().addAll("badge-minimal", statusClass);
 
         dot = new Region();
         dot.setMinSize(6, 6);
         dot.setMaxSize(6, 6);
-        dot.setStyle(String.format(
-            "-fx-background-color: %s; -fx-background-radius: 3;",
-            status.getColor()
-        ));
-
-        textLabel.setStyle(String.format(
-            "-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-            AppTheme.FONT_SM, status.getColor()
-        ));
+        dot.getStyleClass().add("badge-dot");
 
         getChildren().addAll(dot, textLabel);
     }
 
-    private void applyIconStyle(Status status) {
+    private void applyIconStyle(Status status, String statusClass) {
         setPadding(new Insets(4, 12, 4, 10));
         setSpacing(AppTheme.SPACING_SM);
-        setStyle(String.format(
-            "-fx-background-color: %s; -fx-background-radius: 16;",
-            status.getBgColor()
-        ));
+        getStyleClass().addAll("badge-icon-style", statusClass);
 
         iconElement = new FontIcon(status.getIcon());
         iconElement.setIconSize(12);
         iconElement.setIconColor(Color.web(status.getColor()));
-
-        textLabel.setStyle(String.format(
-            "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-            AppTheme.FONT_XS, AppTheme.FONT_WEIGHT_SEMIBOLD, status.getTextColor()
-        ));
 
         getChildren().addAll(iconElement, textLabel);
     }

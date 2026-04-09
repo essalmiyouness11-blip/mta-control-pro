@@ -61,13 +61,13 @@ public class UserManagementPanel extends Dialog<Void> {
         setTitle("User & Security Management");
         getDialogPane().setPrefWidth(900);
         getDialogPane().setPrefHeight(650);
-        getDialogPane().setStyle("-fx-background-color: #f5f7fa;");
+        getDialogPane().getStyleClass().add("bg-surface");
 
         setHeaderText(null);
         setGraphic(null);
 
         VBox content = new VBox(0);
-        content.setStyle("-fx-background-color: #f5f7fa;");
+        content.getStyleClass().add("bg-surface");
 
         // Header
         content.getChildren().add(createHeader());
@@ -92,7 +92,7 @@ public class UserManagementPanel extends Dialog<Void> {
         HBox header = new HBox(16);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(20, 24, 20, 24));
-        header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
+        header.getStyleClass().add("dialog-header");
 
         FontIcon icon = new FontIcon(FontAwesomeSolid.USER_SHIELD);
         icon.setIconSize(28);
@@ -100,9 +100,9 @@ public class UserManagementPanel extends Dialog<Void> {
 
         VBox headerText = new VBox(4);
         Label title = new Label("User & Security Management");
-        title.setStyle("-fx-font-size: 20px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        title.getStyleClass().add("label-title");
         Label subtitle = new Label("Manage users, licenses, and security settings");
-        subtitle.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        subtitle.getStyleClass().add("label-caption");
         headerText.getChildren().addAll(title, subtitle);
 
         Region spacer = new Region();
@@ -115,10 +115,10 @@ public class UserManagementPanel extends Dialog<Void> {
             userBadge.setAlignment(Pos.CENTER_RIGHT);
 
             Label userLabel = new Label(session.getDisplayName());
-            userLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+            userLabel.getStyleClass().add("label-field");
 
             Label roleLabel = new Label(session.getRole().getDisplayName());
-            roleLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+            roleLabel.getStyleClass().add("label-caption");
 
             userBadge.getChildren().addAll(userLabel, roleLabel);
             header.getChildren().addAll(icon, headerText, spacer, userBadge);
@@ -182,13 +182,13 @@ public class UserManagementPanel extends Dialog<Void> {
                 HBox warningBox = new HBox(8);
                 warningBox.setAlignment(Pos.CENTER_LEFT);
                 warningBox.setPadding(new Insets(8));
-                warningBox.setStyle("-fx-background-color: #fff3cd; -fx-background-radius: 4;");
+                warningBox.getStyleClass().add("alert-box-warning");
 
                 FontIcon warnIcon = new FontIcon(FontAwesomeSolid.EXCLAMATION_TRIANGLE);
                 warnIcon.setIconColor(Color.web(COLOR_WARNING));
 
                 Label warnLabel = new Label("License expires in " + license.getDaysUntilExpiration() + " days");
-                warnLabel.setStyle("-fx-text-fill: #856404;");
+                warnLabel.getStyleClass().add("label-error");
 
                 warningBox.getChildren().addAll(warnIcon, warnLabel);
                 licenseGrid.add(warningBox, 0, row++, 2, 1);
@@ -206,15 +206,14 @@ public class UserManagementPanel extends Dialog<Void> {
 
         for (Permission perm : session.getEffectivePermissions()) {
             Label permLabel = new Label(perm.getDisplayName());
-            permLabel.setStyle("-fx-background-color: #e8f4fd; -fx-text-fill: " + COLOR_PRIMARY + "; " +
-                    "-fx-padding: 4 10; -fx-background-radius: 12; -fx-font-size: 11px;");
+            permLabel.getStyleClass().add("chip");
             permLabel.setTooltip(new Tooltip(perm.getCode() + "\n" + perm.getDescription()));
             permsFlow.getChildren().add(permLabel);
         }
 
         if (permsFlow.getChildren().isEmpty()) {
             Label noPerms = new Label("No permissions");
-            noPerms.setStyle("-fx-text-fill: " + COLOR_MUTED + ";");
+            noPerms.getStyleClass().add("label-caption");
             permsFlow.getChildren().add(noPerms);
         }
 
@@ -227,8 +226,7 @@ public class UserManagementPanel extends Dialog<Void> {
         buttonBar.setPadding(new Insets(16, 0, 0, 0));
 
         Button logoutBtn = new Button("Sign Out");
-        logoutBtn.setStyle("-fx-background-color: " + COLOR_ERROR + "; -fx-text-fill: white; " +
-                "-fx-padding: 10 24; -fx-background-radius: 6;");
+        logoutBtn.getStyleClass().addAll("button", "button-danger");
         FontIcon logoutIcon = new FontIcon(FontAwesomeSolid.SIGN_OUT_ALT);
         logoutIcon.setIconColor(Color.WHITE);
         logoutBtn.setGraphic(logoutIcon);
@@ -252,7 +250,7 @@ public class UserManagementPanel extends Dialog<Void> {
 
         ScrollPane scrollPane = new ScrollPane(content);
         scrollPane.setFitToWidth(true);
-        scrollPane.setStyle("-fx-background-color: transparent;");
+        scrollPane.getStyleClass().add("scroll-transparent");
         tab.setContent(scrollPane);
 
         return tab;
@@ -268,7 +266,7 @@ public class UserManagementPanel extends Dialog<Void> {
         // Only show if user can manage licenses
         if (!UserSession.getInstance().hasPermission(Permission.USERS_MANAGE)) {
             Label noAccess = new Label("You don't have permission to manage licenses.");
-            noAccess.setStyle("-fx-text-fill: " + COLOR_MUTED + "; -fx-font-size: 14px;");
+            noAccess.getStyleClass().add("label-body");
             content.getChildren().add(noAccess);
             tab.setContent(content);
             return tab;
@@ -278,11 +276,10 @@ public class UserManagementPanel extends Dialog<Void> {
         VBox createCard = createCard("Create New License", FontAwesomeSolid.PLUS_CIRCLE);
 
         Label createDesc = new Label("Generate a signed license file for a new user.");
-        createDesc.setStyle("-fx-text-fill: " + COLOR_MUTED + ";");
+        createDesc.getStyleClass().add("label-caption");
 
         Button createBtn = new Button("Create License");
-        createBtn.setStyle("-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: white; " +
-                "-fx-padding: 10 24; -fx-background-radius: 6;");
+        createBtn.getStyleClass().addAll("button", "button-primary");
         FontIcon createIcon = new FontIcon(FontAwesomeSolid.KEY);
         createIcon.setIconColor(Color.WHITE);
         createBtn.setGraphic(createIcon);
@@ -317,13 +314,13 @@ public class UserManagementPanel extends Dialog<Void> {
 
         Label keyDesc = new Label("Share this public key with client machines during their setup.\n" +
                 "They will use it to verify license files.");
-        keyDesc.setStyle("-fx-text-fill: " + COLOR_MUTED + ";");
+        keyDesc.getStyleClass().add("label-caption");
         keyDesc.setWrapText(true);
 
         TextArea keyArea = new TextArea();
         keyArea.setEditable(false);
         keyArea.setPrefHeight(80);
-        keyArea.setStyle("-fx-font-family: monospace; -fx-font-size: 11px;");
+        keyArea.getStyleClass().add("mono");
 
         String publicKey = licenseManager.exportPublicKey();
         keyArea.setText(publicKey != null ? publicKey : "Public key not available");
@@ -368,7 +365,7 @@ public class UserManagementPanel extends Dialog<Void> {
         VBox existingCard = createCard("License Files", FontAwesomeSolid.FOLDER_OPEN);
 
         Label existingDesc = new Label("License files in the data directory:");
-        existingDesc.setStyle("-fx-text-fill: " + COLOR_MUTED + ";");
+        existingDesc.getStyleClass().add("label-caption");
 
         VBox licenseList = new VBox(8);
         licenseList.setPadding(new Insets(12, 0, 0, 0));
@@ -380,26 +377,26 @@ public class UserManagementPanel extends Dialog<Void> {
 
             if (licenseFiles.isEmpty()) {
                 Label noFiles = new Label("No license files found");
-                noFiles.setStyle("-fx-text-fill: " + COLOR_MUTED + ";");
+                noFiles.getStyleClass().add("label-caption");
                 licenseList.getChildren().add(noFiles);
             } else {
                 for (Path file : licenseFiles) {
                     HBox fileRow = new HBox(12);
                     fileRow.setAlignment(Pos.CENTER_LEFT);
                     fileRow.setPadding(new Insets(8));
-                    fileRow.setStyle("-fx-background-color: #f8f9fa; -fx-background-radius: 4;");
+                    fileRow.getStyleClass().add("card-flat");
 
                     FontIcon fileIcon = new FontIcon(FontAwesomeSolid.FILE_ALT);
                     fileIcon.setIconColor(Color.web(COLOR_PRIMARY));
 
                     Label fileName = new Label(file.getFileName().toString());
-                    fileName.setStyle("-fx-font-weight: bold;");
+                    fileName.getStyleClass().add("label-field");
 
                     Region fileSpacer = new Region();
                     HBox.setHgrow(fileSpacer, Priority.ALWAYS);
 
                     Button viewBtn = new Button("View");
-                    viewBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + COLOR_PRIMARY + ";");
+                    viewBtn.getStyleClass().addAll("button", "button-link");
                     viewBtn.setOnAction(e -> viewLicenseFile(file));
 
                     fileRow.getChildren().addAll(fileIcon, fileName, fileSpacer, viewBtn);
@@ -408,7 +405,7 @@ public class UserManagementPanel extends Dialog<Void> {
             }
         } catch (Exception e) {
             Label errorLabel = new Label("Error listing files: " + e.getMessage());
-            errorLabel.setStyle("-fx-text-fill: " + COLOR_ERROR + ";");
+            errorLabel.getStyleClass().add("label-error");
             licenseList.getChildren().add(errorLabel);
         }
 
@@ -417,7 +414,7 @@ public class UserManagementPanel extends Dialog<Void> {
 
         ScrollPane scrollPane = new ScrollPane(content);
         scrollPane.setFitToWidth(true);
-        scrollPane.setStyle("-fx-background-color: transparent;");
+        scrollPane.getStyleClass().add("scroll-transparent");
         tab.setContent(scrollPane);
 
         return tab;
@@ -433,7 +430,7 @@ public class UserManagementPanel extends Dialog<Void> {
         // Check permission
         if (!UserSession.getInstance().hasPermission(Permission.USERS_AUDIT)) {
             Label noAccess = new Label("You don't have permission to view audit logs.");
-            noAccess.setStyle("-fx-text-fill: " + COLOR_MUTED + "; -fx-font-size: 14px;");
+            noAccess.getStyleClass().add("label-body");
             content.getChildren().add(noAccess);
             tab.setContent(content);
             return tab;
@@ -447,7 +444,7 @@ public class UserManagementPanel extends Dialog<Void> {
         DatePicker datePicker = new DatePicker(LocalDateTime.now().toLocalDate());
 
         Button loadBtn = new Button("Load");
-        loadBtn.setStyle("-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: white;");
+        loadBtn.getStyleClass().addAll("button", "button-primary");
         loadBtn.setOnAction(e -> loadAuditLog(datePicker.getValue().atStartOfDay()));
 
         Button refreshBtn = new Button("Refresh");
@@ -573,7 +570,7 @@ public class UserManagementPanel extends Dialog<Void> {
 
         ScrollPane scrollPane = new ScrollPane(content);
         scrollPane.setFitToWidth(true);
-        scrollPane.setStyle("-fx-background-color: transparent;");
+        scrollPane.getStyleClass().add("scroll-transparent");
         tab.setContent(scrollPane);
 
         return tab;
@@ -662,8 +659,7 @@ public class UserManagementPanel extends Dialog<Void> {
     private VBox createCard(String title, FontAwesomeSolid icon) {
         VBox card = new VBox(12);
         card.setPadding(new Insets(20));
-        card.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8; " +
-                "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.08), 8, 0, 0, 2);");
+        card.getStyleClass().add("card");
 
         HBox header = new HBox(12);
         header.setAlignment(Pos.CENTER_LEFT);
@@ -673,7 +669,7 @@ public class UserManagementPanel extends Dialog<Void> {
         cardIcon.setIconColor(Color.web(COLOR_PRIMARY));
 
         Label titleLabel = new Label(title);
-        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
+        titleLabel.getStyleClass().add("label-subtitle");
 
         header.getChildren().addAll(cardIcon, titleLabel);
         card.getChildren().add(header);
@@ -689,10 +685,10 @@ public class UserManagementPanel extends Dialog<Void> {
 
     private void addInfoRow(GridPane grid, int row, String label, String value) {
         Label labelNode = new Label(label);
-        labelNode.setStyle("-fx-text-fill: " + COLOR_MUTED + "; -fx-font-size: 12px;");
+        labelNode.getStyleClass().add("label-caption");
 
         Label valueNode = new Label(value != null ? value : "—");
-        valueNode.setStyle("-fx-font-size: 12px;");
+        valueNode.getStyleClass().add("label-body");
 
         grid.add(labelNode, 0, row);
         grid.add(valueNode, 1, row);

@@ -135,7 +135,7 @@ public class PmtaConfigManagerPane extends VBox {
         scrollPane.setFitToWidth(true);
         scrollPane.setFitToHeight(true);
         scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        scrollPane.setStyle("-fx-background-color: transparent;");
+        scrollPane.getStyleClass().add("scroll-transparent");
         getChildren().add(scrollPane);
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
     }
@@ -144,14 +144,10 @@ public class PmtaConfigManagerPane extends VBox {
         VBox header = new VBox(AppTheme.SPACING_XS);
 
         Label title = new Label("PMTA Config Manager");
-        title.setStyle(String.format(
-                "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                AppTheme.FONT_XXL, AppTheme.FONT_WEIGHT_BOLD, AppTheme.textPrimary()));
+        title.getStyleClass().add("label-title");
 
         Label subtitle = new Label("Manage PowerMTA configurations, VMTAs, pools, and domain throttling across your servers");
-        subtitle.setStyle(String.format(
-                "-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                AppTheme.FONT_MD, AppTheme.textSecondary()));
+        subtitle.getStyleClass().add("label-body");
 
         header.getChildren().addAll(title, subtitle);
         return header;
@@ -284,22 +280,16 @@ public class PmtaConfigManagerPane extends VBox {
         VBox overlay = new VBox(AppTheme.SPACING_MD);
         overlay.setAlignment(Pos.CENTER);
         overlay.setPadding(new Insets(AppTheme.SPACING_XXL));
-        overlay.setStyle(String.format(
-                "-fx-background-color: %s; -fx-background-radius: %.0f;",
-                AppTheme.bgPrimary(), AppTheme.RADIUS_LG));
+        overlay.getStyleClass().add("bg-primary");
 
         ProgressIndicator spinner = new ProgressIndicator();
         spinner.setPrefSize(48, 48);
 
         Label loadingLabel = new Label("Loading configuration from server...");
-        loadingLabel.setStyle(String.format(
-                "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                AppTheme.FONT_LG, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textSecondary()));
+        loadingLabel.getStyleClass().add("label-subtitle");
 
         Label detailLabel = new Label("Detecting PMTA version, reading config, parsing directives...");
-        detailLabel.setStyle(String.format(
-                "-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                AppTheme.FONT_SM, AppTheme.textSecondary()));
+        detailLabel.getStyleClass().add("label-caption");
 
         // Skeleton bars
         VBox skeletonBars = new VBox(AppTheme.SPACING_SM);
@@ -498,8 +488,7 @@ public class PmtaConfigManagerPane extends VBox {
         Label info = new Label("Toggle ISP presets to add optimized domain throttling rules. " +
                 "These presets include connection limits and retry schedules based on industry best practices.");
         info.setWrapText(true);
-        info.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                AppTheme.FONT_MD, AppTheme.textSecondary()));
+        info.getStyleClass().add("label-body");
 
         GridPane grid = new GridPane();
         grid.setHgap(AppTheme.SPACING_MD);
@@ -540,12 +529,10 @@ public class PmtaConfigManagerPane extends VBox {
         content.setAlignment(Pos.CENTER);
 
         Label nameLabel = new Label(preset.name());
-        nameLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                AppTheme.FONT_MD, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textPrimary()));
+        nameLabel.getStyleClass().add("label-section-header");
 
         Label domainLabel = new Label(preset.getDomain());
-        domainLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                AppTheme.FONT_XS, AppTheme.textSecondary()));
+        domainLabel.getStyleClass().add("label-helper");
 
         content.getChildren().addAll(nameLabel, domainLabel);
         toggle.setGraphic(content);
@@ -630,8 +617,7 @@ public class PmtaConfigManagerPane extends VBox {
         configPreview.setEditable(false);
         configPreview.setWrapText(false);
         configPreview.setPrefHeight(250);
-        configPreview.setStyle("-fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace, monospace; " +
-                "-fx-font-size: 12px; -fx-control-inner-background: " + AppTheme.bgSecondary() + ";");
+        configPreview.getStyleClass().addAll("styled-textarea", "mono");
         VBox.setVgrow(configPreview, Priority.ALWAYS);
 
         previewContainer.getChildren().addAll(previewHeader, configPreview);
@@ -639,9 +625,7 @@ public class PmtaConfigManagerPane extends VBox {
         previewPane = new TitledPane("Config Preview", previewContainer);
         previewPane.setExpanded(false);
         previewPane.setAnimated(true);
-        previewPane.setStyle(String.format(
-                "-fx-background-color: %s; -fx-border-color: %s; -fx-border-radius: %.0f;",
-                AppTheme.surface(), AppTheme.border(), AppTheme.RADIUS_LG));
+        previewPane.getStyleClass().add("card");
 
         return previewPane;
     }
@@ -959,7 +943,7 @@ public class PmtaConfigManagerPane extends VBox {
 
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-        dialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+        dialog.getDialogPane().getStyleClass().add("bg-surface");
 
         dialog.setResultConverter(bt -> {
             if (bt == ButtonType.OK) {
@@ -1035,7 +1019,7 @@ public class PmtaConfigManagerPane extends VBox {
 
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-        dialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+        dialog.getDialogPane().getStyleClass().add("bg-surface");
 
         dialog.setResultConverter(bt -> {
             if (bt == ButtonType.OK) {
@@ -1125,7 +1109,7 @@ public class PmtaConfigManagerPane extends VBox {
 
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-        dialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+        dialog.getDialogPane().getStyleClass().add("bg-surface");
 
         dialog.setResultConverter(bt -> {
             if (bt == ButtonType.OK) {
@@ -1205,7 +1189,7 @@ public class PmtaConfigManagerPane extends VBox {
 
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-        dialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+        dialog.getDialogPane().getStyleClass().add("bg-surface");
 
         dialog.setResultConverter(bt -> {
             if (bt == ButtonType.OK) {
@@ -1293,7 +1277,7 @@ public class PmtaConfigManagerPane extends VBox {
 
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-        dialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+        dialog.getDialogPane().getStyleClass().add("bg-surface");
 
         dialog.setResultConverter(bt -> {
             if (bt == ButtonType.OK) {
@@ -1374,7 +1358,7 @@ public class PmtaConfigManagerPane extends VBox {
 
         dialog.getDialogPane().setContent(form);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-        dialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+        dialog.getDialogPane().getStyleClass().add("bg-surface");
 
         dialog.setResultConverter(bt -> {
             if (bt == ButtonType.OK) {
@@ -1671,21 +1655,19 @@ public class PmtaConfigManagerPane extends VBox {
                                 content.setMinHeight(400);
 
                                 Label statusLabel = new Label("VALIDATION FAILED");
-                                statusLabel.setStyle(String.format(
-                                        "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                                        AppTheme.FONT_LG, AppTheme.FONT_WEIGHT_BOLD, AppTheme.DANGER));
+                                statusLabel.getStyleClass().add("label-subtitle");
+                                statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
 
                                 TextArea outputArea = new TextArea(result);
                                 outputArea.setEditable(false);
                                 outputArea.setWrapText(true);
-                                outputArea.setStyle("-fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace, monospace; " +
-                                        "-fx-font-size: 12px; -fx-control-inner-background: " + AppTheme.bgSecondary() + ";");
+                                outputArea.getStyleClass().addAll("styled-textarea", "mono");
                                 VBox.setVgrow(outputArea, Priority.ALWAYS);
 
                                 content.getChildren().addAll(statusLabel, outputArea);
                                 validationDialog.getDialogPane().setContent(content);
                                 validationDialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
-                                validationDialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+                                validationDialog.getDialogPane().getStyleClass().add("bg-surface");
                                 validationDialog.showAndWait();
                             });
 
@@ -1710,21 +1692,19 @@ public class PmtaConfigManagerPane extends VBox {
                                 content.setMinHeight(400);
 
                                 Label statusLabel = new Label("VALIDATION PASSED");
-                                statusLabel.setStyle(String.format(
-                                        "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                                        AppTheme.FONT_LG, AppTheme.FONT_WEIGHT_BOLD, AppTheme.SUCCESS));
+                                statusLabel.getStyleClass().add("label-subtitle");
+                                statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS + ";");
 
                                 TextArea outputArea = new TextArea(result);
                                 outputArea.setEditable(false);
                                 outputArea.setWrapText(true);
-                                outputArea.setStyle("-fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace, monospace; " +
-                                        "-fx-font-size: 12px; -fx-control-inner-background: " + AppTheme.bgSecondary() + ";");
+                                outputArea.getStyleClass().addAll("styled-textarea", "mono");
                                 VBox.setVgrow(outputArea, Priority.ALWAYS);
 
                                 content.getChildren().addAll(statusLabel, outputArea);
                                 validationDialog.getDialogPane().setContent(content);
                                 validationDialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
-                                validationDialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+                                validationDialog.getDialogPane().getStyleClass().add("bg-surface");
                                 validationDialog.showAndWait();
                             });
 
@@ -1812,8 +1792,7 @@ public class PmtaConfigManagerPane extends VBox {
                             Label summary = new Label(String.format(
                                     "Changes: +%d lines added, -%d lines removed",
                                     result.linesAdded, result.linesRemoved));
-                            summary.setStyle(String.format("-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                                    AppTheme.FONT_MD, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textPrimary()));
+                            summary.getStyleClass().add("label-section-header");
 
                             // Side-by-side layout
                             HBox sideBySide = new HBox(AppTheme.SPACING_MD);
@@ -1823,13 +1802,11 @@ public class PmtaConfigManagerPane extends VBox {
                             // Server (current) side
                             VBox serverSide = new VBox(AppTheme.SPACING_XS);
                             Label serverHeader = new Label("Server (Current)");
-                            serverHeader.setStyle(String.format("-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                                    AppTheme.FONT_SM, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textSecondary()));
+                            serverHeader.getStyleClass().add("label-field");
                             TextArea serverArea = new TextArea(result.currentConfig != null ? result.currentConfig : "");
                             serverArea.setEditable(false);
                             serverArea.setWrapText(false);
-                            serverArea.setStyle("-fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace, monospace; " +
-                                    "-fx-font-size: 12px; -fx-control-inner-background: " + AppTheme.bgSecondary() + ";");
+                            serverArea.getStyleClass().addAll("styled-textarea", "mono");
                             VBox.setVgrow(serverArea, Priority.ALWAYS);
                             HBox.setHgrow(serverSide, Priority.ALWAYS);
                             serverSide.getChildren().addAll(serverHeader, serverArea);
@@ -1837,13 +1814,11 @@ public class PmtaConfigManagerPane extends VBox {
                             // Local (proposed) side
                             VBox localSide = new VBox(AppTheme.SPACING_XS);
                             Label localHeader = new Label("Local (Proposed)");
-                            localHeader.setStyle(String.format("-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                                    AppTheme.FONT_SM, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textSecondary()));
+                            localHeader.getStyleClass().add("label-field");
                             TextArea localArea = new TextArea(result.proposedConfig != null ? result.proposedConfig : "");
                             localArea.setEditable(false);
                             localArea.setWrapText(false);
-                            localArea.setStyle("-fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace, monospace; " +
-                                    "-fx-font-size: 12px; -fx-control-inner-background: " + AppTheme.bgSecondary() + ";");
+                            localArea.getStyleClass().addAll("styled-textarea", "mono");
                             VBox.setVgrow(localArea, Priority.ALWAYS);
                             HBox.setHgrow(localSide, Priority.ALWAYS);
                             localSide.getChildren().addAll(localHeader, localArea);
@@ -1858,15 +1833,14 @@ public class PmtaConfigManagerPane extends VBox {
                             diffArea.setEditable(false);
                             diffArea.setWrapText(false);
                             diffArea.setPrefHeight(200);
-                            diffArea.setStyle("-fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace, monospace; " +
-                                    "-fx-font-size: 12px; -fx-control-inner-background: " + AppTheme.bgSecondary() + ";");
+                            diffArea.getStyleClass().addAll("styled-textarea", "mono");
                             unifiedDiff.setContent(diffArea);
 
                             diffContent.getChildren().addAll(summary, sideBySide, unifiedDiff);
 
                             diffDialog.getDialogPane().setContent(diffContent);
                             diffDialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
-                            diffDialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+                            diffDialog.getDialogPane().getStyleClass().add("bg-surface");
                             diffDialog.showAndWait();
                         });
 
@@ -1944,12 +1918,10 @@ public class PmtaConfigManagerPane extends VBox {
                             headerRow.setAlignment(Pos.CENTER_LEFT);
 
                             Label pathLabel = new Label("/etc/pmta/config");
-                            pathLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                                    AppTheme.FONT_MD, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textPrimary()));
+                            pathLabel.getStyleClass().add("label-section-header");
 
                             Label lineCountLabel = new Label("(" + lineCount + " lines)");
-                            lineCountLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                                    AppTheme.FONT_SM, AppTheme.textSecondary()));
+                            lineCountLabel.getStyleClass().add("label-caption");
 
                             Button copyRawBtn = new Button("Copy");
                             FontIcon copyIcon = new FontIcon(FontAwesomeSolid.COPY);
@@ -1969,15 +1941,14 @@ public class PmtaConfigManagerPane extends VBox {
                             TextArea rawArea = new TextArea(rawConfig);
                             rawArea.setEditable(false);
                             rawArea.setWrapText(false);
-                            rawArea.setStyle("-fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace, monospace; " +
-                                    "-fx-font-size: 12px; -fx-control-inner-background: " + AppTheme.bgSecondary() + ";");
+                            rawArea.getStyleClass().addAll("styled-textarea", "mono");
                             VBox.setVgrow(rawArea, Priority.ALWAYS);
 
                             rawContent.getChildren().addAll(headerRow, rawArea);
 
                             rawDialog.getDialogPane().setContent(rawContent);
                             rawDialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
-                            rawDialog.getDialogPane().setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+                            rawDialog.getDialogPane().getStyleClass().add("bg-surface");
                             rawDialog.showAndWait();
                         });
 

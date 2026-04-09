@@ -1468,3 +1468,279 @@
 .dark-mode .error-summary-panel {
     -fx-background-color: #161B22;
 }
+
+/* ==========================================================================
+   PHASE 1 — Dark Mode for Design System CSS Classes
+   ========================================================================== */
+
+/* ===== Dark Mode - Label Typography ===== */
+.dark-mode .label-title       { -fx-text-fill: #C9D1D9; }
+.dark-mode .label-subtitle    { -fx-text-fill: #C9D1D9; }
+.dark-mode .label-body        { -fx-text-fill: #C9D1D9; }
+.dark-mode .label-caption     { -fx-text-fill: #8B949E; }
+.dark-mode .label-field       { -fx-text-fill: #C9D1D9; }
+.dark-mode .label-section-header { -fx-text-fill: #C9D1D9; }
+.dark-mode .label-form-field  { -fx-text-fill: #C9D1D9; }
+.dark-mode .label-helper      { -fx-text-fill: #6E7681; }
+.dark-mode .label-error       { -fx-text-fill: #F85149; }
+.dark-mode .label-display     { -fx-text-fill: #C9D1D9; }
+.dark-mode .label-display-sm  { -fx-text-fill: #C9D1D9; }
+.dark-mode .label-version     { -fx-text-fill: #6E7681; }
+.dark-mode .label-page-header { -fx-text-fill: #C9D1D9; }
+
+/* ===== Dark Mode - Dialog Structure ===== */
+.dark-mode .dialog-header {
+    -fx-background-color: #21262D;
+    -fx-border-color: #30363D;
+}
+
+.dark-mode .dialog-title       { -fx-text-fill: #C9D1D9; }
+.dark-mode .dialog-description { -fx-text-fill: #8B949E; }
+
+.dark-mode .dialog-footer {
+    -fx-background-color: #21262D;
+    -fx-border-color: #30363D;
+}
+
+.dark-mode .dialog-body {
+    -fx-background-color: #161B22;
+}
+
+/* ===== Dark Mode - Form Section ===== */
+.dark-mode .form-section {
+    -fx-background-color: #161B22;
+    -fx-border-color: #30363D;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.3), 2, 0, 0, 1);
+}
+
+.dark-mode .form-section-title       { -fx-text-fill: #C9D1D9; }
+.dark-mode .form-section-description { -fx-text-fill: #6E7681; }
+
+/* ===== Dark Mode - Section Box ===== */
+.dark-mode .section-box {
+    -fx-background-color: #21262D;
+    -fx-border-color: #30363D;
+}
+
+.dark-mode .section-box-title { -fx-text-fill: #C9D1D9; }
+
+/* ===== Dark Mode - Card Enhancements ===== */
+.dark-mode .card-elevated {
+    -fx-background-color: #161B22;
+    -fx-border-color: #30363D;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.5), 12, 0, 0, 4);
+}
+
+.dark-mode .card-flat {
+    -fx-background-color: #161B22;
+    -fx-border-color: #30363D;
+}
+
+.dark-mode .card-interactive {
+    -fx-background-color: #161B22;
+    -fx-border-color: transparent;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.3), 6, 0, 0, 2);
+}
+
+.dark-mode .card-interactive:hover {
+    -fx-border-color: #30363D;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.5), 12, 0, 0, 4);
+}
+
+.dark-mode .card-accent-primary { -fx-border-color: #30363D #30363D #30363D #58A6FF; }
+.dark-mode .card-accent-success { -fx-border-color: #30363D #30363D #30363D #3FB950; }
+.dark-mode .card-accent-warning { -fx-border-color: #30363D #30363D #30363D #D29922; }
+.dark-mode .card-accent-danger  { -fx-border-color: #30363D #30363D #30363D #F85149; }
+
+/* ===== Dark Mode - Badge Status Variants ===== */
+.dark-mode .badge-status-success           { -fx-background-color: #23863630; -fx-text-fill: #3FB950; }
+.dark-mode .badge-status-success .badge-dot { -fx-background-color: #3FB950; }
+.dark-mode .badge-outline.badge-status-success { -fx-border-color: #3FB950; -fx-text-fill: #3FB950; }
+
+.dark-mode .badge-status-warning           { -fx-background-color: #9E6A0330; -fx-text-fill: #D29922; }
+.dark-mode .badge-status-warning .badge-dot { -fx-background-color: #D29922; }
+.dark-mode .badge-outline.badge-status-warning { -fx-border-color: #D29922; -fx-text-fill: #D29922; }
+
+.dark-mode .badge-status-danger            { -fx-background-color: #DA363330; -fx-text-fill: #F85149; }
+.dark-mode .badge-status-danger .badge-dot  { -fx-background-color: #F85149; }
+.dark-mode .badge-outline.badge-status-danger  { -fx-border-color: #F85149; -fx-text-fill: #F85149; }
+
+.dark-mode .badge-status-info              { -fx-background-color: #1F6FEB30; -fx-text-fill: #58A6FF; }
+.dark-mode .badge-status-info .badge-dot    { -fx-background-color: #58A6FF; }
+.dark-mode .badge-outline.badge-status-info    { -fx-border-color: #58A6FF; -fx-text-fill: #58A6FF; }
+
+.dark-mode .badge-status-neutral           { -fx-background-color: #30363D; -fx-text-fill: #8B949E; }
+.dark-mode .badge-status-neutral .badge-dot { -fx-background-color: #484F58; }
+.dark-mode .badge-outline.badge-status-neutral { -fx-border-color: #484F58; -fx-text-fill: #8B949E; }
+
+.dark-mode .badge-status-active            { -fx-background-color: #23863630; -fx-text-fill: #3FB950; }
+.dark-mode .badge-status-inactive          { -fx-background-color: #30363D; -fx-text-fill: #8B949E; }
+.dark-mode .badge-status-pending           { -fx-background-color: #1F6FEB30; -fx-text-fill: #58A6FF; }
+.dark-mode .badge-status-running           { -fx-background-color: #1F6FEB30; -fx-text-fill: #58A6FF; }
+.dark-mode .badge-status-stopped           { -fx-background-color: #30363D; -fx-text-fill: #8B949E; }
+.dark-mode .badge-status-error             { -fx-background-color: #DA363330; -fx-text-fill: #F85149; }
+
+/* ===== Dark Mode - Metric Card Internal ===== */
+.dark-mode .metric-icon-circle         { -fx-background-color: #21262D; }
+.dark-mode .metric-icon-circle.success { -fx-background-color: #23863630; }
+.dark-mode .metric-icon-circle.warning { -fx-background-color: #9E6A0330; }
+.dark-mode .metric-icon-circle.danger  { -fx-background-color: #DA363330; }
+.dark-mode .metric-icon-circle.primary { -fx-background-color: #1F6FEB30; }
+
+.dark-mode .metric-trend-up     { -fx-text-fill: #3FB950; }
+.dark-mode .metric-trend-down   { -fx-text-fill: #F85149; }
+.dark-mode .metric-trend-stable { -fx-text-fill: #8B949E; }
+
+/* ===== Dark Mode - Tab Toggle Group ===== */
+.dark-mode .tab-toggle-group {
+    -fx-background-color: #21262D;
+}
+
+.dark-mode .tab-toggle-btn {
+    -fx-text-fill: #8B949E;
+}
+
+.dark-mode .tab-toggle-btn:hover {
+    -fx-background-color: #30363D;
+    -fx-text-fill: #C9D1D9;
+}
+
+.dark-mode .tab-toggle-btn.active {
+    -fx-background-color: #161B22;
+    -fx-text-fill: #58A6FF;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.3), 4, 0, 0, 1);
+}
+
+/* ===== Dark Mode - Alert Boxes ===== */
+.dark-mode .alert-box-info    { -fx-background-color: #0D419D30; -fx-border-color: #58A6FF; }
+.dark-mode .alert-box-success { -fx-background-color: #23863630; -fx-border-color: #3FB950; }
+.dark-mode .alert-box-warning { -fx-background-color: #9E6A0330; -fx-border-color: #D29922; }
+.dark-mode .alert-box-danger  { -fx-background-color: #DA363330; -fx-border-color: #F85149; }
+.dark-mode .alert-box-neutral { -fx-background-color: #30363D; -fx-border-color: #484F58; }
+
+/* ===== Dark Mode - Separator ===== */
+.dark-mode .separator-line          { -fx-background-color: #30363D; }
+.dark-mode .separator-line-vertical { -fx-background-color: #30363D; }
+
+/* ===== Dark Mode - Content Containers ===== */
+.dark-mode .bg-surface   { -fx-background-color: #161B22; }
+.dark-mode .bg-secondary { -fx-background-color: #21262D; }
+.dark-mode .bg-primary   { -fx-background-color: #0D1117; }
+
+.dark-mode .toolbar-container {
+    -fx-background-color: #161B22;
+    -fx-border-color: #30363D;
+}
+
+.dark-mode .sidebar-container {
+    -fx-background-color: #161B22;
+    -fx-border-color: #30363D;
+}
+
+.dark-mode .section-header-bar {
+    -fx-background-color: #21262D;
+    -fx-border-color: #30363D;
+}
+
+/* ===== Dark Mode - Styled Inputs ===== */
+.dark-mode .styled-input {
+    -fx-background-color: #0D1117;
+    -fx-border-color: #30363D;
+    -fx-text-fill: #C9D1D9;
+    -fx-prompt-text-fill: #8B949E;
+}
+
+.dark-mode .styled-input:focused {
+    -fx-border-color: #58A6FF;
+    -fx-background-color: #0D1117;
+    -fx-effect: dropshadow(gaussian, rgba(88,166,255,0.3), 8, 0, 0, 0);
+}
+
+.dark-mode .styled-textarea {
+    -fx-background-color: #0D1117;
+    -fx-border-color: #30363D;
+    -fx-text-fill: #C9D1D9;
+}
+
+.dark-mode .styled-textarea:focused {
+    -fx-border-color: #58A6FF;
+}
+
+.dark-mode .styled-combo {
+    -fx-background-color: #21262D;
+    -fx-border-color: #30363D;
+}
+
+.dark-mode .styled-combo:focused {
+    -fx-border-color: #58A6FF;
+}
+
+.dark-mode .styled-checkbox {
+    -fx-text-fill: #C9D1D9;
+}
+
+/* ===== Dark Mode - Button Outline Variants ===== */
+.dark-mode .button-outline-primary {
+    -fx-border-color: #58A6FF;
+    -fx-text-fill: #58A6FF;
+}
+
+.dark-mode .button-outline-primary:hover {
+    -fx-background-color: #1F6FEB20;
+}
+
+.dark-mode .button-outline-danger {
+    -fx-border-color: #F85149;
+    -fx-text-fill: #F85149;
+}
+
+.dark-mode .button-outline-danger:hover {
+    -fx-background-color: #DA363320;
+}
+
+.dark-mode .button-outline-success {
+    -fx-border-color: #3FB950;
+    -fx-text-fill: #3FB950;
+}
+
+.dark-mode .button-outline-success:hover {
+    -fx-background-color: #23863620;
+}
+
+/* ===== Dark Mode - Density ===== */
+.dark-mode .density-compact .table-view .table-row-cell { -fx-background-color: #0D1117; }
+
+/* ===== Dark Mode - Wizard ===== */
+.dark-mode .wizard-step-indicator.completed { -fx-background-color: #238636; }
+.dark-mode .wizard-step-indicator.current   { -fx-background-color: #1F6FEB; }
+.dark-mode .wizard-step-indicator.pending   { -fx-background-color: #30363D; -fx-text-fill: #8B949E; }
+.dark-mode .wizard-connector.completed      { -fx-background-color: #238636; }
+.dark-mode .wizard-connector.pending        { -fx-background-color: #30363D; }
+
+/* ===== Dark Mode - Row Status ===== */
+.dark-mode .row-healthy { -fx-background-color: #23863615; }
+.dark-mode .row-warning { -fx-background-color: #9E6A0315; }
+.dark-mode .row-error   { -fx-background-color: #DA363315; }
+.dark-mode .row-info    { -fx-background-color: #1F6FEB15; }
+.dark-mode .row-neutral { -fx-background-color: #161B22; }
+
+/* ===== Dark Mode - Chips ===== */
+.dark-mode .chip         { -fx-background-color: #30363D; -fx-text-fill: #8B949E; }
+.dark-mode .chip-primary { -fx-background-color: #1F6FEB30; -fx-text-fill: #58A6FF; }
+.dark-mode .chip-success { -fx-background-color: #23863630; -fx-text-fill: #3FB950; }
+.dark-mode .chip-warning { -fx-background-color: #9E6A0330; -fx-text-fill: #D29922; }
+.dark-mode .chip-danger  { -fx-background-color: #DA363330; -fx-text-fill: #F85149; }
+
+/* ===== Dark Mode - Login ===== */
+.dark-mode .login-header        { -fx-text-fill: #C9D1D9; }
+.dark-mode .login-info          { -fx-text-fill: #8B949E; }
+.dark-mode .login-section-header { -fx-text-fill: #C9D1D9; }
+.dark-mode .login-section-info  { -fx-text-fill: #6E7681; }
+.dark-mode .login-field-label   { -fx-text-fill: #C9D1D9; }
+.dark-mode .login-error         { -fx-text-fill: #F85149; }
+.dark-mode .login-info-box      { -fx-background-color: #21262D; }
+
+/* ===== Dark Mode - Network Status ===== */
+.dark-mode .network-status-banner.connected    { -fx-background-color: #23863630; }
+.dark-mode .network-status-banner.disconnected { -fx-background-color: #DA363330; }
+.dark-mode .network-status-banner.degraded     { -fx-background-color: #9E6A0330; }

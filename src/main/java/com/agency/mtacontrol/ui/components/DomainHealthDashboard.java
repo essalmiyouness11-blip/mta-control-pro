@@ -45,12 +45,12 @@ public class DomainHealthDashboard extends VBox {
     public DomainHealthDashboard() {
         setSpacing(AppTheme.SPACING_XL);
         setPadding(new Insets(AppTheme.SPACING_XL));
-        setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
+        getStyleClass().add("bg-primary");
 
         scanProgress.setMaxSize(20, 20);
         scanProgress.setVisible(false);
 
-        scanProgressLabel.setStyle(AppTheme.labelStyle(AppTheme.LabelType.CAPTION));
+        scanProgressLabel.getStyleClass().add("label-caption");
         scanProgressLabel.setVisible(false);
 
         aggregateSummaryLabel.setStyle(String.format(
@@ -80,20 +80,20 @@ public class DomainHealthDashboard extends VBox {
                 AppTheme.FONT_XXXL, AppTheme.FONT_WEIGHT_BOLD, AppTheme.textPrimary()));
 
         Label subtitle = new Label("Email authentication status for all domains");
-        subtitle.setStyle(AppTheme.labelStyle(AppTheme.LabelType.CAPTION));
+        subtitle.getStyleClass().add("label-caption");
 
         VBox titleBox = new VBox(AppTheme.SPACING_XXS, title, subtitle);
         HBox titleRow = new HBox(AppTheme.SPACING_MD, globeIcon, titleBox);
         titleRow.setAlignment(Pos.CENTER_LEFT);
 
-        lastCheckedLabel.setStyle(AppTheme.labelStyle(AppTheme.LabelType.MUTED));
+        lastCheckedLabel.getStyleClass().add("label-caption");
 
         Button checkAllBtn = new Button("Check All");
         FontIcon refreshIcon = new FontIcon(FontAwesomeSolid.SYNC_ALT);
         refreshIcon.setIconSize(AppTheme.ICON_SM);
         refreshIcon.setIconColor(Color.WHITE);
         checkAllBtn.setGraphic(refreshIcon);
-        checkAllBtn.setStyle(AppTheme.buttonStyle(AppTheme.PRIMARY, AppTheme.TEXT_INVERSE));
+        checkAllBtn.getStyleClass().addAll("button", "button-primary");
         checkAllBtn.setOnAction(e -> checkAll());
 
         VBox rightBox = new VBox(AppTheme.SPACING_XS, checkAllBtn, lastCheckedLabel);
@@ -147,10 +147,7 @@ public class DomainHealthDashboard extends VBox {
         card.setPadding(new Insets(AppTheme.SPACING_LG));
         card.setMinWidth(180);
         card.setPrefWidth(200);
-        card.setStyle(AppTheme.cardStyle());
-
-        card.setOnMouseEntered(e -> card.setStyle(AppTheme.cardHoverStyle()));
-        card.setOnMouseExited(e -> card.setStyle(AppTheme.cardStyle()));
+        card.getStyleClass().add("card-interactive");
         return card;
     }
 
@@ -158,17 +155,16 @@ public class DomainHealthDashboard extends VBox {
 
     private HBox buildAddDomainBar() {
         addDomainField.setPromptText("Enter domain (e.g., example.com)");
-        addDomainField.setStyle(AppTheme.inputStyle());
+        addDomainField.getStyleClass().add("styled-input");
         addDomainField.setPrefWidth(300);
-        addDomainField.focusedProperty().addListener((obs, o, n) ->
-                addDomainField.setStyle(n ? AppTheme.inputFocusedStyle() : AppTheme.inputStyle()));
+        // Focus styling handled by CSS .styled-input:focused
 
         Button addBtn = new Button("Add Domain");
         FontIcon plusIcon = new FontIcon(FontAwesomeSolid.PLUS);
         plusIcon.setIconSize(AppTheme.ICON_SM);
         plusIcon.setIconColor(Color.WHITE);
         addBtn.setGraphic(plusIcon);
-        addBtn.setStyle(AppTheme.buttonStyle(AppTheme.SUCCESS, AppTheme.TEXT_INVERSE));
+        addBtn.getStyleClass().addAll("button", "button-success");
         addBtn.setOnAction(e -> handleAddDomain());
 
         addDomainField.setOnAction(e -> handleAddDomain());
@@ -206,10 +202,10 @@ public class DomainHealthDashboard extends VBox {
         emptyIcon.setIconColor(AppTheme.color(AppTheme.TEXT_MUTED));
 
         Label emptyTitle = new Label("No domains configured");
-        emptyTitle.setStyle(AppTheme.labelStyle(AppTheme.LabelType.SUBTITLE));
+        emptyTitle.getStyleClass().add("label-subtitle");
 
         Label emptyHint = new Label("Add domains above to check their email authentication status");
-        emptyHint.setStyle(AppTheme.labelStyle(AppTheme.LabelType.MUTED));
+        emptyHint.getStyleClass().add("label-caption");
 
         emptyState.setAlignment(Pos.CENTER);
         emptyState.setSpacing(AppTheme.SPACING_MD);
@@ -220,7 +216,7 @@ public class DomainHealthDashboard extends VBox {
 
         ScrollPane scrollPane = new ScrollPane(domainCardsContainer);
         scrollPane.setFitToWidth(true);
-        scrollPane.setStyle("-fx-background: transparent; -fx-background-color: transparent; -fx-border-color: transparent;");
+        scrollPane.getStyleClass().add("scroll-transparent");
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
 
         VBox listContainer = new VBox();
@@ -265,7 +261,7 @@ public class DomainHealthDashboard extends VBox {
 
         // Separator
         Separator sep = new Separator();
-        sep.setStyle("-fx-background-color: " + AppTheme.BORDER_LIGHT + ";");
+        sep.getStyleClass().add("separator-line");
 
         // Auth status rows
         VBox authRows = new VBox(AppTheme.SPACING_SM);
@@ -284,7 +280,7 @@ public class DomainHealthDashboard extends VBox {
         checkIcon.setIconSize(AppTheme.ICON_SM);
         checkIcon.setIconColor(AppTheme.color(AppTheme.PRIMARY));
         checkBtn.setGraphic(checkIcon);
-        checkBtn.setStyle(AppTheme.buttonOutlineStyle(AppTheme.PRIMARY, AppTheme.PRIMARY));
+        checkBtn.getStyleClass().addAll("button", "button-outline-primary");
         checkBtn.setOnAction(e -> checkDomain(health.domain));
 
         Button viewBtn = new Button("View Records");
@@ -292,7 +288,7 @@ public class DomainHealthDashboard extends VBox {
         viewIcon.setIconSize(AppTheme.ICON_SM);
         viewIcon.setIconColor(AppTheme.color(AppTheme.NEUTRAL_DARK));
         viewBtn.setGraphic(viewIcon);
-        viewBtn.setStyle(AppTheme.buttonOutlineStyle(AppTheme.BORDER_MEDIUM, AppTheme.textPrimary()));
+        viewBtn.getStyleClass().addAll("button");
         viewBtn.setOnAction(e -> showRecordsDialog(health));
 
         Button removeBtn = new Button("Remove");
@@ -300,7 +296,7 @@ public class DomainHealthDashboard extends VBox {
         removeIcon.setIconSize(AppTheme.ICON_SM);
         removeIcon.setIconColor(AppTheme.color(AppTheme.DANGER));
         removeBtn.setGraphic(removeIcon);
-        removeBtn.setStyle(AppTheme.buttonOutlineStyle(AppTheme.DANGER, AppTheme.DANGER));
+        removeBtn.getStyleClass().addAll("button", "button-outline-danger");
         removeBtn.setOnAction(e -> removeDomain(health.domain));
 
         HBox actionBar = new HBox(AppTheme.SPACING_SM, checkBtn, viewBtn, removeBtn);
@@ -310,10 +306,7 @@ public class DomainHealthDashboard extends VBox {
         // Card container
         VBox card = new VBox(AppTheme.SPACING_SM, headerRow, sep, authRows, actionBar);
         card.setPadding(new Insets(AppTheme.SPACING_LG, AppTheme.SPACING_XL, AppTheme.SPACING_LG, AppTheme.SPACING_XL));
-        card.setStyle(AppTheme.cardStyle());
-
-        card.setOnMouseEntered(e -> card.setStyle(AppTheme.cardHoverStyle()));
-        card.setOnMouseExited(e -> card.setStyle(AppTheme.cardStyle()));
+        card.getStyleClass().add("card-interactive");
 
         return card;
     }
@@ -349,7 +342,7 @@ public class DomainHealthDashboard extends VBox {
 
         // Extra info
         Label extraLabel = new Label(extra != null ? extra : "");
-        extraLabel.setStyle(AppTheme.labelStyle(AppTheme.LabelType.CAPTION));
+        extraLabel.getStyleClass().add("label-caption");
 
         HBox row = new HBox(AppTheme.SPACING_MD, statusIcon, protocolLabel, detailLabel, extraLabel);
         row.setAlignment(Pos.CENTER_LEFT);
@@ -651,7 +644,7 @@ public class DomainHealthDashboard extends VBox {
                     });
                 }));
             }
-            CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
+            try { CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).get(120, java.util.concurrent.TimeUnit.SECONDS); } catch (Exception ex) { log.warn("Domain health scan timed out or failed", ex); }
             Platform.runLater(() -> {
                 scanProgress.setVisible(false);
                 lastCheckedLabel.setText("Last checked: " + LocalDateTime.now().format(TIME_FMT));
@@ -693,7 +686,7 @@ public class DomainHealthDashboard extends VBox {
                     });
                 }));
             }
-            CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
+            try { CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).get(120, java.util.concurrent.TimeUnit.SECONDS); } catch (Exception ex) { log.warn("Domain health scan timed out or failed", ex); }
             Platform.runLater(() -> {
                 scanProgress.setVisible(false);
                 scanProgressLabel.setVisible(false);

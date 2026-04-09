@@ -109,15 +109,15 @@ public class WizardDialog {
         VBox sidebar = new VBox(0);
         sidebar.setMinWidth(240);
         sidebar.setPrefWidth(240);
-        sidebar.setStyle("-fx-background-color: " + COLOR_BACKGROUND_SUBTLE + ";");
+        sidebar.getStyleClass().add("bg-secondary");
 
         // Sidebar header
         VBox sidebarHeader = new VBox(4);
         sidebarHeader.setPadding(new Insets(24, 20, 20, 20));
-        sidebarHeader.setStyle("-fx-border-color: " + COLOR_BORDER + "; -fx-border-width: 0 0 1 0;");
+        sidebarHeader.getStyleClass().add("section-header-bar");
 
         Label wizardTitle = new Label(title);
-        wizardTitle.setStyle("-fx-font-size: " + (int)AppTheme.FONT_LG + "px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_TEXT + ";");
+        wizardTitle.getStyleClass().add("label-subtitle");
         sidebarHeader.getChildren().add(wizardTitle);
 
         // Step indicators
@@ -136,13 +136,13 @@ public class WizardDialog {
         // Content header
         VBox contentHeader = new VBox(4);
         contentHeader.setPadding(new Insets(24, 32, 20, 32));
-        contentHeader.setStyle("-fx-border-color: " + COLOR_BORDER + "; -fx-border-width: 0 0 1 0;");
+        contentHeader.getStyleClass().add("section-header-bar");
 
         stepTitleLabel = new Label("");
-        stepTitleLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XXL + "px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_TEXT + ";");
+        stepTitleLabel.getStyleClass().add("label-page-header");
 
         stepDescriptionLabel = new Label("");
-        stepDescriptionLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-text-fill: " + COLOR_TEXT_SUBTLE + ";");
+        stepDescriptionLabel.getStyleClass().add("label-caption");
         stepDescriptionLabel.setWrapText(true);
 
         contentHeader.getChildren().addAll(stepTitleLabel, stepDescriptionLabel);
@@ -157,15 +157,14 @@ public class WizardDialog {
         scrollPane.setFitToWidth(true);
         scrollPane.setFitToHeight(false);
         scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        scrollPane.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+        scrollPane.getStyleClass().add("scroll-transparent");
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
 
         // Footer with navigation buttons
         HBox footer = new HBox(12);
         footer.setAlignment(Pos.CENTER_RIGHT);
         footer.setPadding(new Insets(16, 32, 20, 32));
-        footer.setStyle("-fx-background-color: " + COLOR_BACKGROUND_SUBTLE + "; " +
-                "-fx-border-color: " + COLOR_BORDER + "; -fx-border-width: 1 0 0 0;");
+        footer.getStyleClass().add("dialog-footer");
 
         // Cancel button
         cancelBtn = createDangerSecondaryButton("Cancel");
@@ -191,8 +190,8 @@ public class WizardDialog {
         stepToolbar = new HBox(8);
         stepToolbar.setAlignment(Pos.CENTER_LEFT);
         stepToolbar.setPadding(new Insets(10, 32, 10, 32));
-        stepToolbar.setStyle("-fx-background-color: " + COLOR_BACKGROUND_SUBTLE + "; -fx-border-color: " +
-                COLOR_BORDER + "; -fx-border-width: 1 0 0 0;");
+        stepToolbar.getStyleClass().add("toolbar-container");
+        stepToolbar.setStyle("-fx-border-width: 1 0 0 0;");
         stepToolbar.setVisible(false);
         stepToolbar.setManaged(false);
 
@@ -205,7 +204,7 @@ public class WizardDialog {
 
         // Create scene and set explicit Stage dimensions (Scene constructor dims unreliable on Linux)
         Scene scene = new Scene(mainLayout);
-        scene.getRoot().setStyle("-fx-background-color: " + COLOR_BACKGROUND + ";");
+        scene.getRoot().getStyleClass().add("bg-surface");
         stage.setScene(scene);
         javafx.geometry.Rectangle2D screenBounds = javafx.stage.Screen.getPrimary().getVisualBounds(); stage.setWidth(Math.min(screenBounds.getWidth() * 0.75, screenBounds.getWidth() - 100));
         stage.setHeight(Math.min(screenBounds.getHeight() * 0.85, screenBounds.getHeight() - 80));
@@ -320,7 +319,7 @@ public class WizardDialog {
                 Region connector = new Region();
                 connector.setMinHeight(24);
                 connector.setMaxWidth(2);
-                connector.setStyle("-fx-background-color: " + (i < currentStepIndex ? COLOR_SUCCESS : COLOR_BORDER) + ";");
+                connector.getStyleClass().addAll("wizard-connector", i < currentStepIndex ? "completed" : "pending");
                 HBox connectorBox = new HBox(connector);
                 connectorBox.setAlignment(Pos.CENTER_LEFT);
                 connectorBox.setPadding(new Insets(0, 0, 0, 35));
@@ -342,27 +341,31 @@ public class WizardDialog {
         circle.setMinSize(32, 32);
         circle.setMaxSize(32, 32);
 
+        circle.getStyleClass().add("wizard-step-indicator");
         if (isCompleted) {
-            circle.setStyle("-fx-background-color: " + COLOR_SUCCESS + "; -fx-background-radius: 16;");
+            circle.getStyleClass().add("completed");
             FontIcon checkIcon = new FontIcon(FontAwesomeSolid.CHECK);
             checkIcon.setIconSize(14);
             checkIcon.setIconColor(Color.WHITE);
             circle.getChildren().add(checkIcon);
         } else if (isCurrent) {
-            circle.setStyle("-fx-background-color: " + COLOR_PRIMARY + "; -fx-background-radius: 16;");
+            circle.getStyleClass().add("current");
             Label numLabel = new Label(String.valueOf(index + 1));
-            numLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-font-weight: bold; -fx-text-fill: white;");
+            numLabel.setStyle("-fx-text-fill: white; -fx-font-weight: bold;");
             circle.getChildren().add(numLabel);
         } else {
-            circle.setStyle("-fx-background-color: " + COLOR_BORDER + "; -fx-background-radius: 16;");
+            circle.getStyleClass().add("pending");
             Label numLabel = new Label(String.valueOf(index + 1));
-            numLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_TEXT_SUBTLE + ";");
             circle.getChildren().add(numLabel);
         }
 
         Label titleLabel = new Label(step.getTitle());
-        titleLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: " + (isCurrent ? "bold" : "normal") +
-                "; -fx-text-fill: " + (isFuture ? COLOR_TEXT_SUBTLE : COLOR_TEXT) + ";");
+        titleLabel.getStyleClass().add("label-form-field");
+        if (isCurrent) {
+            titleLabel.setStyle("-fx-font-weight: bold;");
+        } else if (isFuture) {
+            titleLabel.getStyleClass().add("label-caption");
+        }
 
         indicator.getChildren().addAll(circle, titleLabel);
 
@@ -371,7 +374,7 @@ public class WizardDialog {
         }
 
         if (!isFuture) {
-            indicator.setStyle(indicator.getStyle() + " -fx-cursor: hand;");
+            indicator.setCursor(javafx.scene.Cursor.HAND);
             final int stepIndex = index;
             indicator.setOnMouseClicked(e -> goToStep(stepIndex));
         }
@@ -420,9 +423,7 @@ public class WizardDialog {
             nextBtn.setVisible(true);
             nextBtn.setManaged(true);
             nextBtn.setText("Next \u2192");
-            nextBtn.setStyle("-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: white; " +
-                    "-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: 600; -fx-background-radius: " + (int)AppTheme.RADIUS_SM + "; " +
-                    "-fx-padding: 10 20; -fx-cursor: hand;");
+            // CSS handles button styling via .button-primary class
         }
     }
 
@@ -498,64 +499,19 @@ public class WizardDialog {
 
     private Button createPrimaryButton(String text) {
         Button btn = new Button(text);
-        btn.setStyle("-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: white; " +
-                "-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: 600; -fx-background-radius: " + (int)AppTheme.RADIUS_SM + "; " +
-                "-fx-padding: 10 20; -fx-cursor: hand;");
-        btn.setOnMouseEntered(e -> {
-            if (!btn.isDisabled()) {
-                btn.setStyle("-fx-background-color: " + AppTheme.PRIMARY_HOVER + "; -fx-text-fill: white; " +
-                        "-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: 600; -fx-background-radius: " + (int)AppTheme.RADIUS_SM + "; " +
-                        "-fx-padding: 10 20; -fx-cursor: hand;");
-            }
-        });
-        btn.setOnMouseExited(e -> btn.setStyle(
-                "-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: white; " +
-                "-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: 600; -fx-background-radius: " + (int)AppTheme.RADIUS_SM + "; " +
-                "-fx-padding: 10 20; -fx-cursor: hand;"));
+        btn.getStyleClass().addAll("button", "button-primary", "button-lg");
         return btn;
     }
 
     private Button createSecondaryButton(String text) {
         Button btn = new Button(text);
-        btn.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-text-fill: " + COLOR_TEXT + "; " +
-                "-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: 600; -fx-background-radius: " + (int)AppTheme.RADIUS_SM + "; " +
-                "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 4; " +
-                "-fx-padding: 10 20; -fx-cursor: hand;");
-        btn.setOnMouseEntered(e -> {
-            if (!btn.isDisabled()) {
-                btn.setStyle("-fx-background-color: " + COLOR_BACKGROUND_SUBTLE + "; -fx-text-fill: " + COLOR_TEXT + "; " +
-                        "-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: 600; -fx-background-radius: " + (int)AppTheme.RADIUS_SM + "; " +
-                        "-fx-border-color: " + COLOR_TEXT_SUBTLE + "; -fx-border-radius: 4; " +
-                        "-fx-padding: 10 20; -fx-cursor: hand;");
-            }
-        });
-        btn.setOnMouseExited(e -> btn.setStyle(
-                "-fx-background-color: " + AppTheme.surface() + "; -fx-text-fill: " + COLOR_TEXT + "; " +
-                "-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: 600; -fx-background-radius: " + (int)AppTheme.RADIUS_SM + "; " +
-                "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 4; " +
-                "-fx-padding: 10 20; -fx-cursor: hand;"));
+        btn.getStyleClass().addAll("button", "button-lg");
         return btn;
     }
 
     private Button createDangerSecondaryButton(String text) {
         Button btn = new Button(text);
-        btn.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-text-fill: " + AppTheme.DANGER + "; " +
-                "-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: 600; -fx-background-radius: " + (int)AppTheme.RADIUS_SM + "; " +
-                "-fx-border-color: " + AppTheme.DANGER_BG + "; -fx-border-radius: 4; " +
-                "-fx-padding: 10 20; -fx-cursor: hand;");
-        btn.setOnMouseEntered(e -> {
-            if (!btn.isDisabled()) {
-                btn.setStyle("-fx-background-color: " + AppTheme.DANGER_BG + "; -fx-text-fill: " + AppTheme.DANGER_DARK + "; " +
-                        "-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: 600; -fx-background-radius: " + (int)AppTheme.RADIUS_SM + "; " +
-                        "-fx-border-color: " + AppTheme.DANGER_HOVER + "; -fx-border-radius: 4; " +
-                        "-fx-padding: 10 20; -fx-cursor: hand;");
-            }
-        });
-        btn.setOnMouseExited(e -> btn.setStyle(
-                "-fx-background-color: " + AppTheme.surface() + "; -fx-text-fill: " + AppTheme.DANGER + "; " +
-                "-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: 600; -fx-background-radius: " + (int)AppTheme.RADIUS_SM + "; " +
-                "-fx-border-color: " + AppTheme.DANGER_BG + "; -fx-border-radius: 4; " +
-                "-fx-padding: 10 20; -fx-cursor: hand;"));
+        btn.getStyleClass().addAll("button", "button-outline-danger", "button-lg");
         return btn;
     }
 
@@ -586,7 +542,7 @@ public class WizardDialog {
     public static VBox createFormField(String label, Node control) {
         VBox field = new VBox(6);
         Label labelNode = new Label(label);
-        labelNode.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-font-weight: 600; -fx-text-fill: " + COLOR_TEXT + ";");
+        labelNode.getStyleClass().add("label-field");
         field.getChildren().addAll(labelNode, control);
         return field;
     }
@@ -594,9 +550,7 @@ public class WizardDialog {
     public static TextField createTextField(String prompt) {
         TextField field = new TextField();
         field.setPromptText(prompt);
-        field.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-padding: 10 12; " +
-                "-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + COLOR_BORDER + "; " +
-                "-fx-border-radius: 4; -fx-background-radius: " + (int)AppTheme.RADIUS_SM + ";");
+        field.getStyleClass().add("styled-input");
         field.setPrefHeight(40);
         return field;
     }
@@ -610,7 +564,7 @@ public class WizardDialog {
         icon.setIconSize(20);
         icon.setIconColor(Color.web(iconColor));
         Label label = new Label(message);
-        label.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-text-fill: " + COLOR_TEXT + ";");
+        label.getStyleClass().add("label-body");
         label.setWrapText(true);
         HBox.setHgrow(label, Priority.ALWAYS);
         card.getChildren().addAll(icon, label);

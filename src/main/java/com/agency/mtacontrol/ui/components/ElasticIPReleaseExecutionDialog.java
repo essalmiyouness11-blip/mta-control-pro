@@ -180,7 +180,7 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
 
     private void buildUI() {
         BorderPane root = new BorderPane();
-        root.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
+        root.getStyleClass().add("bg-primary");
 
         root.setTop(buildHeader());
 
@@ -228,7 +228,7 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
         icon.setIconColor(javafx.scene.paint.Color.web(AppTheme.DANGER));
 
         Label titleLabel = new Label(title);
-        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        titleLabel.getStyleClass().add("label-subtitle");
 
         int maxConcurrent = (settings != null) ? settings.getGlobalMaxConcurrentAwsCalls() : 15;
         StringBuilder subtitleText = new StringBuilder(
@@ -237,14 +237,14 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
         if (withPtr > 0) subtitleText.append(" | ").append(withPtr).append(" with PTR");
 
         Label subtitleLabel = new Label(subtitleText.toString());
-        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        subtitleLabel.getStyleClass().add("label-caption");
 
         VBox titleBox = new VBox(2, titleLabel, subtitleLabel);
 
         HBox header = new HBox(12, icon, titleBox);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(14, 20, 14, 20));
-        header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
+        header.getStyleClass().add("dialog-header");
 
         return header;
     }
@@ -357,8 +357,8 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
         overallProgressBar.setStyle("-fx-accent: " + AppTheme.DANGER + ";");
 
         overallStatsLabel = new Label("0% | 0/" + ipQueue.size() + " IPs | Elapsed: 0:00");
-        overallStatsLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() +
-                "; -fx-min-width: 360;");
+        overallStatsLabel.getStyleClass().add("label-caption");
+        overallStatsLabel.setMinWidth(360);
 
         HBox box = new HBox(12, overallProgressBar, overallStatsLabel);
         box.setAlignment(Pos.CENTER_LEFT);
@@ -386,18 +386,15 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
         retryFailedBtn = createActionButton("Retry Failed", FontAwesomeSolid.REDO, AppTheme.WARNING);
         retryFailedBtn.setOnAction(e -> retryFailed());
 
-        closeBtn = createActionButton("Close", FontAwesomeSolid.TIMES, AppTheme.NEUTRAL_DARK);
-        closeBtn.setStyle(
-                "-fx-background-color: transparent;" +
-                "-fx-text-fill: " + AppTheme.textSecondary() + ";" +
-                "-fx-font-size: 12px; -fx-font-weight: bold;" +
-                "-fx-padding: 6 14 6 14;" +
-                "-fx-background-radius: 4;" +
-                "-fx-cursor: hand;"
-        );
-        ((FontIcon) closeBtn.getGraphic()).setIconColor(javafx.scene.paint.Color.web(AppTheme.textSecondary()));
+        closeBtn = new Button("Close");
+        FontIcon closeIcon = new FontIcon(FontAwesomeSolid.TIMES);
+        closeIcon.setIconSize(14);
+        closeIcon.setIconColor(javafx.scene.paint.Color.web(AppTheme.textSecondary()));
+        closeBtn.setGraphic(closeIcon);
+        closeBtn.getStyleClass().addAll("button", "button-ghost");
         closeBtn.setOnAction(e -> {
             if (resilienceController != null) resilienceController.dispose();
+            executionConsole.dispose();
             stopElapsedTimer();
             close();
             if (refreshAction != null) {
@@ -424,8 +421,7 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
         HBox buttonBar = new HBox(8, runtimeButtons, spacer, completionButtons);
         buttonBar.setAlignment(Pos.CENTER);
         buttonBar.setPadding(new Insets(12, 16, 12, 16));
-        buttonBar.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; " +
-                "-fx-border-color: " + AppTheme.border() + "; -fx-border-width: 1 0 0 0;");
+        buttonBar.getStyleClass().add("dialog-footer");
 
         VBox bottom = new VBox(0, completionSummary, buttonBar);
         return bottom;
@@ -434,17 +430,10 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
     private Button createActionButton(String text, FontAwesomeSolid iconType, String color) {
         FontIcon icon = new FontIcon(iconType);
         icon.setIconSize(14);
+        icon.setIconColor(javafx.scene.paint.Color.WHITE);
         Button btn = new Button(text, icon);
-        btn.setStyle(
-                "-fx-background-color: " + color + ";" +
-                        "-fx-text-fill: white;" +
-                        "-fx-font-size: 12px; -fx-font-weight: bold;" +
-                        "-fx-padding: 6 14 6 14;" +
-                        "-fx-background-radius: 4;" +
-                        "-fx-cursor: hand;"
-        );
-        btn.setOnMouseEntered(e -> btn.setOpacity(0.85));
-        btn.setOnMouseExited(e -> btn.setOpacity(1.0));
+        btn.getStyleClass().add("button");
+        btn.setStyle("-fx-background-color: " + color + "; -fx-text-fill: white;");
         return btn;
     }
 
@@ -514,7 +503,7 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
                 executionConsole.appendPhase("Phase 1/3: Resetting PTR records for all " +
                         ipQueue.size() + " IP(s)..."));
 
-        ExecutorService executor = Executors.newFixedThreadPool(Math.min(ipQueue.size(), 10));
+        ExecutorService executor = com.agency.mtacontrol.service.ThreadPoolManager.get().ioPool();
         List<Future<?>> futures = new ArrayList<>();
 
         for (IpQueueEntry entry : ipQueue) {
@@ -576,9 +565,12 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
         }
 
         for (Future<?> f : futures) {
-            try { f.get(); } catch (Exception ex) { /* logged above */ }
+            try { f.get(60, TimeUnit.SECONDS); } catch (TimeoutException tex) {
+                f.cancel(true);
+                log.warn("PTR reset task timed out");
+            } catch (Exception ex) { /* logged above */ }
         }
-        executor.shutdown();
+        // Don't shutdown — using shared ThreadPoolManager.ioPool()
 
         Platform.runLater(() -> {
             executionConsole.appendSuccess(
@@ -615,7 +607,7 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
                 executionConsole.appendPhase(
                         "Phase 2/3: Disassociating " + associated.size() + " IP(s)..."));
 
-        ExecutorService executor = Executors.newFixedThreadPool(Math.min(associated.size(), 10));
+        ExecutorService executor = com.agency.mtacontrol.service.ThreadPoolManager.get().ioPool();
         List<Future<?>> futures = new ArrayList<>();
 
         for (IpQueueEntry entry : associated) {
@@ -676,9 +668,11 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
         }
 
         for (Future<?> f : futures) {
-            try { f.get(); } catch (Exception ex) { /* logged above */ }
+            try { f.get(60, TimeUnit.SECONDS); } catch (TimeoutException tex) {
+                f.cancel(true);
+                log.warn("Disassociate task timed out");
+            } catch (Exception ex) { /* logged above */ }
         }
-        executor.shutdown();
 
         // Update non-associated, non-failed IPs to WAITING_PTR
         for (IpQueueEntry entry : ipQueue) {
@@ -842,7 +836,7 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
         // Network check before batch
         if (!ensureNetworkAvailable()) { stopRequested = true; return; }
 
-        ExecutorService executor = Executors.newFixedThreadPool(Math.min(entries.size(), 10));
+        ExecutorService executor = com.agency.mtacontrol.service.ThreadPoolManager.get().ioPool();
         List<Future<?>> futures = new ArrayList<>();
 
         for (IpQueueEntry entry : entries) {
@@ -912,9 +906,11 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
         }
 
         for (Future<?> f : futures) {
-            try { f.get(); } catch (Exception ex) { /* logged above */ }
+            try { f.get(60, TimeUnit.SECONDS); } catch (TimeoutException tex) {
+                f.cancel(true);
+                log.warn("Release task timed out");
+            } catch (Exception ex) { /* logged above */ }
         }
-        executor.shutdown();
     }
 
     // ==================== Progress ====================
@@ -1067,6 +1063,7 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
         OperationManager.getInstance().addOperation(operation);
         OperationCenterPanel.expandPanel();
 
+        executionConsole.dispose();
         stopElapsedTimer();
         close();
 
@@ -1204,6 +1201,7 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
                 isPaused = false;
                 synchronized (pauseLock) { pauseLock.notifyAll(); }
                 if (orchestratorThread != null) orchestratorThread.interrupt();
+                executionConsole.dispose();
                 stopElapsedTimer();
                 if (resilienceController != null) resilienceController.dispose();
                 close();
@@ -1266,8 +1264,7 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
                         .collect(Collectors.toList());
 
                 if (!needDisassociate.isEmpty() && !stopRequested) {
-                    ExecutorService executor = Executors.newFixedThreadPool(
-                            Math.min(needDisassociate.size(), 10));
+                    ExecutorService executor = com.agency.mtacontrol.service.ThreadPoolManager.get().ioPool();
                     List<Future<?>> futures = new ArrayList<>();
 
                     for (IpQueueEntry entry : needDisassociate) {
@@ -1310,9 +1307,11 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
                     }
 
                     for (Future<?> f : futures) {
-                        try { f.get(); } catch (Exception ex) { /* logged */ }
+                        try { f.get(60, TimeUnit.SECONDS); } catch (TimeoutException tex) {
+                            f.cancel(true);
+                            log.warn("Retry disassociate task timed out");
+                        } catch (Exception ex) { /* logged */ }
                     }
-                    executor.shutdown();
                 }
 
                 // Release all retry entries that are not failed

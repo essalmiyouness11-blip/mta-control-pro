@@ -35,7 +35,7 @@ public class RoleEditDialog extends Dialog<RoleConfig> {
         // Header
         VBox header = new VBox(4);
         header.setPadding(new Insets(20, 24, 16, 24));
-        header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
+        header.getStyleClass().add("dialog-header");
 
         HBox titleRow = new HBox(12);
         titleRow.setAlignment(Pos.CENTER_LEFT);
@@ -43,11 +43,11 @@ public class RoleEditDialog extends Dialog<RoleConfig> {
         icon.setIconSize(20);
         icon.setIconColor(Color.web(AppTheme.PRIMARY));
         Label title = new Label(isEdit ? "Edit IAM Role" : "Add IAM Role");
-        title.setStyle("-fx-font-size: 18px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        title.getStyleClass().add("label-title");
         titleRow.getChildren().addAll(icon, title);
 
         Label subtitle = new Label("Configure role ARN, MFA device, and session settings");
-        subtitle.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        subtitle.getStyleClass().add("label-form-field");
         header.getChildren().addAll(titleRow, subtitle);
         pane.setHeader(header);
 
@@ -58,24 +58,24 @@ public class RoleEditDialog extends Dialog<RoleConfig> {
         nameField = new TextField();
         nameField.setPromptText("e.g., Admin, ReadOnly, Operator");
         nameField.setPrefHeight(40);
-        nameField.setStyle("-fx-font-size: 14px; -fx-background-radius: 8; -fx-border-radius: 8; -fx-border-color: " + AppTheme.border() + "; -fx-padding: 8 12;");
+        nameField.getStyleClass().add("styled-input");
 
         roleArnField = new TextField();
         roleArnField.setPromptText("arn:aws:iam::123456789012:role/MyRole");
         roleArnField.setPrefHeight(40);
-        roleArnField.setStyle("-fx-font-size: 14px; -fx-background-radius: 8; -fx-border-radius: 8; -fx-border-color: " + AppTheme.border() + "; -fx-padding: 8 12;");
+        roleArnField.getStyleClass().add("styled-input");
 
         mfaSerialField = new TextField();
         mfaSerialField.setPromptText("arn:aws:iam::123456789012:mfa/username (optional)");
         mfaSerialField.setPrefHeight(40);
-        mfaSerialField.setStyle("-fx-font-size: 14px; -fx-background-radius: 8; -fx-border-radius: 8; -fx-border-color: " + AppTheme.border() + "; -fx-padding: 8 12;");
+        mfaSerialField.getStyleClass().add("styled-input");
 
         // Multi-MFA devices list
         mfaDevicesList = javafx.collections.FXCollections.observableArrayList();
         ListView<RoleConfig.MfaDevice> mfaListView = new ListView<>(mfaDevicesList);
         mfaListView.setPrefHeight(80);
         mfaListView.setMaxHeight(100);
-        mfaListView.setStyle("-fx-background-radius: 8; -fx-border-radius: 8; -fx-border-color: " + AppTheme.border() + ";");
+        mfaListView.getStyleClass().add("styled-input");
         mfaListView.setCellFactory(lv -> new javafx.scene.control.ListCell<>() {
             @Override
             protected void updateItem(RoleConfig.MfaDevice item, boolean empty) {
@@ -95,7 +95,8 @@ public class RoleEditDialog extends Dialog<RoleConfig> {
         mfaArnInput.setPrefHeight(34);
         HBox.setHgrow(mfaArnInput, javafx.scene.layout.Priority.ALWAYS);
         Button mfaAddBtn = new Button("+");
-        mfaAddBtn.setStyle(AppTheme.buttonStyle(AppTheme.PRIMARY, "white") + "; -fx-min-width: 36;");
+        mfaAddBtn.getStyleClass().addAll("button", "button-primary");
+        mfaAddBtn.setStyle("-fx-min-width: 36;");
         mfaAddBtn.setOnAction(e -> {
             String arn = mfaArnInput.getText().trim();
             String label = mfaLabelInput.getText().trim();
@@ -106,7 +107,8 @@ public class RoleEditDialog extends Dialog<RoleConfig> {
             }
         });
         Button mfaRemoveBtn = new Button("-");
-        mfaRemoveBtn.setStyle(AppTheme.buttonOutlineStyle(AppTheme.DANGER, AppTheme.DANGER) + "; -fx-min-width: 36;");
+        mfaRemoveBtn.getStyleClass().addAll("button", "button-outline-danger");
+        mfaRemoveBtn.setStyle("-fx-min-width: 36;");
         mfaRemoveBtn.setOnAction(e -> {
             RoleConfig.MfaDevice sel = mfaListView.getSelectionModel().getSelectedItem();
             if (sel != null) mfaDevicesList.remove(sel);
@@ -119,7 +121,7 @@ public class RoleEditDialog extends Dialog<RoleConfig> {
         externalIdField = new TextField();
         externalIdField.setPromptText("Optional external ID");
         externalIdField.setPrefHeight(40);
-        externalIdField.setStyle("-fx-font-size: 14px; -fx-background-radius: 8; -fx-border-radius: 8; -fx-border-color: " + AppTheme.border() + "; -fx-padding: 8 12;");
+        externalIdField.getStyleClass().add("styled-input");
 
         sessionDurationCombo = new ComboBox<>();
         sessionDurationCombo.getItems().addAll("1 hour", "2 hours", "4 hours", "8 hours", "12 hours");
@@ -128,7 +130,7 @@ public class RoleEditDialog extends Dialog<RoleConfig> {
         sessionDurationCombo.setPrefHeight(40);
 
         defaultCheckBox = new CheckBox("Set as default role");
-        defaultCheckBox.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        defaultCheckBox.getStyleClass().add("styled-checkbox");
 
         content.getChildren().addAll(
             createFieldGroup("Role Name *", "A friendly name to identify this role", nameField),
@@ -142,7 +144,7 @@ public class RoleEditDialog extends Dialog<RoleConfig> {
 
         ScrollPane scrollPane = new ScrollPane(content);
         scrollPane.setFitToWidth(true);
-        scrollPane.setStyle("-fx-background-color: transparent;");
+        scrollPane.getStyleClass().add("scroll-transparent");
         pane.setContent(scrollPane);
 
         // Buttons
@@ -151,7 +153,7 @@ public class RoleEditDialog extends Dialog<RoleConfig> {
 
         // Style buttons
         Button saveBtn = (Button) pane.lookupButton(saveType);
-        saveBtn.setStyle(AppTheme.buttonStyle(AppTheme.PRIMARY, "white"));
+        saveBtn.getStyleClass().addAll("button", "button-primary");
         javafx.scene.Node cancelBtn = pane.lookupButton(ButtonType.CANCEL);
         if (cancelBtn != null) cancelBtn.getStyleClass().add("button-ghost");
 
@@ -206,18 +208,18 @@ public class RoleEditDialog extends Dialog<RoleConfig> {
             HBox labelRow = new HBox(2);
             labelRow.setAlignment(Pos.CENTER_LEFT);
             Label l = new Label(baseLabel);
-            l.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+            l.getStyleClass().add("label-form-field");
             Label asterisk = new Label(" *");
-            asterisk.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.DANGER + ";");
+            asterisk.getStyleClass().add("label-error");
             labelRow.getChildren().addAll(l, asterisk);
             Label h = new Label(help);
-            h.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+            h.getStyleClass().add("label-helper");
             group.getChildren().addAll(labelRow, h, field);
         } else {
             Label l = new Label(label);
-            l.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+            l.getStyleClass().add("label-form-field");
             Label h = new Label(help);
-            h.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+            h.getStyleClass().add("label-helper");
             group.getChildren().addAll(l, h, field);
         }
         return group;

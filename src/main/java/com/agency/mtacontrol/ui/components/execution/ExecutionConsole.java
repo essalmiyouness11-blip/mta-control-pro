@@ -14,21 +14,32 @@ import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.layout.*;
 import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextFlow;
+import javafx.scene.paint.Color;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 
 /**
  * Professional color-coded execution console with toolbar.
  * Replaces plain TextArea log areas across the application.
+ *
+ * Performance optimizations:
+ * - Capped at MAX_ENTRIES to prevent unbounded memory growth
+ * - Batched UI updates via coalescing timer (no per-line Platform.runLater flood)
+ * - Cached Font/Color objects to reduce object allocation
  */
 public class ExecutionConsole extends VBox {
 
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm:ss");
+    private static final int MAX_ENTRIES = 2000;
+    private static final long FLUSH_INTERVAL_MS = 150; // batch UI updates every 150ms
 
     // Log level colors (matching OperationManager.LogLevel)
     private static final String COLOR_INFO = "#4fc3f7";
@@ -41,6 +52,19 @@ public class ExecutionConsole extends VBox {
     private static final String COLOR_BG = AppTheme.DARK_BG;
     private static final String COLOR_BG_TOOLBAR = AppTheme.DARK_SURFACE_ELEVATED;
 
+    // Pre-cached Color objects to avoid repeated Color.web() calls
+    private static final Color CLR_INFO = Color.web(COLOR_INFO);
+    private static final Color CLR_SUCCESS = Color.web(COLOR_SUCCESS);
+    private static final Color CLR_WARN = Color.web(COLOR_WARN);
+    private static final Color CLR_ERROR = Color.web(COLOR_ERROR);
+    private static final Color CLR_PHASE = Color.web(COLOR_PHASE);
+    private static final Color CLR_DEBUG = Color.web(COLOR_DEBUG);
+    private static final Color CLR_TIMESTAMP = Color.web(COLOR_TIMESTAMP);
+
+    // Pre-cached Font objects
+    private static final Font FONT_NORMAL = Font.font("Monospaced", FontWeight.NORMAL, 12);
+    private static final Font FONT_BOLD = Font.font("Monospaced", FontWeight.BOLD, 12);
+
     private TextFlow textFlow;
     private ScrollPane scrollPane;
     private Label lineCountLabel;
@@ -48,12 +72,22 @@ public class ExecutionConsole extends VBox {
     private TextField searchField;
     private ToggleButton autoScrollBtn;
 
-    private final List<LogEntry> allEntries = new ArrayList<>();
+    // Bounded entry storage — oldest entries evicted when full
+    private final Deque<LogEntry> allEntries = new ArrayDeque<>();
     private boolean autoScroll = true;
     private Timeline operationPollTimer;
     private String currentFilter = "All";
     private String currentSearch = "";
     private int lineCount = 0;
+
+    // Batching: pending entries queued from background threads, flushed on timer
+    private final List<LogEntry> pendingEntries = new ArrayList<>();
+    private Timeline flushTimer;
+
+    // Error grouping state
+    private String lastErrorMessage = null;
+    private int consecutiveErrorCount = 0;
+    private Text lastErrorCountText = null;
 
     public ExecutionConsole() {
         this(300);
@@ -87,6 +121,95 @@ public class ExecutionConsole extends VBox {
 
         getChildren().addAll(toolbar, scrollPane);
         setStyle("-fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 8; -fx-background-radius: 8;");
+
+        // Start the coalescing flush timer
+        startFlushTimer();
+    }
+
+    /**
+     * Timer that flushes batched log entries to the UI every FLUSH_INTERVAL_MS.
+     * This prevents flooding Platform.runLater with one call per log line.
+     */
+    private void startFlushTimer() {
+        flushTimer = new Timeline(new KeyFrame(javafx.util.Duration.millis(FLUSH_INTERVAL_MS), e -> flushPending()));
+        flushTimer.setCycleCount(Timeline.INDEFINITE);
+        flushTimer.play();
+    }
+
+    /**
+     * Flush all pending entries to the TextFlow in a single UI update.
+     */
+    private void flushPending() {
+        List<LogEntry> batch;
+        synchronized (pendingEntries) {
+            if (pendingEntries.isEmpty()) return;
+            batch = new ArrayList<>(pendingEntries);
+            pendingEntries.clear();
+        }
+
+        boolean needsFullRebuild = false;
+
+        for (LogEntry entry : batch) {
+            allEntries.addLast(entry);
+            // Evict oldest if over limit
+            if (allEntries.size() > MAX_ENTRIES) {
+                allEntries.pollFirst();
+                needsFullRebuild = true; // TextFlow nodes must be rebuilt since we removed from the front
+            }
+        }
+
+        if (needsFullRebuild) {
+            rebuildDisplay();
+        } else {
+            // Fast path: append only the new entries
+            for (LogEntry entry : batch) {
+                if (shouldDisplay(entry)) {
+                    // Handle error grouping
+                    LogLevel level = entry.getLevel();
+                    String message = entry.getMessage();
+
+                    if ((level == LogLevel.ERROR || level == LogLevel.WARN) && lastErrorMessage != null
+                            && extractErrorCause(message).equals(extractErrorCause(lastErrorMessage))) {
+                        consecutiveErrorCount++;
+                        if (lastErrorCountText != null) {
+                            lastErrorCountText.setText(" (×" + consecutiveErrorCount + ")");
+                        }
+                        continue; // Don't add a new line
+                    }
+
+                    // Reset grouping
+                    if (level == LogLevel.ERROR || level == LogLevel.WARN) {
+                        lastErrorMessage = message;
+                        consecutiveErrorCount = 1;
+                        lastErrorCountText = null;
+                    } else {
+                        lastErrorMessage = null;
+                        consecutiveErrorCount = 0;
+                        lastErrorCountText = null;
+                    }
+
+                    addEntryToFlow(entry);
+
+                    // For errors/warnings, add a count text placeholder
+                    if (level == LogLevel.ERROR || level == LogLevel.WARN) {
+                        lastErrorCountText = new Text("");
+                        lastErrorCountText.setFont(FONT_BOLD);
+                        lastErrorCountText.setFill(level == LogLevel.ERROR ? CLR_ERROR : CLR_WARN);
+                        int insertIdx = textFlow.getChildren().size() - 1;
+                        if (insertIdx >= 0) {
+                            textFlow.getChildren().add(insertIdx, lastErrorCountText);
+                        }
+                    }
+
+                    lineCount++;
+                }
+            }
+            lineCountLabel.setText(lineCount + " lines");
+        }
+
+        if (autoScroll) {
+            scrollPane.setVvalue(1.0);
+        }
     }
 
     private HBox buildToolbar() {
@@ -103,7 +226,7 @@ public class ExecutionConsole extends VBox {
         // Terminal icon + title
         FontIcon termIcon = new FontIcon(FontAwesomeSolid.TERMINAL);
         termIcon.setIconSize(12);
-        termIcon.setIconColor(javafx.scene.paint.Color.web(COLOR_INFO));
+        termIcon.setIconColor(CLR_INFO);
         Label title = new Label("Execution Console");
         title.setStyle("-fx-text-fill: " + AppTheme.DARK_TEXT + "; -fx-font-size: 11px; -fx-font-weight: bold;");
 
@@ -147,7 +270,7 @@ public class ExecutionConsole extends VBox {
         autoScrollBtn.setSelected(true);
         FontIcon scrollIcon = new FontIcon(FontAwesomeSolid.ANGLE_DOUBLE_DOWN);
         scrollIcon.setIconSize(10);
-        scrollIcon.setIconColor(javafx.scene.paint.Color.web(COLOR_SUCCESS));
+        scrollIcon.setIconColor(Color.web(COLOR_SUCCESS));
         autoScrollBtn.setGraphic(scrollIcon);
         autoScrollBtn.setTooltip(new Tooltip("Auto-scroll"));
         autoScrollBtn.setPrefSize(22, 22);
@@ -155,14 +278,14 @@ public class ExecutionConsole extends VBox {
         autoScrollBtn.selectedProperty().addListener((obs, old, val) -> {
             autoScroll = val;
             ((FontIcon) autoScrollBtn.getGraphic()).setIconColor(
-                javafx.scene.paint.Color.web(val ? COLOR_SUCCESS : COLOR_DEBUG));
+                Color.web(val ? COLOR_SUCCESS : COLOR_DEBUG));
         });
 
         // Copy button
         Button copyBtn = new Button();
         FontIcon copyIcon = new FontIcon(FontAwesomeSolid.COPY);
         copyIcon.setIconSize(10);
-        copyIcon.setIconColor(javafx.scene.paint.Color.web(AppTheme.DARK_TEXT));
+        copyIcon.setIconColor(Color.web(AppTheme.DARK_TEXT));
         copyBtn.setGraphic(copyIcon);
         copyBtn.setTooltip(new Tooltip("Copy to clipboard"));
         copyBtn.setPrefSize(22, 22);
@@ -173,7 +296,7 @@ public class ExecutionConsole extends VBox {
         Button clearBtn = new Button();
         FontIcon clearIcon = new FontIcon(FontAwesomeSolid.TRASH_ALT);
         clearIcon.setIconSize(10);
-        clearIcon.setIconColor(javafx.scene.paint.Color.web(AppTheme.DARK_TEXT));
+        clearIcon.setIconColor(Color.web(AppTheme.DARK_TEXT));
         clearBtn.setGraphic(clearIcon);
         clearBtn.setTooltip(new Tooltip("Clear console"));
         clearBtn.setPrefSize(22, 22);
@@ -189,59 +312,12 @@ public class ExecutionConsole extends VBox {
 
     // --- Public API ---
 
-    private String lastErrorMessage = null;
-    private int consecutiveErrorCount = 0;
-    private Text lastErrorCountText = null;
-
     public void appendLog(LogLevel level, String message) {
         LogEntry entry = new LogEntry(level, message);
-        allEntries.add(entry);
-        if (shouldDisplay(entry)) {
-            Platform.runLater(() -> {
-                // Group consecutive identical errors/warnings: show "×N" count instead of repeating
-                if ((level == LogLevel.ERROR || level == LogLevel.WARN) && lastErrorMessage != null
-                        && extractErrorCause(message).equals(extractErrorCause(lastErrorMessage))) {
-                    consecutiveErrorCount++;
-                    if (lastErrorCountText != null) {
-                        lastErrorCountText.setText(" (×" + consecutiveErrorCount + ")");
-                    }
-                    // Don't add a new line — just update the count
-                    lineCountLabel.setText(lineCount + " lines (" + consecutiveErrorCount + " grouped)");
-                    return;
-                }
-
-                // Reset grouping on non-error/warn or different error/warn
-                if (level == LogLevel.ERROR || level == LogLevel.WARN) {
-                    lastErrorMessage = message;
-                    consecutiveErrorCount = 1;
-                    // Clear old count text reference when starting a new group
-                    lastErrorCountText = null;
-                } else {
-                    lastErrorMessage = null;
-                    consecutiveErrorCount = 0;
-                    lastErrorCountText = null;
-                }
-
-                addEntryToFlow(entry);
-
-                // For errors/warnings, add a count text placeholder that can be updated
-                if (level == LogLevel.ERROR || level == LogLevel.WARN) {
-                    lastErrorCountText = new Text("");
-                    lastErrorCountText.setStyle("-fx-fill: " + (level == LogLevel.ERROR ? COLOR_ERROR : COLOR_WARN) + "; -fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace; -fx-font-size: 12px; -fx-font-weight: bold;");
-                    // Insert AFTER the message text, BEFORE the newline (last child)
-                    int insertIdx = textFlow.getChildren().size() - 1;
-                    if (insertIdx >= 0) {
-                        textFlow.getChildren().add(insertIdx, lastErrorCountText);
-                    }
-                }
-
-                lineCount++;
-                lineCountLabel.setText(lineCount + " lines");
-                if (autoScroll) {
-                    scrollToBottom();
-                }
-            });
+        synchronized (pendingEntries) {
+            pendingEntries.add(entry);
         }
+        // No Platform.runLater here — the flushTimer handles it in batches
     }
 
     /**
@@ -303,8 +379,14 @@ public class ExecutionConsole extends VBox {
     }
 
     public void clear() {
+        synchronized (pendingEntries) {
+            pendingEntries.clear();
+        }
         allEntries.clear();
         lineCount = 0;
+        lastErrorMessage = null;
+        consecutiveErrorCount = 0;
+        lastErrorCountText = null;
         Platform.runLater(() -> {
             textFlow.getChildren().clear();
             lineCountLabel.setText("0 lines");
@@ -314,7 +396,11 @@ public class ExecutionConsole extends VBox {
     public void setLogs(List<LogEntry> entries) {
         clear();
         for (LogEntry entry : entries) {
-            allEntries.add(entry);
+            allEntries.addLast(entry);
+        }
+        // Trim to MAX_ENTRIES (keep newest)
+        while (allEntries.size() > MAX_ENTRIES) {
+            allEntries.pollFirst();
         }
         Platform.runLater(this::rebuildDisplay);
     }
@@ -365,19 +451,22 @@ public class ExecutionConsole extends VBox {
         }
 
         // Poll for new log entries every 500ms
+        final int[] lastKnownSize = {allEntries.size()};
         operationPollTimer = new Timeline(new KeyFrame(javafx.util.Duration.millis(500), e -> {
             List<LogEntry> structured = operation.getStructuredLogs();
-            if (structured != null && structured.size() > allEntries.size()) {
-                for (int i = allEntries.size(); i < structured.size(); i++) {
-                    LogEntry entry = structured.get(i);
-                    allEntries.add(entry);
-                    if (shouldDisplay(entry)) {
-                        addEntryToFlow(entry);
-                        lineCount++;
-                        lineCountLabel.setText(lineCount + " lines");
+            if (structured != null && structured.size() > lastKnownSize[0]) {
+                // Queue new entries into the batching system
+                synchronized (pendingEntries) {
+                    for (int i = lastKnownSize[0]; i < structured.size(); i++) {
+                        pendingEntries.add(structured.get(i));
                     }
                 }
-                if (autoScroll) scrollToBottom();
+                lastKnownSize[0] = structured.size();
+            }
+
+            // Auto-stop polling when operation is finished
+            if (operation.isFinished()) {
+                stopOperationPoll();
             }
         }));
         operationPollTimer.setCycleCount(Timeline.INDEFINITE);
@@ -394,19 +483,30 @@ public class ExecutionConsole extends VBox {
         }
     }
 
+    /**
+     * Stop all timers and release resources. Call when the console is being removed from the scene.
+     */
+    public void dispose() {
+        stopOperationPoll();
+        if (flushTimer != null) {
+            flushTimer.stop();
+            flushTimer = null;
+        }
+    }
+
     // --- Internal ---
 
     private void addEntryToFlow(LogEntry entry) {
         String time = entry.getTimestamp().format(TIME_FMT);
-        String levelColor = getLevelColor(entry.getLevel());
+        Color levelColor = getLevelColor(entry.getLevel());
 
         if (entry.getLevel() == LogLevel.PHASE) {
             // Phase header: full-width separator
-            Text separator = createText("\n  " + entry.getMessage() + "\n", COLOR_PHASE, true);
-            Text line = createText("  " + "\u2500".repeat(60) + "\n", "#444444", false);
+            Text separator = createText("\n  " + entry.getMessage() + "\n", CLR_PHASE, true);
+            Text line = createText("  " + "\u2500".repeat(60) + "\n", Color.web("#444444"), false);
             textFlow.getChildren().addAll(separator, line);
         } else {
-            Text timeText = createText("[" + time + "] ", COLOR_TIMESTAMP, false);
+            Text timeText = createText("[" + time + "] ", CLR_TIMESTAMP, false);
             Text levelText = createText("[" + entry.getLevel().getLabel() + "] ", levelColor, true);
             Text msgText = createText(entry.getMessage(), levelColor, false);
             Text newline = createText("\n", levelColor, false);
@@ -414,21 +514,21 @@ public class ExecutionConsole extends VBox {
         }
     }
 
-    private Text createText(String content, String color, boolean bold) {
+    private Text createText(String content, Color color, boolean bold) {
         Text text = new Text(content);
-        text.setFont(Font.font("Monospaced", bold ? javafx.scene.text.FontWeight.BOLD : javafx.scene.text.FontWeight.NORMAL, 12));
-        text.setFill(javafx.scene.paint.Color.web(color));
+        text.setFont(bold ? FONT_BOLD : FONT_NORMAL);
+        text.setFill(color);
         return text;
     }
 
-    private String getLevelColor(LogLevel level) {
+    private Color getLevelColor(LogLevel level) {
         return switch (level) {
-            case INFO -> COLOR_INFO;
-            case SUCCESS -> COLOR_SUCCESS;
-            case WARN -> COLOR_WARN;
-            case ERROR -> COLOR_ERROR;
-            case PHASE -> COLOR_PHASE;
-            case DEBUG -> COLOR_DEBUG;
+            case INFO -> CLR_INFO;
+            case SUCCESS -> CLR_SUCCESS;
+            case WARN -> CLR_WARN;
+            case ERROR -> CLR_ERROR;
+            case PHASE -> CLR_PHASE;
+            case DEBUG -> CLR_DEBUG;
         };
     }
 
@@ -451,6 +551,9 @@ public class ExecutionConsole extends VBox {
     private void rebuildDisplay() {
         textFlow.getChildren().clear();
         lineCount = 0;
+        lastErrorMessage = null;
+        consecutiveErrorCount = 0;
+        lastErrorCountText = null;
         for (LogEntry entry : allEntries) {
             if (shouldDisplay(entry)) {
                 addEntryToFlow(entry);
@@ -458,10 +561,6 @@ public class ExecutionConsole extends VBox {
             }
         }
         lineCountLabel.setText(lineCount + " lines");
-        if (autoScroll) scrollToBottom();
-    }
-
-    private void scrollToBottom() {
-        Platform.runLater(() -> scrollPane.setVvalue(1.0));
+        if (autoScroll) scrollPane.setVvalue(1.0);
     }
 }

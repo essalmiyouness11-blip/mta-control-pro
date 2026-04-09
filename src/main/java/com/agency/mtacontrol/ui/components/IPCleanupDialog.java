@@ -175,7 +175,7 @@ public class IPCleanupDialog extends Dialog<Void> {
     private HBox buildWarningBox() {
         HBox warning = new HBox(12);
         warning.setAlignment(Pos.CENTER_LEFT);
-        warning.setStyle("-fx-background-color: " + AppTheme.WARNING_BG + "; -fx-padding: 12; -fx-background-radius: 4;");
+        warning.getStyleClass().add("alert-box-warning");
 
         FontIcon warnIcon = new FontIcon(FontAwesomeSolid.EXCLAMATION_TRIANGLE);
         warnIcon.setIconSize(24);
@@ -183,14 +183,14 @@ public class IPCleanupDialog extends Dialog<Void> {
 
         VBox textBox = new VBox(4);
         Label titleLabel = new Label("Cleanup Warning");
-        titleLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + AppTheme.WARNING_DARK + ";");
+        titleLabel.getStyleClass().add("label-field");
 
         Label descLabel = new Label(
                 "IP cleanup operations are destructive and irreversible. " +
                 "Use dry-run mode to preview changes. Always verify your whitelist before executing."
         );
         descLabel.setWrapText(true);
-        descLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING_DARK + ";");
+        descLabel.getStyleClass().add("label-body");
 
         textBox.getChildren().addAll(titleLabel, descLabel);
         HBox.setHgrow(textBox, Priority.ALWAYS);
@@ -203,7 +203,7 @@ public class IPCleanupDialog extends Dialog<Void> {
         VBox section = new VBox(8);
 
         Label label = new Label("Cleanup Type");
-        label.setStyle("-fx-font-weight: bold; -fx-font-size: 14px;");
+        label.getStyleClass().add("label-section-header");
 
         cleanupTypeCombo = new ComboBox<>();
         cleanupTypeCombo.getItems().addAll(CleanupType.values());
@@ -221,9 +221,9 @@ public class IPCleanupDialog extends Dialog<Void> {
                 } else {
                     VBox box = new VBox(2);
                     Label name = new Label(item.getDisplayName());
-                    name.setStyle("-fx-font-weight: bold;");
+                    name.getStyleClass().add("label-field");
                     Label desc = new Label(item.getDescription());
-                    desc.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+                    desc.getStyleClass().add("label-helper");
                     box.getChildren().addAll(name, desc);
                     setGraphic(box);
                 }
@@ -253,7 +253,7 @@ public class IPCleanupDialog extends Dialog<Void> {
         headerBox.setAlignment(Pos.CENTER_LEFT);
 
         Label label = new Label("Orphaned Elastic IPs");
-        label.setStyle("-fx-font-weight: bold;");
+        label.getStyleClass().add("label-field");
 
         scanButton = new Button("Scan for Orphaned IPs");
         FontIcon scanIcon = new FontIcon(FontAwesomeSolid.SEARCH);
@@ -295,14 +295,14 @@ public class IPCleanupDialog extends Dialog<Void> {
         VBox section = new VBox(8);
 
         Label label = new Label("PTR Pattern (supports wildcards)");
-        label.setStyle("-fx-font-weight: bold;");
+        label.getStyleClass().add("label-field");
 
         ptrPatternField = new TextField();
         ptrPatternField.setPromptText("*.olddomain.com");
         ptrPatternField.setPrefWidth(500);
 
         Label hintLabel = new Label("Examples: *.example.com, mail*.domain.com");
-        hintLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        hintLabel.getStyleClass().add("label-helper");
 
         section.getChildren().addAll(label, ptrPatternField, hintLabel);
         return section;
@@ -310,14 +310,14 @@ public class IPCleanupDialog extends Dialog<Void> {
 
     private VBox buildOptionsSection() {
         VBox section = new VBox(12);
-        section.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-padding: 12; -fx-background-radius: 4;");
+        section.getStyleClass().addAll("bg-secondary", "form-section");
 
         Label optionsLabel = new Label("Cleanup Options");
-        optionsLabel.setStyle("-fx-font-weight: bold;");
+        optionsLabel.getStyleClass().add("label-field");
 
         // Whitelist
         Label whitelistLabel = new Label("Whitelist (IPs to protect, one per line)");
-        whitelistLabel.setStyle("-fx-font-size: 12px;");
+        whitelistLabel.getStyleClass().add("label-caption");
 
         whitelistArea = new TextArea();
         whitelistArea.setPromptText("1.2.3.4\n5.6.7.8\n...");
@@ -330,7 +330,7 @@ public class IPCleanupDialog extends Dialog<Void> {
 
         dryRunCheckBox = new CheckBox("Dry Run (Preview Only - No Changes Made)");
         dryRunCheckBox.setSelected(true);
-        dryRunCheckBox.setStyle("-fx-font-weight: bold; -fx-text-fill: #ff6b00;");
+        dryRunCheckBox.getStyleClass().add("label-field");
 
         section.getChildren().addAll(
                 optionsLabel,
@@ -369,7 +369,7 @@ public class IPCleanupDialog extends Dialog<Void> {
         progressBar.setPrefWidth(500);
 
         progressLabel = new Label();
-        progressLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        progressLabel.getStyleClass().add("label-caption");
 
         section.getChildren().addAll(progressBar, progressLabel);
         return section;
@@ -379,13 +379,13 @@ public class IPCleanupDialog extends Dialog<Void> {
         VBox section = new VBox(8);
 
         Label label = new Label("Results");
-        label.setStyle("-fx-font-weight: bold;");
+        label.getStyleClass().add("label-field");
 
         resultArea = new TextArea();
         resultArea.setEditable(false);
         resultArea.setPrefRowCount(8);
         resultArea.setPrefWidth(500);
-        resultArea.setStyle("-fx-font-family: monospace;");
+        resultArea.getStyleClass().add("mono");
 
         section.getChildren().addAll(label, resultArea);
         return section;

@@ -121,13 +121,12 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
         dialogPane.setMinHeight(400);
         dialogPane.setPrefHeight(650);
         dialogPane.setMaxHeight(900);
-        dialogPane.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+        dialogPane.getStyleClass().add("bg-surface");
 
         // Style buttons
         Button okButton = (Button) dialogPane.lookupButton(ButtonType.OK);
         okButton.setText(isEditMode ? "Save" : "Add Account");
-        okButton.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; " +
-                "-fx-font-weight: 600; -fx-padding: 8 24; -fx-background-radius: 8;");
+        okButton.getStyleClass().addAll("button", "button-primary");
 
         // Prevent dialog from closing on validation failure
         okButton.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
@@ -138,12 +137,12 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
 
         // Test Connection button
         testBtn = new Button("Test Connection");
-        testBtn.setStyle(AppTheme.buttonOutlineStyle(AppTheme.PRIMARY, AppTheme.PRIMARY));
+        testBtn.getStyleClass().addAll("button", "button-outline-primary");
         testBtn.setOnAction(e -> testConnection());
 
         // Main container
         VBox container = new VBox(0);
-        container.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+        container.getStyleClass().add("bg-surface");
 
         // Header stays outside scroll area (always visible)
         header = buildHeader();
@@ -153,7 +152,7 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
         ScrollPane scrollPane = new ScrollPane();
         scrollPane.setFitToWidth(true);
         scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        scrollPane.setStyle("-fx-background-color: transparent; -fx-background: transparent; -fx-padding: 0;");
+        scrollPane.getStyleClass().add("scroll-transparent");
 
         scrollPane.setContent(buildForm());
 
@@ -167,7 +166,7 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
         HBox headerBox = new HBox(12);
         headerBox.setAlignment(Pos.CENTER_LEFT);
         headerBox.setPadding(new Insets(16, 20, 16, 20));
-        headerBox.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
+        headerBox.getStyleClass().add("dialog-header");
 
         // Icon
         iconBox = new StackPane();
@@ -183,10 +182,10 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
         // Title
         VBox titleBox = new VBox(2);
         titleLabel = new Label(isEditMode ? "Edit Cloud Account" : "Add Cloud Account");
-        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        titleLabel.getStyleClass().add("label-subtitle");
 
         Label subtitle = new Label("Configure account credentials and region");
-        subtitle.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        subtitle.getStyleClass().add("label-helper");
 
         titleBox.getChildren().addAll(titleLabel, subtitle);
         headerBox.getChildren().addAll(iconBox, titleBox);
@@ -197,7 +196,7 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
     private VBox buildForm() {
         VBox form = new VBox(16);
         form.setPadding(new Insets(24));
-        form.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+        form.getStyleClass().add("bg-surface");
 
         // Provider selector (first field)
         VBox providerSection = createFormSection("Cloud Provider", "Select the cloud provider for this account");
@@ -352,12 +351,12 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
                     roleIcon.setIconColor(javafx.scene.paint.Color.web(AppTheme.PRIMARY));
 
                     Label nameLabel = new Label(item.getDisplayName());
-                    nameLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+                    nameLabel.getStyleClass().add("label-form-field");
 
                     String arnShort = item.getRoleArn() != null && item.getRoleArn().length() > 30 ?
                         "..." + item.getRoleArn().substring(item.getRoleArn().length() - 25) : (item.getRoleArn() != null ? item.getRoleArn() : "");
                     Label arnLabel = new Label(arnShort);
-                    arnLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+                    arnLabel.getStyleClass().add("label-helper");
 
                     javafx.scene.layout.Region spacer = new javafx.scene.layout.Region();
                     HBox.setHgrow(spacer, javafx.scene.layout.Priority.ALWAYS);
@@ -385,7 +384,7 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
 
         // Role action buttons
         Button addRoleBtn = new Button("Add Role");
-        addRoleBtn.setStyle(AppTheme.buttonStyle(AppTheme.PRIMARY, "white"));
+        addRoleBtn.getStyleClass().addAll("button", "button-primary");
         addRoleBtn.setOnAction(e -> {
             RoleEditDialog dlg = new RoleEditDialog(null);
             dlg.initOwner(getDialogPane().getScene().getWindow());
@@ -398,7 +397,7 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
         });
 
         Button editRoleBtn = new Button("Edit");
-        editRoleBtn.setStyle(AppTheme.buttonOutlineStyle(AppTheme.PRIMARY, AppTheme.PRIMARY));
+        editRoleBtn.getStyleClass().addAll("button", "button-outline-primary");
         editRoleBtn.setDisable(true);
         editRoleBtn.setOnAction(e -> {
             com.agency.mtacontrol.model.RoleConfig selected = rolesListView.getSelectionModel().getSelectedItem();
@@ -413,7 +412,7 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
         });
 
         Button removeRoleBtn = new Button("Remove");
-        removeRoleBtn.setStyle(AppTheme.buttonOutlineStyle(AppTheme.DANGER, AppTheme.DANGER));
+        removeRoleBtn.getStyleClass().addAll("button", "button-outline-danger");
         removeRoleBtn.setDisable(true);
         removeRoleBtn.setOnAction(e -> {
             com.agency.mtacontrol.model.RoleConfig selected = rolesListView.getSelectionModel().getSelectedItem();

@@ -66,7 +66,7 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
         initOwner(owner);
         getDialogPane().setPrefWidth(800);
         getDialogPane().setPrefHeight(700);
-        getDialogPane().setStyle("-fx-background-color: #f5f7fa;");
+        getDialogPane().getStyleClass().add("bg-surface");
 
         // Remove default header
         setHeaderText(null);
@@ -74,7 +74,7 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
 
         // Create content
         VBox content = new VBox(0);
-        content.setStyle("-fx-background-color: #f5f7fa;");
+        content.getStyleClass().add("bg-surface");
 
         // Header
         content.getChildren().add(createHeader());
@@ -108,7 +108,7 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
         HBox header = new HBox(16);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(20, 24, 20, 24));
-        header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
+        header.getStyleClass().add("dialog-header");
 
         FontIcon icon = new FontIcon(FontAwesomeSolid.ID_CARD);
         icon.setIconSize(32);
@@ -116,9 +116,9 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
 
         VBox headerText = new VBox(4);
         Label title = new Label("Generate User License");
-        title.setStyle("-fx-font-size: 20px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        title.getStyleClass().add("label-title");
         Label subtitle = new Label("Create a signed license file for a new user");
-        subtitle.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        subtitle.getStyleClass().add("label-caption");
         headerText.getChildren().addAll(title, subtitle);
 
         Region spacer = new Region();
@@ -128,9 +128,9 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
         VBox machineInfo = new VBox(2);
         machineInfo.setAlignment(Pos.CENTER_RIGHT);
         Label machineLabel = new Label("This Machine ID:");
-        machineLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        machineLabel.getStyleClass().add("label-caption");
         Label machineValue = new Label(LicenseManager.getMachineId());
-        machineValue.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textPrimary() + "; -fx-font-family: monospace;");
+        machineValue.getStyleClass().addAll("label-caption", "mono");
         machineInfo.getChildren().addAll(machineLabel, machineValue);
 
         header.getChildren().addAll(icon, headerText, spacer, machineInfo);
@@ -150,13 +150,13 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
         grid.setHgap(16);
         grid.setVgap(12);
         grid.setPadding(new Insets(16));
-        grid.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
+        grid.getStyleClass().add("card");
 
         int row = 0;
 
         // Username
         Label usernameLabel = new Label("Username *");
-        usernameLabel.setStyle("-fx-font-weight: bold;");
+        usernameLabel.getStyleClass().add("label-field");
         usernameField = new TextField();
         usernameField.setPromptText("e.g., john.doe");
         usernameField.setPrefWidth(300);
@@ -165,7 +165,7 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
 
         // Email
         Label emailLabel = new Label("Email *");
-        emailLabel.setStyle("-fx-font-weight: bold;");
+        emailLabel.getStyleClass().add("label-field");
         emailField = new TextField();
         emailField.setPromptText("e.g., john.doe@example.com");
         grid.add(emailLabel, 0, row);
@@ -194,10 +194,10 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
         HBox roleBox = new HBox(16);
         roleBox.setAlignment(Pos.CENTER_LEFT);
         roleBox.setPadding(new Insets(16));
-        roleBox.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
+        roleBox.getStyleClass().add("card");
 
         Label roleLabel = new Label("Role:");
-        roleLabel.setStyle("-fx-font-weight: bold;");
+        roleLabel.getStyleClass().add("label-field");
 
         roleComboBox = new ComboBox<>(FXCollections.observableArrayList(Role.values()));
         roleComboBox.setValue(Role.OPERATOR);
@@ -212,9 +212,9 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
                 } else {
                     VBox box = new VBox(2);
                     Label name = new Label(item.getDisplayName());
-                    name.setStyle("-fx-font-weight: bold;");
+                    name.getStyleClass().add("label-field");
                     Label desc = new Label(item.getDescription());
-                    desc.setStyle("-fx-font-size: 10px; -fx-text-fill: " + COLOR_MUTED + ";");
+                    desc.getStyleClass().add("label-caption");
                     box.getChildren().addAll(name, desc);
                     setGraphic(box);
                 }
@@ -230,7 +230,7 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
 
         // Role description
         Label roleDescLabel = new Label();
-        roleDescLabel.setStyle("-fx-text-fill: " + COLOR_MUTED + "; -fx-font-size: 12px;");
+        roleDescLabel.getStyleClass().add("label-caption");
         roleDescLabel.setWrapText(true);
         roleDescLabel.setMaxWidth(300);
         roleComboBox.valueProperty().addListener((obs, old, val) -> {
@@ -250,10 +250,10 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
         HBox expirationBox = new HBox(16);
         expirationBox.setAlignment(Pos.CENTER_LEFT);
         expirationBox.setPadding(new Insets(16));
-        expirationBox.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
+        expirationBox.getStyleClass().add("card");
 
         Label expLabel = new Label("Expires On:");
-        expLabel.setStyle("-fx-font-weight: bold;");
+        expLabel.getStyleClass().add("label-field");
 
         expirationPicker = new DatePicker(LocalDate.now().plusYears(1));
         expirationPicker.setPrefWidth(150);
@@ -267,7 +267,7 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
 
         ScrollPane scrollPane = new ScrollPane(content);
         scrollPane.setFitToWidth(true);
-        scrollPane.setStyle("-fx-background-color: transparent;");
+        scrollPane.getStyleClass().add("scroll-transparent");
         tab.setContent(scrollPane);
 
         return tab;
@@ -282,12 +282,12 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
         // Additional permissions
         VBox addSection = createSection("Additional Permissions", FontAwesomeSolid.PLUS_CIRCLE);
         Label addDesc = new Label("Grant extra permissions beyond the role's defaults:");
-        addDesc.setStyle("-fx-text-fill: " + COLOR_MUTED + "; -fx-font-size: 12px;");
+        addDesc.getStyleClass().add("label-caption");
         addSection.getChildren().add(addDesc);
 
         FlowPane addPermsFlow = new FlowPane(10, 10);
         addPermsFlow.setPadding(new Insets(16));
-        addPermsFlow.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
+        addPermsFlow.getStyleClass().add("card");
 
         for (Permission perm : Permission.values()) {
             CheckBox cb = new CheckBox(perm.getDisplayName());
@@ -301,12 +301,12 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
         // Revoked permissions
         VBox revokeSection = createSection("Revoked Permissions", FontAwesomeSolid.MINUS_CIRCLE);
         Label revokeDesc = new Label("Remove specific permissions from the role's defaults:");
-        revokeDesc.setStyle("-fx-text-fill: " + COLOR_MUTED + "; -fx-font-size: 12px;");
+        revokeDesc.getStyleClass().add("label-caption");
         revokeSection.getChildren().add(revokeDesc);
 
         FlowPane revokePermsFlow = new FlowPane(10, 10);
         revokePermsFlow.setPadding(new Insets(16));
-        revokePermsFlow.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
+        revokePermsFlow.getStyleClass().add("card");
 
         for (Permission perm : Permission.values()) {
             CheckBox cb = new CheckBox(perm.getDisplayName());
@@ -322,7 +322,7 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
         TextArea previewArea = new TextArea();
         previewArea.setEditable(false);
         previewArea.setPrefHeight(150);
-        previewArea.setStyle("-fx-font-family: monospace;");
+        previewArea.getStyleClass().add("mono");
 
         Button previewBtn = new Button("Preview Permissions");
         previewBtn.setOnAction(e -> {
@@ -356,7 +356,7 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
 
         ScrollPane scrollPane = new ScrollPane(content);
         scrollPane.setFitToWidth(true);
-        scrollPane.setStyle("-fx-background-color: transparent;");
+        scrollPane.getStyleClass().add("scroll-transparent");
         tab.setContent(scrollPane);
 
         return tab;
@@ -373,10 +373,10 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
 
         VBox machineContent = new VBox(12);
         machineContent.setPadding(new Insets(16));
-        machineContent.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
+        machineContent.getStyleClass().add("card");
 
         bindToMachineCheck = new CheckBox("Bind license to specific machine");
-        bindToMachineCheck.setStyle("-fx-font-weight: bold;");
+        bindToMachineCheck.getStyleClass().add("label-field");
 
         HBox machineIdBox = new HBox(12);
         machineIdBox.setAlignment(Pos.CENTER_LEFT);
@@ -399,7 +399,7 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
         });
 
         Label machineNote = new Label("Note: If bound, the license will only work on the specified machine.");
-        machineNote.setStyle("-fx-text-fill: " + COLOR_MUTED + "; -fx-font-size: 11px;");
+        machineNote.getStyleClass().add("label-caption");
 
         machineContent.getChildren().addAll(bindToMachineCheck, machineIdBox, machineNote);
         machineSection.getChildren().add(machineContent);
@@ -412,7 +412,7 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
         sessionGrid.setHgap(16);
         sessionGrid.setVgap(12);
         sessionGrid.setPadding(new Insets(16));
-        sessionGrid.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
+        sessionGrid.getStyleClass().add("card");
 
         Label offlineLabel = new Label("Offline Mode:");
         CheckBox offlineCheck = new CheckBox("Allow offline usage");
@@ -435,7 +435,7 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
 
         ScrollPane scrollPane = new ScrollPane(content);
         scrollPane.setFitToWidth(true);
-        scrollPane.setStyle("-fx-background-color: transparent;");
+        scrollPane.getStyleClass().add("scroll-transparent");
         tab.setContent(scrollPane);
 
         return tab;
@@ -452,7 +452,7 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
         sectionIcon.setIconColor(Color.web(COLOR_PRIMARY));
 
         Label titleLabel = new Label(title);
-        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
+        titleLabel.getStyleClass().add("label-subtitle");
 
         header.getChildren().addAll(sectionIcon, titleLabel);
         section.getChildren().add(header);
@@ -464,11 +464,10 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
         HBox actionBar = new HBox(16);
         actionBar.setAlignment(Pos.CENTER_RIGHT);
         actionBar.setPadding(new Insets(16, 24, 16, 24));
-        actionBar.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: #dee2e6; -fx-border-width: 1 0 0 0;");
+        actionBar.getStyleClass().add("dialog-footer");
 
         Button generateBtn = new Button("Generate License");
-        generateBtn.setStyle("-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: white; " +
-                "-fx-font-weight: bold; -fx-padding: 10 24; -fx-background-radius: 6;");
+        generateBtn.getStyleClass().addAll("button", "button-primary");
         FontIcon genIcon = new FontIcon(FontAwesomeSolid.KEY);
         genIcon.setIconColor(Color.WHITE);
         generateBtn.setGraphic(genIcon);
@@ -476,8 +475,7 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
         generateBtn.setOnAction(e -> generateLicense());
 
         Button saveBtn = new Button("Save to File");
-        saveBtn.setStyle("-fx-background-color: " + COLOR_SUCCESS + "; -fx-text-fill: white; " +
-                "-fx-font-weight: bold; -fx-padding: 10 24; -fx-background-radius: 6;");
+        saveBtn.getStyleClass().addAll("button", "button-success");
         saveBtn.setDisable(true);
         FontIcon saveIcon = new FontIcon(FontAwesomeSolid.SAVE);
         saveIcon.setIconColor(Color.WHITE);
@@ -503,8 +501,11 @@ public class LicenseGeneratorDialog extends Dialog<UserLicense> {
                 // Highlight permissions that are part of the role
                 for (Map.Entry<Permission, CheckBox> entry : additionalPermissionChecks.entrySet()) {
                     boolean hasInRole = newRole.hasPermission(entry.getKey());
-                    entry.getValue().setStyle(hasInRole ?
-                            "-fx-text-fill: " + COLOR_MUTED + ";" : "");
+                    if (hasInRole) {
+                        entry.getValue().getStyleClass().add("label-caption");
+                    } else {
+                        entry.getValue().getStyleClass().remove("label-caption");
+                    }
                 }
             }
         });

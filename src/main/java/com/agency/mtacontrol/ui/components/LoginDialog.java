@@ -65,7 +65,7 @@ public class LoginDialog extends Dialog<UserSession> {
         // Build the UI
         getDialogPane().setContent(buildContent());
         getDialogPane().getButtonTypes().add(ButtonType.CANCEL);
-        getDialogPane().setStyle("-fx-background-color: transparent;");
+        getDialogPane().setStyle("-fx-background-color: transparent;"); // must stay transparent for rounded card overlay
 
         // Style the dialog pane
         getDialogPane().setPrefWidth(500);
@@ -136,7 +136,7 @@ public class LoginDialog extends Dialog<UserSession> {
         header.setPrefHeight(140);
         header.setMinHeight(140);
 
-        header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
+        header.getStyleClass().add("dialog-header");
 
         // Content
         VBox headerContent = new VBox(8);
@@ -150,11 +150,11 @@ public class LoginDialog extends Dialog<UserSession> {
 
         // Title
         Label title = new Label("MTA Control Center");
-        title.setStyle("-fx-font-size: 24px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        title.getStyleClass().add("label-page-header");
 
         // Subtitle
         Label subtitle = new Label("Sign in with your license file");
-        subtitle.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        subtitle.getStyleClass().add("label-caption");
 
         headerContent.getChildren().addAll(logo, title, subtitle);
 
@@ -183,7 +183,7 @@ public class LoginDialog extends Dialog<UserSession> {
         VBox section = new VBox(12);
 
         Label label = new Label("License File");
-        label.setStyle("-fx-font-weight: 600; -fx-font-size: 13px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        label.getStyleClass().add("label-form-field");
 
         HBox fileBox = new HBox(10);
         fileBox.setAlignment(Pos.CENTER_LEFT);
@@ -200,12 +200,7 @@ public class LoginDialog extends Dialog<UserSession> {
         FontIcon browseIcon = new FontIcon(FontAwesomeSolid.FOLDER_OPEN);
         browseIcon.setIconSize(14);
         browseBtn.setGraphic(browseIcon);
-        browseBtn.setStyle("-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: white; " +
-                "-fx-background-radius: 8; -fx-padding: 10 20; -fx-cursor: hand;");
-        browseBtn.setOnMouseEntered(e -> browseBtn.setStyle("-fx-background-color: " + AppTheme.PRIMARY_HOVER + "; -fx-text-fill: white; " +
-                "-fx-background-radius: 8; -fx-padding: 10 20; -fx-cursor: hand;"));
-        browseBtn.setOnMouseExited(e -> browseBtn.setStyle("-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: white; " +
-                "-fx-background-radius: 8; -fx-padding: 10 20; -fx-cursor: hand;"));
+        browseBtn.getStyleClass().addAll("button", "button-primary");
         browseBtn.setOnAction(e -> browseLicenseFile());
 
         fileBox.getChildren().addAll(licensePathField, browseBtn);
@@ -302,7 +297,7 @@ public class LoginDialog extends Dialog<UserSession> {
 
     private void addInfoRow(GridPane grid, int row, String label, String value) {
         Label labelNode = new Label(label);
-        labelNode.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: 12px;");
+        labelNode.getStyleClass().add("label-caption");
 
         Label valueNode = new Label(value != null ? value : "—");
         valueNode.setStyle("-fx-font-size: 12px; -fx-font-weight: bold;");

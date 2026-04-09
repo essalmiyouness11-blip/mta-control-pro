@@ -81,14 +81,14 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
         getDialogPane().setPrefWidth(750);
         getDialogPane().setPrefHeight(750);
         getDialogPane().setMinHeight(700);
-        getDialogPane().setStyle("-fx-background-color: #f5f7fa;");
+        getDialogPane().getStyleClass().add("bg-secondary");
         setResizable(true);
 
         setHeaderText(null);
         setGraphic(null);
 
         VBox content = new VBox(0);
-        content.setStyle("-fx-background-color: #f5f7fa;");
+        content.getStyleClass().add("bg-secondary");
 
         content.getChildren().add(createHeader());
         content.getChildren().add(createFormContent());
@@ -113,7 +113,7 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
         HBox header = new HBox(16);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(20, 24, 20, 24));
-        header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
+        header.getStyleClass().add("dialog-header");
 
         FontIcon icon = new FontIcon(FontAwesomeSolid.USER_PLUS);
         icon.setIconSize(28);
@@ -121,9 +121,9 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
 
         VBox headerText = new VBox(4);
         Label title = new Label("Add New User");
-        title.setStyle("-fx-font-size: 20px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        title.getStyleClass().add("label-title");
         Label subtitle = new Label("Create a new user account with permissions");
-        subtitle.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        subtitle.getStyleClass().add("label-caption");
         headerText.getChildren().addAll(title, subtitle);
 
         header.getChildren().addAll(icon, headerText);
@@ -162,7 +162,7 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
         scrollPane.setFitToWidth(true);
         scrollPane.setFitToHeight(false);
         scrollPane.setPrefViewportHeight(500);
-        scrollPane.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+        scrollPane.getStyleClass().add("scroll-transparent");
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
 
         return scrollPane;
@@ -174,10 +174,10 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
         HBox typeBox = new HBox(16);
         typeBox.setAlignment(Pos.CENTER_LEFT);
         typeBox.setPadding(new Insets(12));
-        typeBox.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
+        typeBox.getStyleClass().add("card-flat");
 
         Label typeLabel = new Label("Create as:");
-        typeLabel.setStyle("-fx-font-weight: bold;");
+        typeLabel.getStyleClass().add("label-field");
 
         userTypeCombo = new ComboBox<>(FXCollections.observableArrayList(
                 "Vault User (Local)",
@@ -187,7 +187,7 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
         userTypeCombo.setPrefWidth(200);
 
         Label typeDesc = new Label();
-        typeDesc.setStyle("-fx-text-fill: " + COLOR_MUTED + "; -fx-font-size: 11px;");
+        typeDesc.getStyleClass().add("label-helper");
         typeDesc.setWrapText(true);
         typeDesc.setMaxWidth(300);
 
@@ -219,13 +219,13 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
         grid.setHgap(16);
         grid.setVgap(12);
         grid.setPadding(new Insets(16));
-        grid.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
+        grid.getStyleClass().add("card-flat");
 
         int row = 0;
 
         // Username
         Label usernameLabel = new Label("Username *");
-        usernameLabel.setStyle("-fx-font-weight: bold;");
+        usernameLabel.getStyleClass().add("label-field");
         usernameField = new TextField();
         usernameField.setPromptText("e.g., john.doe");
         usernameField.setPrefWidth(250);
@@ -234,7 +234,7 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
 
         // Email
         Label emailLabel = new Label("Email *");
-        emailLabel.setStyle("-fx-font-weight: bold;");
+        emailLabel.getStyleClass().add("label-field");
         emailField = new TextField();
         emailField.setPromptText("e.g., john@example.com");
         grid.add(emailLabel, 0, row);
@@ -258,13 +258,13 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
         grid.setHgap(16);
         grid.setVgap(12);
         grid.setPadding(new Insets(16));
-        grid.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
+        grid.getStyleClass().add("card-flat");
 
         int row = 0;
 
         // Password
         Label pwdLabel = new Label("Password *");
-        pwdLabel.setStyle("-fx-font-weight: bold;");
+        pwdLabel.getStyleClass().add("label-field");
         passwordField = new PasswordField();
         passwordField.setPromptText("Min 8 characters");
         passwordField.setPrefWidth(250);
@@ -277,7 +277,7 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
         strengthBar.setPrefHeight(4);
         strengthBar.setMaxHeight(4);
         Label strengthLabel = new Label("");
-        strengthLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+        strengthLabel.getStyleClass().add("label-helper");
 
         passwordField.textProperty().addListener((obs, old, newVal) -> {
             double strength = calculatePasswordStrength(newVal);
@@ -301,7 +301,7 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
 
         // Confirm Password
         Label confirmLabel = new Label("Confirm Password *");
-        confirmLabel.setStyle("-fx-font-weight: bold;");
+        confirmLabel.getStyleClass().add("label-field");
         confirmPasswordField = new PasswordField();
         confirmPasswordField.setPromptText("Confirm password");
         grid.add(confirmLabel, 0, row);
@@ -309,7 +309,7 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
 
         // Role
         Label roleLabel = new Label("Role *");
-        roleLabel.setStyle("-fx-font-weight: bold;");
+        roleLabel.getStyleClass().add("label-field");
         vaultRoleCombo = new ComboBox<>(FXCollections.observableArrayList(User.Role.values()));
         vaultRoleCombo.setValue(User.Role.OPERATOR);
         vaultRoleCombo.setPrefWidth(200);
@@ -332,20 +332,20 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
         grid.setHgap(16);
         grid.setVgap(12);
         grid.setPadding(new Insets(16));
-        grid.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
+        grid.getStyleClass().add("card-flat");
 
         int row = 0;
 
         // Role
         Label roleLabel = new Label("Role *");
-        roleLabel.setStyle("-fx-font-weight: bold;");
+        roleLabel.getStyleClass().add("label-field");
         licenseRoleCombo = new ComboBox<>(FXCollections.observableArrayList(Role.values()));
         licenseRoleCombo.setValue(Role.OPERATOR);
         licenseRoleCombo.setPrefWidth(200);
 
         // Role description
         Label roleDesc = new Label();
-        roleDesc.setStyle("-fx-text-fill: " + COLOR_MUTED + "; -fx-font-size: 11px;");
+        roleDesc.getStyleClass().add("label-helper");
         roleDesc.setWrapText(true);
         roleDesc.setMaxWidth(250);
         licenseRoleCombo.valueProperty().addListener((obs, old, val) -> {
@@ -406,12 +406,12 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
         VBox section = createSection("Permissions", FontAwesomeSolid.CHECK_DOUBLE);
 
         Label desc = new Label("Select additional permissions or revoke default role permissions:");
-        desc.setStyle("-fx-text-fill: " + COLOR_MUTED + "; -fx-font-size: 12px;");
+        desc.getStyleClass().add("label-caption");
         section.getChildren().add(desc);
 
         permissionsBox = new VBox(8);
         permissionsBox.setPadding(new Insets(16));
-        permissionsBox.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
+        permissionsBox.getStyleClass().add("card-flat");
 
         // Group permissions by category
         Map<String, VBox> categoryBoxes = new HashMap<>();
@@ -422,14 +422,14 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
             VBox categoryBox = categoryBoxes.computeIfAbsent(category, k -> {
                 VBox box = new VBox(6);
                 Label catLabel = new Label(k);
-                catLabel.setStyle("-fx-font-weight: bold; -fx-font-size: 12px;");
+                catLabel.getStyleClass().add("label-field");
                 box.getChildren().add(catLabel);
                 return box;
             });
 
             CheckBox cb = new CheckBox(perm.getDisplayName());
             cb.setTooltip(new Tooltip(perm.getDescription() + "\n(" + perm.getCode() + ")"));
-            cb.setStyle("-fx-font-size: 11px;");
+            cb.getStyleClass().add("label-helper");
             permissionChecks.put(perm, cb);
             categoryBox.getChildren().add(cb);
         }
@@ -473,17 +473,17 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
         VBox section = createSection("Cloud Account Access", FontAwesomeSolid.CLOUD);
 
         Label desc = new Label("Choose which cloud accounts this user can access:");
-        desc.setStyle("-fx-text-fill: " + COLOR_MUTED + "; -fx-font-size: 12px;");
+        desc.getStyleClass().add("label-caption");
         section.getChildren().add(desc);
 
         accountAccessPanel = new VBox(8);
         accountAccessPanel.setPadding(new Insets(16));
-        accountAccessPanel.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
+        accountAccessPanel.getStyleClass().add("card-flat");
 
         // Unrestricted toggle
         unrestrictedAccessCheck = new CheckBox("All Accounts (Unrestricted)");
         unrestrictedAccessCheck.setSelected(true);
-        unrestrictedAccessCheck.setStyle("-fx-font-weight: bold; -fx-font-size: 12px;");
+        unrestrictedAccessCheck.getStyleClass().add("label-field");
         unrestrictedAccessCheck.setOnAction(e -> {
             boolean unrestricted = unrestrictedAccessCheck.isSelected();
             accountChecks.values().forEach(cb -> {
@@ -495,7 +495,7 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
 
         // Admin notice (shown/hidden based on role)
         Label adminNotice = new Label("Administrators always have access to all accounts");
-        adminNotice.setStyle("-fx-text-fill: " + COLOR_MUTED + "; -fx-font-size: 11px; -fx-font-style: italic;");
+        adminNotice.getStyleClass().add("label-helper");
         adminNotice.setVisible(false);
         adminNotice.setManaged(false);
 
@@ -515,14 +515,14 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
                     regionInfo = " (" + account.getAzureRegion() + ")";
                 }
                 CheckBox cb = new CheckBox(providerTag + account.getDisplayName() + regionInfo);
-                cb.setStyle("-fx-font-size: 11px;");
+                cb.getStyleClass().add("label-helper");
                 cb.setDisable(true); // Disabled by default since "All Accounts" is checked
                 accountChecks.put(account.getId(), cb);
                 accountAccessPanel.getChildren().add(cb);
             }
         } else {
             Label noAccounts = new Label("No cloud accounts configured yet");
-            noAccounts.setStyle("-fx-text-fill: " + COLOR_MUTED + "; -fx-font-size: 11px;");
+            noAccounts.getStyleClass().add("label-helper");
             accountAccessPanel.getChildren().add(noAccounts);
         }
 
@@ -566,7 +566,7 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
         sectionIcon.setIconColor(Color.web(AppTheme.PRIMARY));
 
         Label titleLabel = new Label(title);
-        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
+        titleLabel.getStyleClass().add("label-subtitle");
 
         header.getChildren().addAll(sectionIcon, titleLabel);
         section.getChildren().add(header);
@@ -578,7 +578,7 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
         HBox actionBar = new HBox(16);
         actionBar.setAlignment(Pos.CENTER_RIGHT);
         actionBar.setPadding(new Insets(16, 24, 16, 24));
-        actionBar.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: #dee2e6; -fx-border-width: 1 0 0 0;");
+        actionBar.getStyleClass().add("dialog-footer");
 
         Button cancelBtn = new Button("Cancel");
         cancelBtn.setOnAction(e -> {
@@ -587,8 +587,7 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
         });
 
         Button createBtn = new Button("Create User");
-        createBtn.setStyle("-fx-background-color: " + COLOR_SUCCESS + "; -fx-text-fill: white; " +
-                "-fx-font-weight: bold; -fx-padding: 10 24; -fx-background-radius: 6;");
+        createBtn.getStyleClass().addAll("button", "button-success");
         FontIcon createIcon = new FontIcon(FontAwesomeSolid.USER_PLUS);
         createIcon.setIconColor(Color.WHITE);
         createBtn.setGraphic(createIcon);

@@ -425,4 +425,170 @@ public final class AppTheme {
         styleButton(btn, type);
         btn.getStyleClass().add("button-toolbar");
     }
+
+    // ==================== CSS Class Application Helpers ====================
+    // These methods apply CSS classes instead of inline styles.
+    // Use these in preference to the inline style generators above.
+
+    /**
+     * Apply label typography via CSS class. Replaces labelStyle() inline strings.
+     */
+    public static void applyLabelClass(javafx.scene.control.Label label, LabelType type) {
+        label.getStyleClass().removeAll("label-title", "label-subtitle", "label-body",
+            "label-caption", "label-muted", "label-field");
+        String cls = switch (type) {
+            case TITLE -> "label-title";
+            case SUBTITLE -> "label-subtitle";
+            case BODY -> "label-body";
+            case CAPTION -> "label-caption";
+            case MUTED -> "label-caption"; // maps to same visual
+            case LABEL -> "label-field";
+        };
+        label.getStyleClass().add(cls);
+    }
+
+    /**
+     * Create a label with CSS class styling.
+     */
+    public static javafx.scene.control.Label createStyledLabel(String text, LabelType type) {
+        javafx.scene.control.Label label = new javafx.scene.control.Label(text);
+        applyLabelClass(label, type);
+        return label;
+    }
+
+    /**
+     * Apply card styling via CSS class. Replaces cardStyle() inline string.
+     */
+    public static void applyCardClass(javafx.scene.layout.Region node) {
+        node.setStyle("");
+        if (!node.getStyleClass().contains("card")) {
+            node.getStyleClass().add("card");
+        }
+    }
+
+    /**
+     * Apply interactive card (with CSS :hover). Replaces applyInteractiveCard().
+     */
+    public static void applyInteractiveCardClass(javafx.scene.layout.Region node) {
+        node.setStyle("");
+        node.getStyleClass().removeAll("card", "card-interactive");
+        node.getStyleClass().add("card-interactive");
+    }
+
+    /**
+     * Apply form section styling via CSS class. Replaces inline form-section styles.
+     */
+    public static void applyFormSectionClass(javafx.scene.layout.Region node) {
+        node.setStyle("");
+        if (!node.getStyleClass().contains("form-section")) {
+            node.getStyleClass().add("form-section");
+        }
+    }
+
+    /**
+     * Apply section box styling via CSS class.
+     */
+    public static void applySectionBoxClass(javafx.scene.layout.Region node) {
+        node.setStyle("");
+        if (!node.getStyleClass().contains("section-box")) {
+            node.getStyleClass().add("section-box");
+        }
+    }
+
+    /**
+     * Apply dialog header styling via CSS class.
+     */
+    public static void applyDialogHeaderClass(javafx.scene.layout.Region node) {
+        node.setStyle("");
+        if (!node.getStyleClass().contains("dialog-header")) {
+            node.getStyleClass().add("dialog-header");
+        }
+    }
+
+    /**
+     * Apply dialog footer styling via CSS class.
+     */
+    public static void applyDialogFooterClass(javafx.scene.layout.Region node) {
+        node.setStyle("");
+        if (!node.getStyleClass().contains("dialog-footer")) {
+            node.getStyleClass().add("dialog-footer");
+        }
+    }
+
+    /**
+     * Apply alert box styling via CSS class.
+     */
+    public static void applyAlertBoxClass(javafx.scene.layout.Region node, StatusType status) {
+        node.getStyleClass().removeAll("alert-box", "alert-box-info", "alert-box-success",
+            "alert-box-warning", "alert-box-danger", "alert-box-neutral");
+        node.getStyleClass().add("alert-box");
+        String cls = switch (status) {
+            case SUCCESS -> "alert-box-success";
+            case WARNING -> "alert-box-warning";
+            case DANGER -> "alert-box-danger";
+            case INFO -> "alert-box-info";
+            case NEUTRAL -> "alert-box-neutral";
+        };
+        node.getStyleClass().add(cls);
+    }
+
+    /**
+     * Apply styled input CSS class to a TextField. Replaces inputStyle() inline string.
+     */
+    public static void applyStyledInputClass(javafx.scene.control.TextField field) {
+        field.setStyle("");
+        if (!field.getStyleClass().contains("styled-input")) {
+            field.getStyleClass().add("styled-input");
+        }
+    }
+
+    /**
+     * Apply styled textarea CSS class.
+     */
+    public static void applyStyledTextAreaClass(javafx.scene.control.TextArea area) {
+        area.setStyle("");
+        if (!area.getStyleClass().contains("styled-textarea")) {
+            area.getStyleClass().add("styled-textarea");
+        }
+    }
+
+    /**
+     * Apply styled combo box CSS class.
+     */
+    public static void applyStyledComboClass(javafx.scene.control.ComboBox<?> combo) {
+        combo.setStyle("");
+        if (!combo.getStyleClass().contains("styled-combo")) {
+            combo.getStyleClass().add("styled-combo");
+        }
+    }
+
+    /**
+     * Apply badge status styling via CSS classes.
+     */
+    public static void applyBadgeStatusClass(javafx.scene.layout.Region node, StatusType status) {
+        node.getStyleClass().removeAll("badge-status-success", "badge-status-warning",
+            "badge-status-danger", "badge-status-info", "badge-status-neutral",
+            "badge-status-active", "badge-status-inactive", "badge-status-pending",
+            "badge-status-running", "badge-status-stopped", "badge-status-error");
+        String cls = switch (status) {
+            case SUCCESS -> "badge-status-success";
+            case WARNING -> "badge-status-warning";
+            case DANGER -> "badge-status-danger";
+            case INFO -> "badge-status-info";
+            case NEUTRAL -> "badge-status-neutral";
+        };
+        node.getStyleClass().add(cls);
+    }
+
+    /**
+     * Apply separator line styling via CSS class.
+     */
+    public static void applySeparatorClass(javafx.scene.layout.Region separator) {
+        separator.setStyle("");
+        separator.setMinHeight(1);
+        separator.setMaxHeight(1);
+        if (!separator.getStyleClass().contains("separator-line")) {
+            separator.getStyleClass().add("separator-line");
+        }
+    }
 }

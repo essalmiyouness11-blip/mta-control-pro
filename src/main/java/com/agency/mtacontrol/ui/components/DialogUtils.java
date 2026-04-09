@@ -224,13 +224,13 @@ public class DialogUtils {
         progress.setPrefSize(48, 48);
 
         Label messageLabel = new Label(message);
-        messageLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + COLOR_TEXT + ";");
+        messageLabel.getStyleClass().add("label-form-field");
 
         content.getChildren().addAll(progress, messageLabel);
 
         DialogPane dialogPane = alert.getDialogPane();
         dialogPane.setContent(content);
-        dialogPane.setStyle("-fx-background-color: " + COLOR_BACKGROUND + ";");
+        dialogPane.getStyleClass().add("bg-surface");
         dialogPane.getButtonTypes().add(ButtonType.CANCEL);
 
         Button cancelBtn = (Button) dialogPane.lookupButton(ButtonType.CANCEL);
@@ -266,7 +266,7 @@ public class DialogUtils {
         }
 
         DialogPane dialogPane = alert.getDialogPane();
-        dialogPane.setStyle("-fx-background-color: " + COLOR_BACKGROUND + ";");
+        dialogPane.getStyleClass().add("bg-surface");
         dialogPane.setMinWidth(400);
 
         // Custom header with icon
@@ -281,14 +281,14 @@ public class DialogUtils {
 
         VBox textBox = new VBox(4);
         Label headerLabel = new Label(header);
-        headerLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_TEXT + ";");
+        headerLabel.getStyleClass().add("label-subtitle");
         headerLabel.setWrapText(true);
 
         textBox.getChildren().add(headerLabel);
 
         if (content != null && !content.isEmpty()) {
             Label contentLabel = new Label(content);
-            contentLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + COLOR_TEXT_SUBTLE + ";");
+            contentLabel.getStyleClass().add("label-form-field");
             contentLabel.setWrapText(true);
             textBox.getChildren().add(contentLabel);
         }
@@ -334,14 +334,12 @@ public class DialogUtils {
 
     private static void styleTextInputDialog(TextInputDialog dialog) {
         DialogPane dialogPane = dialog.getDialogPane();
-        dialogPane.setStyle("-fx-background-color: " + COLOR_BACKGROUND + ";");
+        dialogPane.getStyleClass().add("bg-surface");
 
         // Style the text field
         TextField editor = dialog.getEditor();
         if (editor != null) {
-            editor.setStyle("-fx-font-size: 13px; -fx-padding: 8 12; " +
-                    "-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + COLOR_BORDER + "; " +
-                    "-fx-border-radius: 4; -fx-background-radius: 4;");
+            editor.getStyleClass().add("styled-input");
             editor.setPrefHeight(36);
         }
 
@@ -360,7 +358,7 @@ public class DialogUtils {
 
     private static void styleChoiceDialog(ChoiceDialog<?> dialog) {
         DialogPane dialogPane = dialog.getDialogPane();
-        dialogPane.setStyle("-fx-background-color: " + COLOR_BACKGROUND + ";");
+        dialogPane.getStyleClass().add("bg-surface");
 
         // Style buttons
         for (ButtonType buttonType : dialog.getDialogPane().getButtonTypes()) {

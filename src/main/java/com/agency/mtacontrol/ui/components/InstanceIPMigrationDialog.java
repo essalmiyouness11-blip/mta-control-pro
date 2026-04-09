@@ -184,7 +184,7 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
     private HBox buildInfoBox() {
         HBox info = new HBox(12);
         info.setAlignment(Pos.CENTER_LEFT);
-        info.setStyle("-fx-background-color: " + AppTheme.INFO_BG + "; -fx-padding: 12; -fx-background-radius: 4;");
+        info.getStyleClass().add("alert-box-info");
 
         FontIcon icon = new FontIcon(FontAwesomeSolid.INFO_CIRCLE);
         icon.setIconSize(24);
@@ -192,14 +192,14 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
 
         VBox textBox = new VBox(4);
         Label titleLabel = new Label("IP Migration");
-        titleLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + AppTheme.PRIMARY + ";");
+        titleLabel.getStyleClass().add("label-field");
 
         Label descLabel = new Label(
                 "Transfer Elastic IPs between EC2 instances. PTR records can be preserved during migration. " +
                 "Always analyze migration feasibility before executing."
         );
         descLabel.setWrapText(true);
-        descLabel.setStyle("-fx-text-fill: " + AppTheme.BG_DARK + ";");
+        descLabel.getStyleClass().add("label-body");
 
         textBox.getChildren().addAll(titleLabel, descLabel);
         HBox.setHgrow(textBox, Priority.ALWAYS);
@@ -212,7 +212,7 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
         VBox section = new VBox(8);
 
         Label label = new Label("Migration Type");
-        label.setStyle("-fx-font-weight: bold; -fx-font-size: 14px;");
+        label.getStyleClass().add("label-section-header");
 
         migrationTypeCombo = new ComboBox<>();
         migrationTypeCombo.getItems().addAll(MigrationType.values());
@@ -230,9 +230,9 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
                 } else {
                     VBox box = new VBox(2);
                     Label name = new Label(item.getDisplayName());
-                    name.setStyle("-fx-font-weight: bold;");
+                    name.getStyleClass().add("label-field");
                     Label desc = new Label(item.getDescription());
-                    desc.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+                    desc.getStyleClass().add("label-helper");
                     box.getChildren().addAll(name, desc);
                     setGraphic(box);
                 }
@@ -264,14 +264,14 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
 
         // Source instance
         Label sourceLabel = new Label("Source Instance ID:");
-        sourceLabel.setStyle("-fx-font-weight: bold;");
+        sourceLabel.getStyleClass().add("label-field");
         sourceInstanceField = new TextField();
         sourceInstanceField.setPromptText("i-xxxxxxxxxxxxx");
         sourceInstanceField.setPrefWidth(200);
 
         // Target instance
         Label targetLabel = new Label("Target Instance ID:");
-        targetLabel.setStyle("-fx-font-weight: bold;");
+        targetLabel.getStyleClass().add("label-field");
         targetInstanceField = new TextField();
         targetInstanceField.setPromptText("i-yyyyyyyyyyy");
         targetInstanceField.setPrefWidth(200);
@@ -289,7 +289,7 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
         VBox section = new VBox(8);
 
         Label label = new Label("Allocation IDs to Migrate (one per line or comma-separated)");
-        label.setStyle("-fx-font-weight: bold;");
+        label.getStyleClass().add("label-field");
 
         allocationIdsArea = new TextArea();
         allocationIdsArea.setPromptText("eipalloc-xxxxx\neipalloc-yyyyy\n...");
@@ -305,12 +305,12 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
 
         preservePtrCheckBox = new CheckBox("Preserve PTR Records During Migration");
         preservePtrCheckBox.setSelected(true);
-        preservePtrCheckBox.setStyle("-fx-font-weight: bold;");
+        preservePtrCheckBox.getStyleClass().add("label-field");
 
         Label hintLabel = new Label(
                 "PTR records will be backed up before migration and restored on the target instance"
         );
-        hintLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        hintLabel.getStyleClass().add("label-helper");
 
         section.getChildren().addAll(preservePtrCheckBox, hintLabel);
         return section;
@@ -323,7 +323,7 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
         headerBox.setAlignment(Pos.CENTER_LEFT);
 
         Label label = new Label("Migration Analysis");
-        label.setStyle("-fx-font-weight: bold; -fx-font-size: 14px;");
+        label.getStyleClass().add("label-section-header");
 
         analyzeButton = new Button("Analyze Feasibility");
         FontIcon analyzeIcon = new FontIcon(FontAwesomeSolid.SEARCH);
@@ -335,9 +335,9 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
         // Source instance info
         VBox sourceBox = new VBox(8);
         Label sourceTitle = new Label("Source Instance");
-        sourceTitle.setStyle("-fx-font-weight: bold;");
+        sourceTitle.getStyleClass().add("label-field");
         sourceStatusLabel = new Label("Not analyzed");
-        sourceStatusLabel.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        sourceStatusLabel.getStyleClass().add("label-caption");
 
         sourceIpsTable = new TableView<>();
         sourceIpsData = FXCollections.observableArrayList();
@@ -368,9 +368,9 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
         // Target instance info
         VBox targetBox = new VBox(8);
         Label targetTitle = new Label("Target Instance");
-        targetTitle.setStyle("-fx-font-weight: bold;");
+        targetTitle.getStyleClass().add("label-field");
         targetStatusLabel = new Label("Not analyzed");
-        targetStatusLabel.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        targetStatusLabel.getStyleClass().add("label-caption");
 
         targetIpsTable = new TableView<>();
         targetIpsData = FXCollections.observableArrayList();
@@ -430,7 +430,7 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
         progressBar.setPrefWidth(500);
 
         progressLabel = new Label();
-        progressLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        progressLabel.getStyleClass().add("label-caption");
 
         section.getChildren().addAll(progressBar, progressLabel);
         return section;
@@ -440,13 +440,13 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
         VBox section = new VBox(8);
 
         Label label = new Label("Results");
-        label.setStyle("-fx-font-weight: bold;");
+        label.getStyleClass().add("label-field");
 
         resultArea = new TextArea();
         resultArea.setEditable(false);
         resultArea.setPrefRowCount(6);
         resultArea.setPrefWidth(500);
-        resultArea.setStyle("-fx-font-family: monospace;");
+        resultArea.getStyleClass().add("mono");
 
         section.getChildren().addAll(label, resultArea);
         return section;

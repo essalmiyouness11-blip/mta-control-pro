@@ -202,7 +202,7 @@ public class PTRManagementDialog extends Dialog<Void> {
     private HBox buildInfoBox() {
         HBox info = new HBox(12);
         info.setAlignment(Pos.CENTER_LEFT);
-        info.setStyle("-fx-background-color: " + AppTheme.INFO_BG + "; -fx-padding: 12; -fx-background-radius: 4;");
+        info.getStyleClass().add("alert-box-info");
 
         FontIcon icon = new FontIcon(FontAwesomeSolid.NETWORK_WIRED);
         icon.setIconSize(24);
@@ -210,14 +210,14 @@ public class PTRManagementDialog extends Dialog<Void> {
 
         VBox textBox = new VBox(4);
         Label titleLabel = new Label("PTR Record Management");
-        titleLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + AppTheme.PRIMARY + ";");
+        titleLabel.getStyleClass().add("label-field");
 
         Label descLabel = new Label(
                 "Configure and manage PTR (reverse DNS) records for Elastic IPs. " +
                 "PTR records are essential for email deliverability and domain reputation."
         );
         descLabel.setWrapText(true);
-        descLabel.setStyle("-fx-text-fill: " + AppTheme.BG_DARK + ";");
+        descLabel.getStyleClass().add("label-body");
 
         textBox.getChildren().addAll(titleLabel, descLabel);
         HBox.setHgrow(textBox, Priority.ALWAYS);
@@ -230,7 +230,7 @@ public class PTRManagementDialog extends Dialog<Void> {
         VBox section = new VBox(8);
 
         Label label = new Label("Select Operation");
-        label.setStyle("-fx-font-weight: bold; -fx-font-size: 14px;");
+        label.getStyleClass().add("label-section-header");
 
         operationCombo = new ComboBox<>();
         operationCombo.getItems().addAll(OperationType.values());
@@ -248,9 +248,9 @@ public class PTRManagementDialog extends Dialog<Void> {
                 } else {
                     VBox box = new VBox(2);
                     Label name = new Label(item.getDisplayName());
-                    name.setStyle("-fx-font-weight: bold;");
+                    name.getStyleClass().add("label-field");
                     Label desc = new Label(item.getDescription());
-                    desc.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+                    desc.getStyleClass().add("label-helper");
                     box.getChildren().addAll(name, desc);
                     setGraphic(box);
                 }
@@ -277,7 +277,7 @@ public class PTRManagementDialog extends Dialog<Void> {
         VBox section = new VBox(8);
 
         Label label = new Label("Allocation IDs (one per line or comma-separated)");
-        label.setStyle("-fx-font-weight: bold;");
+        label.getStyleClass().add("label-field");
 
         allocationIdsArea = new TextArea();
         allocationIdsArea.setPromptText("eipalloc-xxxxx\neipalloc-yyyyy\n...");
@@ -290,10 +290,10 @@ public class PTRManagementDialog extends Dialog<Void> {
 
     private VBox buildSetSection() {
         VBox section = new VBox(12);
-        section.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-padding: 12; -fx-background-radius: 4;");
+        section.getStyleClass().addAll("bg-secondary", "form-section");
 
         Label sectionLabel = new Label("PTR Mappings");
-        sectionLabel.setStyle("-fx-font-weight: bold;");
+        sectionLabel.getStyleClass().add("label-field");
 
         // Table for PTR mappings
         ptrMappingsTable = new TableView<>();
@@ -334,10 +334,10 @@ public class PTRManagementDialog extends Dialog<Void> {
 
     private VBox buildResetSection() {
         VBox section = new VBox(12);
-        section.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-padding: 12; -fx-background-radius: 4;");
+        section.getStyleClass().addAll("bg-secondary", "form-section");
 
         Label optionsLabel = new Label("Reset Options");
-        optionsLabel.setStyle("-fx-font-weight: bold;");
+        optionsLabel.getStyleClass().add("label-field");
 
         verifyPtrCheckBox = new CheckBox("Verify PTR Removal After Reset");
         verifyPtrCheckBox.setSelected(true);
@@ -365,10 +365,10 @@ public class PTRManagementDialog extends Dialog<Void> {
 
     private VBox buildGenerateSection() {
         VBox section = new VBox(12);
-        section.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-padding: 12; -fx-background-radius: 4;");
+        section.getStyleClass().addAll("bg-secondary", "form-section");
 
         Label sectionLabel = new Label("PTR Generation Pattern");
-        sectionLabel.setStyle("-fx-font-weight: bold;");
+        sectionLabel.getStyleClass().add("label-field");
 
         GridPane grid = new GridPane();
         grid.setHgap(12);
@@ -400,7 +400,7 @@ public class PTRManagementDialog extends Dialog<Void> {
                 "Example: mail{n}.{domain} → mail1.example.com, mail2.example.com, ..."
         );
         hintLabel.setWrapText(true);
-        hintLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        hintLabel.getStyleClass().add("label-helper");
 
         generateButton = new Button("Generate PTR Hostnames");
         FontIcon genIcon = new FontIcon(FontAwesomeSolid.MAGIC);
@@ -413,15 +413,15 @@ public class PTRManagementDialog extends Dialog<Void> {
 
     private VBox buildValidateSection() {
         VBox section = new VBox(12);
-        section.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-padding: 12; -fx-background-radius: 4;");
+        section.getStyleClass().addAll("bg-secondary", "form-section");
 
         Label sectionLabel = new Label("Expected PTR Mappings");
-        sectionLabel.setStyle("-fx-font-weight: bold;");
+        sectionLabel.getStyleClass().add("label-field");
 
         Label hintLabel = new Label(
                 "Load the current PTR configuration first, then execute validation to verify."
         );
-        hintLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        hintLabel.getStyleClass().add("label-helper");
 
         section.getChildren().addAll(sectionLabel, hintLabel);
         return section;
@@ -454,7 +454,7 @@ public class PTRManagementDialog extends Dialog<Void> {
         progressBar.setPrefWidth(500);
 
         progressLabel = new Label();
-        progressLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        progressLabel.getStyleClass().add("label-caption");
 
         section.getChildren().addAll(progressBar, progressLabel);
         return section;
@@ -464,13 +464,13 @@ public class PTRManagementDialog extends Dialog<Void> {
         VBox section = new VBox(8);
 
         Label label = new Label("Results");
-        label.setStyle("-fx-font-weight: bold;");
+        label.getStyleClass().add("label-field");
 
         resultArea = new TextArea();
         resultArea.setEditable(false);
         resultArea.setPrefRowCount(10);
         resultArea.setPrefWidth(500);
-        resultArea.setStyle("-fx-font-family: monospace;");
+        resultArea.getStyleClass().add("mono");
 
         section.getChildren().addAll(label, resultArea);
         return section;

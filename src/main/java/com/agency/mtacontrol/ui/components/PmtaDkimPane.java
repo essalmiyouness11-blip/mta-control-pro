@@ -104,7 +104,7 @@ public class PmtaDkimPane extends VBox {
         this.sshService = new SshConnectionService();
 
         setPadding(new Insets(0));
-        setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
+        getStyleClass().add("bg-primary");
 
         buildUI();
 
@@ -139,7 +139,7 @@ public class PmtaDkimPane extends VBox {
         scrollPane.setFitToWidth(true);
         scrollPane.setFitToHeight(true);
         scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        scrollPane.setStyle("-fx-background-color: transparent;");
+        scrollPane.getStyleClass().add("scroll-transparent");
         getChildren().add(scrollPane);
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
     }
@@ -148,14 +148,10 @@ public class PmtaDkimPane extends VBox {
         VBox header = new VBox(AppTheme.SPACING_XS);
 
         Label title = new Label("DKIM & Signing");
-        title.setStyle(String.format(
-                "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                AppTheme.FONT_XXL, AppTheme.FONT_WEIGHT_BOLD, AppTheme.textPrimary()));
+        title.getStyleClass().add("label-title");
 
         Label subtitle = new Label("Manage DKIM keys and signing configuration across your PMTA servers");
-        subtitle.setStyle(String.format(
-                "-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                AppTheme.FONT_MD, AppTheme.textSecondary()));
+        subtitle.getStyleClass().add("label-body");
 
         header.getChildren().addAll(title, subtitle);
         return header;
@@ -235,7 +231,7 @@ public class PmtaDkimPane extends VBox {
         ProgressIndicator scanProgress = new ProgressIndicator();
         scanProgress.setMaxSize(20, 20);
         scanLabel = new Label("Scanning servers...");
-        scanLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        scanLabel.getStyleClass().add("label-caption");
         loadingBar = new HBox(8, scanProgress, scanLabel);
         loadingBar.setAlignment(Pos.CENTER_LEFT);
         loadingBar.setPadding(new Insets(4, 0, 4, 0));
@@ -277,21 +273,19 @@ public class PmtaDkimPane extends VBox {
         HBox header = new HBox(8);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(6, 10, 6, 10));
-        header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-background-radius: 6 6 0 0; " +
-                "-fx-border-color: " + AppTheme.border() + "; -fx-border-width: 1 1 0 1; -fx-border-radius: 6 6 0 0;");
+        header.getStyleClass().add("bg-secondary");
 
         FontIcon logIcon = new FontIcon(FontAwesomeSolid.TERMINAL);
         logIcon.setIconSize(12);
         logIcon.setIconColor(Color.web(AppTheme.textTertiary()));
         Label logTitle = new Label("Scan Log");
-        logTitle.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        logTitle.getStyleClass().add("label-helper");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         Button closeLogBtn = new Button("Hide");
-        closeLogBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + AppTheme.textTertiary() +
-                "; -fx-font-size: 10px; -fx-cursor: hand;");
+        closeLogBtn.getStyleClass().addAll("button", "button-ghost");
         closeLogBtn.setOnAction(e -> { scanLogPane.setVisible(false); scanLogPane.setManaged(false); });
 
         header.getChildren().addAll(logIcon, logTitle, spacer, closeLogBtn);
@@ -498,38 +492,30 @@ public class PmtaDkimPane extends VBox {
     private VBox buildDetailsPane() {
         VBox pane = new VBox(AppTheme.SPACING_MD);
         pane.setPadding(new Insets(AppTheme.SPACING_LG));
-        pane.setStyle(String.format(
-                "-fx-background-color: %s; -fx-background-radius: 8; -fx-border-color: %s; -fx-border-radius: 8;",
-                AppTheme.surface(), AppTheme.border()));
+        pane.getStyleClass().add("card");
 
         Label detailsTitle = new Label("Key Details");
-        detailsTitle.setStyle(String.format(
-                "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                AppTheme.FONT_LG, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textPrimary()));
+        detailsTitle.getStyleClass().add("label-subtitle");
 
         // Public key content
         Label pubKeyLabel = new Label("DKIM Public Key");
-        pubKeyLabel.setStyle(String.format(
-                "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                AppTheme.FONT_SM, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textSecondary()));
+        pubKeyLabel.getStyleClass().add("label-field");
 
         publicKeyArea = new TextArea();
         publicKeyArea.setEditable(false);
         publicKeyArea.setPrefRowCount(4);
         publicKeyArea.setWrapText(true);
-        publicKeyArea.setStyle("-fx-font-family: monospace; -fx-font-size: 11px;");
+        publicKeyArea.getStyleClass().add("mono");
 
         // DNS record preview
         Label dnsLabel = new Label("Expected DNS TXT Record");
-        dnsLabel.setStyle(String.format(
-                "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                AppTheme.FONT_SM, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textSecondary()));
+        dnsLabel.getStyleClass().add("label-field");
 
         dnsRecordArea = new TextArea();
         dnsRecordArea.setEditable(false);
         dnsRecordArea.setPrefRowCount(3);
         dnsRecordArea.setWrapText(true);
-        dnsRecordArea.setStyle("-fx-font-family: monospace; -fx-font-size: 11px;");
+        dnsRecordArea.getStyleClass().add("mono");
 
         copyDnsButton = new Button("Copy DNS Record");
         FontIcon copyIcon = new FontIcon(FontAwesomeSolid.COPY);
@@ -636,8 +622,14 @@ public class PmtaDkimPane extends VBox {
                         }))
                         .collect(Collectors.toList());
 
-                // Wait for all scans to complete
-                CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
+                // Wait for all scans to complete (with timeout to prevent indefinite hang)
+                try {
+                    CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).get(120, java.util.concurrent.TimeUnit.SECONDS);
+                } catch (java.util.concurrent.TimeoutException tex) {
+                    log.warn("DKIM scan timed out after 120s");
+                } catch (Exception ex) {
+                    log.warn("DKIM scan error", ex);
+                }
 
                 // Store results and update UI
                 serverKeyMap.clear();
@@ -1123,7 +1115,7 @@ public class PmtaDkimPane extends VBox {
                 }
                 vault.addDkimKey(record);
             }
-            vaultService.saveCurrentVault();
+            vaultService.saveCurrentVaultAsync();
         } catch (Exception ex) {
             log.warn("Failed to save DKIM scan results to vault", ex);
         }

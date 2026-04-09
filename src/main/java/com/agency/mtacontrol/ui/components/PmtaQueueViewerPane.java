@@ -133,7 +133,7 @@ public class PmtaQueueViewerPane extends VBox {
         this.sshConnectionService = new SshConnectionService();
 
         setPadding(new Insets(0));
-        setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
+        getStyleClass().add("bg-primary");
 
         VBox outerContent = new VBox(AppTheme.SPACING_LG);
         outerContent.setPadding(new Insets(AppTheme.SPACING_XXL));
@@ -161,7 +161,7 @@ public class PmtaQueueViewerPane extends VBox {
         scrollPane.setFitToWidth(true);
         scrollPane.setFitToHeight(true);
         scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        scrollPane.setStyle("-fx-background-color: transparent;");
+        scrollPane.getStyleClass().add("scroll-transparent");
         getChildren().add(scrollPane);
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
 
@@ -183,16 +183,12 @@ public class PmtaQueueViewerPane extends VBox {
         icon.setIconColor(Color.web(AppTheme.PRIMARY));
 
         Label titleLabel = new Label("PMTA Queue Viewer");
-        titleLabel.setStyle(String.format(
-                "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                AppTheme.FONT_XXXL, AppTheme.FONT_WEIGHT_BOLD, AppTheme.textPrimary()));
+        titleLabel.getStyleClass().add("label-title");
 
         titleRow.getChildren().addAll(icon, titleLabel);
 
         Label subtitleLabel = new Label("Real-time mail queue monitoring across all PMTA servers");
-        subtitleLabel.setStyle(String.format(
-                "-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                AppTheme.FONT_BASE, AppTheme.textSecondary()));
+        subtitleLabel.getStyleClass().add("label-body");
 
         headerBox.getChildren().addAll(titleRow, subtitleLabel);
         getChildren().add(headerBox);
@@ -232,8 +228,7 @@ public class PmtaQueueViewerPane extends VBox {
 
         // Server filter
         Label filterLabel = new Label("Server:");
-        filterLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s; -fx-font-weight: %s;",
-                AppTheme.FONT_SM, AppTheme.textSecondary(), AppTheme.FONT_WEIGHT_MEDIUM));
+        filterLabel.getStyleClass().add("label-field");
 
         serverFilterCombo = new ComboBox<>();
         serverFilterCombo.setPrefWidth(180);
@@ -447,16 +442,14 @@ public class PmtaQueueViewerPane extends VBox {
         statusIcon.setIconColor(Color.web(AppTheme.textTertiary()));
 
         lastRefreshLabel = new Label("Last refreshed: never");
-        lastRefreshLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                AppTheme.FONT_SM, AppTheme.textTertiary()));
+        lastRefreshLabel.getStyleClass().add("label-helper");
 
         Separator sep = new Separator();
         sep.setOrientation(javafx.geometry.Orientation.VERTICAL);
         sep.setPrefHeight(16);
 
         statusLabel = new Label("Ready");
-        statusLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                AppTheme.FONT_SM, AppTheme.textTertiary()));
+        statusLabel.getStyleClass().add("label-helper");
 
         statusBar.getChildren().addAll(statusIcon, lastRefreshLabel, sep, statusLabel);
         contentContainer.getChildren().add(statusBar);
@@ -561,7 +554,7 @@ public class PmtaQueueViewerPane extends VBox {
                             }))
                             .collect(Collectors.toList());
 
-                    CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
+                    try { CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).get(120, java.util.concurrent.TimeUnit.SECONDS); } catch (java.util.concurrent.TimeoutException tex) { log.warn("Queue fetch timed out after 120s"); } catch (Exception ex) { log.warn("Queue fetch error", ex); }
 
                     // Update UI on FX thread
                     int reachable = reachableCount.get();

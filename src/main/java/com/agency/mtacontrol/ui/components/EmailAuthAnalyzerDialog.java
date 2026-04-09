@@ -65,7 +65,7 @@ public class EmailAuthAnalyzerDialog extends Dialog<EmailAuthAnalyzerService.Ema
 
         ScrollPane scrollPane = new ScrollPane(resultsPane);
         scrollPane.setFitToWidth(true);
-        scrollPane.setStyle("-fx-background-color: transparent; -fx-border-color: transparent;");
+        scrollPane.getStyleClass().add("scroll-transparent");
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
 
         content.getChildren().add(scrollPane);
@@ -89,7 +89,7 @@ public class EmailAuthAnalyzerDialog extends Dialog<EmailAuthAnalyzerService.Ema
         });
 
         // Style the dialog
-        getDialogPane().setStyle("-fx-background-color: #F6F8FA;");
+        getDialogPane().getStyleClass().add("bg-secondary");
 
         DialogStyler.applyStandardStyling(this);
     }
@@ -104,10 +104,10 @@ public class EmailAuthAnalyzerDialog extends Dialog<EmailAuthAnalyzerService.Ema
 
         VBox titleBox = new VBox(4);
         Label title = new Label("Email Authentication Analyzer");
-        title.setStyle("-fx-font-size: 20px; -fx-font-weight: 600; -fx-text-fill: #1F2328;");
+        title.getStyleClass().add("label-title");
 
         Label subtitle = new Label("Analyze SPF, DKIM, and DMARC records for any domain");
-        subtitle.setStyle("-fx-font-size: 13px; -fx-text-fill: #656D76;");
+        subtitle.getStyleClass().add("label-body");
 
         titleBox.getChildren().addAll(title, subtitle);
         header.getChildren().addAll(icon, titleBox);
@@ -117,50 +117,30 @@ public class EmailAuthAnalyzerDialog extends Dialog<EmailAuthAnalyzerService.Ema
 
     private VBox createInputSection() {
         VBox section = new VBox(16);
-        section.setStyle(
-            "-fx-background-color: " + AppTheme.surface() + "; " +
-            "-fx-border-color: #D0D7DE; " +
-            "-fx-border-radius: 10; " +
-            "-fx-background-radius: 10; " +
-            "-fx-padding: 20;"
-        );
+        section.getStyleClass().add("card");
 
         // Domain input
         VBox domainBox = new VBox(8);
         Label domainLabel = new Label("Domain to Analyze");
-        domainLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: #1F2328;");
+        domainLabel.getStyleClass().add("label-form-field");
 
         domainField = new TextField();
         domainField.setPromptText("example.com");
-        domainField.setStyle(
-            "-fx-background-color: #F6F8FA; " +
-            "-fx-border-color: #D0D7DE; " +
-            "-fx-border-radius: 6; " +
-            "-fx-background-radius: 6; " +
-            "-fx-padding: 10 14; " +
-            "-fx-font-size: 14px;"
-        );
+        domainField.getStyleClass().add("styled-input");
 
         domainBox.getChildren().addAll(domainLabel, domainField);
 
         // DKIM selectors input
         VBox selectorsBox = new VBox(8);
         Label selectorsLabel = new Label("DKIM Selectors (optional, comma-separated)");
-        selectorsLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: #1F2328;");
+        selectorsLabel.getStyleClass().add("label-form-field");
 
         dkimSelectorsField = new TextField();
         dkimSelectorsField.setPromptText("default, selector1, google, mail");
-        dkimSelectorsField.setStyle(
-            "-fx-background-color: #F6F8FA; " +
-            "-fx-border-color: #D0D7DE; " +
-            "-fx-border-radius: 6; " +
-            "-fx-background-radius: 6; " +
-            "-fx-padding: 10 14; " +
-            "-fx-font-size: 14px;"
-        );
+        dkimSelectorsField.getStyleClass().add("styled-input");
 
         Label hint = new Label("Leave empty to check common selectors automatically");
-        hint.setStyle("-fx-font-size: 11px; -fx-text-fill: #8B949E;");
+        hint.getStyleClass().add("label-helper");
 
         selectorsBox.getChildren().addAll(selectorsLabel, dkimSelectorsField, hint);
 
@@ -173,16 +153,7 @@ public class EmailAuthAnalyzerDialog extends Dialog<EmailAuthAnalyzerService.Ema
         analyzeIcon.setIconSize(14);
         analyzeIcon.setIconColor(Color.WHITE);
         analyzeButton.setGraphic(analyzeIcon);
-        analyzeButton.setStyle(
-            "-fx-background-color: #0969DA; " +
-            "-fx-text-fill: white; " +
-            "-fx-border-radius: 6; " +
-            "-fx-background-radius: 6; " +
-            "-fx-padding: 10 20; " +
-            "-fx-font-size: 14px; " +
-            "-fx-font-weight: 600; " +
-            "-fx-cursor: hand;"
-        );
+        analyzeButton.getStyleClass().addAll("button", "button-primary");
         analyzeButton.setOnAction(e -> runAnalysis());
 
         progressIndicator = new ProgressIndicator();
@@ -278,13 +249,7 @@ public class EmailAuthAnalyzerDialog extends Dialog<EmailAuthAnalyzerService.Ema
     private HBox createScoreCard(EmailAuthAnalyzerService.EmailAuthReport report) {
         HBox card = new HBox(24);
         card.setAlignment(Pos.CENTER_LEFT);
-        card.setStyle(
-            "-fx-background-color: " + AppTheme.surface() + "; " +
-            "-fx-border-color: #D0D7DE; " +
-            "-fx-border-radius: 10; " +
-            "-fx-background-radius: 10; " +
-            "-fx-padding: 20;"
-        );
+        card.getStyleClass().add("card");
 
         // Score circle
         StackPane scorePane = new StackPane();
@@ -298,7 +263,8 @@ public class EmailAuthAnalyzerDialog extends Dialog<EmailAuthAnalyzerService.Ema
         progressCircle.setStrokeWidth(5);
 
         Label scoreLabel = new Label(String.valueOf(report.getOverallScore()));
-        scoreLabel.setStyle("-fx-font-size: 24px; -fx-font-weight: 700; -fx-text-fill: #1F2328;");
+        scoreLabel.getStyleClass().add("label-display");
+        scoreLabel.setStyle("-fx-font-size: 24px;");
 
         scorePane.getChildren().addAll(bgCircle, progressCircle, scoreLabel);
 
@@ -306,11 +272,11 @@ public class EmailAuthAnalyzerDialog extends Dialog<EmailAuthAnalyzerService.Ema
         VBox details = new VBox(4);
 
         Label gradeLabel = new Label("Grade: " + report.getScoreGrade());
-        gradeLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: 600; -fx-text-fill: " +
-                toHex(getScoreColor(report.getOverallScore())) + ";");
+        gradeLabel.getStyleClass().add("label-title");
+        gradeLabel.setStyle("-fx-text-fill: " + toHex(getScoreColor(report.getOverallScore())) + ";");
 
         Label domainLabel = new Label(report.getDomain());
-        domainLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: #656D76;");
+        domainLabel.getStyleClass().add("label-body");
 
         details.getChildren().addAll(gradeLabel, domainLabel);
 
@@ -384,7 +350,7 @@ public class EmailAuthAnalyzerDialog extends Dialog<EmailAuthAnalyzerService.Ema
             }
         } else {
             Label notFound = new Label("No SPF record found for this domain");
-            notFound.setStyle("-fx-font-size: 14px; -fx-text-fill: #CF222E;");
+            notFound.getStyleClass().add("label-error");
             section.getChildren().add(notFound);
         }
 
@@ -399,11 +365,7 @@ public class EmailAuthAnalyzerDialog extends Dialog<EmailAuthAnalyzerService.Ema
         if (!analyses.isEmpty()) {
             for (EmailAuthAnalyzerService.DkimAnalysis dkim : analyses) {
                 VBox dkimBox = new VBox(8);
-                dkimBox.setStyle(
-                    "-fx-background-color: #F6F8FA; " +
-                    "-fx-background-radius: 6; " +
-                    "-fx-padding: 12;"
-                );
+                dkimBox.getStyleClass().add("section-box");
 
                 HBox headerRow = new HBox(8);
                 headerRow.setAlignment(Pos.CENTER_LEFT);
@@ -413,7 +375,7 @@ public class EmailAuthAnalyzerDialog extends Dialog<EmailAuthAnalyzerService.Ema
                 statusIcon.setIconColor(Color.web(dkim.isValid() ? "#1A7F37" : "#9A6700"));
 
                 Label selectorLabel = new Label("Selector: " + dkim.getSelector());
-                selectorLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: #1F2328;");
+                selectorLabel.getStyleClass().add("label-section-header");
 
                 headerRow.getChildren().addAll(statusIcon, selectorLabel);
 
@@ -430,7 +392,7 @@ public class EmailAuthAnalyzerDialog extends Dialog<EmailAuthAnalyzerService.Ema
                 if (!dkim.getIssues().isEmpty()) {
                     for (var issue : dkim.getIssues()) {
                         Label issueLabel = new Label("⚠ " + issue.getMessage());
-                        issueLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #9A6700;");
+                        issueLabel.getStyleClass().add("label-caption");
                         dkimBox.getChildren().add(issueLabel);
                     }
                 }
@@ -439,7 +401,7 @@ public class EmailAuthAnalyzerDialog extends Dialog<EmailAuthAnalyzerService.Ema
             }
         } else {
             Label notFound = new Label("No DKIM records found. Checked common selectors.");
-            notFound.setStyle("-fx-font-size: 14px; -fx-text-fill: #CF222E;");
+            notFound.getStyleClass().add("label-error");
             section.getChildren().add(notFound);
         }
 
@@ -475,7 +437,7 @@ public class EmailAuthAnalyzerDialog extends Dialog<EmailAuthAnalyzerService.Ema
             }
         } else {
             Label notFound = new Label("No DMARC record found for this domain");
-            notFound.setStyle("-fx-font-size: 14px; -fx-text-fill: #CF222E;");
+            notFound.getStyleClass().add("label-error");
             section.getChildren().add(notFound);
         }
 
@@ -493,17 +455,10 @@ public class EmailAuthAnalyzerDialog extends Dialog<EmailAuthAnalyzerService.Ema
                 row.setAlignment(Pos.CENTER_LEFT);
 
                 Label priorityLabel = new Label(String.valueOf(mx.getPriority()));
-                priorityLabel.setStyle(
-                    "-fx-background-color: #F6F8FA; " +
-                    "-fx-background-radius: 4; " +
-                    "-fx-padding: 2 8; " +
-                    "-fx-font-size: 12px; " +
-                    "-fx-font-family: monospace; " +
-                    "-fx-text-fill: #656D76;"
-                );
+                priorityLabel.getStyleClass().addAll("chip", "mono");
 
                 Label hostLabel = new Label(mx.getHostname());
-                hostLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: #1F2328;");
+                hostLabel.getStyleClass().add("label-body");
 
                 row.getChildren().addAll(priorityLabel, hostLabel);
                 list.getChildren().add(row);
@@ -511,7 +466,8 @@ public class EmailAuthAnalyzerDialog extends Dialog<EmailAuthAnalyzerService.Ema
             section.getChildren().add(list);
         } else {
             Label notFound = new Label("No MX records found (domain cannot receive email)");
-            notFound.setStyle("-fx-font-size: 14px; -fx-text-fill: #9A6700;");
+            notFound.getStyleClass().add("label-body");
+            notFound.setStyle("-fx-text-fill: #9A6700;");
             section.getChildren().add(notFound);
         }
 
@@ -520,13 +476,7 @@ public class EmailAuthAnalyzerDialog extends Dialog<EmailAuthAnalyzerService.Ema
 
     private VBox createRecommendationsSection(List<String> recommendations) {
         VBox section = new VBox(12);
-        section.setStyle(
-            "-fx-background-color: #FFF8C5; " +
-            "-fx-border-color: #D4A72C; " +
-            "-fx-border-radius: 10; " +
-            "-fx-background-radius: 10; " +
-            "-fx-padding: 16;"
-        );
+        section.getStyleClass().addAll("alert-box", "alert-box-warning");
 
         HBox header = new HBox(8);
         header.setAlignment(Pos.CENTER_LEFT);
@@ -536,14 +486,15 @@ public class EmailAuthAnalyzerDialog extends Dialog<EmailAuthAnalyzerService.Ema
         icon.setIconColor(Color.web("#9A6700"));
 
         Label title = new Label("Recommendations");
-        title.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: #9A6700;");
+        title.getStyleClass().add("label-section-header");
+        title.setStyle("-fx-text-fill: #9A6700;");
 
         header.getChildren().addAll(icon, title);
         section.getChildren().add(header);
 
         for (String rec : recommendations) {
             Label recLabel = new Label("• " + rec);
-            recLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: #1F2328;");
+            recLabel.getStyleClass().add("label-body");
             recLabel.setWrapText(true);
             section.getChildren().add(recLabel);
         }
@@ -553,13 +504,7 @@ public class EmailAuthAnalyzerDialog extends Dialog<EmailAuthAnalyzerService.Ema
 
     private VBox createSection(String title, FontAwesomeSolid iconType, String iconColor) {
         VBox section = new VBox(12);
-        section.setStyle(
-            "-fx-background-color: " + AppTheme.surface() + "; " +
-            "-fx-border-color: #D0D7DE; " +
-            "-fx-border-radius: 10; " +
-            "-fx-background-radius: 10; " +
-            "-fx-padding: 16;"
-        );
+        section.getStyleClass().add("card");
 
         HBox header = new HBox(10);
         header.setAlignment(Pos.CENTER_LEFT);
@@ -569,7 +514,7 @@ public class EmailAuthAnalyzerDialog extends Dialog<EmailAuthAnalyzerService.Ema
         icon.setIconColor(Color.web(iconColor));
 
         Label titleLabel = new Label(title);
-        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: 600; -fx-text-fill: #1F2328;");
+        titleLabel.getStyleClass().add("label-subtitle");
 
         header.getChildren().addAll(icon, titleLabel);
         section.getChildren().add(header);
@@ -579,10 +524,10 @@ public class EmailAuthAnalyzerDialog extends Dialog<EmailAuthAnalyzerService.Ema
 
     private void addDetailRow(GridPane grid, int row, String label, String value) {
         Label labelText = new Label(label + ":");
-        labelText.setStyle("-fx-font-size: 13px; -fx-text-fill: #656D76;");
+        labelText.getStyleClass().add("label-body");
 
         Label valueText = new Label(value);
-        valueText.setStyle("-fx-font-size: 13px; -fx-text-fill: #1F2328; -fx-font-weight: 500;");
+        valueText.getStyleClass().add("label-form-field");
 
         grid.add(labelText, 0, row);
         grid.add(valueText, 1, row);
@@ -595,17 +540,13 @@ public class EmailAuthAnalyzerDialog extends Dialog<EmailAuthAnalyzerService.Ema
         box.setPadding(new Insets(8, 0, 0, 0));
 
         Label label = new Label("Raw Record:");
-        label.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: #656D76;");
+        label.getStyleClass().add("label-field");
 
         TextArea textArea = new TextArea(record);
         textArea.setEditable(false);
         textArea.setWrapText(true);
         textArea.setPrefRowCount(2);
-        textArea.setStyle(
-            "-fx-background-color: #F6F8FA; " +
-            "-fx-font-family: 'SF Mono', 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace; " +
-            "-fx-font-size: 11px;"
-        );
+        textArea.getStyleClass().addAll("styled-textarea", "mono");
 
         box.getChildren().addAll(label, textArea);
         container.getChildren().add(box);
@@ -616,7 +557,8 @@ public class EmailAuthAnalyzerDialog extends Dialog<EmailAuthAnalyzerService.Ema
         issuesBox.setPadding(new Insets(8, 0, 0, 0));
 
         Label label = new Label("Issues Found:");
-        label.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: #9A6700;");
+        label.getStyleClass().add("label-field");
+        label.setStyle("-fx-text-fill: #9A6700;");
         issuesBox.getChildren().add(label);
 
         for (var issue : issues) {
@@ -628,7 +570,7 @@ public class EmailAuthAnalyzerDialog extends Dialog<EmailAuthAnalyzerService.Ema
             };
 
             Label issueLabel = new Label(prefix + " " + issue.getMessage());
-            issueLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #1F2328;");
+            issueLabel.getStyleClass().add("label-caption");
             issueLabel.setWrapText(true);
             issuesBox.getChildren().add(issueLabel);
         }

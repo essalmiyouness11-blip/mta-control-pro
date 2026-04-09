@@ -123,7 +123,7 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
         DialogPane dialogPane = getDialogPane();
         dialogPane.setPrefWidth(700);
         dialogPane.setPrefHeight(650);
-        dialogPane.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+        dialogPane.getStyleClass().add("bg-surface");
 
         buildDialogContent(dialogPane);
 
@@ -143,10 +143,7 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
 
         // Step indicator
         stepIndicator = new Label("Step 1 of 5: Instance Type");
-        stepIndicator.setStyle(String.format(
-            "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-            AppTheme.FONT_LG, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textPrimary()
-        ));
+        stepIndicator.getStyleClass().add("label-subtitle");
 
         // Progress bar
         ProgressBar progressBar = new ProgressBar(0.2);
@@ -155,12 +152,12 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
 
         VBox header = new VBox(AppTheme.SPACING_SM, stepIndicator, progressBar);
         header.setPadding(new Insets(AppTheme.SPACING_LG, AppTheme.SPACING_LG, AppTheme.SPACING_MD, AppTheme.SPACING_LG));
-        header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
+        header.getStyleClass().add("dialog-header");
 
         // Content area (scrollable)
         ScrollPane scrollPane = new ScrollPane();
         scrollPane.setFitToWidth(true);
-        scrollPane.setStyle("-fx-background: " + AppTheme.surface() + "; -fx-background-color: " + AppTheme.surface() + ";");
+        scrollPane.getStyleClass().add("scroll-transparent");
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
 
         StackPane stepContainer = new StackPane();
@@ -181,10 +178,7 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
         HBox footer = new HBox(AppTheme.SPACING_MD);
         footer.setAlignment(Pos.CENTER_RIGHT);
         footer.setPadding(new Insets(AppTheme.SPACING_LG));
-        footer.setStyle(String.format(
-            "-fx-background-color: %s; -fx-border-color: %s; -fx-border-width: 1 0 0 0;",
-            AppTheme.bgSecondary(), AppTheme.border()
-        ));
+        footer.getStyleClass().add("dialog-footer");
 
         Button cancelButton = new Button("Cancel");
         StyleUtils.applySecondaryButton(cancelButton);
@@ -451,16 +445,10 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
         step.setVisible(false);
 
         Label title = new Label("Choose Instance Type");
-        title.setStyle(String.format(
-            "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-            AppTheme.FONT_XL, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textPrimary()
-        ));
+        title.getStyleClass().add("label-title");
 
         Label subtitle = new Label("Select from allowed T2/T3 instance types");
-        subtitle.setStyle(String.format(
-            "-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-            AppTheme.FONT_MD, AppTheme.textSecondary()
-        ));
+        subtitle.getStyleClass().add("label-body");
 
         VBox titleBox = new VBox(AppTheme.SPACING_XS, title, subtitle);
 
@@ -480,30 +468,29 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
         // Pricing info
         HBox pricingBox = new HBox(AppTheme.SPACING_XL);
         pricingBox.setPadding(new Insets(AppTheme.SPACING_MD));
-        pricingBox.setStyle(String.format(
-            "-fx-background-color: %s; -fx-background-radius: 8;",
-            AppTheme.bgSecondary()
-        ));
+        pricingBox.getStyleClass().add("section-box");
 
         VBox onDemandBox = new VBox(AppTheme.SPACING_XS);
         Label onDemandTitle = new Label("On-Demand Price");
-        onDemandTitle.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+        onDemandTitle.getStyleClass().add("label-caption");
         onDemandPriceLabel = new Label("$0.0116/hour");
-        onDemandPriceLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        onDemandPriceLabel.getStyleClass().add("label-subtitle");
         onDemandBox.getChildren().addAll(onDemandTitle, onDemandPriceLabel);
 
         VBox spotBox = new VBox(AppTheme.SPACING_XS);
         Label spotTitle = new Label("Current Spot Price");
-        spotTitle.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+        spotTitle.getStyleClass().add("label-caption");
         spotPriceLabel = new Label("~$0.0035/hour");
-        spotPriceLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.SUCCESS + ";");
+        spotPriceLabel.getStyleClass().add("label-subtitle");
+        spotPriceLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS + ";");
         spotBox.getChildren().addAll(spotTitle, spotPriceLabel);
 
         VBox savingsBox = new VBox(AppTheme.SPACING_XS);
         Label savingsTitle = new Label("Potential Savings");
-        savingsTitle.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+        savingsTitle.getStyleClass().add("label-caption");
         savingsLabel = new Label("~70%");
-        savingsLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.SUCCESS + ";");
+        savingsLabel.getStyleClass().add("label-subtitle");
+        savingsLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS + ";");
         savingsBox.getChildren().addAll(savingsTitle, savingsLabel);
 
         pricingBox.getChildren().addAll(onDemandBox, spotBox, savingsBox);
@@ -519,7 +506,7 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
         instanceCountSpinner.setMaxWidth(200);
 
         Label countHint = new Label("You can request up to 1000 instances per request");
-        countHint.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+        countHint.getStyleClass().add("label-caption");
 
         HBox infoBox = StyleUtils.createInfoBox(
             "Spot instances can save up to 70-90% compared to On-Demand pricing. " +
@@ -536,16 +523,10 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
         step.setVisible(false);
 
         Label title = new Label("Choose AMI");
-        title.setStyle(String.format(
-            "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-            AppTheme.FONT_XL, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textPrimary()
-        ));
+        title.getStyleClass().add("label-title");
 
         Label subtitle = new Label("Select an Amazon Machine Image or enter an AMI ID manually");
-        subtitle.setStyle(String.format(
-            "-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-            AppTheme.FONT_MD, AppTheme.textSecondary()
-        ));
+        subtitle.getStyleClass().add("label-body");
 
         VBox titleBox = new VBox(AppTheme.SPACING_XS, title, subtitle);
 
@@ -554,11 +535,11 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
         amiFromListRadio = new RadioButton("Browse AMI catalog");
         amiFromListRadio.setToggleGroup(amiSourceToggle);
         amiFromListRadio.setSelected(true);
-        amiFromListRadio.setStyle("-fx-font-size: 13px; -fx-font-weight: bold;");
+        amiFromListRadio.getStyleClass().add("label-form-field");
 
         amiManualRadio = new RadioButton("Enter AMI ID manually");
         amiManualRadio.setToggleGroup(amiSourceToggle);
-        amiManualRadio.setStyle("-fx-font-size: 13px; -fx-font-weight: bold;");
+        amiManualRadio.getStyleClass().add("label-form-field");
 
         HBox sourceToggleRow = new HBox(AppTheme.SPACING_LG, amiFromListRadio, amiManualRadio);
         sourceToggleRow.setAlignment(Pos.CENTER_LEFT);
@@ -568,7 +549,7 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
 
         amiTabPane = new TabPane();
         amiTabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-        amiTabPane.setStyle("-fx-font-size: 12px;");
+        // amiTabPane font size handled by CSS
 
         // Shared AMI table
         amiTable = new TableView<>();
@@ -610,7 +591,7 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
 
         // Status label
         amiStatusLabel = new Label("");
-        amiStatusLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+        amiStatusLabel.getStyleClass().add("label-helper");
 
         // Community search field + button (separate from local filter)
         TextField communitySearchField = new TextField();
@@ -722,7 +703,7 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
         StyleUtils.applyTextField(manualAmiIdField);
 
         Label manualAmiInfoLabel = new Label("");
-        manualAmiInfoLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        manualAmiInfoLabel.getStyleClass().add("label-caption");
         manualAmiInfoLabel.setWrapText(true);
 
         Button validateBtn = new Button("Validate");
@@ -772,7 +753,7 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
         HBox.setHgrow(manualAmiIdField, Priority.ALWAYS);
 
         Label manualHint = new Label("Enter any AMI ID from any source. Click Validate to verify it exists in your region.");
-        manualHint.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+        manualHint.getStyleClass().add("label-helper");
         manualHint.setWrapText(true);
 
         manualSection.getChildren().addAll(manualLabel, manualInputRow, manualAmiInfoLabel, manualHint);
@@ -923,16 +904,10 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
         step.setVisible(false);
 
         Label title = new Label("Network Configuration");
-        title.setStyle(String.format(
-            "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-            AppTheme.FONT_XL, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textPrimary()
-        ));
+        title.getStyleClass().add("label-title");
 
         Label subtitle = new Label("Configure VPC, subnet, and security settings");
-        subtitle.setStyle(String.format(
-            "-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-            AppTheme.FONT_MD, AppTheme.textSecondary()
-        ));
+        subtitle.getStyleClass().add("label-body");
 
         VBox titleBox = new VBox(AppTheme.SPACING_XS, title, subtitle);
 
@@ -962,7 +937,7 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
 
         // Auto-assign public IP
         autoAssignPublicIpCheck = new CheckBox("Auto-assign Public IP");
-        autoAssignPublicIpCheck.setStyle("-fx-font-size: 14px;");
+        autoAssignPublicIpCheck.getStyleClass().add("label-body");
 
         // Key Pair
         Label keyLabel = new Label("Key Pair (optional)");
@@ -1113,16 +1088,10 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
         step.setVisible(false);
 
         Label title = new Label("Storage Configuration");
-        title.setStyle(String.format(
-            "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-            AppTheme.FONT_XL, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textPrimary()
-        ));
+        title.getStyleClass().add("label-title");
 
         Label subtitle = new Label("Configure root volume settings");
-        subtitle.setStyle(String.format(
-            "-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-            AppTheme.FONT_MD, AppTheme.textSecondary()
-        ));
+        subtitle.getStyleClass().add("label-body");
 
         VBox titleBox = new VBox(AppTheme.SPACING_XS, title, subtitle);
 
@@ -1144,7 +1113,7 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
         // Delete on termination
         deleteOnTerminationCheck = new CheckBox("Delete on Termination");
         deleteOnTerminationCheck.setSelected(true);
-        deleteOnTerminationCheck.setStyle("-fx-font-size: 14px;");
+        deleteOnTerminationCheck.getStyleClass().add("label-body");
 
         HBox sizeBox = new HBox(AppTheme.SPACING_MD);
         sizeBox.setAlignment(Pos.CENTER_LEFT);
@@ -1166,16 +1135,10 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
         step.setVisible(false);
 
         Label title = new Label("Spot Instance Options");
-        title.setStyle(String.format(
-            "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-            AppTheme.FONT_XL, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textPrimary()
-        ));
+        title.getStyleClass().add("label-title");
 
         Label subtitle = new Label("Configure spot-specific settings");
-        subtitle.setStyle(String.format(
-            "-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-            AppTheme.FONT_MD, AppTheme.textSecondary()
-        ));
+        subtitle.getStyleClass().add("label-body");
 
         VBox titleBox = new VBox(AppTheme.SPACING_XS, title, subtitle);
 
@@ -1188,7 +1151,7 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
         StyleUtils.applyTextField(maxPriceField);
 
         Label maxPriceHint = new Label("Automatically set to current spot price + 20% margin. You can adjust if needed.");
-        maxPriceHint.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+        maxPriceHint.getStyleClass().add("label-caption");
         maxPriceHint.setWrapText(true);
 
         // Request type
@@ -1198,10 +1161,10 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
         oneTimeRadio = new RadioButton("One-time (terminate after interruption)");
         oneTimeRadio.setToggleGroup(requestTypeGroup);
         oneTimeRadio.setSelected(true);
-        oneTimeRadio.setStyle("-fx-font-size: 14px;");
+        oneTimeRadio.getStyleClass().add("label-body");
         persistentRadio = new RadioButton("Persistent (re-launch after interruption)");
         persistentRadio.setToggleGroup(requestTypeGroup);
-        persistentRadio.setStyle("-fx-font-size: 14px;");
+        persistentRadio.getStyleClass().add("label-body");
 
         // Interruption behavior
         Label interruptionLabel = new Label("Interruption Behavior *");
@@ -1248,7 +1211,7 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
         );
 
         Label validUntilHint = new Label("If not specified, the request will remain active indefinitely (for persistent requests)");
-        validUntilHint.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+        validUntilHint.getStyleClass().add("label-caption");
         validUntilHint.setWrapText(true);
 
         HBox warningBox = StyleUtils.createWarningBox(

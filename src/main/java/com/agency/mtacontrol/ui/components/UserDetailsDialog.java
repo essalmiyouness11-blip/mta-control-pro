@@ -73,14 +73,14 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
         setTitle("User Details - " + user.getUsername());
         getDialogPane().setPrefWidth(700);
         getDialogPane().setPrefHeight(650);
-        getDialogPane().setStyle("-fx-background-color: #f5f7fa;");
+        getDialogPane().getStyleClass().add("bg-surface");
         setResizable(true);
 
         setHeaderText(null);
         setGraphic(null);
 
         VBox content = new VBox(0);
-        content.setStyle("-fx-background-color: #f5f7fa;");
+        content.getStyleClass().add("bg-surface");
 
         content.getChildren().add(createHeader());
         content.getChildren().add(createContent());
@@ -99,7 +99,7 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
         HBox header = new HBox(16);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(20, 24, 20, 24));
-        header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
+        header.getStyleClass().add("dialog-header");
 
         // User avatar
         StackPane avatar = new StackPane();
@@ -117,7 +117,7 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
         titleRow.setAlignment(Pos.CENTER_LEFT);
 
         Label title = new Label(user.getDisplayName() != null ? user.getDisplayName() : user.getUsername());
-        title.setStyle("-fx-font-size: 20px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        title.getStyleClass().add("label-title");
 
         // Status badge
         Label statusBadge = new Label(user.isActive() ? "ACTIVE" : "INACTIVE");
@@ -135,7 +135,7 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
                 (user.getCreatedAt() != null ?
                         DateTimeFormatter.ofPattern("MMM dd, yyyy").format(
                                 user.getCreatedAt().atZone(java.time.ZoneId.systemDefault())) : "Unknown"));
-        subtitle.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        subtitle.getStyleClass().add("label-caption");
 
         headerText.getChildren().addAll(titleRow, subtitle);
 
@@ -176,7 +176,7 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
 
         ScrollPane scrollPane = new ScrollPane(form);
         scrollPane.setFitToWidth(true);
-        scrollPane.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+        scrollPane.getStyleClass().add("scroll-transparent");
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
 
         return scrollPane;
@@ -189,14 +189,14 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
         grid.setHgap(16);
         grid.setVgap(12);
         grid.setPadding(new Insets(16));
-        grid.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
+        grid.getStyleClass().add("card");
 
         int row = 0;
 
         // Username (read-only)
         grid.add(createFieldLabel("Username"), 0, row);
         Label usernameLabel = new Label(user.getUsername());
-        usernameLabel.setStyle("-fx-font-weight: bold;");
+        usernameLabel.getStyleClass().add("label-field");
         grid.add(usernameLabel, 1, row++);
 
         // Display Name
@@ -239,11 +239,11 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
 
         VBox permBox = new VBox(12);
         permBox.setPadding(new Insets(16));
-        permBox.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
+        permBox.getStyleClass().add("card");
 
         Label hint = new Label("Permissions are determined by the user's role. " +
                 "Individual permission overrides are available for license-based users.");
-        hint.setStyle("-fx-text-fill: " + COLOR_MUTED + "; -fx-font-size: 11px;");
+        hint.getStyleClass().add("label-helper");
         hint.setWrapText(true);
         permBox.getChildren().add(hint);
 
@@ -263,7 +263,7 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
             CheckBox cb = new CheckBox(displayName);
             cb.setSelected(user.hasPermission(perm));
             cb.setDisable(true); // Permissions controlled by role for vault users
-            cb.setStyle("-fx-font-size: 11px;");
+            cb.getStyleClass().add("label-helper");
 
             Tooltip tooltip = new Tooltip("Permission: " + perm.name());
             cb.setTooltip(tooltip);
@@ -290,7 +290,7 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
         grid.setHgap(16);
         grid.setVgap(8);
         grid.setPadding(new Insets(16));
-        grid.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
+        grid.getStyleClass().add("card");
 
         int row = 0;
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("MMM dd, yyyy HH:mm:ss");
@@ -305,7 +305,7 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
 
         grid.add(createFieldLabel("User ID"), 0, row);
         Label idLabel = new Label(user.getId());
-        idLabel.setStyle("-fx-font-family: monospace; -fx-font-size: 11px;");
+        idLabel.getStyleClass().addAll("label-caption", "mono");
         grid.add(idLabel, 1, row++);
 
         section.getChildren().add(grid);
@@ -317,7 +317,7 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
 
         FlowPane actionsPane = new FlowPane(12, 12);
         actionsPane.setPadding(new Insets(16));
-        actionsPane.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
+        actionsPane.getStyleClass().add("card");
 
         // Reset Password
         Button resetPwdBtn = createActionButton("Reset Password", FontAwesomeSolid.KEY, "#17a2b8");
@@ -361,7 +361,7 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
         HBox actionBar = new HBox(16);
         actionBar.setAlignment(Pos.CENTER_RIGHT);
         actionBar.setPadding(new Insets(16, 24, 20, 24));
-        actionBar.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: #e1e4e8; -fx-border-width: 1 0 0 0;");
+        actionBar.getStyleClass().add("dialog-footer");
 
         Button cancelBtn = new Button("Cancel");
         cancelBtn.setOnAction(e -> {
@@ -370,7 +370,7 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
         });
 
         Button saveBtn = new Button("Save Changes");
-        saveBtn.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white;");
+        saveBtn.getStyleClass().addAll("button", "button-primary");
         saveBtn.setOnAction(e -> handleSaveChanges());
 
         actionBar.getChildren().addAll(cancelBtn, saveBtn);
@@ -612,7 +612,7 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
 
         VBox accessBox = new VBox(8);
         accessBox.setPadding(new Insets(16));
-        accessBox.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
+        accessBox.getStyleClass().add("card");
 
         boolean isAdmin = user.getRole() == User.Role.ADMIN;
         boolean canEdit = !isCurrentUser && UserSession.getInstance().isAuthenticated()
@@ -623,7 +623,7 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
         // Unrestricted toggle
         unrestrictedAccessCheck = new CheckBox("All Accounts (Unrestricted)");
         unrestrictedAccessCheck.setSelected(user.hasUnrestrictedAccountAccess());
-        unrestrictedAccessCheck.setStyle("-fx-font-weight: bold; -fx-font-size: 12px;");
+        unrestrictedAccessCheck.getStyleClass().add("label-field");
         unrestrictedAccessCheck.setDisable(!canEdit || isAdmin);
         unrestrictedAccessCheck.setOnAction(e -> {
             boolean unrestricted = unrestrictedAccessCheck.isSelected();
@@ -636,7 +636,7 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
 
         if (isAdmin) {
             Label adminNote = new Label("Administrators always have access to all accounts");
-            adminNote.setStyle("-fx-text-fill: " + COLOR_MUTED + "; -fx-font-size: 11px; -fx-font-style: italic;");
+            adminNote.getStyleClass().add("label-helper");
             accessBox.getChildren().add(adminNote);
         }
 
@@ -657,7 +657,7 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
                     regionInfo = " (" + account.getAzureRegion() + ")";
                 }
                 CheckBox cb = new CheckBox(providerTag + account.getDisplayName() + regionInfo);
-                cb.setStyle("-fx-font-size: 11px;");
+                cb.getStyleClass().add("label-helper");
                 cb.setSelected(allowedIds != null && allowedIds.contains(account.getId()));
                 cb.setDisable(!canEdit || unrestrictedAccessCheck.isSelected());
                 accountChecks.put(account.getId(), cb);
@@ -665,7 +665,7 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
             }
         } else {
             Label noAccounts = new Label("No cloud accounts configured");
-            noAccounts.setStyle("-fx-text-fill: " + COLOR_MUTED + "; -fx-font-size: 11px;");
+            noAccounts.getStyleClass().add("label-helper");
             accessBox.getChildren().add(noAccounts);
         }
 
@@ -705,7 +705,7 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
         sectionIcon.setIconColor(Color.web(AppTheme.PRIMARY));
 
         Label titleLabel = new Label(title);
-        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
+        titleLabel.getStyleClass().add("label-subtitle");
 
         header.getChildren().addAll(sectionIcon, titleLabel);
         section.getChildren().add(header);
@@ -715,7 +715,7 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
 
     private Label createFieldLabel(String text) {
         Label label = new Label(text + ":");
-        label.setStyle("-fx-font-weight: bold; -fx-text-fill: " + COLOR_MUTED + ";");
+        label.getStyleClass().add("label-form-field");
         label.setMinWidth(120);
         return label;
     }

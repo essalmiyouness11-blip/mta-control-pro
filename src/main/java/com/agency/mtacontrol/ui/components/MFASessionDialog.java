@@ -96,7 +96,8 @@ public class MFASessionDialog extends Dialog<SessionResult> {
         DialogPane dialogPane = getDialogPane();
         dialogPane.getButtonTypes().add(ButtonType.CLOSE);
         dialogPane.setPrefWidth(420);
-        dialogPane.setStyle("-fx-padding: 0; -fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
+        dialogPane.getStyleClass().add("bg-surface");
+        dialogPane.setStyle("-fx-padding: 0;");
 
         // Hide default close button
         Button closeBtn = (Button) dialogPane.lookupButton(ButtonType.CLOSE);
@@ -105,14 +106,14 @@ public class MFASessionDialog extends Dialog<SessionResult> {
 
         // Main container
         VBox container = new VBox(0);
-        container.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
+        container.getStyleClass().add("bg-surface");
 
         // Header
         container.getChildren().add(buildHeader());
 
         // Main content
         mainContent = new VBox(0);
-        mainContent.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+        mainContent.getStyleClass().add("bg-surface");
 
         if (sessionManager.hasActiveSession()) {
             mainContent.getChildren().add(buildActiveSessionContent());
@@ -126,7 +127,7 @@ public class MFASessionDialog extends Dialog<SessionResult> {
 
     private VBox buildHeader() {
         VBox header = new VBox(0);
-        header.setStyle("-fx-background-color: " + COLOR_HEADER + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
+        header.getStyleClass().add("dialog-header");
 
         // Top section with logo and title
         HBox topSection = new HBox(12);
@@ -151,12 +152,12 @@ public class MFASessionDialog extends Dialog<SessionResult> {
         boolean isActive = sessionManager.hasActiveSession();
 
         Label title = new Label(isActive ? "Session Active" : "AWS Authentication");
-        title.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_TEXT_PRIMARY + ";");
+        title.getStyleClass().add("label-subtitle");
 
         Label subtitle = new Label(isActive ?
                 "Region: " + sessionManager.getRegion().id() :
                 "Multi-Factor Authentication Required");
-        subtitle.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_TEXT_SECONDARY + ";");
+        subtitle.getStyleClass().add("label-helper");
 
         titleSection.getChildren().addAll(title, subtitle);
 
@@ -166,7 +167,7 @@ public class MFASessionDialog extends Dialog<SessionResult> {
 
         // Close button
         Button closeButton = new Button();
-        closeButton.setStyle("-fx-background-color: transparent; -fx-padding: 8; -fx-cursor: hand;");
+        closeButton.getStyleClass().addAll("button", "button-ghost", "button-icon");
         FontIcon closeIcon = new FontIcon(FontAwesomeSolid.TIMES);
         closeIcon.setIconSize(14);
         closeIcon.setIconColor(Color.web(COLOR_TEXT_SECONDARY));
@@ -195,7 +196,8 @@ public class MFASessionDialog extends Dialog<SessionResult> {
             pulse.play();
 
             sessionTimerLabel = new Label(formatRemainingTime() + " remaining");
-            sessionTimerLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + COLOR_SUCCESS + "; -fx-font-weight: bold;");
+            sessionTimerLabel.getStyleClass().add("label-field");
+            sessionTimerLabel.setStyle("-fx-text-fill: " + COLOR_SUCCESS + ";");
 
             timerSection.getChildren().addAll(statusDot, sessionTimerLabel);
             header.getChildren().addAll(topSection, timerSection);
@@ -213,12 +215,12 @@ public class MFASessionDialog extends Dialog<SessionResult> {
 
         // === Role & MFA Selection Section ===
         VBox roleSection = new VBox(12);
-        roleSection.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-background-radius: 8; -fx-padding: 12 16;");
+        roleSection.getStyleClass().add("section-box");
 
         // Role selector (if multiple roles)
         if (availableRoles != null && availableRoles.size() > 1) {
             Label roleLabel = new Label("Select Role");
-            roleLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+            roleLabel.getStyleClass().add("label-form-field");
 
             roleCombo = new ComboBox<>();
             roleCombo.getItems().addAll(availableRoles);
@@ -239,7 +241,7 @@ public class MFASessionDialog extends Dialog<SessionResult> {
             roleSection.getChildren().addAll(roleLabel, roleCombo);
         } else {
             Label roleLabel = new Label("Role: " + (selectedRole != null ? selectedRole.getDisplayName() : "Default"));
-            roleLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+            roleLabel.getStyleClass().add("label-form-field");
             roleSection.getChildren().add(roleLabel);
         }
 
@@ -250,7 +252,7 @@ public class MFASessionDialog extends Dialog<SessionResult> {
 
         // Connection info card
         connectionCard = new VBox(12);
-        connectionCard.setStyle("-fx-background-color: " + COLOR_CARD_BG + "; -fx-background-radius: 8; -fx-padding: 16;");
+        connectionCard.getStyleClass().add("card");
         connectionCard.setMaxWidth(Double.MAX_VALUE);
 
         buildConnectionCardContent();
@@ -258,15 +260,14 @@ public class MFASessionDialog extends Dialog<SessionResult> {
         // MFA input section - card style
         VBox mfaCard = new VBox(16);
         mfaCard.setAlignment(Pos.CENTER);
-        mfaCard.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + "; -fx-background-radius: 8; -fx-padding: 24; " +
-                "-fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 8; -fx-border-width: 1;");
+        mfaCard.getStyleClass().add("card-elevated");
         mfaCard.setMaxWidth(Double.MAX_VALUE);
 
         Label mfaTitle = new Label("Enter Authentication Code");
-        mfaTitle.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        mfaTitle.getStyleClass().add("label-section-header");
 
         Label mfaHint = new Label("6-digit code from your authenticator app");
-        mfaHint.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+        mfaHint.getStyleClass().add("label-helper");
 
         // MFA Input field
         mfaCodeField = new TextField();
@@ -275,25 +276,8 @@ public class MFASessionDialog extends Dialog<SessionResult> {
         mfaCodeField.setMaxWidth(200);
         mfaCodeField.setAlignment(Pos.CENTER);
         mfaCodeField.setPrefHeight(40);
-        mfaCodeField.setStyle("-fx-font-size: 24px; -fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace; " +
-                "-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8; " +
-                "-fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 8; -fx-border-width: 1; " +
-                "-fx-padding: 12; -fx-alignment: center;");
-
-        // Focus style
-        mfaCodeField.focusedProperty().addListener((obs, wasFocused, isFocused) -> {
-            if (isFocused) {
-                mfaCodeField.setStyle("-fx-font-size: 24px; -fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace; " +
-                        "-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8; " +
-                        "-fx-border-color: " + COLOR_ORANGE + "; -fx-border-radius: 8; -fx-border-width: 2; " +
-                        "-fx-padding: 12; -fx-alignment: center;");
-            } else {
-                mfaCodeField.setStyle("-fx-font-size: 24px; -fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace; " +
-                        "-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8; " +
-                        "-fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 8; -fx-border-width: 1; " +
-                        "-fx-padding: 12; -fx-alignment: center;");
-            }
-        });
+        mfaCodeField.getStyleClass().addAll("styled-input", "mono");
+        mfaCodeField.setStyle("-fx-font-size: 24px; -fx-alignment: center;");
 
         // Input validation
         mfaCodeField.textProperty().addListener((obs, oldVal, newVal) -> {
@@ -331,27 +315,13 @@ public class MFASessionDialog extends Dialog<SessionResult> {
         actionButton.setPrefWidth(200);
         actionButton.setMaxWidth(200);
         actionButton.setPrefHeight(44);
-        actionButton.setStyle("-fx-background-color: " + COLOR_ORANGE + "; -fx-text-fill: " + AppTheme.TEXT_INVERSE + "; " +
-                "-fx-font-size: 13px; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;");
+        actionButton.getStyleClass().addAll("button", "button-warning");
 
         FontIcon lockIcon = new FontIcon(FontAwesomeSolid.LOCK);
         lockIcon.setIconSize(12);
         lockIcon.setIconColor(Color.WHITE);
         actionButton.setGraphic(lockIcon);
         actionButton.setGraphicTextGap(8);
-
-        actionButton.setOnMouseEntered(e -> {
-            if (!actionButton.isDisabled()) {
-                actionButton.setStyle("-fx-background-color: " + COLOR_ORANGE_HOVER + "; -fx-text-fill: " + AppTheme.TEXT_INVERSE + "; " +
-                        "-fx-font-size: 13px; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;");
-            }
-        });
-        actionButton.setOnMouseExited(e -> {
-            if (!actionButton.isDisabled()) {
-                actionButton.setStyle("-fx-background-color: " + COLOR_ORANGE + "; -fx-text-fill: " + AppTheme.TEXT_INVERSE + "; " +
-                        "-fx-font-size: 13px; -fx-font-weight: bold; -fx-background-radius: 8; -fx-cursor: hand;");
-            }
-        });
         actionButton.setOnAction(e -> startSession());
 
         // Progress indicator
@@ -361,7 +331,7 @@ public class MFASessionDialog extends Dialog<SessionResult> {
 
         // Status label (hidden initially)
         statusLabel = new Label();
-        statusLabel.setStyle("-fx-font-size: 12px;");
+        statusLabel.getStyleClass().add("label-caption");
         statusLabel.setVisible(false);
         statusLabel.setManaged(false);
         statusLabel.setWrapText(true);
@@ -381,7 +351,7 @@ public class MFASessionDialog extends Dialog<SessionResult> {
 
         // Session info card
         VBox sessionCard = new VBox(12);
-        sessionCard.setStyle("-fx-background-color: " + AppTheme.SUCCESS_BG + "; -fx-background-radius: 8; -fx-padding: 16;");
+        sessionCard.getStyleClass().addAll("alert-box", "alert-box-success");
         sessionCard.setMaxWidth(Double.MAX_VALUE);
 
         HBox statusRow = new HBox(10);
@@ -391,23 +361,25 @@ public class MFASessionDialog extends Dialog<SessionResult> {
         statusDot.setFill(Color.web(COLOR_SUCCESS));
 
         Label statusText = new Label("Connected & Authenticated");
-        statusText.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+        statusText.getStyleClass().add("label-form-field");
+        statusText.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
 
         statusRow.getChildren().addAll(statusDot, statusText);
 
         java.time.Duration remaining = sessionManager.getRemainingSessionTime();
         Label expiryLabel = new Label("Session expires in " + formatDuration(remaining));
-        expiryLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+        expiryLabel.getStyleClass().add("label-helper");
+        expiryLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
 
         sessionCard.getChildren().addAll(statusRow, expiryLabel);
 
         // Connection details card
         VBox detailsCard = new VBox(12);
-        detailsCard.setStyle("-fx-background-color: " + COLOR_CARD_BG + "; -fx-background-radius: 8; -fx-padding: 16;");
+        detailsCard.getStyleClass().add("card");
         detailsCard.setMaxWidth(Double.MAX_VALUE);
 
         Label detailsTitle = new Label("Session Details");
-        detailsTitle.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        detailsTitle.getStyleClass().add("label-field");
 
         GridPane detailsGrid = new GridPane();
         detailsGrid.setHgap(12);
@@ -424,16 +396,7 @@ public class MFASessionDialog extends Dialog<SessionResult> {
         buttonBox.setAlignment(Pos.CENTER_RIGHT);
 
         Button endSessionBtn = new Button("End Session");
-        endSessionBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + COLOR_DANGER + "; " +
-                "-fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 10 20; " +
-                "-fx-border-color: " + COLOR_DANGER + "; -fx-border-radius: 6; -fx-background-radius: 6; -fx-cursor: hand;");
-
-        endSessionBtn.setOnMouseEntered(e -> endSessionBtn.setStyle("-fx-background-color: " + COLOR_DANGER + "; " +
-                "-fx-text-fill: " + AppTheme.TEXT_INVERSE + "; -fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 10 20; " +
-                "-fx-border-color: " + COLOR_DANGER + "; -fx-border-radius: 6; -fx-background-radius: 6; -fx-cursor: hand;"));
-        endSessionBtn.setOnMouseExited(e -> endSessionBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + COLOR_DANGER + "; " +
-                "-fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 10 20; " +
-                "-fx-border-color: " + COLOR_DANGER + "; -fx-border-radius: 6; -fx-background-radius: 6; -fx-cursor: hand;"));
+        endSessionBtn.getStyleClass().addAll("button", "button-outline-danger");
 
         endSessionBtn.setOnAction(e -> {
             sessionManager.endSession();
@@ -442,16 +405,7 @@ public class MFASessionDialog extends Dialog<SessionResult> {
         });
 
         Button continueBtn = new Button("Continue");
-        continueBtn.setStyle("-fx-background-color: " + COLOR_ORANGE + "; -fx-text-fill: " + AppTheme.TEXT_INVERSE + "; " +
-                "-fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 10 24; " +
-                "-fx-background-radius: 8; -fx-cursor: hand;");
-
-        continueBtn.setOnMouseEntered(e -> continueBtn.setStyle("-fx-background-color: " + COLOR_ORANGE_HOVER + "; " +
-                "-fx-text-fill: " + AppTheme.TEXT_INVERSE + "; -fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 10 24; " +
-                "-fx-background-radius: 8; -fx-cursor: hand;"));
-        continueBtn.setOnMouseExited(e -> continueBtn.setStyle("-fx-background-color: " + COLOR_ORANGE + "; " +
-                "-fx-text-fill: " + AppTheme.TEXT_INVERSE + "; -fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 10 24; " +
-                "-fx-background-radius: 8; -fx-cursor: hand;"));
+        continueBtn.getStyleClass().addAll("button", "button-warning");
 
         continueBtn.setOnAction(e -> {
             if (sessionTimer != null) sessionTimer.stop();
@@ -482,18 +436,18 @@ public class MFASessionDialog extends Dialog<SessionResult> {
 
         if (devices.isEmpty()) {
             Label noMfa = new Label("No MFA devices configured for this role");
-            noMfa.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-style: italic;");
+            noMfa.getStyleClass().add("label-helper");
             mfaSection.getChildren().add(noMfa);
         } else if (devices.size() == 1) {
             // Single MFA — show info
             RoleConfig.MfaDevice device = devices.get(0);
             Label mfaLabel = new Label("\uD83D\uDD12 MFA: " + device.getDisplayName() + " (" + maskArn(device.getSerialNumber()) + ")");
-            mfaLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+            mfaLabel.getStyleClass().add("label-caption");
             mfaSection.getChildren().add(mfaLabel);
         } else {
             // Multiple MFA devices — show selector
             Label mfaLabel = new Label("Select MFA Device");
-            mfaLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+            mfaLabel.getStyleClass().add("label-field");
 
             ComboBox<RoleConfig.MfaDevice> mfaCombo = new ComboBox<>();
             mfaCombo.getItems().addAll(devices);
@@ -528,7 +482,7 @@ public class MFASessionDialog extends Dialog<SessionResult> {
         connectionCard.getChildren().clear();
 
         Label connectionTitle = new Label("Connection Details");
-        connectionTitle.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        connectionTitle.getStyleClass().add("label-field");
 
         GridPane connectionGrid = new GridPane();
         connectionGrid.setHgap(12);
@@ -556,11 +510,11 @@ public class MFASessionDialog extends Dialog<SessionResult> {
         rowIcon.setIconColor(Color.web(AppTheme.textTertiary()));
 
         Label labelNode = new Label(label);
-        labelNode.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+        labelNode.getStyleClass().add("label-caption");
         labelNode.setMinWidth(60);
 
         Label valueNode = new Label(value);
-        valueNode.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        valueNode.getStyleClass().add("label-field");
 
         HBox labelBox = new HBox(8);
         labelBox.setAlignment(Pos.CENTER_LEFT);

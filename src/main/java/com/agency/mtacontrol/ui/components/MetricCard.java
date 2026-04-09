@@ -67,7 +67,7 @@ public class MetricCard extends VBox {
         iconCircle = new StackPane();
         iconCircle.setMinSize(40, 40);
         iconCircle.setMaxSize(40, 40);
-        iconCircle.setStyle("-fx-background-color: " + AppTheme.NEUTRAL_BG + "; -fx-background-radius: 20;");
+        iconCircle.getStyleClass().add("metric-icon-circle");
 
         statusIcon = new FontIcon(icon);
         statusIcon.setIconSize(20);
@@ -87,7 +87,7 @@ public class MetricCard extends VBox {
         trendIcon.setIconSize(10);
 
         trendLabel = new Label();
-        trendLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold;");
+        trendLabel.getStyleClass().add("metric-trend");
 
         trendBox.getChildren().addAll(trendIcon, trendLabel);
 
@@ -96,19 +96,16 @@ public class MetricCard extends VBox {
         // Title
         titleLabel = new Label(title.toUpperCase());
         titleLabel.getStyleClass().addAll("title", "metric-title");
-        titleLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-letter-spacing: 0.5; -fx-text-fill: " + AppTheme.textSecondary() + ";");
 
         // Value
         String displayValue = (initialValue == null || initialValue.equals("-")) ? "--" : initialValue;
         valueLabel = new Label(displayValue);
-        valueLabel.getStyleClass().addAll("value", "metric-value");
-        valueLabel.setStyle("-fx-font-size: 32px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        valueLabel.getStyleClass().addAll("value", "metric-value", "label-display");
         this.currentValue = initialValue != null ? initialValue : "-";
 
         // Subtitle
         subtitleLabel = new Label(subtitle != null ? subtitle : "");
         subtitleLabel.getStyleClass().add("metric-subtitle");
-        subtitleLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
         subtitleLabel.setVisible(subtitle != null && !subtitle.isEmpty());
         subtitleLabel.setManaged(subtitle != null && !subtitle.isEmpty());
 
@@ -131,12 +128,10 @@ public class MetricCard extends VBox {
         scaleDown.setInterpolator(Interpolator.EASE_OUT);
 
         setOnMouseEntered(e -> {
-            setStyle(buildStyle(AppTheme.SHADOW_LG));
             scaleDown.stop();
             scaleUp.playFromStart();
         });
         setOnMouseExited(e -> {
-            applyBaseStyle();
             scaleUp.stop();
             scaleDown.playFromStart();
         });
@@ -160,7 +155,7 @@ public class MetricCard extends VBox {
     public void setValue(String value, boolean animate) {
         if (value == null) value = "-";
         String displayValue = value.equals("-") ? "--" : value;
-        String valueColor = displayValue.equals("--") ? AppTheme.textTertiary() : AppTheme.textPrimary();
+        boolean isEmpty = displayValue.equals("--");
 
         if (animate && !value.equals(currentValue)) {
             FadeTransition fadeOut = new FadeTransition(Duration.millis(100), valueLabel);
@@ -169,7 +164,7 @@ public class MetricCard extends VBox {
 
             fadeOut.setOnFinished(e -> {
                 valueLabel.setText(displayValue);
-                valueLabel.setStyle("-fx-font-size: 32px; -fx-font-weight: bold; -fx-text-fill: " + valueColor + ";");
+                updateValueStyle(isEmpty);
                 FadeTransition fadeIn = new FadeTransition(Duration.millis(100), valueLabel);
                 fadeIn.setFromValue(0.5);
                 fadeIn.setToValue(1.0);
@@ -178,9 +173,14 @@ public class MetricCard extends VBox {
             fadeOut.play();
         } else {
             valueLabel.setText(displayValue);
-            valueLabel.setStyle("-fx-font-size: 32px; -fx-font-weight: bold; -fx-text-fill: " + valueColor + ";");
+            updateValueStyle(isEmpty);
         }
         this.currentValue = value;
+    }
+
+    private void updateValueStyle(boolean isEmpty) {
+        valueLabel.getStyleClass().removeAll("label-display", "label-caption");
+        valueLabel.getStyleClass().add(isEmpty ? "label-caption" : "label-display");
     }
 
     /**
@@ -190,7 +190,19 @@ public class MetricCard extends VBox {
         this.currentStatus = status;
         this.accentColor = getStatusColor(status);
         statusIcon.setIconColor(Color.web(status == Status.NEUTRAL ? AppTheme.NEUTRAL : accentColor));
-        iconCircle.setStyle("-fx-background-color: " + getStatusBackground(status) + "; -fx-background-radius: 20;");
+
+        // Update icon circle CSS class
+        iconCircle.getStyleClass().removeAll("success", "warning", "danger", "primary");
+        String iconClass = switch (status) {
+            case NORMAL -> "success";
+            case WARNING -> "warning";
+            case CRITICAL -> "danger";
+            case INFO -> "primary";
+            case NEUTRAL -> null;
+        };
+        if (iconClass != null) {
+            iconCircle.getStyleClass().add(iconClass);
+        }
         applyBaseStyle();
     }
 
@@ -201,21 +213,22 @@ public class MetricCard extends VBox {
         trendBox.setVisible(true);
         trendLabel.setText(trendText);
 
+        trendLabel.getStyleClass().removeAll("metric-trend-up", "metric-trend-down", "metric-trend-stable");
         switch (direction) {
             case UP -> {
                 trendIcon.setIconCode(FontAwesomeSolid.ARROW_UP);
                 trendIcon.setIconColor(Color.web(AppTheme.SUCCESS));
-                trendLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.SUCCESS + ";");
+                trendLabel.getStyleClass().add("metric-trend-up");
             }
             case DOWN -> {
                 trendIcon.setIconCode(FontAwesomeSolid.ARROW_DOWN);
                 trendIcon.setIconColor(Color.web(AppTheme.DANGER));
-                trendLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.DANGER + ";");
+                trendLabel.getStyleClass().add("metric-trend-down");
             }
             case STABLE -> {
                 trendIcon.setIconCode(FontAwesomeSolid.MINUS);
                 trendIcon.setIconColor(Color.web(AppTheme.NEUTRAL));
-                trendLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.NEUTRAL + ";");
+                trendLabel.getStyleClass().add("metric-trend-stable");
             }
         }
     }
@@ -269,13 +282,8 @@ public class MetricCard extends VBox {
     }
 
     private void applyBaseStyle() {
-        setStyle(buildStyle(AppTheme.SHADOW_SM));
-    }
-
-    private String buildStyle(String shadow) {
-        return "-fx-background-color: " + AppTheme.surface() + "; " +
-                "-fx-border-width: 0 0 0 4; -fx-border-color: " + accentColor + "; " +
-                "-fx-effect: " + shadow + ";";
+        // Only set the dynamic accent border color via inline style; everything else via CSS (.metric-card)
+        setStyle("-fx-border-color: " + accentColor + ";");
     }
 
     private String getStatusColor(Status status) {

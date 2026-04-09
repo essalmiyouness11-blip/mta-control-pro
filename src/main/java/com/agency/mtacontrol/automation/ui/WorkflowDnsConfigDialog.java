@@ -89,7 +89,7 @@ public class WorkflowDnsConfigDialog extends Stage {
 
     private void buildUI() {
         VBox root = new VBox(0);
-        root.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
+        root.getStyleClass().add("bg-primary");
 
         // Header
         root.getChildren().add(createHeader());
@@ -97,7 +97,7 @@ public class WorkflowDnsConfigDialog extends Stage {
         // Main content with tabs
         TabPane tabPane = new TabPane();
         tabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-        tabPane.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+        tabPane.getStyleClass().add("bg-surface");
         VBox.setVgrow(tabPane, Priority.ALWAYS);
 
         // Tab 1: rDNS Configuration
@@ -132,8 +132,7 @@ public class WorkflowDnsConfigDialog extends Stage {
         HBox header = new HBox(12);
         header.setPadding(new Insets(16, 20, 16, 20));
         header.setAlignment(Pos.CENTER_LEFT);
-        header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; " +
-                "-fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
+        header.getStyleClass().add("dialog-header");
 
         FontIcon icon = new FontIcon(FontAwesomeSolid.GLOBE);
         icon.setIconSize(24);
@@ -157,7 +156,7 @@ public class WorkflowDnsConfigDialog extends Stage {
     private ScrollPane createRdnsSection() {
         VBox content = new VBox(16);
         content.setPadding(new Insets(20));
-        content.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+        content.getStyleClass().add("bg-surface");
 
         // Provider Selection
         VBox providerSection = createSectionBox("DNS Provider for rDNS", FontAwesomeSolid.SERVER);
@@ -286,14 +285,14 @@ public class WorkflowDnsConfigDialog extends Stage {
 
         ScrollPane scrollPane = new ScrollPane(content);
         scrollPane.setFitToWidth(true);
-        scrollPane.setStyle("-fx-background-color: transparent; -fx-background: #FFFFFF;");
+        scrollPane.getStyleClass().add("scroll-transparent");
         return scrollPane;
     }
 
     private ScrollPane createSpfDmarcSection() {
         VBox content = new VBox(16);
         content.setPadding(new Insets(20));
-        content.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+        content.getStyleClass().add("bg-surface");
 
         // Provider Selection
         VBox providerSection = createSectionBox("DNS Provider for SPF/DMARC", FontAwesomeSolid.SERVER);
@@ -404,14 +403,14 @@ public class WorkflowDnsConfigDialog extends Stage {
 
         ScrollPane scrollPane = new ScrollPane(content);
         scrollPane.setFitToWidth(true);
-        scrollPane.setStyle("-fx-background-color: transparent; -fx-background: #FFFFFF;");
+        scrollPane.getStyleClass().add("scroll-transparent");
         return scrollPane;
     }
 
     private ScrollPane createGroupsSection() {
         VBox content = new VBox(16);
         content.setPadding(new Insets(20));
-        content.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+        content.getStyleClass().add("bg-surface");
 
         // Header with auto-group button
         HBox headerRow = new HBox(12);
@@ -461,7 +460,7 @@ public class WorkflowDnsConfigDialog extends Stage {
 
         ScrollPane scrollPane = new ScrollPane(content);
         scrollPane.setFitToWidth(true);
-        scrollPane.setStyle("-fx-background-color: transparent; -fx-background: #FFFFFF;");
+        scrollPane.getStyleClass().add("scroll-transparent");
         return scrollPane;
     }
 
@@ -469,14 +468,14 @@ public class WorkflowDnsConfigDialog extends Stage {
         HBox footer = new HBox(12);
         footer.setPadding(new Insets(16, 20, 16, 20));
         footer.setAlignment(Pos.CENTER_RIGHT);
-        footer.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 1 0 0 0;");
+        footer.getStyleClass().add("dialog-footer");
 
         Button cancelBtn = new Button("Cancel");
-        cancelBtn.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.textPrimary() + "; -fx-padding: 8 16;");
+        cancelBtn.getStyleClass().add("button");
         cancelBtn.setOnAction(e -> close());
 
         Button applyBtn = new Button("Apply Configuration");
-        applyBtn.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; -fx-border-radius: 4; -fx-background-radius: 4; -fx-padding: 8 20; -fx-font-weight: bold;");
+        applyBtn.getStyleClass().addAll("button", "button-primary");
         applyBtn.setOnAction(e -> applyConfiguration());
 
         footer.getChildren().addAll(cancelBtn, applyBtn);
@@ -488,7 +487,7 @@ public class WorkflowDnsConfigDialog extends Stage {
     private VBox createSectionBox(String title, FontAwesomeSolid icon) {
         VBox section = new VBox(12);
         section.setPadding(new Insets(16));
-        section.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 6; -fx-background-radius: 6;");
+        section.getStyleClass().add("form-section");
 
         HBox header = new HBox(8);
         header.setAlignment(Pos.CENTER_LEFT);

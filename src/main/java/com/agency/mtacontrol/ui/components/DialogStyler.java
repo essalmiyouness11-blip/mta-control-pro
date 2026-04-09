@@ -24,10 +24,7 @@ public final class DialogStyler {
         DialogPane pane = dialog.getDialogPane();
         if (pane == null) return;
 
-        pane.setStyle(
-            "-fx-background-color: " + AppTheme.surface() + ";" +
-            "-fx-font-family: 'Segoe UI', system;"
-        );
+        pane.getStyleClass().add("bg-surface");
 
         // Style all buttons based on their type
         for (ButtonType bt : pane.getButtonTypes()) {
@@ -54,20 +51,13 @@ public final class DialogStyler {
         HBox header = new HBox(12);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(16, 20, 16, 20));
-        header.setStyle(
-            "-fx-background-color: " + AppTheme.bgSecondary() + ";" +
-            "-fx-border-color: " + AppTheme.border() + ";" +
-            "-fx-border-width: 0 0 1 0;"
-        );
+        header.getStyleClass().add("dialog-header");
 
         if (icon != null) {
             StackPane iconContainer = new StackPane();
             iconContainer.setPrefSize(40, 40);
             iconContainer.setMinSize(40, 40);
-            iconContainer.setStyle(
-                "-fx-background-color: " + (iconColor != null ? iconColor : AppTheme.PRIMARY) + "20;" +
-                "-fx-background-radius: 20;"
-            );
+            iconContainer.getStyleClass().add("metric-icon-circle");
 
             FontIcon fi = new FontIcon(icon);
             fi.setIconSize(18);
@@ -78,19 +68,12 @@ public final class DialogStyler {
 
         VBox textBox = new VBox(2);
         Label titleLabel = new Label(title);
-        titleLabel.setStyle(
-            "-fx-font-size: 16px;" +
-            "-fx-font-weight: bold;" +
-            "-fx-text-fill: " + AppTheme.textPrimary() + ";"
-        );
+        titleLabel.getStyleClass().add("label-subtitle");
         textBox.getChildren().add(titleLabel);
 
         if (description != null && !description.isEmpty()) {
             Label descLabel = new Label(description);
-            descLabel.setStyle(
-                "-fx-font-size: 12px;" +
-                "-fx-text-fill: " + AppTheme.textSecondary() + ";"
-            );
+            descLabel.getStyleClass().add("label-caption");
             descLabel.setWrapText(true);
             textBox.getChildren().add(descLabel);
         }
@@ -107,11 +90,7 @@ public final class DialogStyler {
         HBox footer = new HBox(8);
         footer.setAlignment(Pos.CENTER_RIGHT);
         footer.setPadding(new Insets(12, 20, 12, 20));
-        footer.setStyle(
-            "-fx-background-color: " + AppTheme.bgSecondary() + ";" +
-            "-fx-border-color: " + AppTheme.border() + ";" +
-            "-fx-border-width: 1 0 0 0;"
-        );
+        footer.getStyleClass().add("dialog-footer");
         footer.getChildren().addAll(buttons);
         return footer;
     }
@@ -148,50 +127,37 @@ public final class DialogStyler {
     // --- Info boxes ---
 
     public static HBox createInfoBox(String message, String type) {
-        String bgColor, borderColor, textColor, iconColorStr;
+        String iconColorStr;
         Ikon iconCode;
+        String alertClass;
 
         switch (type) {
             case "warning" -> {
-                bgColor = AppTheme.WARNING_BG;
-                borderColor = AppTheme.WARNING;
-                textColor = AppTheme.WARNING_DARK;
                 iconColorStr = AppTheme.WARNING_DARK;
                 iconCode = org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.EXCLAMATION_TRIANGLE;
+                alertClass = "alert-box-warning";
             }
             case "error" -> {
-                bgColor = AppTheme.DANGER_BG;
-                borderColor = AppTheme.DANGER;
-                textColor = AppTheme.DANGER_DARK;
                 iconColorStr = AppTheme.DANGER;
                 iconCode = org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.TIMES_CIRCLE;
+                alertClass = "alert-box-danger";
             }
             case "success" -> {
-                bgColor = AppTheme.SUCCESS_BG;
-                borderColor = AppTheme.SUCCESS;
-                textColor = AppTheme.SUCCESS_DARK;
                 iconColorStr = AppTheme.SUCCESS;
                 iconCode = org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.CHECK_CIRCLE;
+                alertClass = "alert-box-success";
             }
             default -> { // info
-                bgColor = AppTheme.INFO_BG;
-                borderColor = AppTheme.INFO;
-                textColor = AppTheme.PRIMARY;
                 iconColorStr = AppTheme.INFO;
                 iconCode = org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.INFO_CIRCLE;
+                alertClass = "alert-box-info";
             }
         }
 
         HBox box = new HBox(8);
         box.setAlignment(Pos.CENTER_LEFT);
         box.setPadding(new Insets(10, 14, 10, 14));
-        box.setStyle(
-            "-fx-background-color: " + bgColor + ";" +
-            "-fx-border-color: " + borderColor + ";" +
-            "-fx-border-width: 0 0 0 3;" +
-            "-fx-background-radius: 4;" +
-            "-fx-border-radius: 4;"
-        );
+        box.getStyleClass().addAll("alert-box", alertClass);
 
         FontIcon icon = new FontIcon(iconCode);
         icon.setIconSize(14);
@@ -199,7 +165,7 @@ public final class DialogStyler {
 
         Label label = new Label(message);
         label.setWrapText(true);
-        label.setStyle("-fx-text-fill: " + textColor + "; -fx-font-size: 12px;");
+        label.getStyleClass().add("label-caption");
         HBox.setHgrow(label, Priority.ALWAYS);
 
         box.getChildren().addAll(icon, label);

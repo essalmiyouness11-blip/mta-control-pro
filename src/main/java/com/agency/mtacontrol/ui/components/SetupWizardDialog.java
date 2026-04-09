@@ -63,13 +63,13 @@ public class SetupWizardDialog extends Dialog<SetupWizardDialog.SetupResult> {
         setTitle("MTA Control Center - Setup Wizard");
         getDialogPane().setPrefWidth(600);
         getDialogPane().setPrefHeight(500);
-        getDialogPane().setStyle("-fx-background-color: #f5f7fa;");
+        getDialogPane().getStyleClass().add("bg-primary");
 
         setHeaderText(null);
         setGraphic(null);
 
         VBox content = new VBox(0);
-        content.setStyle("-fx-background-color: #f5f7fa;");
+        content.getStyleClass().add("bg-primary");
 
         // Header
         content.getChildren().add(createHeader());
@@ -99,7 +99,7 @@ public class SetupWizardDialog extends Dialog<SetupWizardDialog.SetupResult> {
         HBox header = new HBox(16);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(20, 24, 20, 24));
-        header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
+        header.getStyleClass().add("dialog-header");
 
         FontIcon icon = new FontIcon(FontAwesomeSolid.MAGIC);
         icon.setIconSize(28);
@@ -107,9 +107,9 @@ public class SetupWizardDialog extends Dialog<SetupWizardDialog.SetupResult> {
 
         VBox headerText = new VBox(4);
         Label title = new Label("Setup Wizard");
-        title.setStyle("-fx-font-size: 20px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        title.getStyleClass().add("label-page-header");
         Label subtitle = new Label("Configure MTA Control Center for first use");
-        subtitle.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        subtitle.getStyleClass().add("label-caption");
         headerText.getChildren().addAll(title, subtitle);
 
         header.getChildren().addAll(icon, headerText);
@@ -211,11 +211,11 @@ public class SetupWizardDialog extends Dialog<SetupWizardDialog.SetupResult> {
         page.setAlignment(Pos.TOP_CENTER);
 
         Label welcomeLabel = new Label("Welcome to MTA Control Center");
-        welcomeLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: bold;");
+        welcomeLabel.getStyleClass().add("label-title");
 
         Label descLabel = new Label("This wizard will help you set up the application.\n" +
                 "Please select your setup type:");
-        descLabel.setStyle("-fx-text-fill: #6c757d;");
+        descLabel.getStyleClass().add("label-caption");
         descLabel.setWrapText(true);
 
         // Setup mode selection
@@ -273,7 +273,7 @@ public class SetupWizardDialog extends Dialog<SetupWizardDialog.SetupResult> {
         cardIcon.setIconColor(Color.web(COLOR_PRIMARY));
 
         Label titleLabel = new Label(title);
-        titleLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold;");
+        titleLabel.getStyleClass().add("label-section-header");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -281,7 +281,7 @@ public class SetupWizardDialog extends Dialog<SetupWizardDialog.SetupResult> {
         header.getChildren().addAll(cardIcon, titleLabel, spacer, radioButton);
 
         Label descLabel = new Label(description);
-        descLabel.setStyle("-fx-text-fill: #6c757d; -fx-font-size: 12px;");
+        descLabel.getStyleClass().add("label-caption");
         descLabel.setWrapText(true);
 
         card.getChildren().addAll(header, descLabel);
@@ -313,11 +313,11 @@ public class SetupWizardDialog extends Dialog<SetupWizardDialog.SetupResult> {
         VBox page = new VBox(20);
 
         Label titleLabel = new Label("Create Master Password");
-        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
+        titleLabel.getStyleClass().add("label-subtitle");
 
         Label descLabel = new Label("This password protects the master signing key.\n" +
                 "Keep it secure - you'll need it to generate new licenses.");
-        descLabel.setStyle("-fx-text-fill: #6c757d; -fx-font-size: 12px;");
+        descLabel.getStyleClass().add("label-caption");
         descLabel.setWrapText(true);
 
         GridPane grid = new GridPane();
@@ -329,7 +329,7 @@ public class SetupWizardDialog extends Dialog<SetupWizardDialog.SetupResult> {
         int row = 0;
 
         Label pwdLabel = new Label("Master Password:");
-        pwdLabel.setStyle("-fx-font-weight: bold;");
+        pwdLabel.getStyleClass().add("font-bold");
         masterPasswordField = new PasswordField();
         masterPasswordField.setPromptText("Enter a strong password");
         masterPasswordField.setPrefWidth(300);
@@ -337,7 +337,7 @@ public class SetupWizardDialog extends Dialog<SetupWizardDialog.SetupResult> {
         grid.add(masterPasswordField, 1, row++);
 
         Label confirmLabel = new Label("Confirm Password:");
-        confirmLabel.setStyle("-fx-font-weight: bold;");
+        confirmLabel.getStyleClass().add("font-bold");
         confirmPasswordField = new PasswordField();
         confirmPasswordField.setPromptText("Confirm your password");
         grid.add(confirmLabel, 0, row);
@@ -371,10 +371,10 @@ public class SetupWizardDialog extends Dialog<SetupWizardDialog.SetupResult> {
         VBox page = new VBox(20);
 
         Label titleLabel = new Label("Create Your Admin License");
-        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
+        titleLabel.getStyleClass().add("label-subtitle");
 
         Label descLabel = new Label("Create the first administrator license for yourself.");
-        descLabel.setStyle("-fx-text-fill: #6c757d; -fx-font-size: 12px;");
+        descLabel.getStyleClass().add("label-caption");
 
         GridPane grid = new GridPane();
         grid.setHgap(16);
@@ -385,7 +385,7 @@ public class SetupWizardDialog extends Dialog<SetupWizardDialog.SetupResult> {
         int row = 0;
 
         Label usernameLabel = new Label("Username:");
-        usernameLabel.setStyle("-fx-font-weight: bold;");
+        usernameLabel.getStyleClass().add("font-bold");
         adminUsernameField = new TextField();
         adminUsernameField.setPromptText("e.g., admin");
         adminUsernameField.setPrefWidth(300);
@@ -393,7 +393,7 @@ public class SetupWizardDialog extends Dialog<SetupWizardDialog.SetupResult> {
         grid.add(adminUsernameField, 1, row++);
 
         Label emailLabel = new Label("Email:");
-        emailLabel.setStyle("-fx-font-weight: bold;");
+        emailLabel.getStyleClass().add("font-bold");
         adminEmailField = new TextField();
         adminEmailField.setPromptText("e.g., admin@example.com");
         grid.add(emailLabel, 0, row);
@@ -413,17 +413,17 @@ public class SetupWizardDialog extends Dialog<SetupWizardDialog.SetupResult> {
         VBox page = new VBox(20);
 
         Label titleLabel = new Label("Import Public Key");
-        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
+        titleLabel.getStyleClass().add("label-subtitle");
 
         Label descLabel = new Label("Paste the public key provided by your administrator.\n" +
                 "This allows the application to verify license files.");
-        descLabel.setStyle("-fx-text-fill: #6c757d; -fx-font-size: 12px;");
+        descLabel.getStyleClass().add("label-caption");
         descLabel.setWrapText(true);
 
         publicKeyArea = new TextArea();
         publicKeyArea.setPromptText("Paste the public key here (Base64 encoded)...");
         publicKeyArea.setPrefHeight(150);
-        publicKeyArea.setStyle("-fx-font-family: monospace;");
+        publicKeyArea.getStyleClass().add("mono");
 
         Button importFileBtn = new Button("Import from File");
         importFileBtn.setOnAction(e -> importPublicKeyFile());
@@ -591,7 +591,7 @@ public class SetupWizardDialog extends Dialog<SetupWizardDialog.SetupResult> {
         });
 
         Label info3 = new Label("\nDistribute this public key to client machines during their setup.");
-        info3.setStyle("-fx-text-fill: #6c757d; -fx-font-size: 11px;");
+        info3.getStyleClass().add("label-helper");
         info3.setWrapText(true);
 
         content.getChildren().addAll(info1, pathField, info2, keyArea, copyBtn, info3);

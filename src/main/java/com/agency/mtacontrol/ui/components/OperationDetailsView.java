@@ -77,14 +77,14 @@ public final class OperationDetailsView {
         terminalIcon.setIconColor(Color.web(errorMode ? AppTheme.DARK_DANGER : AppTheme.DARK_TEXT));
 
         Label consoleTitle = new Label(errorMode ? "Error Details" : "Execution Console");
-        consoleTitle.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.DARK_TEXT + ";");
+        consoleTitle.getStyleClass().add("op-label-console-title");
 
         Region consoleSpacer = new Region();
         HBox.setHgrow(consoleSpacer, Priority.ALWAYS);
 
         CheckBox autoScrollCheck = new CheckBox("Auto-scroll");
         autoScrollCheck.setSelected(true);
-        autoScrollCheck.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
+        autoScrollCheck.getStyleClass().add("op-label-autoscroll");
 
         consoleHeader.getChildren().addAll(terminalIcon, consoleTitle, consoleSpacer);
         if (!errorMode) {
@@ -108,7 +108,7 @@ public final class OperationDetailsView {
         // Use TabPane if operation has/may have results, otherwise just console
         TabPane tabPane = new TabPane();
         tabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-        tabPane.setStyle("-fx-background-color: " + AppTheme.DARK_BG + ";");
+        tabPane.getStyleClass().add("op-detail-tab-pane");
         VBox.setVgrow(tabPane, Priority.ALWAYS);
 
         Tab consoleTab = new Tab("Console");
@@ -130,9 +130,7 @@ public final class OperationDetailsView {
         root.getChildren().addAll(header, progressSection, tabPane, actionBar);
         dialogPane.setContent(root);
 
-        // Apply dark terminal styling to dialog
-        dialogPane.setStyle("-fx-background-color: " + AppTheme.DARK_BG + ";");
-        root.setStyle("-fx-background-color: " + AppTheme.DARK_BG + ";");
+        // Dark terminal styling applied via op-detail-dialog and op-detail-root CSS classes
 
         // === Initial Content ===
         StringBuilder initial = new StringBuilder();
@@ -283,15 +281,12 @@ public final class OperationDetailsView {
         header.setPadding(new Insets(16));
         header.setAlignment(Pos.CENTER_LEFT);
         header.getStyleClass().add("op-detail-header");
-        header.setStyle("-fx-background-color: " + (errorMode ? AppTheme.DARK_SURFACE : AppTheme.DARK_SURFACE) +
-                "; -fx-border-color: " + (errorMode ? AppTheme.DARK_BORDER : AppTheme.DARK_BORDER) + "; -fx-border-width: 0 0 1 0;");
 
         FontIcon statusIcon = createStatusIcon(op.getStatus());
         statusIcon.setIconSize(20);
 
         Label nameLabel = new Label(op.getName());
-        nameLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: " +
-                (errorMode ? AppTheme.DARK_DANGER : AppTheme.DARK_TEXT) + ";");
+        nameLabel.getStyleClass().add(errorMode ? "op-label-name-error" : "op-label-name");
         nameLabel.setMaxWidth(350);
         nameLabel.setWrapText(true);
 
@@ -312,13 +307,13 @@ public final class OperationDetailsView {
 
         Label durationLabel = new Label(op.getDuration());
         durationLabel.setId("op-detail-duration");
-        durationLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+        durationLabel.getStyleClass().add("op-label-duration");
 
         statusBox.getChildren().addAll(statusLabel, durationLabel);
 
         if (errorMode) {
             Label errorCount = new Label(op.getErrorCount() + " error(s)");
-            errorCount.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + AppTheme.DARK_WARNING + ";");
+            errorCount.getStyleClass().add("op-label-error-count");
             statusBox.getChildren().add(errorCount);
         }
 
@@ -329,7 +324,7 @@ public final class OperationDetailsView {
     private static VBox buildProgressSection(Operation op) {
         VBox section = new VBox(6);
         section.setPadding(new Insets(12, 16, 12, 16));
-        section.setStyle("-fx-background-color: " + AppTheme.DARK_SURFACE + ";");
+        section.getStyleClass().add("op-detail-progress");
 
         HBox progressRow = new HBox(12);
         progressRow.setAlignment(Pos.CENTER_LEFT);
@@ -346,7 +341,7 @@ public final class OperationDetailsView {
         Label percentLabel = new Label(prog >= 0 ? String.format("%.0f%%", prog) : "");
         percentLabel.setId("op-detail-percent");
         percentLabel.setMinWidth(50);
-        percentLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.DARK_INFO + ";");
+        percentLabel.getStyleClass().add("op-label-percent");
 
         progressRow.getChildren().addAll(bar, percentLabel);
 
@@ -356,14 +351,14 @@ public final class OperationDetailsView {
 
         Label itemsLabel = new Label();
         itemsLabel.setId("op-detail-items");
-        itemsLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + AppTheme.DARK_INFO + ";");
+        itemsLabel.getStyleClass().add("op-label-info-xs");
         if (op.getTotalItems() > 0) {
             itemsLabel.setText(op.getProcessedItems() + "/" + op.getTotalItems() + " items");
         }
 
         Label phaseLabel = new Label();
         phaseLabel.setId("op-detail-phase");
-        phaseLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-style: italic;");
+        phaseLabel.getStyleClass().add("op-label-phase");
         String phase = op.getCurrentPhase();
         if (phase != null && !phase.isEmpty()) {
             phaseLabel.setText(phase);
@@ -374,7 +369,7 @@ public final class OperationDetailsView {
 
         Label etaLabel = new Label();
         etaLabel.setId("op-detail-eta");
-        etaLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + AppTheme.DARK_INFO + "; -fx-font-style: italic;");
+        etaLabel.getStyleClass().add("op-label-eta");
         String eta = op.getEta();
         if (eta != null && !eta.isEmpty()) {
             etaLabel.setText(eta);
@@ -385,8 +380,7 @@ public final class OperationDetailsView {
         // Message
         Label messageLabel = new Label();
         messageLabel.setId("op-detail-message");
-        messageLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.DARK_INFO + "; " +
-                "-fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace;");
+        messageLabel.getStyleClass().add("op-label-message");
         messageLabel.setWrapText(true);
         String msg = op.getMessage();
         if (msg != null && !msg.isEmpty()) {
@@ -402,7 +396,7 @@ public final class OperationDetailsView {
         actionBar.setId("op-detail-actions");
         actionBar.setPadding(new Insets(12, 16, 12, 16));
         actionBar.setAlignment(Pos.CENTER_RIGHT);
-        actionBar.setStyle("-fx-background-color: " + AppTheme.DARK_SURFACE + "; -fx-border-color: " + AppTheme.DARK_BORDER + "; -fx-border-width: 1 0 0 0;");
+        actionBar.getStyleClass().add("op-detail-action-bar");
 
         if (!errorMode) {
             // Pause button
@@ -412,8 +406,7 @@ public final class OperationDetailsView {
             pauseIcon.setIconSize(12);
             pauseIcon.setIconColor(Color.WHITE);
             pauseBtn.setGraphic(pauseIcon);
-            pauseBtn.setStyle("-fx-background-color: " + AppTheme.DARK_WARNING + "; -fx-text-fill: white; " +
-                    "-fx-padding: 8 16; -fx-background-radius: 4; -fx-font-weight: bold;");
+            pauseBtn.getStyleClass().add("op-btn-warning");
             pauseBtn.setVisible(op.canPause());
             pauseBtn.setManaged(op.canPause());
             pauseBtn.setOnAction(e -> OperationManager.getInstance().pauseOperation(op.getId()));
@@ -425,8 +418,7 @@ public final class OperationDetailsView {
             resumeIcon.setIconSize(12);
             resumeIcon.setIconColor(Color.WHITE);
             resumeBtn.setGraphic(resumeIcon);
-            resumeBtn.setStyle("-fx-background-color: " + AppTheme.DARK_SUCCESS + "; -fx-text-fill: white; " +
-                    "-fx-padding: 8 16; -fx-background-radius: 4; -fx-font-weight: bold;");
+            resumeBtn.getStyleClass().add("op-btn-success");
             resumeBtn.setVisible(op.canResume());
             resumeBtn.setManaged(op.canResume());
             resumeBtn.setOnAction(e -> OperationManager.getInstance().resumeOperation(op.getId()));
@@ -438,8 +430,7 @@ public final class OperationDetailsView {
             stopIcon.setIconSize(12);
             stopIcon.setIconColor(Color.WHITE);
             stopBtn.setGraphic(stopIcon);
-            stopBtn.setStyle("-fx-background-color: " + AppTheme.DARK_DANGER + "; -fx-text-fill: white; " +
-                    "-fx-padding: 8 16; -fx-background-radius: 4; -fx-font-weight: bold;");
+            stopBtn.getStyleClass().add("op-btn-danger");
             boolean canStop = op.canCancel() || op.canResume();
             stopBtn.setVisible(canStop);
             stopBtn.setManaged(canStop);
@@ -454,8 +445,7 @@ public final class OperationDetailsView {
         copyIcon.setIconSize(12);
         copyIcon.setIconColor(Color.WHITE);
         copyBtn.setGraphic(copyIcon);
-        copyBtn.setStyle("-fx-background-color: " + AppTheme.DARK_PRIMARY + "; -fx-text-fill: white; " +
-                "-fx-padding: 8 16; -fx-background-radius: 4; -fx-font-weight: bold;");
+        copyBtn.getStyleClass().add("op-btn-primary");
         copyBtn.setOnAction(e -> {
             String content = errorMode ? op.getFullErrorReport() : consoleArea.getText();
             javafx.scene.input.ClipboardContent clip = new javafx.scene.input.ClipboardContent();
@@ -470,8 +460,7 @@ public final class OperationDetailsView {
         closeIcon.setIconSize(12);
         closeIcon.setIconColor(Color.web(AppTheme.DARK_TEXT));
         closeBtn.setGraphic(closeIcon);
-        closeBtn.setStyle("-fx-background-color: " + AppTheme.DARK_BORDER + "; -fx-text-fill: " + AppTheme.DARK_TEXT + "; " +
-                "-fx-padding: 8 16; -fx-background-radius: 4;");
+        closeBtn.getStyleClass().add("op-btn-neutral");
         closeBtn.setOnAction(e -> {
             Dialog<?> dlg = (Dialog<?>) closeBtn.getScene().getWindow().getUserData();
             if (dlg != null) {
@@ -506,27 +495,27 @@ public final class OperationDetailsView {
      */
     private static VBox buildResultsSection(Operation op) {
         VBox section = new VBox(0);
-        section.setStyle("-fx-background-color: " + AppTheme.DARK_BG + ";");
+        section.getStyleClass().add("op-detail-results");
 
         // Header with copy buttons
         HBox resultsHeader = new HBox(8);
         resultsHeader.setPadding(new Insets(8, 12, 8, 12));
         resultsHeader.setAlignment(Pos.CENTER_LEFT);
-        resultsHeader.setStyle("-fx-background-color: " + AppTheme.DARK_SURFACE_ELEVATED + "; -fx-border-color: " + AppTheme.DARK_BORDER + "; -fx-border-width: 0 0 1 0;");
+        resultsHeader.getStyleClass().add("op-detail-results-header");
 
         FontIcon tableIcon = new FontIcon(FontAwesomeSolid.TABLE);
         tableIcon.setIconSize(12);
         tableIcon.setIconColor(Color.web(AppTheme.DARK_INFO));
 
         Label resultsTitle = new Label("Per-IP Results");
-        resultsTitle.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.DARK_TEXT + ";");
+        resultsTitle.getStyleClass().add("op-label-results-title");
         resultsTitle.setId("op-results-title");
 
         Region hSpacer = new Region();
         HBox.setHgrow(hSpacer, Priority.ALWAYS);
 
         Button copyAllIps = new Button("Copy IPs");
-        copyAllIps.setStyle("-fx-background-color: " + AppTheme.DARK_BORDER + "; -fx-text-fill: " + AppTheme.DARK_TEXT + "; -fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-padding: 3 8; -fx-background-radius: 3; -fx-cursor: hand;");
+        copyAllIps.getStyleClass().add("op-btn-copy-sm");
         copyAllIps.setOnAction(e -> {
             String ips = op.getResults().stream()
                     .filter(r -> r.getPublicIp() != null)
@@ -541,7 +530,7 @@ public final class OperationDetailsView {
         });
 
         Button copyAllPtrs = new Button("Copy PTRs");
-        copyAllPtrs.setStyle("-fx-background-color: " + AppTheme.DARK_BORDER + "; -fx-text-fill: " + AppTheme.DARK_TEXT + "; -fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-padding: 3 8; -fx-background-radius: 3; -fx-cursor: hand;");
+        copyAllPtrs.getStyleClass().add("op-btn-copy-sm");
         copyAllPtrs.setOnAction(e -> {
             String ptrs = op.getResults().stream()
                     .filter(r -> r.getPtrHostname() != null && !r.getPtrHostname().isBlank())
@@ -556,7 +545,7 @@ public final class OperationDetailsView {
         });
 
         Button copyAll = new Button("Copy All");
-        copyAll.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; -fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-padding: 3 8; -fx-background-radius: 3; -fx-cursor: hand;");
+        copyAll.getStyleClass().add("op-btn-copy-sm-primary");
         copyAll.setOnAction(e -> {
             String text = op.getResultsAsCopyText();
             if (!text.isEmpty()) {
@@ -571,7 +560,7 @@ public final class OperationDetailsView {
 
         // Results table
         TableView<OperationManager.ResultEntry> resultsTable = new TableView<>();
-        resultsTable.setStyle("-fx-background-color: " + AppTheme.DARK_BG + "; -fx-table-cell-border-color: " + AppTheme.DARK_BORDER + ";");
+        resultsTable.getStyleClass().add("op-results-table");
         resultsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
         resultsTable.setId("op-results-table");
         VBox.setVgrow(resultsTable, Priority.ALWAYS);
@@ -698,7 +687,7 @@ public final class OperationDetailsView {
 
         // Empty state
         Label emptyLabel = new Label("Results will appear here during execution");
-        emptyLabel.setStyle("-fx-text-fill: " + AppTheme.DARK_TEXT_MUTED + "; -fx-font-style: italic;");
+        emptyLabel.getStyleClass().add("op-label-muted");
         resultsTable.setPlaceholder(emptyLabel);
 
         // Populate with current results

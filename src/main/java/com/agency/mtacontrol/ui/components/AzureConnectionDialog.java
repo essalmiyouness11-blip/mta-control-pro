@@ -5,6 +5,7 @@ import com.agency.mtacontrol.service.cloud.azure.AzureCredentialsManager;
 import com.agency.mtacontrol.service.cloud.azure.AzureCredentialsManager.AuthMethod;
 import com.agency.mtacontrol.ui.components.DialogStyler;
 import com.agency.mtacontrol.ui.theme.AppTheme;
+import com.agency.mtacontrol.ui.theme.StyleUtils;
 import com.agency.mtacontrol.service.cloud.common.ConnectionTestResult;
 import com.azure.identity.DeviceCodeInfo;
 import javafx.animation.FadeTransition;
@@ -109,7 +110,8 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
         dialogPane.setMinHeight(400);
         dialogPane.setPrefHeight(650);
         dialogPane.setMaxHeight(900);
-        dialogPane.setStyle("-fx-padding: 0; -fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
+        dialogPane.getStyleClass().add("bg-surface");
+        dialogPane.setStyle("-fx-padding: 0; -fx-background-radius: 8;");
 
         // Hide default close button
         Button closeBtn = (Button) dialogPane.lookupButton(ButtonType.CLOSE);
@@ -118,14 +120,15 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
 
         // Main container
         VBox container = new VBox(0);
-        container.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8;");
+        container.getStyleClass().add("bg-surface");
+        container.setStyle("-fx-background-radius: 8;");
 
         // Header stays outside scroll area (always visible)
         container.getChildren().add(buildHeader());
 
         // Main content
         mainContent = new VBox(0);
-        mainContent.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+        mainContent.getStyleClass().add("bg-surface");
 
         if (credentialsManager.hasActiveSession()) {
             mainContent.getChildren().add(buildConnectedContent());
@@ -137,7 +140,8 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
         ScrollPane scrollPane = new ScrollPane(mainContent);
         scrollPane.setFitToWidth(true);
         scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        scrollPane.setStyle("-fx-background-color: transparent; -fx-background: transparent; -fx-padding: 0;");
+        scrollPane.getStyleClass().add("bg-surface");
+        scrollPane.setStyle("-fx-padding: 0;");
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
 
         container.getChildren().add(scrollPane);
@@ -171,13 +175,14 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
         boolean isConnected = credentialsManager.hasActiveSession();
 
         Label title = new Label(isConnected ? "Connected to Azure" : "Azure Authentication");
-        title.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_TEXT_PRIMARY + ";");
+        title.getStyleClass().add("label-subtitle");
+        title.setStyle("-fx-text-fill: " + COLOR_TEXT_PRIMARY + ";");
 
         String subtitleText = isConnected ?
                 "Subscription: " + maskId(account.getAzureSubscriptionId()) :
                 "Multi-Factor Authentication Supported";
         Label subtitle = new Label(subtitleText);
-        subtitle.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_TEXT_SECONDARY + ";");
+        subtitle.getStyleClass().add("label-helper");
 
         titleSection.getChildren().addAll(title, subtitle);
 
@@ -187,7 +192,7 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
 
         // Close button
         Button closeButton = new Button();
-        closeButton.setStyle("-fx-background-color: transparent; -fx-padding: 8; -fx-cursor: hand;");
+        closeButton.getStyleClass().addAll("button", "button-ghost", "button-icon");
         FontIcon closeIcon = new FontIcon(FontAwesomeSolid.TIMES);
         closeIcon.setIconSize(14);
         closeIcon.setIconColor(Color.web(COLOR_TEXT_SECONDARY));
@@ -216,7 +221,8 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
             pulse.play();
 
             Label statusLbl = new Label(credentialsManager.getAuthMethod().getDisplayName() + " authenticated");
-            statusLbl.setStyle("-fx-font-size: 12px; -fx-text-fill: " + COLOR_SUCCESS + "; -fx-font-weight: bold;");
+            statusLbl.getStyleClass().add("label-caption");
+            statusLbl.setStyle("-fx-text-fill: " + COLOR_SUCCESS + "; -fx-font-weight: bold;");
 
             statusSection.getChildren().addAll(statusDot, statusLbl);
             header.getChildren().addAll(topSection, statusSection);
@@ -234,17 +240,17 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
 
         // Auth method selector card
         VBox authMethodCard = new VBox(12);
-        authMethodCard.setStyle("-fx-background-color: " + COLOR_CARD_BG + "; -fx-background-radius: 8; -fx-padding: 16;");
+        authMethodCard.getStyleClass().add("form-section");
         authMethodCard.setMaxWidth(Double.MAX_VALUE);
 
         Label authMethodTitle = new Label("Authentication Method");
-        authMethodTitle.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #666666;");
+        authMethodTitle.getStyleClass().add("label-field");
 
         authMethodCombo = new ComboBox<>();
         authMethodCombo.getItems().addAll(AuthMethod.values());
         authMethodCombo.setValue(credentialsManager.getAuthMethod());
         authMethodCombo.setMaxWidth(Double.MAX_VALUE);
-        authMethodCombo.setStyle("-fx-font-size: 13px;");
+        authMethodCombo.getStyleClass().add("styled-combo");
 
         // Custom cell factory for better display
         authMethodCombo.setCellFactory(lv -> new ListCell<AuthMethod>() {
@@ -257,17 +263,16 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
                 } else {
                     VBox box = new VBox(2);
                     Label name = new Label(item.getDisplayName());
-                    name.setStyle("-fx-font-weight: bold; -fx-font-size: 12px;");
+                    name.getStyleClass().add("label-field");
                     Label desc = new Label(item.getDescription());
-                    desc.setStyle("-fx-text-fill: #5E6C84; -fx-font-size: 10px;");
+                    desc.getStyleClass().add("label-helper");
 
                     // MFA badge
                     if (item.supportsMfa()) {
                         HBox nameRow = new HBox(6);
                         nameRow.setAlignment(Pos.CENTER_LEFT);
                         Label mfaBadge = new Label("MFA");
-                        mfaBadge.setStyle("-fx-background-color: #4CAF50; -fx-text-fill: white; " +
-                                "-fx-padding: 1 4; -fx-background-radius: 3; -fx-font-size: 9px;");
+                        mfaBadge.getStyleClass().addAll("badge-pill", "badge-status-success");
                         nameRow.getChildren().addAll(name, mfaBadge);
                         box.getChildren().addAll(nameRow, desc);
                     } else {
@@ -301,11 +306,11 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
 
         // Connection info card
         VBox connectionCard = new VBox(12);
-        connectionCard.setStyle("-fx-background-color: " + COLOR_CARD_BG + "; -fx-background-radius: 8; -fx-padding: 16;");
+        connectionCard.getStyleClass().add("form-section");
         connectionCard.setMaxWidth(Double.MAX_VALUE);
 
         Label connectionTitle = new Label("Connection Details");
-        connectionTitle.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #666666;");
+        connectionTitle.getStyleClass().add("label-field");
 
         GridPane connectionGrid = new GridPane();
         connectionGrid.setHgap(12);
@@ -341,7 +346,7 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
 
         // Status label
         statusLabel = new Label();
-        statusLabel.setStyle("-fx-font-size: 12px;");
+        statusLabel.getStyleClass().add("label-caption");
         statusLabel.setVisible(false);
         statusLabel.setManaged(false);
         statusLabel.setWrapText(true);
@@ -378,38 +383,20 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
     private VBox buildSecretInputCard() {
         VBox secretCard = new VBox(16);
         secretCard.setAlignment(Pos.CENTER);
-        secretCard.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + "; -fx-background-radius: 8; -fx-padding: 24; " +
-                "-fx-border-color: #E0E0E0; -fx-border-radius: 8; -fx-border-width: 1;");
+        secretCard.getStyleClass().add("form-section");
         secretCard.setMaxWidth(Double.MAX_VALUE);
 
         Label secretTitle = new Label("Enter Client Secret");
-        secretTitle.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #333333;");
+        secretTitle.getStyleClass().add("label-section-header");
 
         Label secretHint = new Label("Service Principal client secret for authentication");
-        secretHint.setStyle("-fx-font-size: 11px; -fx-text-fill: #5E6C84;");
+        secretHint.getStyleClass().add("label-helper");
 
         clientSecretField = new PasswordField();
         clientSecretField.setPromptText("Enter client secret");
         clientSecretField.setPrefWidth(300);
         clientSecretField.setMaxWidth(300);
-        clientSecretField.setStyle("-fx-font-size: 14px; " +
-                "-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 6; " +
-                "-fx-border-color: #DDDDDD; -fx-border-radius: 6; -fx-border-width: 1; " +
-                "-fx-padding: 12; -fx-prompt-text-fill: " + AppTheme.TEXT_PLACEHOLDER + ";");
-
-        clientSecretField.focusedProperty().addListener((obs, wasFocused, isFocused) -> {
-            if (isFocused) {
-                clientSecretField.setStyle("-fx-font-size: 14px; " +
-                        "-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 6; " +
-                        "-fx-border-color: " + COLOR_AZURE_BLUE + "; -fx-border-radius: 6; -fx-border-width: 2; " +
-                        "-fx-padding: 12; -fx-prompt-text-fill: " + AppTheme.TEXT_PLACEHOLDER + ";");
-            } else {
-                clientSecretField.setStyle("-fx-font-size: 14px; " +
-                        "-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 6; " +
-                        "-fx-border-color: #DDDDDD; -fx-border-radius: 6; -fx-border-width: 1; " +
-                        "-fx-padding: 12; -fx-prompt-text-fill: " + AppTheme.TEXT_PLACEHOLDER + ";");
-            }
-        });
+        clientSecretField.getStyleClass().add("styled-input");
 
         clientSecretField.textProperty().addListener((obs, oldVal, newVal) -> {
             if (actionButton != null && credentialsManager.getAuthMethod() == AuthMethod.SERVICE_PRINCIPAL) {
@@ -430,22 +417,20 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
     private VBox buildCertificateInputCard() {
         VBox certCard = new VBox(16);
         certCard.setAlignment(Pos.CENTER);
-        certCard.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + "; -fx-background-radius: 8; -fx-padding: 24; " +
-                "-fx-border-color: #E0E0E0; -fx-border-radius: 8; -fx-border-width: 1;");
+        certCard.getStyleClass().add("form-section");
         certCard.setMaxWidth(Double.MAX_VALUE);
 
         // Title with security badge
         HBox titleRow = new HBox(8);
         titleRow.setAlignment(Pos.CENTER);
         Label certTitle = new Label("Certificate Authentication");
-        certTitle.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #333333;");
+        certTitle.getStyleClass().add("label-section-header");
         Label securityBadge = new Label("HIGH SECURITY");
-        securityBadge.setStyle("-fx-background-color: #4CAF50; -fx-text-fill: white; " +
-                "-fx-padding: 2 6; -fx-background-radius: 3; -fx-font-size: 9px; -fx-font-weight: bold;");
+        securityBadge.getStyleClass().addAll("badge-pill", "badge-status-success");
         titleRow.getChildren().addAll(certTitle, securityBadge);
 
         Label certHint = new Label("Select PEM or PFX/P12 certificate file");
-        certHint.setStyle("-fx-font-size: 11px; -fx-text-fill: #5E6C84;");
+        certHint.getStyleClass().add("label-helper");
 
         // Certificate file selection
         HBox fileRow = new HBox(8);
@@ -455,14 +440,10 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
         certificatePathField.setPromptText("Select certificate file...");
         certificatePathField.setPrefWidth(250);
         certificatePathField.setEditable(false);
-        certificatePathField.setStyle("-fx-font-size: 12px; " +
-                "-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 6; " +
-                "-fx-border-color: #DDDDDD; -fx-border-radius: 6; -fx-border-width: 1; " +
-                "-fx-padding: 10; -fx-prompt-text-fill: " + AppTheme.TEXT_PLACEHOLDER + ";");
+        certificatePathField.getStyleClass().add("styled-input");
 
         certificateBrowseButton = new Button("Browse");
-        certificateBrowseButton.setStyle("-fx-background-color: " + COLOR_AZURE_BLUE + "; -fx-text-fill: white; " +
-                "-fx-font-size: 12px; -fx-padding: 10 16; -fx-background-radius: 6;");
+        certificateBrowseButton.getStyleClass().addAll("button", "button-primary");
         FontIcon folderIcon = new FontIcon(FontAwesomeSolid.FOLDER_OPEN);
         folderIcon.setIconSize(12);
         folderIcon.setIconColor(Color.WHITE);
@@ -473,21 +454,18 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
 
         // Certificate password (for PFX/P12)
         Label passwordLabel = new Label("Certificate Password (for PFX/P12)");
-        passwordLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: #666666;");
+        passwordLabel.getStyleClass().add("label-helper");
 
         certificatePasswordField = new PasswordField();
         certificatePasswordField.setPromptText("Enter certificate password (if required)");
         certificatePasswordField.setPrefWidth(300);
         certificatePasswordField.setMaxWidth(300);
-        certificatePasswordField.setStyle("-fx-font-size: 12px; " +
-                "-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 6; " +
-                "-fx-border-color: #DDDDDD; -fx-border-radius: 6; -fx-border-width: 1; " +
-                "-fx-padding: 10; -fx-prompt-text-fill: " + AppTheme.TEXT_PLACEHOLDER + ";");
+        certificatePasswordField.getStyleClass().add("styled-input");
 
         // Info text
         Label infoText = new Label("PEM files require the private key in the same file.\n" +
                 "PFX/P12 files require the password used to protect the certificate.");
-        infoText.setStyle("-fx-font-size: 10px; -fx-text-fill: #5E6C84; -fx-text-alignment: center;");
+        infoText.getStyleClass().add("label-helper");
         infoText.setWrapText(true);
 
         certCard.getChildren().addAll(titleRow, certHint, fileRow, passwordLabel, certificatePasswordField, infoText);
@@ -518,18 +496,16 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
     private VBox buildManagedIdentityCard() {
         VBox miCard = new VBox(16);
         miCard.setAlignment(Pos.CENTER);
-        miCard.setStyle("-fx-background-color: #E3F2FD; -fx-background-radius: 8; -fx-padding: 24; " +
-                "-fx-border-color: #90CAF9; -fx-border-radius: 8; -fx-border-width: 1;");
+        miCard.getStyleClass().addAll("form-section", "card-accent-primary");
         miCard.setMaxWidth(Double.MAX_VALUE);
 
         // Title with security badge
         HBox titleRow = new HBox(8);
         titleRow.setAlignment(Pos.CENTER);
         Label miTitle = new Label("Managed Identity");
-        miTitle.setStyle("-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #333333;");
+        miTitle.getStyleClass().add("label-section-header");
         Label securityBadge = new Label("MOST SECURE");
-        securityBadge.setStyle("-fx-background-color: #1976D2; -fx-text-fill: white; " +
-                "-fx-padding: 2 6; -fx-background-radius: 3; -fx-font-size: 9px; -fx-font-weight: bold;");
+        securityBadge.getStyleClass().addAll("badge-pill", "badge-status-info");
         titleRow.getChildren().addAll(miTitle, securityBadge);
 
         // Status indicator
@@ -543,29 +519,26 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
         managedIdentityStatusLabel = new Label(available ?
                 "Managed Identity detected on this VM" :
                 "Managed Identity not detected (only works on Azure VMs)");
-        managedIdentityStatusLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " +
-                (available ? "#2E7D32" : "#E65100") + ";");
+        managedIdentityStatusLabel.getStyleClass().add("label-helper");
+        managedIdentityStatusLabel.setStyle("-fx-text-fill: " + (available ? "#2E7D32" : "#E65100") + ";");
 
         statusRow.getChildren().addAll(statusDot, managedIdentityStatusLabel);
 
         // Optional: User-assigned managed identity client ID
         Label clientIdLabel = new Label("User-Assigned Identity Client ID (Optional)");
-        clientIdLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: #666666;");
+        clientIdLabel.getStyleClass().add("label-helper");
 
         managedIdentityClientIdField = new TextField();
         managedIdentityClientIdField.setPromptText("Leave empty for system-assigned identity");
         managedIdentityClientIdField.setPrefWidth(300);
         managedIdentityClientIdField.setMaxWidth(300);
-        managedIdentityClientIdField.setStyle("-fx-font-size: 12px; " +
-                "-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 6; " +
-                "-fx-border-color: #DDDDDD; -fx-border-radius: 6; -fx-border-width: 1; " +
-                "-fx-padding: 10; -fx-prompt-text-fill: " + AppTheme.TEXT_PLACEHOLDER + ";");
+        managedIdentityClientIdField.getStyleClass().add("styled-input");
 
         // Info text
         Label infoText = new Label("Managed Identity provides passwordless authentication.\n" +
                 "No credentials are stored - Azure handles identity automatically.\n" +
                 "Works only when running on Azure VMs, App Services, or AKS.");
-        infoText.setStyle("-fx-font-size: 10px; -fx-text-fill: #666666; -fx-text-alignment: center;");
+        infoText.getStyleClass().add("label-helper");
         infoText.setWrapText(true);
 
         miCard.getChildren().addAll(titleRow, statusRow, clientIdLabel, managedIdentityClientIdField, infoText);
@@ -576,8 +549,7 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
     private VBox buildDeviceCodeCard() {
         VBox card = new VBox(16);
         card.setAlignment(Pos.CENTER);
-        card.setStyle("-fx-background-color: #FFF8E1; -fx-background-radius: 8; -fx-padding: 24; " +
-                "-fx-border-color: #FFE082; -fx-border-radius: 8; -fx-border-width: 1;");
+        card.getStyleClass().addAll("form-section", "card-accent-warning");
         card.setMaxWidth(Double.MAX_VALUE);
 
         Label title = new Label("Enter Code in Browser");

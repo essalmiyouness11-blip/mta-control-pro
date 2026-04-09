@@ -55,7 +55,7 @@ public class NodePropertyEditor extends VBox {
         scrollPane = new ScrollPane();
         scrollPane.setFitToWidth(true);
         scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        scrollPane.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+        scrollPane.getStyleClass().add("scroll-transparent");
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
 
         VBox content = new VBox(12);
@@ -125,8 +125,7 @@ public class NodePropertyEditor extends VBox {
     private VBox createHeaderSection() {
         VBox headerSection = new VBox(4);
         headerSection.setPadding(new Insets(14, 16, 14, 16));
-        headerSection.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; " +
-                "-fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
+        headerSection.getStyleClass().add("dialog-header");
 
         HBox titleRow = new HBox(8);
         titleRow.setAlignment(Pos.CENTER_LEFT);
@@ -243,7 +242,7 @@ public class NodePropertyEditor extends VBox {
         labelBox.getChildren().addAll(sectionIcon, sectionLabel);
 
         Separator separator = new Separator();
-        separator.setStyle("-fx-background-color: #DFE1E6;");
+        separator.getStyleClass().add("separator-line");
 
         section.getChildren().addAll(labelBox, separator);
         return section;

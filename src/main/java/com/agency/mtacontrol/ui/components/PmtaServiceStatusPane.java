@@ -150,7 +150,7 @@ public class PmtaServiceStatusPane extends VBox {
         scrollPane.setFitToWidth(true);
         scrollPane.setFitToHeight(true);
         scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        scrollPane.setStyle("-fx-background-color: transparent;");
+        scrollPane.getStyleClass().add("scroll-transparent");
         getChildren().add(scrollPane);
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
     }
@@ -160,10 +160,7 @@ public class PmtaServiceStatusPane extends VBox {
         header.setPadding(new Insets(0, 0, AppTheme.SPACING_MD, 0));
 
         Label titleLabel = new Label("PMTA Service Status");
-        titleLabel.setStyle(String.format(
-            "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-            AppTheme.FONT_XXXL, AppTheme.FONT_WEIGHT_BOLD, AppTheme.textPrimary()
-        ));
+        titleLabel.getStyleClass().add("label-display");
 
         FontIcon titleIcon = new FontIcon(FontAwesomeSolid.HEARTBEAT);
         titleIcon.setIconSize(AppTheme.ICON_XL);
@@ -174,10 +171,7 @@ public class PmtaServiceStatusPane extends VBox {
         titleRow.getChildren().addAll(titleIcon, titleLabel);
 
         Label subtitleLabel = new Label("Real-time PowerMTA service health across all managed servers");
-        subtitleLabel.setStyle(String.format(
-            "-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-            AppTheme.FONT_BASE, AppTheme.textSecondary()
-        ));
+        subtitleLabel.getStyleClass().add("label-body");
 
         header.getChildren().addAll(titleRow, subtitleLabel);
         return header;
@@ -463,10 +457,7 @@ public class PmtaServiceStatusPane extends VBox {
 
         // Header row
         Label detailsTitle = new Label("Server Details");
-        detailsTitle.setStyle(String.format(
-            "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-            AppTheme.FONT_LG, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textPrimary()
-        ));
+        detailsTitle.getStyleClass().add("label-subtitle");
 
         Button closeDetailsBtn = new Button();
         FontIcon closeIcon = new FontIcon(FontAwesomeSolid.TIMES);
@@ -526,19 +517,13 @@ public class PmtaServiceStatusPane extends VBox {
 
     private Label createDetailLabel(String text) {
         Label label = new Label(text);
-        label.setStyle(String.format(
-            "-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-            AppTheme.FONT_SM, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textSecondary()
-        ));
+        label.getStyleClass().add("label-field");
         return label;
     }
 
     private Label createDetailValue(String text) {
         Label label = new Label(text);
-        label.setStyle(String.format(
-            "-fx-font-size: %.0fpx; -fx-text-fill: %s; -fx-font-family: 'Courier New', monospace;",
-            AppTheme.FONT_SM, AppTheme.textPrimary()
-        ));
+        label.getStyleClass().addAll("label-caption", "mono");
         return label;
     }
 
@@ -650,7 +635,7 @@ public class PmtaServiceStatusPane extends VBox {
             }
 
             // Wait for all to complete
-            CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
+            try { CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).get(120, java.util.concurrent.TimeUnit.SECONDS); } catch (java.util.concurrent.TimeoutException tex) { log.warn("PMTA operation timed out after 120s"); } catch (Exception ex) { log.warn("PMTA operation error", ex); }
 
             // Update UI on FX thread
             Platform.runLater(() -> {
@@ -729,7 +714,7 @@ public class PmtaServiceStatusPane extends VBox {
                     }
                 }))
                 .collect(Collectors.toList());
-            CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
+            try { CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).get(120, java.util.concurrent.TimeUnit.SECONDS); } catch (java.util.concurrent.TimeoutException tex) { log.warn("PMTA operation timed out after 120s"); } catch (Exception ex) { log.warn("PMTA operation error", ex); }
 
             Platform.runLater(() -> {
                 restartAllBtn.setDisable(false);
@@ -809,7 +794,7 @@ public class PmtaServiceStatusPane extends VBox {
                     }
                 }))
                 .collect(Collectors.toList());
-            CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
+            try { CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).get(120, java.util.concurrent.TimeUnit.SECONDS); } catch (java.util.concurrent.TimeoutException tex) { log.warn("PMTA operation timed out after 120s"); } catch (Exception ex) { log.warn("PMTA operation error", ex); }
 
             Platform.runLater(() -> {
                 reloadAllBtn.setDisable(false);

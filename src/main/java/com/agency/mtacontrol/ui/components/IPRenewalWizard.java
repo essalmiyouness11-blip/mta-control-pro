@@ -249,9 +249,7 @@ public class IPRenewalWizard extends WizardDialog {
         // Search field (#5)
         instanceSearchField = new TextField();
         instanceSearchField.setPromptText("Search instances by name or ID...");
-        instanceSearchField.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-padding: 8 12; " +
-                "-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + COLOR_BORDER + "; " +
-                "-fx-border-radius: 4; -fx-background-radius: 4;");
+        instanceSearchField.getStyleClass().add("styled-input");
         FontIcon searchIcon = new FontIcon(FontAwesomeSolid.SEARCH);
         searchIcon.setIconSize(14);
         searchIcon.setIconColor(Color.web(COLOR_TEXT_SUBTLE));
@@ -292,7 +290,8 @@ public class IPRenewalWizard extends WizardDialog {
         copyIpsRdnsBtn.setOnAction(e -> fetchAndShowIpsWithRdns());
 
         selectionSummaryLabel = new Label("Loading instances...");
-        selectionSummaryLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_PRIMARY + ";");
+        selectionSummaryLabel.getStyleClass().add("label-field");
+        selectionSummaryLabel.setStyle("-fx-text-fill: " + COLOR_PRIMARY + ";");
 
         controls.getChildren().addAll(selectAllBtn, deselectAllBtn, refreshBtn, historyBtn, copyIpsRdnsBtn, selectionSummaryLabel);
         content.getChildren().add(controls);
@@ -300,7 +299,7 @@ public class IPRenewalWizard extends WizardDialog {
         // Instances table - use FilteredList
         instancesTable = new TableView<>(filteredInstancesData);
         instancesTable.setEditable(true);
-        instancesTable.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 4;");
+        instancesTable.getStyleClass().add("card-flat");
         instancesTable.setPrefHeight(350);
 
         // Checkbox column
@@ -367,7 +366,8 @@ public class IPRenewalWizard extends WizardDialog {
 
         // Tip
         Label tip = new Label("Tip: Double-click an instance to view its secondary IP details");
-        tip.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + COLOR_TEXT_SUBTLE + "; -fx-font-style: italic;");
+        tip.getStyleClass().add("label-helper");
+        tip.setStyle("-fx-font-style: italic;");
         content.getChildren().add(tip);
 
         return content;
@@ -404,7 +404,8 @@ public class IPRenewalWizard extends WizardDialog {
                 log.error("Failed to load instances", e);
                 Platform.runLater(() -> {
                     selectionSummaryLabel.setText("Error loading instances: " + e.getMessage());
-                    selectionSummaryLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_DANGER + ";");
+                    selectionSummaryLabel.getStyleClass().setAll("label-field");
+                    selectionSummaryLabel.setStyle("-fx-text-fill: " + COLOR_DANGER + ";");
                 });
             }
         }).start();
@@ -424,8 +425,8 @@ public class IPRenewalWizard extends WizardDialog {
 
         selectionSummaryLabel.setText(String.format("Selected: %d instance(s) with %d secondary IP(s)%s",
                 selectedInstances, totalIps, filterInfo));
-        selectionSummaryLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: bold; -fx-text-fill: " +
-                (selectedInstances > 0 ? COLOR_SUCCESS : COLOR_TEXT_SUBTLE) + ";");
+        selectionSummaryLabel.getStyleClass().setAll("label-field");
+        selectionSummaryLabel.setStyle("-fx-text-fill: " + (selectedInstances > 0 ? COLOR_SUCCESS : COLOR_TEXT_SUBTLE) + ";");
     }
 
     private boolean validateStep1() {
@@ -445,7 +446,7 @@ public class IPRenewalWizard extends WizardDialog {
 
         // Enable RDNS checkbox - OFF by default, user must opt-in
         rdnsEnabledCheck = new CheckBox("Enable RDNS (PTR Records)");
-        rdnsEnabledCheck.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-font-weight: bold;");
+        rdnsEnabledCheck.getStyleClass().add("label-section-header");
         rdnsEnabledCheck.setSelected(false);
         rdnsConfig.enabled = false;
 
@@ -480,14 +481,12 @@ public class IPRenewalWizard extends WizardDialog {
         // Add group button + save all button
         Button addGroupBtn = new Button("Add RDNS Group");
         addGroupBtn.setGraphic(createIcon(FontAwesomeSolid.PLUS, 12, COLOR_SUCCESS));
-        addGroupBtn.setStyle("-fx-background-color: " + COLOR_SUCCESS + "; -fx-text-fill: white; " +
-                "-fx-font-weight: bold; -fx-padding: 8 16; -fx-background-radius: 4;");
+        addGroupBtn.getStyleClass().addAll("button", "button-success");
         addGroupBtn.setOnAction(e -> addRdnsGroup());
 
         Button saveAllBtn = new Button("Save Changes");
         saveAllBtn.setGraphic(createIcon(FontAwesomeSolid.SAVE, 12, "white"));
-        saveAllBtn.setStyle("-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: white; " +
-                "-fx-font-weight: bold; -fx-padding: 8 16; -fx-background-radius: 4;");
+        saveAllBtn.getStyleClass().addAll("button", "button-primary");
         saveAllBtn.setOnAction(e -> {
             autoSaveAllRdnsGroups();
             DialogUtils.showInfo("Saved", "RDNS Configurations Saved",
@@ -496,15 +495,13 @@ public class IPRenewalWizard extends WizardDialog {
 
         Button autoGroupRdnsBtn = new Button("Auto-group");
         autoGroupRdnsBtn.setGraphic(createIcon(FontAwesomeSolid.MAGIC, 12, "white"));
-        autoGroupRdnsBtn.setStyle("-fx-background-color: " + COLOR_WARNING + "; -fx-text-fill: white; " +
-                "-fx-font-weight: bold; -fx-padding: 8 16; -fx-background-radius: 4;");
+        autoGroupRdnsBtn.getStyleClass().addAll("button", "button-warning");
         autoGroupRdnsBtn.setTooltip(new Tooltip("Auto-create groups by instance name pattern"));
         autoGroupRdnsBtn.setOnAction(e -> autoGroupRdns());
 
         Button regenRdnsBtn = new Button("Regenerate Names");
         regenRdnsBtn.setGraphic(createIcon(FontAwesomeSolid.SYNC_ALT, 12, "white"));
-        regenRdnsBtn.setStyle("-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: white; " +
-                "-fx-font-weight: bold; -fx-padding: 8 16; -fx-background-radius: 4;");
+        regenRdnsBtn.getStyleClass().addAll("button", "button-primary");
         regenRdnsBtn.setTooltip(new Tooltip("Generate fresh random names for ALL hostname patterns"));
         regenRdnsBtn.setOnAction(e -> regenerateAllRdnsNames());
 
@@ -816,7 +813,7 @@ public class IPRenewalWizard extends WizardDialog {
 
         // Enable SPF checkbox
         spfEnabledCheck = new CheckBox("Enable SPF & DMARC Records");
-        spfEnabledCheck.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-font-weight: bold;");
+        spfEnabledCheck.getStyleClass().add("label-section-header");
         spfEnabledCheck.setSelected(false);
 
         VBox spfSettings = new VBox(16);
@@ -839,12 +836,13 @@ public class IPRenewalWizard extends WizardDialog {
 
         // Sequential processing checkbox (#13)
         spfSequentialCheck = new CheckBox("Process groups sequentially (run RDNS + SPF per group before next)");
-        spfSequentialCheck.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + COLOR_TEXT + ";");
+        spfSequentialCheck.getStyleClass().add("label-body");
         spfSettings.getChildren().add(spfSequentialCheck);
 
         // Global wipe old records checkbox
         spfWipeRecordsCheck = new CheckBox("Delete ALL existing records on selected domains before creating new ones");
-        spfWipeRecordsCheck.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + COLOR_DANGER + ";");
+        spfWipeRecordsCheck.getStyleClass().add("label-body");
+        spfWipeRecordsCheck.setStyle("-fx-text-fill: " + COLOR_DANGER + ";");
         spfWipeRecordsCheck.setTooltip(new Tooltip("Delete ALL existing A, AAAA, and TXT records on the entire domain before adding new SPF/DMARC/A records. Cleans the domain completely for a fresh start."));
         spfSettings.getChildren().add(spfWipeRecordsCheck);
 
@@ -854,14 +852,12 @@ public class IPRenewalWizard extends WizardDialog {
         // Add group button
         Button addGroupBtn = new Button("Add SPF Group");
         addGroupBtn.setGraphic(createIcon(FontAwesomeSolid.PLUS, 12, COLOR_SUCCESS));
-        addGroupBtn.setStyle("-fx-background-color: " + COLOR_SUCCESS + "; -fx-text-fill: white; " +
-                "-fx-font-weight: bold; -fx-padding: 8 16; -fx-background-radius: 4;");
+        addGroupBtn.getStyleClass().addAll("button", "button-success");
         addGroupBtn.setOnAction(e -> addSpfGroup());
 
         Button saveAllBtn = new Button("Save Changes");
         saveAllBtn.setGraphic(createIcon(FontAwesomeSolid.SAVE, 12, "white"));
-        saveAllBtn.setStyle("-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: white; " +
-                "-fx-font-weight: bold; -fx-padding: 8 16; -fx-background-radius: 4;");
+        saveAllBtn.getStyleClass().addAll("button", "button-primary");
         saveAllBtn.setOnAction(e -> {
             autoSaveAllSpfGroups();
             DialogUtils.showInfo("Saved", "SPF Configurations Saved",
@@ -870,15 +866,13 @@ public class IPRenewalWizard extends WizardDialog {
 
         Button autoGroupSpfBtn = new Button("Auto-group");
         autoGroupSpfBtn.setGraphic(createIcon(FontAwesomeSolid.MAGIC, 12, "white"));
-        autoGroupSpfBtn.setStyle("-fx-background-color: " + COLOR_WARNING + "; -fx-text-fill: white; " +
-                "-fx-font-weight: bold; -fx-padding: 8 16; -fx-background-radius: 4;");
+        autoGroupSpfBtn.getStyleClass().addAll("button", "button-warning");
         autoGroupSpfBtn.setTooltip(new Tooltip("Auto-create groups by instance name pattern"));
         autoGroupSpfBtn.setOnAction(e -> autoGroupSpf());
 
         Button regenSpfBtn = new Button("Regenerate Names");
         regenSpfBtn.setGraphic(createIcon(FontAwesomeSolid.SYNC_ALT, 12, "white"));
-        regenSpfBtn.setStyle("-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: white; " +
-                "-fx-font-weight: bold; -fx-padding: 8 16; -fx-background-radius: 4;");
+        regenSpfBtn.getStyleClass().addAll("button", "button-primary");
         regenSpfBtn.setTooltip(new Tooltip("Generate fresh random names for ALL SPF subdomains"));
         regenSpfBtn.setOnAction(e -> regenerateAllSpfNames());
 
@@ -945,7 +939,7 @@ public class IPRenewalWizard extends WizardDialog {
             List<SpfGroupConfig> groups = collectSpfGroupConfigs();
             com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
             settings.setSavedSpfGroups(mapper.writeValueAsString(groups));
-            vaultService.saveCurrentVault();
+            vaultService.saveCurrentVaultAsync();
             log.info("Auto-saved {} SPF groups to vault", groups.size());
         } catch (Exception e) {
             log.warn("Failed to auto-save SPF groups", e);
@@ -1160,7 +1154,7 @@ public class IPRenewalWizard extends WizardDialog {
             List<RdnsGroupConfig> groups = collectRdnsGroupConfigs();
             com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
             settings.setSavedRdnsGroups(mapper.writeValueAsString(groups));
-            vaultService.saveCurrentVault();
+            vaultService.saveCurrentVaultAsync();
             log.info("Auto-saved {} RDNS groups to vault", groups.size());
         } catch (Exception e) {
             log.warn("Failed to auto-save RDNS groups", e);
@@ -1371,7 +1365,7 @@ public class IPRenewalWizard extends WizardDialog {
         settings.setRenewalRetryDelaySeconds(retryDelaySpinner.getValue());
 
         try {
-            vaultService.saveCurrentVault();
+            vaultService.saveCurrentVaultAsync();
             DialogUtils.showSuccess("Saved", "Timing Settings Saved", "Settings saved as defaults successfully.");
         } catch (Exception e) {
             log.error("Failed to save timing defaults", e);
@@ -1432,7 +1426,7 @@ public class IPRenewalWizard extends WizardDialog {
         statusBannerIcon.setIconSize(16);
         statusBannerIcon.setIconColor(Color.web(COLOR_PRIMARY));
         statusBannerLabel = new Label("Ready");
-        statusBannerLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_TEXT + ";");
+        statusBannerLabel.getStyleClass().add("label-field");
         statusBanner.getChildren().addAll(statusBannerIcon, statusBannerLabel);
         content.getChildren().add(statusBanner);
 
@@ -1445,25 +1439,25 @@ public class IPRenewalWizard extends WizardDialog {
         operationPreview = new TextArea();
         operationPreview.setEditable(false);
         operationPreview.setPrefRowCount(5);
-        operationPreview.setStyle("-fx-font-family: 'Monospace'; -fx-font-size: " + (int)AppTheme.FONT_SM + "px; " +
-                "-fx-control-inner-background: #FAFBFC; -fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 4;");
+        operationPreview.getStyleClass().addAll("styled-textarea", "mono");
         operationPreviewSection.getChildren().add(operationPreview);
         content.getChildren().add(operationPreviewSection);
 
         // ── Time Estimation Card (pre-execution) ──
         estimatedTimeSection = new VBox(8);
         estimatedTimeSection.setPadding(new Insets(14, 16, 14, 16));
-        estimatedTimeSection.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8; " +
-                "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 8;");
+        estimatedTimeSection.getStyleClass().add("card-flat");
 
         HBox timeRow = new HBox(32);
         timeRow.setAlignment(Pos.CENTER_LEFT);
 
         VBox estimatedBox = new VBox(2);
         Label estLabel = new Label("ESTIMATED TIME");
-        estLabel.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_TEXT_SUBTLE + "; -fx-letter-spacing: 0.5;");
+        estLabel.getStyleClass().add("label-helper");
+        estLabel.setStyle("-fx-font-weight: bold; -fx-letter-spacing: 0.5;");
         estimatedTimeLabel = new Label("Calculating...");
-        estimatedTimeLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_PRIMARY + ";");
+        estimatedTimeLabel.getStyleClass().add("label-subtitle");
+        estimatedTimeLabel.setStyle("-fx-text-fill: " + COLOR_PRIMARY + ";");
         estimatedBox.getChildren().addAll(estLabel, estimatedTimeLabel);
 
         timeRow.getChildren().add(estimatedBox);
@@ -1490,7 +1484,8 @@ public class IPRenewalWizard extends WizardDialog {
         Circle networkDot = new Circle(5);
         networkDot.setFill(Color.web(AppTheme.SUCCESS));
         Label networkLabel = new Label("Connected");
-        networkLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: #4CAF50;");
+        networkLabel.getStyleClass().add("label-caption");
+        networkLabel.setStyle("-fx-text-fill: #4CAF50;");
         networkStatusBox.getChildren().addAll(networkDot, networkLabel);
         networkStatusBox.visibleProperty().bind(executionPanel.visibleProperty());
         networkStatusBox.managedProperty().bind(executionPanel.managedProperty());
@@ -1499,7 +1494,7 @@ public class IPRenewalWizard extends WizardDialog {
             boolean online = com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable();
             networkDot.setFill(online ? Color.web(AppTheme.SUCCESS) : Color.web(AppTheme.DANGER));
             networkLabel.setText(online ? "Connected" : "Network Down");
-            networkLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + (online ? AppTheme.SUCCESS : AppTheme.DANGER) + ";");
+            networkLabel.setStyle("-fx-text-fill: " + (online ? AppTheme.SUCCESS : AppTheme.DANGER) + ";");
         }));
         networkCheck.setCycleCount(Timeline.INDEFINITE);
         networkCheck.play();
@@ -1516,8 +1511,7 @@ public class IPRenewalWizard extends WizardDialog {
         executionToolbar = new HBox(10);
         executionToolbar.setAlignment(Pos.CENTER_LEFT);
         executionToolbar.setPadding(new Insets(14, 16, 14, 16));
-        executionToolbar.setStyle("-fx-background-color: " + COLOR_BACKGROUND_SUBTLE + "; " +
-                "-fx-background-radius: 8; -fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 8;");
+        executionToolbar.getStyleClass().add("section-header-bar");
 
         // ---- Pre-execution buttons ----
         previewBtn = createToolbarButton("Preview", FontAwesomeSolid.EYE, "#5243AA");
@@ -1593,13 +1587,8 @@ public class IPRenewalWizard extends WizardDialog {
         icon.setIconSize(13);
         icon.setIconColor(Color.WHITE);
         btn.setGraphic(icon);
-        btn.setStyle("-fx-background-color: " + bgColor + "; -fx-text-fill: white; " +
-                "-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: 600; -fx-padding: 8 18; " +
-                "-fx-background-radius: 6; -fx-cursor: hand;");
-        btn.setOnMouseEntered(e -> {
-            if (!btn.isDisabled()) btn.setOpacity(0.85);
-        });
-        btn.setOnMouseExited(e -> btn.setOpacity(1.0));
+        btn.getStyleClass().addAll("button", "button-toolbar");
+        btn.setStyle("-fx-background-color: " + bgColor + ";");
         return btn;
     }
 
@@ -1971,9 +1960,7 @@ public class IPRenewalWizard extends WizardDialog {
                 pauseIcon.setIconSize(13);
                 pauseIcon.setIconColor(Color.WHITE);
                 pauseResumeBtn.setGraphic(pauseIcon);
-                pauseResumeBtn.setStyle("-fx-background-color: " + COLOR_WARNING + "; -fx-text-fill: white; " +
-                        "-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: 600; -fx-padding: 8 18; " +
-                        "-fx-background-radius: 6; -fx-cursor: hand;");
+                pauseResumeBtn.setStyle("-fx-background-color: " + COLOR_WARNING + ";");
                 setStatusBanner("Execution in progress...", "#DEEBFF", COLOR_PRIMARY, FontAwesomeSolid.SPINNER);
             });
         } else {
@@ -1986,9 +1973,7 @@ public class IPRenewalWizard extends WizardDialog {
                 resumeIcon.setIconSize(13);
                 resumeIcon.setIconColor(Color.WHITE);
                 pauseResumeBtn.setGraphic(resumeIcon);
-                pauseResumeBtn.setStyle("-fx-background-color: " + COLOR_SUCCESS + "; -fx-text-fill: white; " +
-                        "-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: 600; -fx-padding: 8 18; " +
-                        "-fx-background-radius: 6; -fx-cursor: hand;");
+                pauseResumeBtn.setStyle("-fx-background-color: " + COLOR_SUCCESS + ";");
                 setStatusBanner("Execution paused", "#FFFAE6", COLOR_WARNING, FontAwesomeSolid.PAUSE_CIRCLE);
             });
         }
@@ -2674,15 +2659,14 @@ public class IPRenewalWizard extends WizardDialog {
         if (instanceProgressPanel == null) {
             instanceProgressPanel = new FlowPane(6, 6);
             instanceProgressPanel.setPadding(new Insets(8));
-            instanceProgressPanel.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-background-radius: 6;");
+            instanceProgressPanel.getStyleClass().add("bg-secondary");
+            instanceProgressPanel.setStyle("-fx-background-radius: 6;");
         }
         instanceProgressPanel.getChildren().clear();
         for (InstanceRowData inst : instancesData) {
             if (inst.isSelected()) {
                 Label chip = new Label(inst.getInstanceName());
-                chip.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-text-fill: " + AppTheme.textSecondary() +
-                    "; -fx-padding: 3 8; -fx-background-radius: 10; -fx-font-size: 10px; -fx-border-color: " +
-                    AppTheme.border() + "; -fx-border-radius: 10;");
+                chip.getStyleClass().addAll("chip", "label-helper");
                 chip.setTooltip(new Tooltip(inst.getInstanceName() + " — Pending"));
                 instanceStatusLabels.put(inst.getInstanceName(), chip);
                 instanceProgressPanel.getChildren().add(chip);
@@ -2853,21 +2837,15 @@ public class IPRenewalWizard extends WizardDialog {
                             int fail = entry.getValue()[1];
                             if (fail == 0) {
                                 chip.setText(entry.getKey() + " \u2714 " + ok);
-                                chip.setStyle("-fx-background-color: " + AppTheme.SUCCESS + "22; -fx-text-fill: " + AppTheme.SUCCESS +
-                                    "; -fx-padding: 3 8; -fx-background-radius: 10; -fx-font-size: 10px; -fx-font-weight: 600;" +
-                                    " -fx-border-color: " + AppTheme.SUCCESS + "44; -fx-border-radius: 10;");
+                                chip.getStyleClass().setAll("chip", "chip-success");
                                 chip.setTooltip(new Tooltip(entry.getKey() + " — " + ok + " IPs renewed successfully"));
                             } else if (ok == 0) {
                                 chip.setText(entry.getKey() + " \u2718 " + fail);
-                                chip.setStyle("-fx-background-color: " + AppTheme.DANGER + "22; -fx-text-fill: " + AppTheme.DANGER +
-                                    "; -fx-padding: 3 8; -fx-background-radius: 10; -fx-font-size: 10px; -fx-font-weight: 600;" +
-                                    " -fx-border-color: " + AppTheme.DANGER + "44; -fx-border-radius: 10;");
+                                chip.getStyleClass().setAll("chip", "chip-danger");
                                 chip.setTooltip(new Tooltip(entry.getKey() + " — " + fail + " IPs failed"));
                             } else {
                                 chip.setText(entry.getKey() + " " + ok + "/" + (ok + fail));
-                                chip.setStyle("-fx-background-color: " + AppTheme.WARNING + "22; -fx-text-fill: " + AppTheme.WARNING +
-                                    "; -fx-padding: 3 8; -fx-background-radius: 10; -fx-font-size: 10px; -fx-font-weight: 600;" +
-                                    " -fx-border-color: " + AppTheme.WARNING + "44; -fx-border-radius: 10;");
+                                chip.getStyleClass().setAll("chip", "chip-warning");
                                 chip.setTooltip(new Tooltip(entry.getKey() + " — " + ok + " ok, " + fail + " failed"));
                             }
                         }
@@ -3004,16 +2982,12 @@ public class IPRenewalWizard extends WizardDialog {
         // Set status banner
         if (success) {
             closeWizardBtn.setText("Done");
-            closeWizardBtn.setStyle("-fx-background-color: " + COLOR_SUCCESS + "; -fx-text-fill: white; " +
-                    "-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: 600; -fx-padding: 8 18; " +
-                    "-fx-background-radius: 6; -fx-cursor: hand;");
+            closeWizardBtn.setStyle("-fx-background-color: " + COLOR_SUCCESS + ";");
             setStatusBanner("Execution completed successfully - " + summary,
                     "#E3FCEF", COLOR_SUCCESS, FontAwesomeSolid.CHECK_CIRCLE);
         } else {
             closeWizardBtn.setText("Close");
-            closeWizardBtn.setStyle("-fx-background-color: " + COLOR_WARNING + "; -fx-text-fill: white; " +
-                    "-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: 600; -fx-padding: 8 18; " +
-                    "-fx-background-radius: 6; -fx-cursor: hand;");
+            closeWizardBtn.setStyle("-fx-background-color: " + COLOR_WARNING + ";");
             setStatusBanner("Completed with errors - " + summary,
                     "#FFEBE6", COLOR_DANGER, FontAwesomeSolid.EXCLAMATION_TRIANGLE);
         }
@@ -3766,24 +3740,16 @@ public class IPRenewalWizard extends WizardDialog {
                     Label chip = entry.getValue();
                     String lower = message.toLowerCase();
                     if (lower.contains("releasing") || lower.contains("disassociat")) {
-                        chip.setStyle("-fx-background-color: " + AppTheme.WARNING + "22; -fx-text-fill: " + AppTheme.WARNING +
-                            "; -fx-padding: 3 8; -fx-background-radius: 10; -fx-font-size: 10px; -fx-font-weight: 600;" +
-                            " -fx-border-color: " + AppTheme.WARNING + "44; -fx-border-radius: 10;");
+                        chip.getStyleClass().setAll("chip", "chip-warning");
                         chip.setTooltip(new Tooltip(instanceName + " — Releasing..."));
                     } else if (lower.contains("allocat")) {
-                        chip.setStyle("-fx-background-color: " + AppTheme.INFO + "22; -fx-text-fill: " + AppTheme.INFO +
-                            "; -fx-padding: 3 8; -fx-background-radius: 10; -fx-font-size: 10px; -fx-font-weight: 600;" +
-                            " -fx-border-color: " + AppTheme.INFO + "44; -fx-border-radius: 10;");
+                        chip.getStyleClass().setAll("chip", "chip-primary");
                         chip.setTooltip(new Tooltip(instanceName + " — Allocating..."));
                     } else if (lower.contains("associat") || lower.contains("a record")) {
-                        chip.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "22; -fx-text-fill: " + AppTheme.PRIMARY +
-                            "; -fx-padding: 3 8; -fx-background-radius: 10; -fx-font-size: 10px; -fx-font-weight: 600;" +
-                            " -fx-border-color: " + AppTheme.PRIMARY + "44; -fx-border-radius: 10;");
+                        chip.getStyleClass().setAll("chip", "chip-primary");
                         chip.setTooltip(new Tooltip(instanceName + " — Associating..."));
                     } else if (lower.contains("ptr") || lower.contains("rdns")) {
-                        chip.setStyle("-fx-background-color: " + AppTheme.ACCENT + "22; -fx-text-fill: " + AppTheme.ACCENT +
-                            "; -fx-padding: 3 8; -fx-background-radius: 10; -fx-font-size: 10px; -fx-font-weight: 600;" +
-                            " -fx-border-color: " + AppTheme.ACCENT + "44; -fx-border-radius: 10;");
+                        chip.getStyleClass().setAll("chip", "chip-primary");
                         chip.setTooltip(new Tooltip(instanceName + " — Setting PTR..."));
                     }
                 });
@@ -3929,7 +3895,7 @@ public class IPRenewalWizard extends WizardDialog {
         TextArea detailsArea = new TextArea();
         detailsArea.setEditable(false);
         detailsArea.setPrefRowCount(6);
-        detailsArea.setStyle("-fx-font-family: monospace; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
+        detailsArea.getStyleClass().addAll("styled-textarea", "mono");
 
         // Load history files
         List<RenewalHistory> histories = loadHistories();
@@ -4062,12 +4028,11 @@ public class IPRenewalWizard extends WizardDialog {
                     content.setPrefHeight(400);
 
                     Label formatLabel = new Label("Format: privateIP|rdns");
-                    formatLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + COLOR_TEXT_SUBTLE + ";");
+                    formatLabel.getStyleClass().add("label-caption");
 
                     TextArea textArea = new TextArea(result);
                     textArea.setEditable(false);
-                    textArea.setStyle("-fx-font-family: 'Monospace'; -fx-font-size: " + (int)AppTheme.FONT_SM + "px; " +
-                            "-fx-control-inner-background: #1E1E2E; -fx-text-fill: #CDD6F4;");
+                    textArea.getStyleClass().addAll("styled-textarea", "mono");
                     VBox.setVgrow(textArea, Priority.ALWAYS);
 
                     // Copy button
@@ -4076,9 +4041,7 @@ public class IPRenewalWizard extends WizardDialog {
                     copyIcon.setIconSize(13);
                     copyIcon.setIconColor(Color.WHITE);
                     copyBtn.setGraphic(copyIcon);
-                    copyBtn.setStyle("-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: white; " +
-                            "-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: 600; -fx-padding: 8 18; " +
-                            "-fx-background-radius: 6; -fx-cursor: hand;");
+                    copyBtn.getStyleClass().addAll("button", "button-primary");
                     copyBtn.setOnAction(ev -> {
                         javafx.scene.input.Clipboard clipboard = javafx.scene.input.Clipboard.getSystemClipboard();
                         javafx.scene.input.ClipboardContent cc = new javafx.scene.input.ClipboardContent();
@@ -4363,14 +4326,15 @@ public class IPRenewalWizard extends WizardDialog {
         HBox banner = new HBox(12);
         banner.setAlignment(Pos.CENTER_LEFT);
         banner.setPadding(new Insets(12, 16, 12, 16));
-        banner.setStyle("-fx-background-color: " + bgColor + "; -fx-background-radius: 6;");
+        banner.getStyleClass().add("alert-box");
+        banner.setStyle("-fx-background-color: " + bgColor + ";");
 
         FontIcon icon = new FontIcon(FontAwesomeSolid.INFO_CIRCLE);
         icon.setIconSize(16);
         icon.setIconColor(Color.web(iconColor));
 
         Label label = new Label(message);
-        label.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + COLOR_TEXT + ";");
+        label.getStyleClass().add("label-body");
         label.setWrapText(true);
         HBox.setHgrow(label, Priority.ALWAYS);
 
@@ -4381,11 +4345,10 @@ public class IPRenewalWizard extends WizardDialog {
     private VBox createFormSection(String title) {
         VBox section = new VBox(12);
         section.setPadding(new Insets(16));
-        section.setStyle("-fx-background-color: " + COLOR_BACKGROUND_SUBTLE + "; " +
-                "-fx-background-radius: 8; -fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 8;");
+        section.getStyleClass().add("form-section");
 
         Label header = new Label(title);
-        header.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_TEXT + ";");
+        header.getStyleClass().add("form-section-title");
 
         section.getChildren().add(header);
         return section;
@@ -4395,7 +4358,7 @@ public class IPRenewalWizard extends WizardDialog {
         VBox field = new VBox(6);
 
         Label labelNode = new Label(label);
-        labelNode.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-font-weight: 600; -fx-text-fill: " + COLOR_TEXT + ";");
+        labelNode.getStyleClass().add("label-form-field");
 
         field.getChildren().addAll(labelNode, control);
         return field;
@@ -4406,29 +4369,25 @@ public class IPRenewalWizard extends WizardDialog {
         row.setAlignment(Pos.CENTER_LEFT);
 
         Label labelNode = new Label(label);
-        labelNode.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-font-weight: 600; -fx-text-fill: " + COLOR_TEXT + ";");
+        labelNode.getStyleClass().add("label-form-field");
         labelNode.setMinWidth(180);
 
         Label unitLabel = new Label(unit);
-        unitLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + COLOR_TEXT_SUBTLE + ";");
+        unitLabel.getStyleClass().add("label-caption");
 
         row.getChildren().addAll(labelNode, control, unitLabel);
         return row;
     }
 
     private void styleTextField(TextField field) {
-        field.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-padding: 8 12; " +
-                "-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + COLOR_BORDER + "; " +
-                "-fx-border-radius: 4; -fx-background-radius: 4;");
+        field.getStyleClass().add("styled-input");
         field.setPrefHeight(36);
     }
 
     private Button createSmallButton(String text, FontAwesomeSolid icon) {
         Button btn = new Button(text);
         btn.setGraphic(createIcon(icon, 12, COLOR_TEXT_SUBTLE));
-        btn.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-text-fill: " + COLOR_TEXT + "; " +
-                "-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-padding: 6 12; -fx-background-radius: 4; " +
-                "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 4;");
+        btn.getStyleClass().addAll("button", "button-sm");
         btn.setMinWidth(Region.USE_PREF_SIZE);
         return btn;
     }
@@ -4443,8 +4402,7 @@ public class IPRenewalWizard extends WizardDialog {
     private VBox createSummaryCard(String title, String line1, String line2, FontAwesomeSolid icon, String color) {
         VBox card = new VBox(8);
         card.setPadding(new Insets(16));
-        card.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8; " +
-                "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 8;");
+        card.getStyleClass().add("card-flat");
 
         HBox header = new HBox(10);
         header.setAlignment(Pos.CENTER_LEFT);
@@ -4454,15 +4412,15 @@ public class IPRenewalWizard extends WizardDialog {
         cardIcon.setIconColor(Color.web(color));
 
         Label titleLabel = new Label(title);
-        titleLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_TEXT + ";");
+        titleLabel.getStyleClass().add("label-section-header");
 
         header.getChildren().addAll(cardIcon, titleLabel);
 
         Label line1Label = new Label(line1);
-        line1Label.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-text-fill: " + COLOR_TEXT + ";");
+        line1Label.getStyleClass().add("label-body");
 
         Label line2Label = new Label(line2);
-        line2Label.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + COLOR_TEXT_SUBTLE + ";");
+        line2Label.getStyleClass().add("label-caption");
 
         card.getChildren().addAll(header, line1Label, line2Label);
         return card;
@@ -4478,31 +4436,26 @@ public class IPRenewalWizard extends WizardDialog {
      */
     private VBox buildLiveResultsPanel() {
         VBox panel = new VBox(0);
-        panel.setStyle("-fx-background-color: " + COLOR_BACKGROUND + "; -fx-border-color: " + COLOR_BORDER +
-                "; -fx-border-radius: 8; -fx-background-radius: 8;");
+        panel.getStyleClass().add("card-flat");
 
         // Header with title and copy buttons
         HBox header = new HBox(8);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(8, 12, 8, 12));
-        header.setStyle("-fx-background-color: " + COLOR_BACKGROUND_SUBTLE +
-                "; -fx-border-color: " + COLOR_BORDER + "; -fx-border-width: 0 0 1 0;" +
-                " -fx-background-radius: 8 8 0 0;");
+        header.getStyleClass().add("section-header-bar");
 
         FontIcon tableIcon = new FontIcon(FontAwesomeSolid.TABLE);
         tableIcon.setIconSize(12);
         tableIcon.setIconColor(Color.web(COLOR_PRIMARY));
         Label titleLabel = new Label("Live Results");
         titleLabel.setId("live-results-title");
-        titleLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_TEXT + ";");
+        titleLabel.getStyleClass().add("label-field");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         Button copyIpsBtn = new Button("Copy IPs");
-        copyIpsBtn.setStyle("-fx-background-color: " + COLOR_BACKGROUND_SUBTLE + "; -fx-text-fill: " + COLOR_TEXT +
-                "; -fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-padding: 3 8; -fx-background-radius: 4; -fx-cursor: hand;" +
-                " -fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 4;");
+        copyIpsBtn.getStyleClass().addAll("button", "button-sm", "button-ghost");
         copyIpsBtn.setOnAction(e -> {
             String ips = liveResultsData.stream()
                     .filter(r -> r.getPublicIp() != null)
@@ -4512,7 +4465,7 @@ public class IPRenewalWizard extends WizardDialog {
         });
 
         Button copyPtrsBtn = new Button("Copy PTRs");
-        copyPtrsBtn.setStyle(copyIpsBtn.getStyle());
+        copyPtrsBtn.getStyleClass().addAll("button", "button-sm", "button-ghost");
         copyPtrsBtn.setOnAction(e -> {
             String ptrs = liveResultsData.stream()
                     .filter(r -> r.getPtrHostname() != null && !r.getPtrHostname().startsWith("("))
@@ -4523,8 +4476,7 @@ public class IPRenewalWizard extends WizardDialog {
         });
 
         Button copyAllBtn = new Button("Copy All");
-        copyAllBtn.setStyle("-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: white;" +
-                " -fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-padding: 3 8; -fx-background-radius: 4; -fx-cursor: hand;");
+        copyAllBtn.getStyleClass().addAll("button", "button-sm", "button-primary");
         copyAllBtn.setOnAction(e -> {
             StringBuilder sb = new StringBuilder();
             sb.append("Server\tPublic IP\tPrivate IP\tPTR Hostname\tSPF Domain\tPhase\tStatus\n");
@@ -4536,14 +4488,13 @@ public class IPRenewalWizard extends WizardDialog {
 
         // Collapse toggle for table
         Button collapseBtn = new Button("\u25bc");
-        collapseBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + COLOR_TEXT_SUBTLE +
-                "; -fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-cursor: hand; -fx-padding: 2 4;");
+        collapseBtn.getStyleClass().addAll("button", "button-icon");
 
         header.getChildren().addAll(tableIcon, titleLabel, spacer, copyIpsBtn, copyPtrsBtn, copyAllBtn, collapseBtn);
 
         // Table
         liveResultsTable = new TableView<>(liveResultsData);
-        liveResultsTable.setStyle("-fx-background-color: " + COLOR_BACKGROUND + ";");
+        liveResultsTable.getStyleClass().add("bg-surface");
         liveResultsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
         liveResultsTable.setPrefHeight(180);
         liveResultsTable.setMinHeight(100);
@@ -4556,11 +4507,13 @@ public class IPRenewalWizard extends WizardDialog {
             protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
                 if (empty || item == null || "--".equals(item)) {
-                    setText(item); setStyle("-fx-text-fill: " + COLOR_TEXT_SUBTLE + "; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
+                    setText(item); getStyleClass().setAll("cell", "indexed-cell", "table-cell", "label-caption");
+                    setStyle("-fx-text-fill: " + COLOR_TEXT_SUBTLE + ";");
                     setOnMouseClicked(null); setCursor(null);
                 } else {
                     setText(item);
-                    setStyle("-fx-text-fill: " + COLOR_TEXT + "; -fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-cursor: hand;");
+                    getStyleClass().setAll("cell", "indexed-cell", "table-cell", "label-caption");
+                    setStyle("-fx-cursor: hand;");
                     setTooltip(new Tooltip("Click to copy: " + item));
                     setOnMouseClicked(ev -> copyToClipboardWithToast(item, "value"));
                 }
@@ -4605,7 +4558,7 @@ public class IPRenewalWizard extends WizardDialog {
                 super.updateItem(item, empty);
                 if (empty || item == null) { setText(null); return; }
                 setText(item);
-                setStyle("-fx-font-weight: bold; -fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " +
+                setStyle("-fx-font-weight: bold; -fx-text-fill: " +
                         ("OK".equals(item) ? COLOR_SUCCESS : "FAILED".equals(item) ? AppTheme.DANGER : COLOR_TEXT_SUBTLE) + ";");
             }
         });
@@ -4890,9 +4843,7 @@ public class IPRenewalWizard extends WizardDialog {
         diceIcon.setIconSize(12);
         diceIcon.setIconColor(Color.WHITE);
         MenuButton menuBtn = new MenuButton("Random", diceIcon);
-        menuBtn.setStyle("-fx-background-color: " + COLOR_SUCCESS + "; -fx-text-fill: white; " +
-                "-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-font-weight: 600; -fx-padding: 4 10; " +
-                "-fx-background-radius: 4; -fx-cursor: hand;");
+        menuBtn.getStyleClass().addAll("button", "button-sm", "button-success");
 
         // Track last used template for regeneration
         final String[] lastTemplate = {"{random}-{ip_last}"};
@@ -5135,8 +5086,7 @@ public class IPRenewalWizard extends WizardDialog {
         public RdnsGroupPanel(String groupName, ObservableList<InstanceRowData> allInstances) {
             super(AppTheme.SPACING_MD);
             setPadding(new Insets(AppTheme.SPACING_LG));
-            setStyle(String.format("-fx-background-color: %s; -fx-background-radius: %.0f; -fx-border-color: %s; -fx-border-radius: %.0f;",
-                    AppTheme.surface(), AppTheme.RADIUS_XL, AppTheme.border(), AppTheme.RADIUS_XL));
+            getStyleClass().add("card-flat");
 
             selectedInstanceIds = FXCollections.observableArrayList();
 
@@ -5145,12 +5095,10 @@ public class IPRenewalWizard extends WizardDialog {
             header.setAlignment(Pos.CENTER_LEFT);
 
             Label groupLabel = new Label("Group:");
-            groupLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                    AppTheme.FONT_SM, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textPrimary()));
+            groupLabel.getStyleClass().add("label-field");
 
             groupNameField = new TextField(groupName);
-            groupNameField.setStyle(String.format("-fx-font-size: %.0fpx; -fx-font-weight: %s;",
-                    AppTheme.FONT_BASE, AppTheme.FONT_WEIGHT_BOLD));
+            groupNameField.getStyleClass().add("label-section-header");
             groupNameField.setPrefWidth(200);
 
             Region headerSpacer = new Region();
@@ -5158,19 +5106,19 @@ public class IPRenewalWizard extends WizardDialog {
 
             Button saveGroupBtn = new Button();
             saveGroupBtn.setGraphic(createIcon(FontAwesomeSolid.SAVE, 12, AppTheme.PRIMARY));
-            saveGroupBtn.setStyle("-fx-background-color: transparent; -fx-cursor: hand;");
+            saveGroupBtn.getStyleClass().addAll("button", "button-icon");
             saveGroupBtn.setTooltip(new Tooltip("Save this group configuration"));
             saveGroupBtn.setOnAction(e -> saveGroupConfig());
 
             Button loadGroupBtn = new Button();
             loadGroupBtn.setGraphic(createIcon(FontAwesomeSolid.FOLDER_OPEN, 12, AppTheme.textSecondary()));
-            loadGroupBtn.setStyle("-fx-background-color: transparent; -fx-cursor: hand;");
+            loadGroupBtn.getStyleClass().addAll("button", "button-icon");
             loadGroupBtn.setTooltip(new Tooltip("Load saved group configuration"));
             loadGroupBtn.setOnAction(e -> loadGroupConfig(allInstances));
 
             Button removeBtn = new Button();
             removeBtn.setGraphic(createIcon(FontAwesomeSolid.TIMES, 14, AppTheme.DANGER));
-            removeBtn.setStyle("-fx-background-color: transparent; -fx-cursor: hand;");
+            removeBtn.getStyleClass().addAll("button", "button-icon");
             removeBtn.setTooltip(new Tooltip("Remove this group"));
             removeBtn.setOnAction(e -> { if (onRemove != null) onRemove.run(); });
 
@@ -5187,14 +5135,13 @@ public class IPRenewalWizard extends WizardDialog {
 
             Label provLabel = new Label("Provider:");
             provLabel.setMinWidth(100);
-            provLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                    AppTheme.FONT_SM, AppTheme.textPrimary()));
+            provLabel.getStyleClass().add("label-body");
 
             groupDnsProviderCombo = new ComboBox<>();
             groupDnsProviderCombo.getItems().addAll("DeSec", "Cloudflare", "Namecheap", "GoDaddy");
             groupDnsProviderCombo.setValue("DeSec");
             groupDnsProviderCombo.setPrefWidth(160);
-            groupDnsProviderCombo.setStyle(String.format("-fx-font-size: %.0fpx;", AppTheme.FONT_SM));
+            groupDnsProviderCombo.getStyleClass().add("styled-combo");
             groupDnsProviderCombo.setOnAction(e -> {
                 loadDnsAccountsInto(groupDnsProviderCombo.getValue(), groupDnsAccountCombo);
                 groupDnsDomainCombo.getItems().clear();
@@ -5202,13 +5149,12 @@ public class IPRenewalWizard extends WizardDialog {
             });
 
             Label accLabel = new Label("Account:");
-            accLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                    AppTheme.FONT_SM, AppTheme.textPrimary()));
+            accLabel.getStyleClass().add("label-body");
 
             groupDnsAccountCombo = new ComboBox<>();
             groupDnsAccountCombo.setPromptText("Select account");
             groupDnsAccountCombo.setPrefWidth(200);
-            groupDnsAccountCombo.setStyle(String.format("-fx-font-size: %.0fpx;", AppTheme.FONT_SM));
+            groupDnsAccountCombo.getStyleClass().add("styled-combo");
             groupDnsAccountCombo.setOnAction(e -> {
                 loadDnsDomainsInto(groupDnsProviderCombo.getValue(), groupDnsAccountCombo.getValue(), groupDnsDomainCombo, null);
                 updatePreview();
@@ -5222,8 +5168,7 @@ public class IPRenewalWizard extends WizardDialog {
 
             // Domain selection label
             Label domainLabel = new Label("Domain Selection");
-            domainLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-font-weight: %s; -fx-text-fill: %s;",
-                    AppTheme.FONT_SM, AppTheme.FONT_WEIGHT_SEMIBOLD, AppTheme.textPrimary()));
+            domainLabel.getStyleClass().add("label-form-field");
 
             // Domain toggle group
             ToggleGroup domainToggle = new ToggleGroup();
@@ -5235,13 +5180,13 @@ public class IPRenewalWizard extends WizardDialog {
             useExistingDomainRb = new RadioButton("Use existing domain");
             useExistingDomainRb.setToggleGroup(domainToggle);
             useExistingDomainRb.setSelected(true);
-            useExistingDomainRb.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;", AppTheme.FONT_SM, AppTheme.textPrimary()));
+            useExistingDomainRb.getStyleClass().add("label-body");
             useExistingDomainRb.setMinWidth(160);
 
             groupDnsDomainCombo = new ComboBox<>();
             groupDnsDomainCombo.setPromptText("Select domain");
             groupDnsDomainCombo.setPrefWidth(260);
-            groupDnsDomainCombo.setStyle(String.format("-fx-font-size: %.0fpx;", AppTheme.FONT_SM));
+            groupDnsDomainCombo.getStyleClass().add("styled-combo");
             groupDnsDomainCombo.setOnAction(e -> updatePreview());
 
             existingRow.getChildren().addAll(useExistingDomainRb, groupDnsDomainCombo);
@@ -5252,7 +5197,7 @@ public class IPRenewalWizard extends WizardDialog {
 
             createNewDomainRb = new RadioButton("Create new domain");
             createNewDomainRb.setToggleGroup(domainToggle);
-            createNewDomainRb.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;", AppTheme.FONT_SM, AppTheme.textPrimary()));
+            createNewDomainRb.getStyleClass().add("label-body");
             createNewDomainRb.setMinWidth(160);
 
             newDomainField = new TextField();
@@ -5266,16 +5211,14 @@ public class IPRenewalWizard extends WizardDialog {
             randomNewDomainIcon.setIconSize(11);
             randomNewDomainIcon.setIconColor(Color.WHITE);
             randomNewDomainBtn.setGraphic(randomNewDomainIcon);
-            randomNewDomainBtn.setStyle("-fx-background-color: " + AppTheme.SUCCESS + "; -fx-text-fill: white; " +
-                    "-fx-font-size: 10px; -fx-padding: 4 8; -fx-background-radius: 4; -fx-cursor: hand;");
+            randomNewDomainBtn.getStyleClass().addAll("button", "button-sm", "button-success");
             randomNewDomainBtn.setTooltip(new Tooltip("Generate random domain name"));
             randomNewDomainBtn.setDisable(true);
             randomNewDomainBtn.setOnAction(e -> newDomainField.setText(RandomNameGenerator.getInstance().generate()));
             newDomainField.disabledProperty().addListener((obs, wasDisabled, isDisabled) -> randomNewDomainBtn.setDisable(isDisabled));
 
             Label dedynSuffix = new Label(".dedyn.io");
-            dedynSuffix.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                    AppTheme.FONT_SM, AppTheme.textSecondary()));
+            dedynSuffix.getStyleClass().add("label-caption");
 
             newRow.getChildren().addAll(createNewDomainRb, newDomainField, randomNewDomainBtn, dedynSuffix);
 
@@ -5285,13 +5228,13 @@ public class IPRenewalWizard extends WizardDialog {
 
             manualDomainRb = new RadioButton("Manual domain");
             manualDomainRb.setToggleGroup(domainToggle);
-            manualDomainRb.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;", AppTheme.FONT_SM, AppTheme.textPrimary()));
+            manualDomainRb.getStyleClass().add("label-body");
             manualDomainRb.setMinWidth(160);
 
             manualDomainField = new TextField();
             manualDomainField.setPromptText("mail.example.com");
             manualDomainField.setPrefWidth(260);
-            manualDomainField.setStyle(String.format("-fx-font-size: %.0fpx;", AppTheme.FONT_SM));
+            manualDomainField.getStyleClass().add("styled-input");
             manualDomainField.setDisable(true);
             manualDomainField.textProperty().addListener((obs, old, val) -> updatePreview());
 
@@ -5300,16 +5243,14 @@ public class IPRenewalWizard extends WizardDialog {
             randomManualIcon.setIconSize(11);
             randomManualIcon.setIconColor(Color.WHITE);
             randomManualDomainBtn.setGraphic(randomManualIcon);
-            randomManualDomainBtn.setStyle("-fx-background-color: " + AppTheme.SUCCESS + "; -fx-text-fill: white; " +
-                    "-fx-font-size: 10px; -fx-padding: 4 8; -fx-background-radius: 4; -fx-cursor: hand;");
+            randomManualDomainBtn.getStyleClass().addAll("button", "button-sm", "button-success");
             randomManualDomainBtn.setTooltip(new Tooltip("Generate random domain name"));
             randomManualDomainBtn.setDisable(true);
             randomManualDomainBtn.setOnAction(e -> manualDomainField.setText(RandomNameGenerator.getInstance().generateFullDomain()));
             manualDomainField.disabledProperty().addListener((obs, wasDisabled, isDisabled) -> randomManualDomainBtn.setDisable(isDisabled));
 
             Label manualHint = new Label("(DNS managed externally)");
-            manualHint.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                    AppTheme.FONT_XXS, AppTheme.textTertiary()));
+            manualHint.getStyleClass().add("label-helper");
 
             manualRow.getChildren().addAll(manualDomainRb, manualDomainField, randomManualDomainBtn, manualHint);
 
@@ -5341,7 +5282,7 @@ public class IPRenewalWizard extends WizardDialog {
 
             // Wildcard checkbox
             wildcardCheck = new CheckBox("Use wildcard A record (*.domain)");
-            wildcardCheck.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;", AppTheme.FONT_XS, AppTheme.textPrimary()));
+            wildcardCheck.getStyleClass().add("label-caption");
             wildcardCheck.setSelected(false);
             wildcardCheck.setTooltip(new Tooltip("Batch all IPs into a single wildcard record.\nDisable for providers that don't support batch A records."));
 
@@ -5359,14 +5300,13 @@ public class IPRenewalWizard extends WizardDialog {
 
             Label patLabel = new Label("Pattern:");
             patLabel.setMinWidth(70);
-            patLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                    AppTheme.FONT_SM, AppTheme.textPrimary()));
+            patLabel.getStyleClass().add("label-body");
 
             // Auto-fill with fresh random name + {ip_last} pattern
             String autoPattern = RandomNameGenerator.getInstance().generate("RDNS") + "-{ip_last}";
             hostnamePatternField = new TextField(autoPattern);
             hostnamePatternField.setPrefWidth(220);
-            hostnamePatternField.setStyle(String.format("-fx-font-size: %.0fpx;", AppTheme.FONT_SM));
+            hostnamePatternField.getStyleClass().add("styled-input");
             com.agency.mtacontrol.util.DnsShortcodeProcessor.attach(hostnamePatternField, "RDNS");
             hostnamePatternField.textProperty().addListener((obs, old, val) -> {
                 validatePattern(val);
@@ -5376,8 +5316,7 @@ public class IPRenewalWizard extends WizardDialog {
             MenuButton randomBtn = createRandomPatternMenuButton(hostnamePatternField);
 
             Label startIdxLabel = new Label("Start Index:");
-            startIdxLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                    AppTheme.FONT_SM, AppTheme.textPrimary()));
+            startIdxLabel.getStyleClass().add("label-body");
 
             startIndexSpinner = new Spinner<>(1, 10000, 1);
             startIndexSpinner.setEditable(true);
@@ -5386,16 +5325,15 @@ public class IPRenewalWizard extends WizardDialog {
             patternRow.getChildren().addAll(patLabel, hostnamePatternField, randomBtn, startIdxLabel, startIndexSpinner);
 
             rdnsPreviewLabel = new Label("Preview: mail-123.example.dedyn.io");
-            rdnsPreviewLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-font-style: italic; -fx-text-fill: %s;",
-                    AppTheme.FONT_XS, AppTheme.textSecondary()));
+            rdnsPreviewLabel.getStyleClass().add("label-caption");
+            rdnsPreviewLabel.setStyle("-fx-font-style: italic;");
 
             hostnameValidationLabel = new Label();
             hostnameValidationLabel.setVisible(false);
             hostnameValidationLabel.setManaged(false);
 
             Label patternDesc = new Label("Variables: {ip_last} = last octet, {index} = sequential number, {random} = random word");
-            patternDesc.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                    AppTheme.FONT_XXS, AppTheme.textTertiary()));
+            patternDesc.getStyleClass().add("label-helper");
 
             patternSection.getChildren().addAll(patternRow, rdnsPreviewLabel, hostnameValidationLabel, patternDesc);
 
@@ -5432,13 +5370,13 @@ public class IPRenewalWizard extends WizardDialog {
             buttonBox.setPrefWidth(90);
 
             Button addInstanceBtn = new Button("\u2190 Add");
-            addInstanceBtn.setStyle(String.format("-fx-font-size: %.0fpx; -fx-padding: 4 10;", AppTheme.FONT_XS));
+            addInstanceBtn.getStyleClass().addAll("button", "button-sm");
             addInstanceBtn.setMaxWidth(Double.MAX_VALUE);
             addInstanceBtn.setTooltip(new Tooltip("Add instances to this group"));
             addInstanceBtn.setOnAction(e -> showAddInstanceDialog(allInstances));
 
             Button removeInstanceBtn = new Button("Remove \u2192");
-            removeInstanceBtn.setStyle(String.format("-fx-font-size: %.0fpx; -fx-padding: 4 10;", AppTheme.FONT_XS));
+            removeInstanceBtn.getStyleClass().addAll("button", "button-sm");
             removeInstanceBtn.setMaxWidth(Double.MAX_VALUE);
             removeInstanceBtn.setTooltip(new Tooltip("Remove selected instances"));
             removeInstanceBtn.setOnAction(e -> {
@@ -5447,13 +5385,13 @@ public class IPRenewalWizard extends WizardDialog {
             });
 
             Button moveToBtn = new Button("Move to...");
-            moveToBtn.setStyle(String.format("-fx-font-size: %.0fpx; -fx-padding: 4 10;", AppTheme.FONT_XS));
+            moveToBtn.getStyleClass().addAll("button", "button-sm");
             moveToBtn.setMaxWidth(Double.MAX_VALUE);
             moveToBtn.setTooltip(new Tooltip("Move selected instances to another RDNS group"));
             moveToBtn.setOnAction(e -> showMoveToDialog());
 
             Button addAllBtn = new Button("Add All");
-            addAllBtn.setStyle(String.format("-fx-font-size: %.0fpx; -fx-padding: 4 10;", AppTheme.FONT_XS));
+            addAllBtn.getStyleClass().addAll("button", "button-sm");
             addAllBtn.setMaxWidth(Double.MAX_VALUE);
             addAllBtn.setTooltip(new Tooltip("Add all selected instances from step 1"));
             addAllBtn.setOnAction(e -> {
@@ -5469,8 +5407,7 @@ public class IPRenewalWizard extends WizardDialog {
             instanceContent.getChildren().addAll(instanceListView, buttonBox);
 
             countLabel = new Label("0 instance(s)");
-            countLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                    AppTheme.FONT_XS, AppTheme.textTertiary()));
+            countLabel.getStyleClass().add("label-caption");
             selectedInstanceIds.addListener((javafx.collections.ListChangeListener<String>) c ->
                     countLabel.setText(selectedInstanceIds.size() + " instance(s)"));
 
@@ -5500,8 +5437,7 @@ public class IPRenewalWizard extends WizardDialog {
         private void validatePattern(String pattern) {
             if (pattern == null || pattern.isEmpty()) {
                 hostnameValidationLabel.setText("Pattern cannot be empty");
-                hostnameValidationLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s; -fx-font-weight: %s;",
-                        AppTheme.FONT_XS, AppTheme.DANGER, AppTheme.FONT_WEIGHT_BOLD));
+                hostnameValidationLabel.getStyleClass().setAll("label-error");
                 hostnameValidationLabel.setVisible(true);
                 hostnameValidationLabel.setManaged(true);
                 return;
@@ -5510,8 +5446,7 @@ public class IPRenewalWizard extends WizardDialog {
             String stripped = pattern.replaceAll("\\{[^}]+\\}", "");
             if (!stripped.matches("[a-zA-Z0-9\\-_.]*")) {
                 hostnameValidationLabel.setText("Invalid characters. Use: a-z, 0-9, hyphens, underscores, dots");
-                hostnameValidationLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s; -fx-font-weight: %s;",
-                        AppTheme.FONT_XS, AppTheme.DANGER, AppTheme.FONT_WEIGHT_BOLD));
+                hostnameValidationLabel.getStyleClass().setAll("label-error");
                 hostnameValidationLabel.setVisible(true);
                 hostnameValidationLabel.setManaged(true);
                 return;
@@ -5521,8 +5456,8 @@ public class IPRenewalWizard extends WizardDialog {
                     pattern.contains("{index}") || pattern.contains("{n}") || pattern.contains("{random}");
             if (!hasPlaceholder) {
                 hostnameValidationLabel.setText("Tip: Add {ip_last}, {index}, or {random} to make hostnames unique.");
-                hostnameValidationLabel.setStyle(String.format("-fx-font-size: %.0fpx; -fx-text-fill: %s;",
-                        AppTheme.FONT_XS, AppTheme.WARNING));
+                hostnameValidationLabel.getStyleClass().setAll("label-helper");
+                hostnameValidationLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING + ";");
                 hostnameValidationLabel.setVisible(true);
                 hostnameValidationLabel.setManaged(true);
                 return;
@@ -5565,7 +5500,7 @@ public class IPRenewalWizard extends WizardDialog {
 
                 com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
                 settings.setSavedRdnsGroups(mapper.writeValueAsString(savedGroups));
-                vaultService.saveCurrentVault();
+                vaultService.saveCurrentVaultAsync();
 
                 DialogUtils.showSuccess("Saved", "Group Configuration Saved",
                         "RDNS group '" + config.name + "' saved with " + config.instanceIds.size() + " instances.");
@@ -5846,8 +5781,7 @@ public class IPRenewalWizard extends WizardDialog {
         public SpfGroupPanel(String groupName, String subdomain, ObservableList<InstanceRowData> allInstances) {
             super(12);
             setPadding(new Insets(16));
-            setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8; " +
-                    "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 8;");
+            getStyleClass().add("card-flat");
 
             selectedInstanceIds = FXCollections.observableArrayList();
 
@@ -5856,10 +5790,10 @@ public class IPRenewalWizard extends WizardDialog {
             header.setAlignment(Pos.CENTER_LEFT);
 
             Label groupLabel = new Label("Group:");
-            groupLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_TEXT + ";");
+            groupLabel.getStyleClass().add("label-field");
 
             groupNameField = new TextField(groupName);
-            groupNameField.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-font-weight: bold;");
+            groupNameField.getStyleClass().add("label-section-header");
             groupNameField.setPrefWidth(120);
 
             Region headerSpacer = new Region();
@@ -5867,19 +5801,19 @@ public class IPRenewalWizard extends WizardDialog {
 
             Button saveGroupBtn = new Button();
             saveGroupBtn.setGraphic(createIcon(FontAwesomeSolid.SAVE, 12, COLOR_PRIMARY));
-            saveGroupBtn.setStyle("-fx-background-color: transparent; -fx-cursor: hand;");
+            saveGroupBtn.getStyleClass().addAll("button", "button-icon");
             saveGroupBtn.setTooltip(new Tooltip("Save this group configuration"));
             saveGroupBtn.setOnAction(e -> saveGroupConfig());
 
             Button loadGroupBtn = new Button();
             loadGroupBtn.setGraphic(createIcon(FontAwesomeSolid.FOLDER_OPEN, 12, COLOR_TEXT_SUBTLE));
-            loadGroupBtn.setStyle("-fx-background-color: transparent; -fx-cursor: hand;");
+            loadGroupBtn.getStyleClass().addAll("button", "button-icon");
             loadGroupBtn.setTooltip(new Tooltip("Load saved group configuration"));
             loadGroupBtn.setOnAction(e -> loadGroupConfig(allInstances));
 
             Button removeBtn = new Button();
             removeBtn.setGraphic(createIcon(FontAwesomeSolid.TIMES, 14, COLOR_DANGER));
-            removeBtn.setStyle("-fx-background-color: transparent; -fx-cursor: hand;");
+            removeBtn.getStyleClass().addAll("button", "button-icon");
             removeBtn.setTooltip(new Tooltip("Remove this group"));
             removeBtn.setOnAction(e -> { if (onRemove != null) onRemove.run(); });
 
@@ -5890,7 +5824,7 @@ public class IPRenewalWizard extends WizardDialog {
             subdomainRow.setAlignment(Pos.CENTER_LEFT);
 
             Label subdomainLabel = new Label("Record Name:");
-            subdomainLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-font-weight: 600; -fx-text-fill: " + COLOR_TEXT + ";");
+            subdomainLabel.getStyleClass().add("label-form-field");
             subdomainLabel.setMinWidth(100);
 
             subdomainField = new TextField(subdomain);
@@ -5899,7 +5833,7 @@ public class IPRenewalWizard extends WizardDialog {
 
             Button randomSubdomainBtn = new Button();
             randomSubdomainBtn.setGraphic(createIcon(FontAwesomeSolid.RANDOM, 12, COLOR_TEXT_SUBTLE));
-            randomSubdomainBtn.setStyle("-fx-background-color: transparent; -fx-cursor: hand;");
+            randomSubdomainBtn.getStyleClass().addAll("button", "button-icon");
             randomSubdomainBtn.setTooltip(new Tooltip("Generate random name"));
             randomSubdomainBtn.setOnAction(e -> com.agency.mtacontrol.util.DnsShortcodeProcessor.generateIntoField(subdomainField, "SPF"));
 
@@ -5908,10 +5842,11 @@ public class IPRenewalWizard extends WizardDialog {
             // DNS Provider section - independent provider for this SPF group's TXT records
             VBox dnsSection = new VBox(6);
             dnsSection.setPadding(new Insets(10));
-            dnsSection.setStyle("-fx-background-color: " + COLOR_BACKGROUND_SUBTLE + "; -fx-background-radius: 4;");
+            dnsSection.getStyleClass().add("form-section");
 
             Label dnsHeader = new Label("DNS Provider (for SPF/DMARC TXT records)");
-            dnsHeader.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_PRIMARY + ";");
+            dnsHeader.getStyleClass().add("form-section-title");
+            dnsHeader.setStyle("-fx-text-fill: " + COLOR_PRIMARY + ";");
 
             HBox dnsRow = new HBox(8);
             dnsRow.setAlignment(Pos.CENTER_LEFT);
@@ -5920,34 +5855,34 @@ public class IPRenewalWizard extends WizardDialog {
             groupDnsProviderCombo.getItems().addAll("DeSec", "Cloudflare", "Namecheap", "GoDaddy");
             groupDnsProviderCombo.setValue("DeSec");
             groupDnsProviderCombo.setPrefWidth(120);
-            groupDnsProviderCombo.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
+            groupDnsProviderCombo.getStyleClass().add("styled-combo");
             groupDnsProviderCombo.setOnAction(e -> {
                 loadDnsAccountsInto(groupDnsProviderCombo.getValue(), groupDnsAccountCombo);
                 groupDnsDomainCombo.getItems().clear();
             });
 
             Label accLabel = new Label("Account:");
-            accLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + COLOR_TEXT + ";");
+            accLabel.getStyleClass().add("label-caption");
 
             groupDnsAccountCombo = new ComboBox<>();
             groupDnsAccountCombo.setPromptText("Select account");
             groupDnsAccountCombo.setPrefWidth(160);
-            groupDnsAccountCombo.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
+            groupDnsAccountCombo.getStyleClass().add("styled-combo");
             groupDnsAccountCombo.setOnAction(e ->
                     loadDnsDomainsInto(groupDnsProviderCombo.getValue(), groupDnsAccountCombo.getValue(), groupDnsDomainCombo, null));
 
             Label domLabel = new Label("Domain:");
-            domLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + COLOR_TEXT + ";");
+            domLabel.getStyleClass().add("label-caption");
 
             groupDnsDomainCombo = new ComboBox<>();
             groupDnsDomainCombo.setPromptText("Select domain");
             groupDnsDomainCombo.setPrefWidth(200);
-            groupDnsDomainCombo.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
+            groupDnsDomainCombo.getStyleClass().add("styled-combo");
 
             dnsRow.getChildren().addAll(groupDnsProviderCombo, accLabel, groupDnsAccountCombo, domLabel, groupDnsDomainCombo);
 
             Label dnsDesc = new Label("Choose where SPF/DMARC TXT records for this group will be created");
-            dnsDesc.setStyle("-fx-font-size: 10px; -fx-text-fill: " + COLOR_TEXT_SUBTLE + ";");
+            dnsDesc.getStyleClass().add("label-helper");
 
             dnsSection.getChildren().addAll(dnsHeader, dnsRow, dnsDesc);
 
@@ -5957,29 +5892,31 @@ public class IPRenewalWizard extends WizardDialog {
             // SPF Policy section - clearly labeled
             VBox spfSection = new VBox(6);
             spfSection.setPadding(new Insets(10));
-            spfSection.setStyle("-fx-background-color: " + COLOR_BACKGROUND_SUBTLE + "; -fx-background-radius: 4;");
+            spfSection.getStyleClass().add("form-section");
 
             Label spfHeader = new Label("SPF Policy");
-            spfHeader.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_PRIMARY + ";");
+            spfHeader.getStyleClass().add("form-section-title");
+            spfHeader.setStyle("-fx-text-fill: " + COLOR_PRIMARY + ";");
 
             spfPolicyCombo = new ComboBox<>();
             spfPolicyCombo.getItems().addAll("-all (Strict - Reject)", "~all (SoftFail - Flag)", "?all (Neutral - Allow)");
             spfPolicyCombo.setValue("-all (Strict - Reject)");
             spfPolicyCombo.setPrefWidth(200);
-            spfPolicyCombo.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
+            spfPolicyCombo.getStyleClass().add("styled-combo");
 
             Label spfDesc = new Label("Controls how receiving servers handle emails not from authorized IPs");
-            spfDesc.setStyle("-fx-font-size: 10px; -fx-text-fill: " + COLOR_TEXT_SUBTLE + ";");
+            spfDesc.getStyleClass().add("label-helper");
 
             spfSection.getChildren().addAll(spfHeader, spfPolicyCombo, spfDesc);
 
             // DMARC Policy section - clearly labeled
             VBox dmarcSection = new VBox(6);
             dmarcSection.setPadding(new Insets(10));
-            dmarcSection.setStyle("-fx-background-color: " + COLOR_BACKGROUND_SUBTLE + "; -fx-background-radius: 4;");
+            dmarcSection.getStyleClass().add("form-section");
 
             Label dmarcHeader = new Label("DMARC Policy");
-            dmarcHeader.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_SUCCESS + ";");
+            dmarcHeader.getStyleClass().add("form-section-title");
+            dmarcHeader.setStyle("-fx-text-fill: " + COLOR_SUCCESS + ";");
 
             HBox dmarcRow = new HBox(12);
             dmarcRow.setAlignment(Pos.CENTER_LEFT);
@@ -5988,10 +5925,10 @@ public class IPRenewalWizard extends WizardDialog {
             dmarcPolicyCombo.getItems().addAll("none (Monitor only)", "quarantine (Send to spam)", "reject (Block email)");
             dmarcPolicyCombo.setValue("quarantine (Send to spam)");
             dmarcPolicyCombo.setPrefWidth(180);
-            dmarcPolicyCombo.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
+            dmarcPolicyCombo.getStyleClass().add("styled-combo");
 
             Label emailLabel = new Label("Reports to:");
-            emailLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + COLOR_TEXT + ";");
+            emailLabel.getStyleClass().add("label-caption");
 
             dmarcEmailField = new TextField();
             dmarcEmailField.setPromptText("dmarc-reports@example.com");
@@ -6000,7 +5937,7 @@ public class IPRenewalWizard extends WizardDialog {
             dmarcRow.getChildren().addAll(dmarcPolicyCombo, emailLabel, dmarcEmailField);
 
             Label dmarcDesc = new Label("DMARC enforces SPF and DKIM alignment for email authentication");
-            dmarcDesc.setStyle("-fx-font-size: 10px; -fx-text-fill: " + COLOR_TEXT_SUBTLE + ";");
+            dmarcDesc.getStyleClass().add("label-helper");
 
             dmarcSection.getChildren().addAll(dmarcHeader, dmarcRow, dmarcDesc);
 
@@ -6012,10 +5949,10 @@ public class IPRenewalWizard extends WizardDialog {
 
             // Instance list section
             VBox instanceSection = new VBox(8);
-            instanceSection.setStyle("-fx-background-color: " + COLOR_BACKGROUND_SUBTLE + "; -fx-padding: 10; -fx-background-radius: 4;");
+            instanceSection.getStyleClass().add("form-section");
 
             Label instanceLabel = new Label("Instances (primary + secondary IPs will be included in SPF):");
-            instanceLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + COLOR_TEXT_SUBTLE + ";");
+            instanceLabel.getStyleClass().add("label-caption");
 
             HBox instanceContent = new HBox(10);
 
@@ -6048,14 +5985,14 @@ public class IPRenewalWizard extends WizardDialog {
             VBox buttonBox = new VBox(6);
             buttonBox.setAlignment(Pos.TOP_CENTER);
 
-            Button addInstanceBtn = new Button("← Add");
-            addInstanceBtn.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-padding: 4 10;");
+            Button addInstanceBtn = new Button("\u2190 Add");
+            addInstanceBtn.getStyleClass().addAll("button", "button-sm");
             addInstanceBtn.setMaxWidth(Double.MAX_VALUE);
             addInstanceBtn.setTooltip(new Tooltip("Add instances to this group"));
             addInstanceBtn.setOnAction(e -> showAddInstanceDialog(allInstances));
 
-            Button removeInstanceBtn = new Button("Remove →");
-            removeInstanceBtn.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-padding: 4 10;");
+            Button removeInstanceBtn = new Button("Remove \u2192");
+            removeInstanceBtn.getStyleClass().addAll("button", "button-sm");
             removeInstanceBtn.setMaxWidth(Double.MAX_VALUE);
             removeInstanceBtn.setTooltip(new Tooltip("Remove selected instances"));
             removeInstanceBtn.setOnAction(e -> {
@@ -6064,13 +6001,13 @@ public class IPRenewalWizard extends WizardDialog {
             });
 
             Button moveToBtn = new Button("Move to...");
-            moveToBtn.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-padding: 4 10;");
+            moveToBtn.getStyleClass().addAll("button", "button-sm");
             moveToBtn.setMaxWidth(Double.MAX_VALUE);
             moveToBtn.setTooltip(new Tooltip("Move selected instances to another group"));
             moveToBtn.setOnAction(e -> showMoveToDialog());
 
             Button addAllBtn = new Button("Add All");
-            addAllBtn.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-padding: 4 10;");
+            addAllBtn.getStyleClass().addAll("button", "button-sm");
             addAllBtn.setMaxWidth(Double.MAX_VALUE);
             addAllBtn.setTooltip(new Tooltip("Add all selected instances from step 1"));
             addAllBtn.setOnAction(e -> {
@@ -6088,7 +6025,7 @@ public class IPRenewalWizard extends WizardDialog {
 
             // Count label
             countLabel = new Label("0 instance(s)");
-            countLabel.setStyle("-fx-text-fill: " + COLOR_TEXT_SUBTLE + "; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
+            countLabel.getStyleClass().add("label-caption");
             selectedInstanceIds.addListener((javafx.collections.ListChangeListener<String>) c ->
                     countLabel.setText(selectedInstanceIds.size() + " instance(s)"));
 
@@ -6135,7 +6072,7 @@ public class IPRenewalWizard extends WizardDialog {
                 // Serialize and save
                 com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
                 settings.setSavedSpfGroups(mapper.writeValueAsString(savedGroups));
-                vaultService.saveCurrentVault();
+                vaultService.saveCurrentVaultAsync();
 
                 DialogUtils.showSuccess("Saved", "Group Configuration Saved",
                         "SPF group '" + config.name + "' saved with " + config.instanceIds.size() + " instances.");

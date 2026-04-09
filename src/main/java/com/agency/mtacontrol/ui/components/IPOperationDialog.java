@@ -204,7 +204,7 @@ public class IPOperationDialog extends Stage {
 
     private void buildUI() {
         BorderPane root = new BorderPane();
-        root.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
+        root.getStyleClass().add("bg-primary");
 
         // --- Header ---
         root.setTop(buildHeader());
@@ -253,17 +253,18 @@ public class IPOperationDialog extends Stage {
         icon.setIconColor(javafx.scene.paint.Color.web(AppTheme.PRIMARY));
 
         Label titleLabel = new Label(title);
-        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        titleLabel.getStyleClass().add("label-subtitle");
 
         int maxConcurrent = (settings != null) ? settings.getGlobalMaxConcurrentAwsCalls() : 15;
         Label subtitleLabel = new Label("Parallel processing | Max " + maxConcurrent + " concurrent AWS calls");
-        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        subtitleLabel.getStyleClass().add("label-caption");
 
         VBox titleBox = new VBox(2, titleLabel, subtitleLabel);
 
         HBox header = new HBox(12, icon, titleBox);
         header.setAlignment(Pos.CENTER_LEFT);
-        header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0; -fx-padding: 16 24;");
+        header.getStyleClass().add("dialog-header");
+        header.setPadding(new Insets(16, 24, 16, 24));
 
         return header;
     }
@@ -417,7 +418,8 @@ public class IPOperationDialog extends Stage {
         overallProgressBar.setStyle("-fx-accent: " + AppTheme.PRIMARY + ";");
 
         overallStatsLabel = new Label("0% | 0/0 IPs | Elapsed: 0:00");
-        overallStatsLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + "; -fx-min-width: 280;");
+        overallStatsLabel.getStyleClass().add("label-caption");
+        overallStatsLabel.setMinWidth(280);
 
         HBox box = new HBox(12, overallProgressBar, overallStatsLabel);
         box.setAlignment(Pos.CENTER_LEFT);
@@ -446,17 +448,13 @@ public class IPOperationDialog extends Stage {
         retryFailedBtn = createActionButton("Retry Failed", FontAwesomeSolid.REDO, AppTheme.WARNING);
         retryFailedBtn.setOnAction(e -> retryFailed());
 
-        closeBtn = createActionButton("Close", FontAwesomeSolid.TIMES, AppTheme.NEUTRAL_DARK);
-        closeBtn.setStyle(
-            "-fx-background-color: transparent;" +
-            "-fx-text-fill: " + AppTheme.textSecondary() + ";" +
-            "-fx-font-size: 12px; -fx-font-weight: bold;" +
-            "-fx-padding: 6 14 6 14;" +
-            "-fx-background-radius: 4;" +
-            "-fx-cursor: hand;"
-        );
-        ((FontIcon) closeBtn.getGraphic()).setIconColor(javafx.scene.paint.Color.web(AppTheme.textSecondary()));
-        closeBtn.setOnAction(e -> { if (resilienceController != null) resilienceController.dispose(); stopElapsedTimer(); close(); });
+        closeBtn = new Button("Close");
+        FontIcon closeIcon = new FontIcon(FontAwesomeSolid.TIMES);
+        closeIcon.setIconSize(14);
+        closeIcon.setIconColor(javafx.scene.paint.Color.web(AppTheme.textSecondary()));
+        closeBtn.setGraphic(closeIcon);
+        closeBtn.getStyleClass().addAll("button", "button-ghost");
+        closeBtn.setOnAction(e -> { if (resilienceController != null) resilienceController.dispose(); executionConsole.dispose(); stopElapsedTimer(); close(); });
 
         completionButtons = new HBox(8, copyResultsBtn, retryFailedBtn, closeBtn);
         completionButtons.setAlignment(Pos.CENTER_RIGHT);
@@ -475,8 +473,7 @@ public class IPOperationDialog extends Stage {
         HBox buttonBar = new HBox(8, runtimeButtons, spacer, completionButtons);
         buttonBar.setAlignment(Pos.CENTER);
         buttonBar.setPadding(new Insets(12, 16, 12, 16));
-        buttonBar.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; " +
-                "-fx-border-color: " + AppTheme.border() + "; -fx-border-width: 1 0 0 0;");
+        buttonBar.getStyleClass().add("dialog-footer");
 
         VBox bottom = new VBox(0, completionSummary, buttonBar);
         return bottom;
@@ -485,17 +482,10 @@ public class IPOperationDialog extends Stage {
     private Button createActionButton(String text, FontAwesomeSolid iconType, String color) {
         FontIcon icon = new FontIcon(iconType);
         icon.setIconSize(14);
+        icon.setIconColor(javafx.scene.paint.Color.WHITE);
         Button btn = new Button(text, icon);
-        btn.setStyle(
-            "-fx-background-color: " + color + ";" +
-            "-fx-text-fill: white;" +
-            "-fx-font-size: 12px; -fx-font-weight: bold;" +
-            "-fx-padding: 6 14 6 14;" +
-            "-fx-background-radius: 4;" +
-            "-fx-cursor: hand;"
-        );
-        btn.setOnMouseEntered(e -> btn.setOpacity(0.85));
-        btn.setOnMouseExited(e -> btn.setOpacity(1.0));
+        btn.getStyleClass().add("button");
+        btn.setStyle("-fx-background-color: " + color + "; -fx-text-fill: white;");
         return btn;
     }
 
@@ -536,7 +526,7 @@ public class IPOperationDialog extends Stage {
 
                 // Run ALL instances in parallel — the global semaphore controls AWS rate limiting
                 java.util.concurrent.ExecutorService executor =
-                        java.util.concurrent.Executors.newFixedThreadPool(Math.min(instanceQueue.size(), 10));
+                        com.agency.mtacontrol.service.ThreadPoolManager.get().ioPool();
                 List<java.util.concurrent.Future<?>> futures = new ArrayList<>();
 
                 for (int i = 0; i < instanceQueue.size(); i++) {
@@ -557,16 +547,17 @@ public class IPOperationDialog extends Stage {
                     }));
                 }
 
-                // Wait for all instances to complete
+                // Wait for all instances to complete (with timeout)
                 for (java.util.concurrent.Future<?> f : futures) {
                     try {
-                        f.get();
+                        f.get(120, java.util.concurrent.TimeUnit.SECONDS);
+                    } catch (java.util.concurrent.TimeoutException tex) {
+                        f.cancel(true);
+                        log.warn("Instance operation task timed out");
                     } catch (Exception ex) {
                         log.error("Future error", ex);
                     }
                 }
-
-                executor.shutdown();
             } catch (Exception ex) {
                 log.error("Orchestrator error", ex);
                 Platform.runLater(() -> executionConsole.appendError("Orchestrator error: " + ex.getMessage()));
@@ -938,6 +929,7 @@ public class IPOperationDialog extends Stage {
         OperationManager.getInstance().addOperation(operation);
         OperationCenterPanel.expandPanel();
 
+        executionConsole.dispose();
         stopElapsedTimer();
         close();
 
@@ -1093,6 +1085,7 @@ public class IPOperationDialog extends Stage {
                 activeServices.values().forEach(SecondaryIPRenewalService::requestStop);
                 synchronized (pauseLock) { pauseLock.notifyAll(); }
                 if (orchestratorThread != null) orchestratorThread.interrupt();
+                executionConsole.dispose();
                 stopElapsedTimer();
                 if (resilienceController != null) resilienceController.dispose();
                 close();

@@ -95,8 +95,7 @@ public class ServerHealthDashboard extends VBox {
         HBox topBar = new HBox(AppTheme.SPACING_MD);
         topBar.setAlignment(Pos.CENTER_LEFT);
         topBar.setPadding(new Insets(AppTheme.SPACING_MD, AppTheme.SPACING_LG, AppTheme.SPACING_MD, AppTheme.SPACING_LG));
-        topBar.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: " +
-                AppTheme.RADIUS_XL + "; -fx-effect: " + AppTheme.SHADOW_SM + ";");
+        topBar.getStyleClass().add("card");
 
         // Title with icon
         FontIcon heartbeatIcon = new FontIcon(FontAwesomeSolid.HEARTBEAT);
@@ -105,10 +104,10 @@ public class ServerHealthDashboard extends VBox {
 
         VBox titleBox = new VBox(AppTheme.SPACING_XXS);
         Label titleLabel = new Label("Server Health Monitor");
-        titleLabel.setStyle(AppTheme.labelStyle(AppTheme.LabelType.TITLE));
+        titleLabel.getStyleClass().add("label-title");
 
         subtitleLabel = new Label("0 servers selected");
-        subtitleLabel.setStyle(AppTheme.labelStyle(AppTheme.LabelType.CAPTION));
+        subtitleLabel.getStyleClass().add("label-caption");
 
         titleBox.getChildren().addAll(titleLabel, subtitleLabel);
 
@@ -116,7 +115,7 @@ public class ServerHealthDashboard extends VBox {
 
         // Last refresh label
         lastRefreshLabel = new Label("");
-        lastRefreshLabel.setStyle(AppTheme.labelStyle(AppTheme.LabelType.MUTED));
+        lastRefreshLabel.getStyleClass().add("label-caption");
 
         // Refresh button
         Button refreshAllBtn = new Button("Refresh All");
@@ -129,8 +128,7 @@ public class ServerHealthDashboard extends VBox {
 
         // Auto-refresh controls
         autoRefreshCheckBox = new CheckBox("Auto-refresh");
-        autoRefreshCheckBox.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-text-fill: " +
-                AppTheme.textSecondary() + ";");
+        autoRefreshCheckBox.getStyleClass().add("styled-checkbox");
         autoRefreshCheckBox.selectedProperty().addListener((obs, oldVal, newVal) -> {
             if (newVal) {
                 startAutoRefresh();
@@ -168,7 +166,7 @@ public class ServerHealthDashboard extends VBox {
         scrollPane.setFitToHeight(true);
         scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
         scrollPane.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        scrollPane.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+        scrollPane.getStyleClass().add("scroll-transparent");
         scrollPane.setPrefHeight(44);
         scrollPane.setMaxHeight(44);
 
@@ -265,7 +263,7 @@ public class ServerHealthDashboard extends VBox {
         metricsScroll.setFitToWidth(true);
         metricsScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         metricsScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        metricsScroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+        metricsScroll.getStyleClass().add("scroll-transparent");
         metricsScroll.setPrefHeight(280);
 
         getChildren().add(metricsScroll);

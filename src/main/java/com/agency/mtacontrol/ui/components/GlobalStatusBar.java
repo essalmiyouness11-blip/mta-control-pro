@@ -72,7 +72,7 @@ public class GlobalStatusBar extends HBox {
         getStyleClass().add("global-status-bar");
         setMinHeight(28);
         setMaxHeight(28);
-        setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 1 0 0 0;");
+        getStyleClass().add("dialog-footer");
 
         // Operations indicator
         operationsIcon = new FontIcon(FontAwesomeSolid.TASKS);
@@ -80,7 +80,7 @@ public class GlobalStatusBar extends HBox {
         operationsIcon.setIconColor(Color.web(COLOR_MUTED));
 
         operationsLabel = new Label("No operations");
-        operationsLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_MUTED + ";");
+        operationsLabel.getStyleClass().add("label-helper");
         operationsLabel.setTooltip(new Tooltip("Click to open Operations Center"));
         operationsLabel.setOnMouseClicked(e -> OperationCenterPanel.expandPanel());
         operationsLabel.setCursor(javafx.scene.Cursor.HAND);
@@ -99,7 +99,7 @@ public class GlobalStatusBar extends HBox {
         lastActionIcon.setIconColor(Color.web(COLOR_MUTED));
 
         lastActionLabel = new Label("Ready");
-        lastActionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_MUTED + ";");
+        lastActionLabel.getStyleClass().add("label-helper");
 
         HBox lastActionBox = new HBox(4, lastActionIcon, lastActionLabel);
         lastActionBox.setAlignment(Pos.CENTER_LEFT);
@@ -114,7 +114,7 @@ public class GlobalStatusBar extends HBox {
         memoryIcon.setIconColor(Color.web(COLOR_MUTED));
 
         memoryLabel = new Label("0 MB");
-        memoryLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        memoryLabel.getStyleClass().add("label-helper");
         memoryLabel.setTooltip(new Tooltip("Memory usage"));
 
         memBar = new ProgressBar(0);
@@ -137,7 +137,7 @@ public class GlobalStatusBar extends HBox {
         connectionDot.setFill(Color.web(AppTheme.SUCCESS));
 
         connectionLabel = new Label("Connected");
-        connectionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_SUCCESS + ";");
+        connectionLabel.getStyleClass().add("label-helper");
 
         HBox connectionBox = new HBox(4, connectionIcon, connectionDot, connectionLabel);
         connectionBox.setAlignment(Pos.CENTER_LEFT);
@@ -154,7 +154,7 @@ public class GlobalStatusBar extends HBox {
         sessionDot.setFill(Color.web(COLOR_MUTED));
 
         sessionLabel = new Label("");
-        sessionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_MUTED + ";");
+        sessionLabel.getStyleClass().add("label-helper");
         sessionLabel.setTooltip(new Tooltip("AWS session status"));
 
         HBox sessionBox = new HBox(4, sessionIcon, sessionDot, sessionLabel);
@@ -169,7 +169,7 @@ public class GlobalStatusBar extends HBox {
         timeIcon.setIconColor(Color.web(COLOR_MUTED));
 
         timeLabel = new Label("00:00:00");
-        timeLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_MUTED + ";");
+        timeLabel.getStyleClass().add("label-helper");
 
         HBox timeBox = new HBox(4, timeIcon, timeLabel);
         timeBox.setAlignment(Pos.CENTER_LEFT);

@@ -89,7 +89,7 @@ public class RandomNameGeneratorDialog extends BaseDialog<Void> {
     private void buildContent() {
         TabPane tabPane = new TabPane();
         tabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-        tabPane.setStyle("-fx-background-color: transparent;");
+        tabPane.getStyleClass().add("scroll-transparent");
 
         Tab generatorTab = new Tab("Generator");
         generatorTab.setGraphic(createTabIcon(FontAwesomeSolid.RANDOM));
@@ -135,21 +135,21 @@ public class RandomNameGeneratorDialog extends BaseDialog<Void> {
         }
         styleCombo.setValue("Random Mix");
         styleCombo.setPrefWidth(160);
-        styleCombo.setStyle(comboStyle());
+        styleCombo.getStyleClass().add("styled-combo");
 
         // Count spinner
         Label countLabel = createSmallFieldLabel("Count:");
         countSpinner = new Spinner<>(1, 100, 10);
         countSpinner.setEditable(true);
         countSpinner.setPrefWidth(80);
-        countSpinner.setStyle(inputStyle());
+        countSpinner.getStyleClass().add("styled-input");
 
         // Context field
         Label ctxLabel = createSmallFieldLabel("Context:");
         contextField = new TextField();
         contextField.setPromptText("SPF, PTR, RDNS...");
         contextField.setPrefWidth(130);
-        contextField.setStyle(inputStyle());
+        contextField.getStyleClass().add("styled-input");
 
         // Generate button
         Button generateBtn = new Button("Generate");
@@ -157,7 +157,7 @@ public class RandomNameGeneratorDialog extends BaseDialog<Void> {
         genIcon.setIconColor(Color.WHITE);
         genIcon.setIconSize(13);
         generateBtn.setGraphic(genIcon);
-        generateBtn.setStyle(AppTheme.buttonStyle(AppTheme.SUCCESS, "#FFFFFF"));
+        generateBtn.getStyleClass().addAll("button", "button-success");
         generateBtn.setOnAction(e -> onGenerate());
 
         controlsRow.getChildren().addAll(
@@ -170,7 +170,7 @@ public class RandomNameGeneratorDialog extends BaseDialog<Void> {
         // Generated names table
         generatedTable = new TableView<>(generatedNames);
         generatedTable.setPlaceholder(new Label("Click Generate to create names"));
-        generatedTable.setStyle(tableStyle());
+        generatedTable.getStyleClass().add("card-flat");
 
         TableColumn<GeneratedName, String> numCol = new TableColumn<>("#");
         numCol.setCellValueFactory(cd ->
@@ -208,7 +208,7 @@ public class RandomNameGeneratorDialog extends BaseDialog<Void> {
 
         // Stats label (right-aligned)
         statsLabel = new Label();
-        statsLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        statsLabel.getStyleClass().add("label-caption");
         HBox.setHgrow(statsLabel, Priority.ALWAYS);
         statsLabel.setMaxWidth(Double.MAX_VALUE);
         statsLabel.setAlignment(Pos.CENTER_RIGHT);
@@ -302,17 +302,16 @@ public class RandomNameGeneratorDialog extends BaseDialog<Void> {
         // Status card
         VBox statusCard = new VBox(6);
         statusCard.setPadding(new Insets(12));
-        statusCard.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; " +
-                "-fx-background-radius: 8; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 8;");
+        statusCard.getStyleClass().add("card-flat");
 
         Label statusTitle = new Label("Current Status");
-        statusTitle.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        statusTitle.getStyleClass().add("label-form-field");
 
         statusLabel = new Label();
-        statusLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        statusLabel.getStyleClass().add("label-caption");
 
         wordCountLabel = new Label();
-        wordCountLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        wordCountLabel.getStyleClass().add("label-caption");
 
         statusCard.getChildren().addAll(statusTitle, statusLabel, wordCountLabel);
         refreshWordListStatus();
@@ -332,7 +331,7 @@ public class RandomNameGeneratorDialog extends BaseDialog<Void> {
         // Blend slider
         VBox blendBox = new VBox(6);
         Label blendTitle = new Label("Custom / Faker Blend Ratio");
-        blendTitle.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        blendTitle.getStyleClass().add("label-form-field");
 
         blendSlider = new Slider(0, 100, generator.getCustomBlendPercent());
         blendSlider.setShowTickLabels(true);
@@ -342,7 +341,7 @@ public class RandomNameGeneratorDialog extends BaseDialog<Void> {
         blendSlider.setBlockIncrement(5);
 
         blendLabel = new Label();
-        blendLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        blendLabel.getStyleClass().add("label-caption");
         updateBlendLabel((int) blendSlider.getValue());
 
         blendSlider.valueProperty().addListener((obs, oldVal, newVal) -> {
@@ -355,12 +354,11 @@ public class RandomNameGeneratorDialog extends BaseDialog<Void> {
 
         // Preview section
         Label previewTitle = new Label("Word Preview (first 100 words)");
-        previewTitle.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        previewTitle.getStyleClass().add("label-form-field");
 
         previewList = new ListView<>();
         previewList.setPlaceholder(new Label("No custom word list loaded"));
-        previewList.setStyle("-fx-background-color: " + AppTheme.surface() + "; " +
-                "-fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 6;");
+        previewList.getStyleClass().add("card-flat");
         VBox.setVgrow(previewList, Priority.ALWAYS);
 
         refreshPreviewList();
@@ -450,7 +448,7 @@ public class RandomNameGeneratorDialog extends BaseDialog<Void> {
         searchField = new TextField();
         searchField.setPromptText("Search names...");
         searchField.setPrefWidth(250);
-        searchField.setStyle(inputStyle());
+        searchField.getStyleClass().add("styled-input");
 
         FontIcon searchIcon = new FontIcon(FontAwesomeSolid.SEARCH);
         searchIcon.setIconSize(12);
@@ -459,7 +457,7 @@ public class RandomNameGeneratorDialog extends BaseDialog<Void> {
         Label filterLabel = createSmallFieldLabel("Context:");
         contextFilterCombo = new ComboBox<>();
         contextFilterCombo.setPrefWidth(120);
-        contextFilterCombo.setStyle(comboStyle());
+        contextFilterCombo.getStyleClass().add("styled-combo");
 
         filterRow.getChildren().addAll(searchIcon, searchField, filterLabel, contextFilterCombo);
 
@@ -469,7 +467,7 @@ public class RandomNameGeneratorDialog extends BaseDialog<Void> {
 
         usedTable = new TableView<>(filteredUsedEntries);
         usedTable.setPlaceholder(new Label("No used names found"));
-        usedTable.setStyle(tableStyle());
+        usedTable.getStyleClass().add("card-flat");
         usedTable.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
 
         TableColumn<UsedNameRegistry.NameEntry, String> nameCol = new TableColumn<>("Name");
@@ -510,7 +508,7 @@ public class RandomNameGeneratorDialog extends BaseDialog<Void> {
         clearAllBtn.setOnAction(e -> onClearAllRegistry());
 
         registryStatsLabel = new Label();
-        registryStatsLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        registryStatsLabel.getStyleClass().add("label-caption");
         HBox.setHgrow(registryStatsLabel, Priority.ALWAYS);
         registryStatsLabel.setMaxWidth(Double.MAX_VALUE);
         registryStatsLabel.setAlignment(Pos.CENTER_RIGHT);
@@ -669,7 +667,7 @@ public class RandomNameGeneratorDialog extends BaseDialog<Void> {
 
     private void saveVaultQuietly() {
         try {
-            vaultService.saveCurrentVault();
+            vaultService.saveCurrentVaultAsync();
         } catch (Exception ex) {
             ToastNotification.error("Failed to save vault: " + ex.getMessage());
         }
@@ -709,7 +707,7 @@ public class RandomNameGeneratorDialog extends BaseDialog<Void> {
 
     private Label createSmallFieldLabel(String text) {
         Label label = new Label(text);
-        label.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        label.getStyleClass().add("label-field");
         return label;
     }
 
@@ -719,10 +717,7 @@ public class RandomNameGeneratorDialog extends BaseDialog<Void> {
         fi.setIconSize(13);
         fi.setIconColor(Color.web(color));
         btn.setGraphic(fi);
-        btn.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + "; " +
-                "-fx-background-color: " + AppTheme.surface() + "; " +
-                "-fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 6; -fx-background-radius: 6; " +
-                "-fx-padding: 6 12; -fx-cursor: hand;");
+        btn.getStyleClass().addAll("button", "button-ghost");
         return btn;
     }
 

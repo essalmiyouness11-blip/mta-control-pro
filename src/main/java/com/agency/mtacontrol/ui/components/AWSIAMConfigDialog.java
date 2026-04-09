@@ -201,7 +201,7 @@ public class AWSIAMConfigDialog extends Dialog<AWSSessionManager> {
     private HBox buildAdminWarning() {
         HBox warning = new HBox(12);
         warning.setAlignment(Pos.CENTER_LEFT);
-        warning.setStyle("-fx-background-color: " + AppTheme.WARNING_BG + "; -fx-padding: 12; -fx-background-radius: 4;");
+        warning.getStyleClass().addAll("alert-box", "alert-box-warning");
 
         FontIcon icon = new FontIcon(FontAwesomeSolid.EXCLAMATION_TRIANGLE);
         icon.setIconSize(24);
@@ -209,7 +209,7 @@ public class AWSIAMConfigDialog extends Dialog<AWSSessionManager> {
 
         VBox textBox = new VBox(4);
         Label titleLabel = new Label("Administrator Access Only");
-        titleLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #856404;");
+        titleLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: #856404;"); // theme-specific warning text
 
         Label descLabel = new Label(
                 "This configuration is stored encrypted and accessible only to administrators. " +
@@ -229,7 +229,7 @@ public class AWSIAMConfigDialog extends Dialog<AWSSessionManager> {
         VBox section = new VBox(8);
 
         Label header = new Label("IAM Role Configuration");
-        header.setStyle("-fx-font-weight: bold; -fx-font-size: 14px;");
+        header.getStyleClass().add("label-section-header");
 
         // Role ARN
         Label roleLabel = new Label("IAM Role ARN *");
@@ -238,7 +238,7 @@ public class AWSIAMConfigDialog extends Dialog<AWSSessionManager> {
         roleArnField.setPrefWidth(500);
 
         Label roleHint = new Label("The IAM role that users will assume. Must have EC2 and STS permissions.");
-        roleHint.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        roleHint.getStyleClass().add("label-helper");
 
         // External ID (optional)
         Label externalIdLabel = new Label("External ID (Optional)");
@@ -247,7 +247,7 @@ public class AWSIAMConfigDialog extends Dialog<AWSSessionManager> {
         externalIdField.setPrefWidth(500);
 
         Label externalIdHint = new Label("If set in the role trust policy, provide it here.");
-        externalIdHint.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        externalIdHint.getStyleClass().add("label-helper");
 
         section.getChildren().addAll(
                 header, roleLabel, roleArnField, roleHint,
@@ -260,7 +260,7 @@ public class AWSIAMConfigDialog extends Dialog<AWSSessionManager> {
         VBox section = new VBox(8);
 
         Label header = new Label("MFA Configuration");
-        header.setStyle("-fx-font-weight: bold; -fx-font-size: 14px;");
+        header.getStyleClass().add("label-section-header");
 
         // MFA Serial
         Label mfaLabel = new Label("MFA Device Serial Number");
@@ -273,7 +273,7 @@ public class AWSIAMConfigDialog extends Dialog<AWSSessionManager> {
                         "Leave empty to disable MFA (not recommended)."
         );
         mfaHint.setWrapText(true);
-        mfaHint.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        mfaHint.getStyleClass().add("label-helper");
 
         section.getChildren().addAll(header, mfaLabel, mfaSerialField, mfaHint);
         return section;
@@ -283,14 +283,14 @@ public class AWSIAMConfigDialog extends Dialog<AWSSessionManager> {
         VBox section = new VBox(8);
 
         Label header = new Label("Base Credentials");
-        header.setStyle("-fx-font-weight: bold; -fx-font-size: 14px;");
+        header.getStyleClass().add("label-section-header");
 
         Label desc = new Label(
                 "Initial credentials used to assume the IAM role. " +
                         "Choose how to provide them:"
         );
         desc.setWrapText(true);
-        desc.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        desc.getStyleClass().add("label-caption");
 
         // Credential mode toggle
         credentialModeGroup = new ToggleGroup();
@@ -376,7 +376,7 @@ public class AWSIAMConfigDialog extends Dialog<AWSSessionManager> {
         VBox section = new VBox(8);
 
         Label header = new Label("Session Settings");
-        header.setStyle("-fx-font-weight: bold; -fx-font-size: 14px;");
+        header.getStyleClass().add("label-section-header");
 
         HBox row = new HBox(24);
 
@@ -405,10 +405,10 @@ public class AWSIAMConfigDialog extends Dialog<AWSSessionManager> {
 
     private VBox buildHelpSection() {
         VBox section = new VBox(8);
-        section.setStyle("-fx-background-color: #f0f8ff; -fx-padding: 12; -fx-background-radius: 4;");
+        section.getStyleClass().addAll("alert-box", "alert-box-info");
 
         Label header = new Label("IAM Policy Requirements");
-        header.setStyle("-fx-font-weight: bold;");
+        header.getStyleClass().add("label-section-header");
 
         Label desc = new Label(
                 "The IAM role should have the following permissions:\n" +
@@ -418,7 +418,7 @@ public class AWSIAMConfigDialog extends Dialog<AWSSessionManager> {
                         "• sts:GetCallerIdentity - Verify session\n\n" +
                         "Trust policy should allow AssumeRole with MFA condition."
         );
-        desc.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.BG_DARK + ";");
+        desc.getStyleClass().add("label-caption");
         desc.setWrapText(true);
 
         section.getChildren().addAll(header, desc);

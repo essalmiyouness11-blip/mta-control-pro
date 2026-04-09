@@ -60,7 +60,7 @@ public class OperationsCenterDialog extends Dialog<Void> {
         dialogPane.setMinWidth(600);
         dialogPane.setMinHeight(450);
         dialogPane.getButtonTypes().add(ButtonType.CLOSE);
-        dialogPane.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+        dialogPane.getStyleClass().add("bg-surface");
 
         // Main content
         VBox content = new VBox(12);
@@ -73,17 +73,17 @@ public class OperationsCenterDialog extends Dialog<Void> {
         HBox summaryBar = new HBox(16);
         summaryBar.setAlignment(Pos.CENTER_LEFT);
         summaryBar.setPadding(new Insets(12));
-        summaryBar.setStyle("-fx-background-color: " + COLOR_BG + "; -fx-background-radius: 6;");
+        summaryBar.getStyleClass().add("bg-primary");
 
         summaryLabel = new Label("No operations");
-        summaryLabel.setStyle("-fx-font-size: 13px;");
+        summaryLabel.getStyleClass().add("label-form-field");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         clearCompletedBtn = new Button("Clear Completed");
         clearCompletedBtn.getStyleClass().add("op-btn-clear");
-        clearCompletedBtn.setStyle("-fx-text-fill: " + COLOR_PRIMARY + "; -fx-font-size: 12px; -fx-cursor: hand; -fx-padding: 4 8;");
+        clearCompletedBtn.getStyleClass().addAll("button", "button-ghost");
         clearCompletedBtn.setOnAction(e -> {
             operationManager.clearCompleted();
             refreshOperations();
@@ -105,7 +105,7 @@ public class OperationsCenterDialog extends Dialog<Void> {
 
         ScrollPane scrollPane = new ScrollPane(operationsContainer);
         scrollPane.setFitToWidth(true);
-        scrollPane.setStyle("-fx-background: " + AppTheme.surface() + "; -fx-background-color: " + AppTheme.surface() + ";");
+        scrollPane.getStyleClass().add("scroll-transparent");
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
 
         // Legend
@@ -173,7 +173,7 @@ public class OperationsCenterDialog extends Dialog<Void> {
         icon.setIconColor(Color.web(COLOR_PRIMARY));
 
         Label title = new Label("Operations Center");
-        title.setStyle("-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.BG_DARK + ";");
+        title.getStyleClass().add("label-title");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -195,7 +195,7 @@ public class OperationsCenterDialog extends Dialog<Void> {
         HBox legend = new HBox(20);
         legend.setAlignment(Pos.CENTER_LEFT);
         legend.setPadding(new Insets(12));
-        legend.setStyle("-fx-background-color: " + COLOR_BG + "; -fx-background-radius: 6;");
+        legend.getStyleClass().add("bg-primary");
 
         legend.getChildren().addAll(
                 createLegendItem(FontAwesomeSolid.SPINNER, "#007bff", "Running"),
@@ -215,7 +215,7 @@ public class OperationsCenterDialog extends Dialog<Void> {
         icon.setIconSize(12);
         icon.setIconColor(Color.web(color));
         Label label = new Label(text);
-        label.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_MUTED + ";");
+        label.getStyleClass().add("label-helper");
         item.getChildren().addAll(icon, label);
         return item;
     }
@@ -227,7 +227,7 @@ public class OperationsCenterDialog extends Dialog<Void> {
 
         if (operations.isEmpty()) {
             Label empty = new Label("No operations in progress");
-            empty.setStyle("-fx-text-fill: " + COLOR_MUTED + "; -fx-font-size: 14px; -fx-padding: 40;");
+            empty.getStyleClass().add("label-body");
             empty.setAlignment(Pos.CENTER);
             operationsContainer.setAlignment(Pos.CENTER);
             operationsContainer.getChildren().add(empty);
@@ -267,7 +267,7 @@ public class OperationsCenterDialog extends Dialog<Void> {
 
         Label nameLabel = new Label(operation.getName());
         nameLabel.getStyleClass().add("op-name");
-        nameLabel.setStyle("-fx-font-weight: 600; -fx-font-size: 13px;");
+        nameLabel.getStyleClass().add("label-form-field");
         nameLabel.setMaxWidth(280);
         nameLabel.setWrapText(true);
 
@@ -284,7 +284,7 @@ public class OperationsCenterDialog extends Dialog<Void> {
         timeBox.setAlignment(Pos.CENTER_RIGHT);
 
         Label durationLabel = new Label(operation.getDuration());
-        durationLabel.setStyle("-fx-text-fill: " + COLOR_MUTED + "; -fx-font-size: 11px;");
+        durationLabel.getStyleClass().add("label-helper");
 
         Label etaLabel = new Label();
         etaLabel.getStyleClass().add("op-eta");
@@ -381,7 +381,7 @@ public class OperationsCenterDialog extends Dialog<Void> {
             if (p < 0) return "";
             return String.format("%.0f%%", p);
         }, operation.progressProperty()));
-        progressLabel.setStyle("-fx-text-fill: " + COLOR_PRIMARY + "; -fx-font-size: 12px; -fx-font-weight: bold;");
+        progressLabel.getStyleClass().add("label-field");
 
         Label itemsLabel = new Label();
         itemsLabel.getStyleClass().add("op-items-text");
@@ -390,7 +390,7 @@ public class OperationsCenterDialog extends Dialog<Void> {
         }
 
         Label phaseLabel = new Label();
-        phaseLabel.setStyle("-fx-text-fill: " + COLOR_MUTED + "; -fx-font-size: 11px; -fx-font-style: italic;");
+        phaseLabel.getStyleClass().add("label-helper");
         String phase = operation.getCurrentPhase();
         if (phase != null && !phase.isEmpty()) {
             phaseLabel.setText(phase);
@@ -415,12 +415,12 @@ public class OperationsCenterDialog extends Dialog<Void> {
             if (operation.hasErrors()) {
                 HBox errorBox = new HBox(4);
                 errorBox.setAlignment(Pos.CENTER_LEFT);
-                errorBox.setStyle("-fx-cursor: hand;");
+                // cursor set via CSS .op-row error box
                 FontIcon errorIcon = new FontIcon(FontAwesomeSolid.EXCLAMATION_CIRCLE);
                 errorIcon.setIconSize(12);
                 errorIcon.setIconColor(Color.web(COLOR_DANGER));
                 Label errorLabel = new Label(operation.getErrorCount() + " error(s)");
-                errorLabel.setStyle("-fx-text-fill: " + COLOR_DANGER + "; -fx-font-size: 11px;");
+                errorLabel.getStyleClass().add("label-error");
                 errorBox.getChildren().addAll(errorIcon, errorLabel);
                 errorBox.setOnMouseClicked(e -> OperationDetailsView.showErrors(operation));
                 infoRow.getChildren().add(errorBox);
@@ -433,7 +433,7 @@ public class OperationsCenterDialog extends Dialog<Void> {
                 warnIcon.setIconSize(12);
                 warnIcon.setIconColor(Color.web(COLOR_WARNING));
                 Label warnLabel = new Label(operation.getWarnings().size() + " warning(s)");
-                warnLabel.setStyle("-fx-text-fill: " + COLOR_WARNING + "; -fx-font-size: 11px;");
+                warnLabel.getStyleClass().add("label-helper");
                 warnBox.getChildren().addAll(warnIcon, warnLabel);
                 infoRow.getChildren().add(warnBox);
             }

@@ -92,10 +92,10 @@ public class DnsHealthDashboard extends VBox {
 
         VBox titleBox = new VBox(4);
         Label title = new Label("DNS Health Dashboard");
-        title.setStyle("-fx-font-size: 24px; -fx-font-weight: 600; -fx-text-fill: #1F2328;");
+        title.getStyleClass().add("label-page-header");
 
         Label subtitle = new Label("Monitor email authentication, blacklist status, and DNS record health");
-        subtitle.setStyle("-fx-font-size: 14px; -fx-text-fill: #656D76;");
+        subtitle.getStyleClass().add("label-caption");
 
         titleBox.getChildren().addAll(title, subtitle);
 
@@ -139,7 +139,7 @@ public class DnsHealthDashboard extends VBox {
         );
 
         Label sectionTitle = new Label("Analyze Domain");
-        sectionTitle.setStyle("-fx-font-size: 16px; -fx-font-weight: 600; -fx-text-fill: #1F2328;");
+        sectionTitle.getStyleClass().add("label-subtitle");
 
         HBox inputRow = new HBox(12);
         inputRow.setAlignment(Pos.CENTER_LEFT);
@@ -147,30 +147,14 @@ public class DnsHealthDashboard extends VBox {
         domainField = new TextField();
         domainField.setPromptText("Enter domain to analyze (e.g., example.com)");
         domainField.setPrefWidth(400);
-        domainField.setStyle(
-            "-fx-background-color: #F6F8FA; " +
-            "-fx-border-color: #D0D7DE; " +
-            "-fx-border-radius: 8; " +
-            "-fx-background-radius: 8; " +
-            "-fx-padding: 12 16; " +
-            "-fx-font-size: 14px;"
-        );
+        domainField.getStyleClass().add("styled-input");
 
         analyzeButton = new Button("Analyze");
         FontIcon analyzeIcon = new FontIcon(FontAwesomeSolid.SEARCH);
         analyzeIcon.setIconSize(14);
         analyzeIcon.setIconColor(Color.WHITE);
         analyzeButton.setGraphic(analyzeIcon);
-        analyzeButton.setStyle(
-            "-fx-background-color: #0969DA; " +
-            "-fx-text-fill: white; " +
-            "-fx-border-radius: 8; " +
-            "-fx-background-radius: 8; " +
-            "-fx-padding: 12 24; " +
-            "-fx-font-size: 14px; " +
-            "-fx-font-weight: 600; " +
-            "-fx-cursor: hand;"
-        );
+        analyzeButton.getStyleClass().addAll("button", "button-primary", "button-lg");
         analyzeButton.setOnAction(e -> analyzeDomain());
 
         progressIndicator = new ProgressIndicator();
@@ -181,7 +165,7 @@ public class DnsHealthDashboard extends VBox {
 
         // Hint text
         Label hint = new Label("Checks SPF, DKIM, DMARC records and blacklist status");
-        hint.setStyle("-fx-font-size: 12px; -fx-text-fill: #8B949E;");
+        hint.getStyleClass().add("label-helper");
 
         section.getChildren().addAll(sectionTitle, inputRow, hint);
         return section;
@@ -293,7 +277,7 @@ public class DnsHealthDashboard extends VBox {
                 toHex(getScoreColor(report.getOverallScore())) + ";");
 
         gradeLabel = new Label("Grade: " + report.getScoreGrade());
-        gradeLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: #656D76;");
+        gradeLabel.getStyleClass().add("label-field");
 
         scoreText.getChildren().addAll(scoreLabel, gradeLabel);
         scorePane.getChildren().addAll(bgCircle, progressCircle, scoreText);
@@ -303,10 +287,10 @@ public class DnsHealthDashboard extends VBox {
         details.setAlignment(Pos.CENTER_LEFT);
 
         Label domainLabel = new Label(report.getDomain());
-        domainLabel.setStyle("-fx-font-size: 20px; -fx-font-weight: 600; -fx-text-fill: #1F2328;");
+        domainLabel.getStyleClass().add("label-page-header");
 
         Label statusLabel = new Label(getStatusText(report.getOverallScore()));
-        statusLabel.setStyle("-fx-font-size: 14px; -fx-text-fill: #656D76;");
+        statusLabel.getStyleClass().add("label-caption");
 
         HBox badges = new HBox(8);
         badges.getChildren().addAll(

@@ -125,7 +125,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
         dialogPane.setPrefHeight(Math.min(screenBounds.getHeight() * 0.8, screenBounds.getHeight() - 80));
         dialogPane.setMinWidth(700);
         dialogPane.setMinHeight(550);
-        dialogPane.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+        dialogPane.getStyleClass().add("bg-surface");
 
         // Hide default close button - we use custom buttons
         Button defaultClose = (Button) dialogPane.lookupButton(ButtonType.CLOSE);
@@ -133,7 +133,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
         defaultClose.setManaged(false);
 
         javafx.scene.layout.VBox container = new javafx.scene.layout.VBox(0);
-        container.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+        container.getStyleClass().add("bg-surface");
 
         // Header
         container.getChildren().add(buildHeader());
@@ -148,7 +148,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
         javafx.scene.layout.HBox header = new javafx.scene.layout.HBox(12);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(16, 20, 16, 20));
-        header.setStyle("-fx-background-color: " + COLOR_HEADER + ";");
+        header.getStyleClass().add("dialog-header");
 
         // Icon
         javafx.scene.layout.StackPane iconBox = new javafx.scene.layout.StackPane();
@@ -163,7 +163,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
         // Title
         javafx.scene.layout.VBox titleBox = new javafx.scene.layout.VBox(2);
         Label titleLabel = new Label(mode.getDisplayName());
-        titleLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        titleLabel.getStyleClass().add("label-title");
 
         String subtitle = switch (mode) {
             case ADD_PRIVATE_IPS -> "Add secondary private IPs to selected instances";
@@ -171,7 +171,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
             case RENEW_PRIVATE_IPS -> "Release and reallocate secondary private IPs";
         };
         Label subtitleLabel = new Label(subtitle);
-        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        subtitleLabel.getStyleClass().add("label-caption");
 
         titleBox.getChildren().addAll(titleLabel, subtitleLabel);
         header.getChildren().addAll(iconBox, titleBox);
@@ -204,7 +204,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
         javafx.scene.layout.VBox.setVgrow(tableBox, javafx.scene.layout.Priority.ALWAYS);
 
         Label tableTitle = new Label("Selected Instances (" + selectedInstances.size() + ")");
-        tableTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 14px;");
+        tableTitle.getStyleClass().add("label-section-header");
 
         instanceTable = new TableView<>();
         instanceTable.setItems(instanceData);
@@ -308,10 +308,10 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
     private javafx.scene.layout.VBox buildConfigSection() {
         javafx.scene.layout.VBox configBox = new javafx.scene.layout.VBox(12);
         configBox.setPadding(new Insets(12));
-        configBox.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-background-radius: 4;");
+        configBox.getStyleClass().add("section-box");
 
         Label configTitle = new Label("Configuration");
-        configTitle.setStyle("-fx-font-weight: bold; -fx-font-size: 13px;");
+        configTitle.getStyleClass().add("label-form-field");
 
         // IPs per instance
         javafx.scene.layout.HBox ipsBox = new javafx.scene.layout.HBox(10);
@@ -345,7 +345,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
 
         // Total operations label
         totalOperationsLabel = new Label("Total operations: 0 private IPs, 0 public IPs");
-        totalOperationsLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        totalOperationsLabel.getStyleClass().add("label-section-header");
 
         configBox.getChildren().addAll(configTitle, ipsBox, publicIpsBox, totalOperationsLabel);
 
@@ -356,7 +356,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
         javafx.scene.layout.VBox progressBox = new javafx.scene.layout.VBox(8);
 
         statusLabel = new Label("Ready to execute");
-        statusLabel.setStyle("-fx-font-weight: bold;");
+        statusLabel.getStyleClass().add("label-section-header");
 
         executionPanel = new ExecutionPanel("Private IPs", "Public IPs");
         executionPanel.enableResilienceBanner();
@@ -374,7 +374,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
         buttonBox.setPadding(new Insets(10, 0, 0, 0));
 
         executeBtn = new Button("Execute");
-        executeBtn.setStyle("-fx-background-color: " + COLOR_SUCCESS + "; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 8 20;");
+        executeBtn.getStyleClass().addAll("button", "button-success");
         FontIcon execIcon = new FontIcon(FontAwesomeSolid.PLAY);
         execIcon.setIconSize(14);
         execIcon.setIconColor(Color.WHITE);
@@ -382,14 +382,14 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
         executeBtn.setOnAction(e -> execute(false));
 
         backgroundBtn = new Button("Run in Background");
-        backgroundBtn.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 8 20;");
+        backgroundBtn.getStyleClass().addAll("button", "button-primary");
         FontIcon bgIcon = new FontIcon(FontAwesomeSolid.CLOCK);
         bgIcon.setIconSize(14);
         backgroundBtn.setGraphic(bgIcon);
         backgroundBtn.setOnAction(e -> execute(true));
 
         stopBtn = new Button("Stop");
-        stopBtn.setStyle("-fx-background-color: " + COLOR_ERROR + "; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 8 20;");
+        stopBtn.getStyleClass().addAll("button", "button-danger");
         FontIcon stopIcon = new FontIcon(FontAwesomeSolid.STOP);
         stopIcon.setIconSize(14);
         stopIcon.setIconColor(Color.WHITE);
@@ -398,7 +398,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
         stopBtn.setOnAction(e -> stopExecution());
 
         closeBtn = new Button("Close");
-        closeBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-weight: bold; -fx-padding: 8 20; -fx-cursor: hand;");
+        closeBtn.getStyleClass().addAll("button", "button-ghost");
         closeBtn.setOnAction(e -> close());
 
         javafx.scene.layout.Region spacer = new javafx.scene.layout.Region();

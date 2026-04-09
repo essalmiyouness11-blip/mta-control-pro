@@ -290,7 +290,7 @@ public class SetPtrExecutionDialog extends Stage {
 
     private void buildUI() {
         BorderPane root = new BorderPane();
-        root.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
+        root.getStyleClass().add("bg-primary");
 
         root.setTop(buildHeader());
 
@@ -361,17 +361,18 @@ public class SetPtrExecutionDialog extends Stage {
         icon.setIconColor(javafx.scene.paint.Color.web(AppTheme.PRIMARY));
 
         Label titleLabel = new Label(title);
-        titleLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        titleLabel.getStyleClass().add("label-subtitle");
 
         int maxConcurrent = (settings != null) ? settings.getGlobalMaxConcurrentAwsCalls() : 15;
         Label subtitleLabel = new Label("Parallel groups | Max " + maxConcurrent + " concurrent AWS calls");
-        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        subtitleLabel.getStyleClass().add("label-caption");
 
         VBox titleBox = new VBox(2, titleLabel, subtitleLabel);
 
         HBox header = new HBox(12, icon, titleBox);
         header.setAlignment(Pos.CENTER_LEFT);
-        header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0; -fx-padding: 16 24;");
+        header.getStyleClass().add("dialog-header");
+        header.setPadding(new Insets(16, 24, 16, 24));
 
         return header;
     }
@@ -634,7 +635,8 @@ public class SetPtrExecutionDialog extends Stage {
         overallProgressBar.setStyle("-fx-accent: " + AppTheme.PRIMARY + ";");
 
         overallStatsLabel = new Label("0% | 0/0 IPs | Elapsed: 0:00");
-        overallStatsLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + "; -fx-min-width: 280;");
+        overallStatsLabel.getStyleClass().add("label-caption");
+        overallStatsLabel.setMinWidth(280);
 
         HBox box = new HBox(12, overallProgressBar, overallStatsLabel);
         box.setAlignment(Pos.CENTER_LEFT);
@@ -662,7 +664,7 @@ public class SetPtrExecutionDialog extends Stage {
         retryFailedBtn.setOnAction(e -> retryFailed());
 
         closeBtn = createActionButton("Close", FontAwesomeSolid.TIMES, AppTheme.NEUTRAL_DARK);
-        closeBtn.setOnAction(e -> { if (resilienceController != null) resilienceController.dispose(); stopElapsedTimer(); close(); });
+        closeBtn.setOnAction(e -> { if (resilienceController != null) resilienceController.dispose(); executionConsole.dispose(); stopElapsedTimer(); close(); });
 
         completionButtons = new HBox(8, copyResultsBtn, retryFailedBtn, closeBtn);
         completionButtons.setAlignment(Pos.CENTER_RIGHT);
@@ -680,8 +682,7 @@ public class SetPtrExecutionDialog extends Stage {
         HBox buttonBar = new HBox(8, runtimeButtons, spacer, completionButtons);
         buttonBar.setAlignment(Pos.CENTER);
         buttonBar.setPadding(new Insets(12, 16, 12, 16));
-        buttonBar.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; " +
-                "-fx-border-color: " + AppTheme.border() + "; -fx-border-width: 1 0 0 0;");
+        buttonBar.getStyleClass().add("dialog-footer");
 
         VBox bottom = new VBox(0, completionSummary, buttonBar);
         return bottom;
@@ -690,17 +691,10 @@ public class SetPtrExecutionDialog extends Stage {
     private Button createActionButton(String text, FontAwesomeSolid iconType, String color) {
         FontIcon icon = new FontIcon(iconType);
         icon.setIconSize(14);
+        icon.setIconColor(javafx.scene.paint.Color.WHITE);
         Button btn = new Button(text, icon);
-        btn.setStyle(
-                "-fx-background-color: " + color + ";" +
-                        "-fx-text-fill: white;" +
-                        "-fx-font-size: 12px; -fx-font-weight: bold;" +
-                        "-fx-padding: 6 14 6 14;" +
-                        "-fx-background-radius: 4;" +
-                        "-fx-cursor: hand;"
-        );
-        btn.setOnMouseEntered(e -> btn.setOpacity(0.85));
-        btn.setOnMouseExited(e -> btn.setOpacity(1.0));
+        btn.getStyleClass().add("button");
+        btn.setStyle("-fx-background-color: " + color + "; -fx-text-fill: white;");
         return btn;
     }
 
@@ -741,8 +735,7 @@ public class SetPtrExecutionDialog extends Stage {
                 Platform.runLater(() -> executionConsole.appendPhase(
                         "Phase 1: DNS setup for all groups in parallel"));
 
-                ExecutorService dnsExecutor = Executors.newFixedThreadPool(
-                        Math.min(groupQueue.size(), 8));
+                ExecutorService dnsExecutor = com.agency.mtacontrol.service.ThreadPoolManager.get().ioPool();
                 List<Future<?>> dnsFutures = new ArrayList<>();
 
                 for (GroupQueueEntry entry : groupQueue) {
@@ -755,9 +748,10 @@ public class SetPtrExecutionDialog extends Stage {
                 }
 
                 for (Future<?> f : dnsFutures) {
-                    try { f.get(); } catch (Exception ex) { log.error("DNS phase error", ex); }
+                    try { f.get(120, java.util.concurrent.TimeUnit.SECONDS); } catch (java.util.concurrent.TimeoutException tex) {
+                        f.cancel(true); log.warn("DNS phase task timed out");
+                    } catch (Exception ex) { log.error("DNS phase error", ex); }
                 }
-                dnsExecutor.shutdown();
 
                 if (stopRequested) return;
 
@@ -771,8 +765,7 @@ public class SetPtrExecutionDialog extends Stage {
                 AWSClientFactory factory = new AWSClientFactory(awsSessionManager);
                 AWSNetworkService networkService = new AWSNetworkService(factory);
 
-                ExecutorService ptrGroupExecutor = Executors.newFixedThreadPool(
-                        Math.min(groupQueue.size(), 4));
+                ExecutorService ptrGroupExecutor = com.agency.mtacontrol.service.ThreadPoolManager.get().ioPool();
                 List<Future<?>> ptrFutures = new ArrayList<>();
 
                 for (GroupQueueEntry entry : groupQueue) {
@@ -786,9 +779,10 @@ public class SetPtrExecutionDialog extends Stage {
                 }
 
                 for (Future<?> f : ptrFutures) {
-                    try { f.get(); } catch (Exception ex) { log.error("PTR phase error", ex); }
+                    try { f.get(120, java.util.concurrent.TimeUnit.SECONDS); } catch (java.util.concurrent.TimeoutException tex) {
+                        f.cancel(true); log.warn("PTR phase task timed out");
+                    } catch (Exception ex) { log.error("PTR phase error", ex); }
                 }
-                ptrGroupExecutor.shutdown();
 
             } catch (Exception ex) {
                 log.error("Orchestrator error", ex);
@@ -925,7 +919,7 @@ public class SetPtrExecutionDialog extends Stage {
 
                     String domainName = fullDomain.replace(".dedyn.io", "");
                     dc.setDomain(domainName);
-                    if (vaultService != null) vaultService.saveCurrentVault();
+                    if (vaultService != null) vaultService.saveCurrentVaultAsync();
                     dnsProvider = createDnsProvider(group, fullDomain);
                     Thread.sleep(2000);
                 } else {
@@ -1153,7 +1147,7 @@ public class SetPtrExecutionDialog extends Stage {
         entry.setPhase("Chunked batches 0/" + chunks.size());
 
         AtomicInteger chunksCompleted = new AtomicInteger(0);
-        ExecutorService chunkExecutor = Executors.newFixedThreadPool(Math.min(chunks.size(), 8));
+        ExecutorService chunkExecutor = com.agency.mtacontrol.service.ThreadPoolManager.get().ioPool();
         List<Future<?>> chunkFutures = new ArrayList<>();
 
         for (List<IpRecord> chunk : chunks) {
@@ -1200,7 +1194,7 @@ public class SetPtrExecutionDialog extends Stage {
         for (Future<?> f : chunkFutures) {
             try { f.get(); } catch (Exception e) { log.warn("Chunk thread error", e); }
         }
-        chunkExecutor.shutdown();
+        // Using shared ThreadPoolManager.ioPool() — don't shutdown
 
         // ─── Tier 3: Individual fallback (only for records from failed chunks) ───
         if (!failedFromChunks.isEmpty()) {
@@ -1208,8 +1202,7 @@ public class SetPtrExecutionDialog extends Stage {
                     "[" + name + "] Creating " + failedFromChunks.size() + " remaining records individually"));
             entry.setPhase("Individual " + totalCreated.get() + "/" + totalRecords);
 
-            ExecutorService individualExecutor = Executors.newFixedThreadPool(
-                    Math.min(failedFromChunks.size(), 10));
+            ExecutorService individualExecutor = com.agency.mtacontrol.service.ThreadPoolManager.get().ioPool();
             List<Future<?>> indFutures = new ArrayList<>();
 
             for (IpRecord rec : failedFromChunks) {
@@ -1257,7 +1250,7 @@ public class SetPtrExecutionDialog extends Stage {
             for (Future<?> f : indFutures) {
                 try { f.get(); } catch (Exception e) { log.warn("Individual DNS thread error", e); }
             }
-            individualExecutor.shutdown();
+            // Using shared ThreadPoolManager.ioPool() — don't shutdown
         }
 
         int created = totalCreated.get();
@@ -1329,7 +1322,7 @@ public class SetPtrExecutionDialog extends Stage {
         AtomicInteger errors = new AtomicInteger(0);
 
         // Process in parallel with semaphore rate limiting
-        ExecutorService ptrExecutor = Executors.newFixedThreadPool(Math.min(total, 10));
+        ExecutorService ptrExecutor = com.agency.mtacontrol.service.ThreadPoolManager.get().ioPool();
         List<Future<?>> futures = new ArrayList<>();
 
         for (IpResult ipResult : ipResults) {
@@ -1404,7 +1397,7 @@ public class SetPtrExecutionDialog extends Stage {
         for (Future<?> f : futures) {
             try { f.get(); } catch (Exception ex) { /* logged above */ }
         }
-        ptrExecutor.shutdown();
+        // Using shared ThreadPoolManager.ioPool() — don't shutdown
     }
 
     // ==================== Progress ====================
@@ -1587,6 +1580,7 @@ public class SetPtrExecutionDialog extends Stage {
         OperationManager.getInstance().addOperation(operation);
         OperationCenterPanel.expandPanel();
 
+        executionConsole.dispose();
         stopElapsedTimer();
         close();
 
@@ -1772,6 +1766,7 @@ public class SetPtrExecutionDialog extends Stage {
                 isPaused = false;
                 synchronized (pauseLock) { pauseLock.notifyAll(); }
                 if (orchestratorThread != null) orchestratorThread.interrupt();
+                executionConsole.dispose();
                 stopElapsedTimer();
                 if (resilienceController != null) resilienceController.dispose();
                 close();
@@ -1832,7 +1827,7 @@ public class SetPtrExecutionDialog extends Stage {
                 if (!ensureNetworkAvailable()) { stopRequested = true; return; }
 
                 // DNS phase for all failed groups in parallel
-                ExecutorService dnsExec = Executors.newFixedThreadPool(Math.min(failedEntries.size(), 8));
+                ExecutorService dnsExec = com.agency.mtacontrol.service.ThreadPoolManager.get().ioPool();
                 List<Future<?>> dnsFutures = new ArrayList<>();
                 for (GroupQueueEntry entry : failedEntries) {
                     dnsFutures.add(dnsExec.submit(() -> {
@@ -1843,7 +1838,7 @@ public class SetPtrExecutionDialog extends Stage {
                 for (Future<?> f : dnsFutures) {
                     try { f.get(); } catch (Exception ex) { log.warn("Retry DNS error", ex); }
                 }
-                dnsExec.shutdown();
+                // Using shared ThreadPoolManager.ioPool() — don't shutdown
 
                 if (!stopRequested) {
                     // Network check before retry PTR phase
@@ -1852,7 +1847,7 @@ public class SetPtrExecutionDialog extends Stage {
                     // PTR phase for all groups that passed DNS
                     AWSClientFactory factory = new AWSClientFactory(awsSessionManager);
                     AWSNetworkService networkService = new AWSNetworkService(factory);
-                    ExecutorService ptrExec = Executors.newFixedThreadPool(Math.min(failedEntries.size(), 4));
+                    ExecutorService ptrExec = com.agency.mtacontrol.service.ThreadPoolManager.get().ioPool();
                     List<Future<?>> ptrFutures = new ArrayList<>();
                     for (GroupQueueEntry entry : failedEntries) {
                         if (entry.getStatus() == GroupStatus.FAILED) continue;
@@ -1864,7 +1859,7 @@ public class SetPtrExecutionDialog extends Stage {
                     for (Future<?> f : ptrFutures) {
                         try { f.get(); } catch (Exception ex) { log.warn("Retry PTR error", ex); }
                     }
-                    ptrExec.shutdown();
+                    // Using shared ThreadPoolManager.ioPool() — don't shutdown
                 }
             } catch (Exception ex) {
                 log.error("Retry orchestrator error", ex);

@@ -128,7 +128,7 @@ public class SkeletonLoader extends StackPane {
     public static VBox cardSkeleton() {
         VBox card = new VBox(AppTheme.SPACING_MD);
         card.setPadding(new Insets(AppTheme.SPACING_LG));
-        card.setStyle(AppTheme.cardStyle());
+        card.getStyleClass().add("card");
 
         HBox header = new HBox(AppTheme.SPACING_MD);
         header.setAlignment(Pos.CENTER_LEFT);
@@ -232,7 +232,7 @@ public class SkeletonLoader extends StackPane {
         VBox card = new VBox(AppTheme.SPACING_MD);
         card.setPadding(new Insets(AppTheme.SPACING_LG));
         card.setMinWidth(180);
-        card.setStyle(AppTheme.cardStyle());
+        card.getStyleClass().add("card");
 
         // Icon placeholder
         SkeletonLoader icon = new SkeletonLoader(36, 36, AppTheme.RADIUS_LG);

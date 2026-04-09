@@ -185,7 +185,7 @@ public class DnsRecordsManagerPane extends VBox {
         sidebarContent = new VBox(0);
         ScrollPane sidebarScroll = new ScrollPane(sidebarContent);
         sidebarScroll.setFitToWidth(true);
-        sidebarScroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+        sidebarScroll.getStyleClass().add("scroll-transparent");
         sidebarScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         VBox.setVgrow(sidebarScroll, Priority.ALWAYS);
 
@@ -400,7 +400,7 @@ public class DnsRecordsManagerPane extends VBox {
         typeLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         typeFilter = new ComboBox<>();
-        typeFilter.setStyle("-fx-font-size: 13px;");
+        typeFilter.getStyleClass().add("styled-combo");
         typeFilter.setPrefWidth(110);
         ObservableList<String> typeOpts = FXCollections.observableArrayList("All");
         for (UnifiedDnsRecord.RecordType rt : UnifiedDnsRecord.RecordType.values()) typeOpts.add(rt.name());

@@ -79,38 +79,38 @@ public class AuditTrailPane extends VBox {
 
         // --- Header ---
         Label titleLabel = new Label("Activity Log");
-        titleLabel.setStyle(AppTheme.labelStyle(AppTheme.LabelType.TITLE));
+        titleLabel.getStyleClass().add("label-title");
         FontIcon headerIcon = new FontIcon(FontAwesomeSolid.HISTORY);
         headerIcon.setIconSize(AppTheme.ICON_LG);
         headerIcon.setIconColor(AppTheme.color(AppTheme.PRIMARY));
 
         subtitleLabel = new Label("Loading...");
-        subtitleLabel.setStyle(AppTheme.labelStyle(AppTheme.LabelType.CAPTION));
+        subtitleLabel.getStyleClass().add("label-caption");
 
         HBox titleRow = new HBox(AppTheme.SPACING_SM, headerIcon, titleLabel);
         titleRow.setAlignment(Pos.CENTER_LEFT);
         VBox headerBox = new VBox(AppTheme.SPACING_XXS, titleRow, subtitleLabel);
         headerBox.setPadding(new Insets(AppTheme.SPACING_LG, AppTheme.SPACING_XL, AppTheme.SPACING_MD, AppTheme.SPACING_XL));
-        headerBox.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
+        headerBox.getStyleClass().add("dialog-header");
 
         // --- Filter bar ---
         typeFilter = new ComboBox<>(FXCollections.observableArrayList(
                 "All", "Operations", "IP Events", "DNS Changes", "Security", "Cloud"));
         typeFilter.setValue("All");
-        typeFilter.setStyle(AppTheme.inputStyle());
+        typeFilter.getStyleClass().add("styled-combo");
         typeFilter.setPrefWidth(140);
 
         fromDate = new DatePicker(LocalDate.now().minusDays(7));
-        fromDate.setStyle(AppTheme.inputStyle());
+        fromDate.getStyleClass().add("styled-input");
         fromDate.setPrefWidth(130);
 
         toDate = new DatePicker(LocalDate.now());
-        toDate.setStyle(AppTheme.inputStyle());
+        toDate.getStyleClass().add("styled-input");
         toDate.setPrefWidth(130);
 
         searchField = new TextField();
         searchField.setPromptText("Search events...");
-        searchField.setStyle(AppTheme.inputStyle());
+        searchField.getStyleClass().add("styled-input");
         searchField.setPrefWidth(200);
         FontIcon searchIcon = new FontIcon(FontAwesomeSolid.SEARCH);
         searchIcon.setIconSize(AppTheme.ICON_SM);
@@ -131,9 +131,9 @@ public class AuditTrailPane extends VBox {
         AppTheme.styleButton(exportBtn, AppTheme.ButtonType.SECONDARY);
 
         Label fromLabel = new Label("From");
-        fromLabel.setStyle(AppTheme.labelStyle(AppTheme.LabelType.LABEL));
+        fromLabel.getStyleClass().add("label-field");
         Label toLabel = new Label("To");
-        toLabel.setStyle(AppTheme.labelStyle(AppTheme.LabelType.LABEL));
+        toLabel.getStyleClass().add("label-field");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -143,12 +143,12 @@ public class AuditTrailPane extends VBox {
                 searchField, spacer, refreshBtn, exportBtn);
         filterBar.setAlignment(Pos.CENTER_LEFT);
         filterBar.setPadding(new Insets(AppTheme.SPACING_MD, AppTheme.SPACING_XL, AppTheme.SPACING_MD, AppTheme.SPACING_XL));
-        filterBar.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
+        filterBar.getStyleClass().add("dialog-header");
 
         // --- Table ---
         table = new TableView<>(displayedEvents);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
-        table.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + ";");
+        table.getStyleClass().add("card-flat");
         table.setFixedCellSize(AppTheme.HEIGHT_TABLE_ROW_COMPACT);
         table.setPlaceholder(new Label("No events found"));
         buildColumns();
@@ -156,15 +156,15 @@ public class AuditTrailPane extends VBox {
 
         // --- Status bar ---
         statusLabel = new Label("Showing 0 of 0 events");
-        statusLabel.setStyle(AppTheme.labelStyle(AppTheme.LabelType.CAPTION));
+        statusLabel.getStyleClass().add("label-caption");
         refreshedLabel = new Label("Last refreshed: --:--:--");
-        refreshedLabel.setStyle(AppTheme.labelStyle(AppTheme.LabelType.MUTED));
+        refreshedLabel.getStyleClass().add("label-caption");
         Region statusSpacer = new Region();
         HBox.setHgrow(statusSpacer, Priority.ALWAYS);
         HBox statusBar = new HBox(AppTheme.SPACING_SM, statusLabel, statusSpacer, refreshedLabel);
         statusBar.setAlignment(Pos.CENTER_LEFT);
         statusBar.setPadding(new Insets(AppTheme.SPACING_SM, AppTheme.SPACING_XL, AppTheme.SPACING_SM, AppTheme.SPACING_XL));
-        statusBar.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 1 0 0 0;");
+        statusBar.getStyleClass().add("dialog-footer");
 
         getChildren().addAll(headerBox, filterBar, table, statusBar);
 

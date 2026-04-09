@@ -296,8 +296,7 @@ public class DkimCheckerDialog extends BaseDialog<Void> {
         appendOutput("");
 
         // Parallel execution
-        java.util.concurrent.ExecutorService executor = java.util.concurrent.Executors.newFixedThreadPool(
-            Math.min(5, selectedServers.size()), r -> { Thread t = new Thread(r); t.setDaemon(true); return t; });
+        java.util.concurrent.ExecutorService executor = com.agency.mtacontrol.service.ThreadPoolManager.get().ioPool();
 
         AtomicInteger passCount = new AtomicInteger(0);
         AtomicInteger failCount = new AtomicInteger(0);
@@ -349,7 +348,7 @@ public class DkimCheckerDialog extends BaseDialog<Void> {
         }
 
         CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).whenComplete((v, ex) -> {
-            executor.shutdown();
+            // Using shared ThreadPoolManager.ioPool() — don't shutdown
             long elapsed = java.time.Duration.between(startTime, java.time.LocalDateTime.now()).getSeconds();
             Platform.runLater(() -> {
                 if (elapsedTimer != null) elapsedTimer.stop();

@@ -53,10 +53,10 @@ public class NetworkStatusBanner extends HBox {
         statusIcon.setIconColor(Color.web(AppTheme.SUCCESS));
 
         statusLabel = new Label("Connected");
-        statusLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 600;");
+        statusLabel.getStyleClass().add("label-field");
 
         detailLabel = new Label();
-        detailLabel.setStyle("-fx-font-size: 11px;");
+        detailLabel.getStyleClass().add("text-xs");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -64,7 +64,7 @@ public class NetworkStatusBanner extends HBox {
         actionButton = new Button();
         actionButton.setVisible(false);
         actionButton.setManaged(false);
-        actionButton.setStyle("-fx-font-size: 11px; -fx-padding: 4 12; -fx-background-radius: 4; -fx-cursor: hand;");
+        actionButton.getStyleClass().addAll("button", "button-sm");
 
         getChildren().addAll(statusIcon, statusDot, statusLabel, detailLabel, spacer, actionButton);
     }

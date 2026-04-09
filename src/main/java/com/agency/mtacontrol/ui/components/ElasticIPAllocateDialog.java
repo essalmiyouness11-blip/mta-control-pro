@@ -83,10 +83,10 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
         DialogPane dialogPane = getDialogPane();
         dialogPane.setMinWidth(440);
         dialogPane.setPrefWidth(440);
-        dialogPane.setStyle("-fx-background-color: " + COLOR_BG_DARK + ";");
+        dialogPane.getStyleClass().add("bg-surface");
 
         VBox mainContent = new VBox(0);
-        mainContent.setStyle("-fx-background-color: " + COLOR_BG_DARK + ";");
+        mainContent.getStyleClass().add("bg-surface");
 
         // Clean header
         HBox header = buildHeader();
@@ -117,7 +117,7 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
         HBox header = new HBox(14);
         header.setPadding(new Insets(20, 24, 20, 24));
         header.setAlignment(Pos.CENTER_LEFT);
-        header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0; -fx-background-radius: 12 12 0 0;");
+        header.getStyleClass().add("dialog-header");
 
         FontIcon headerIcon = new FontIcon(FontAwesomeSolid.PLUS_CIRCLE);
         headerIcon.setIconSize(22);
@@ -125,9 +125,9 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
 
         VBox headerText = new VBox(3);
         Label titleLabel = new Label("Allocate Elastic IP");
-        titleLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        titleLabel.getStyleClass().add("label-subtitle");
         Label subtitleLabel = new Label("Request new static IP addresses");
-        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        subtitleLabel.getStyleClass().add("label-caption");
         headerText.getChildren().addAll(titleLabel, subtitleLabel);
 
         header.getChildren().addAll(headerIcon, headerText);
@@ -140,13 +140,13 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
         // Configuration card
         VBox configCard = new VBox(20);
         configCard.setPadding(new Insets(24));
-        configCard.setStyle("-fx-background-color: " + COLOR_BG_CARD + ";");
+        configCard.getStyleClass().add("bg-surface");
 
         // Count selection row
         VBox countSection = new VBox(10);
 
         Label sectionLabel = new Label("Number of IPs");
-        sectionLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_TEXT + ";");
+        sectionLabel.getStyleClass().add("label-field");
 
         HBox countRow = new HBox(12);
         countRow.setAlignment(Pos.CENTER_LEFT);
@@ -155,15 +155,10 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
         countSpinner.setEditable(true);
         countSpinner.setPrefWidth(90);
         countSpinner.getStyleClass().add("split-arrows-horizontal");
-        countSpinner.setStyle(
-                "-fx-background-color: " + AppTheme.bgSecondary() + "; " +
-                "-fx-border-color: " + COLOR_BORDER + "; " +
-                "-fx-border-radius: 4; " +
-                "-fx-background-radius: 4;"
-        );
+        countSpinner.getStyleClass().add("styled-input");
 
         Label hintLabel = new Label("Max 10 per request");
-        hintLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_TEXT_MUTED + ";");
+        hintLabel.getStyleClass().add("label-helper");
 
         countRow.getChildren().addAll(countSpinner, hintLabel);
         countSection.getChildren().addAll(sectionLabel, countRow);
@@ -174,7 +169,7 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
         HBox infoBox = new HBox(12);
         infoBox.setPadding(new Insets(16, 24, 16, 24));
         infoBox.setAlignment(Pos.TOP_LEFT);
-        infoBox.setStyle("-fx-background-color: " + AppTheme.INFO_BG + "; -fx-border-color: " + COLOR_BORDER + "; -fx-border-width: 1 0 0 0;");
+        infoBox.getStyleClass().add("alert-box-info");
 
         FontIcon infoIcon = new FontIcon(FontAwesomeSolid.INFO_CIRCLE);
         infoIcon.setIconSize(14);
@@ -186,7 +181,7 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
                 "Unassociated IPs incur hourly charges.\n" +
                 "Default limit: 5 per region."
         );
-        infoText.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textSecondary() + "; -fx-line-spacing: 2;");
+        infoText.getStyleClass().add("label-helper");
         infoText.setWrapText(true);
         infoContent.getChildren().add(infoText);
 
@@ -204,15 +199,13 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
         HBox actionRow = new HBox(10);
         actionRow.setPadding(new Insets(16, 24, 16, 24));
         actionRow.setAlignment(Pos.CENTER_RIGHT);
-        actionRow.setStyle("-fx-background-color: " + COLOR_BG_CARD + "; -fx-border-color: " + COLOR_BORDER + "; -fx-border-width: 1 0 0 0;");
+        actionRow.getStyleClass().add("dialog-footer");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         Button cancelBtn = new Button("Cancel");
-        cancelBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + COLOR_TEXT_MUTED + "; " +
-                "-fx-padding: 8 18; -fx-background-radius: 4; -fx-cursor: hand; " +
-                "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 4;");
+        cancelBtn.getStyleClass().addAll("button", "button-ghost");
         cancelBtn.setOnAction(e -> close());
 
         allocateBtn = new Button("Allocate");
@@ -220,8 +213,7 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
         plusIcon.setIconSize(11);
         plusIcon.setIconColor(Color.WHITE);
         allocateBtn.setGraphic(plusIcon);
-        allocateBtn.setStyle("-fx-background-color: " + COLOR_PRIMARY + "; -fx-text-fill: white; " +
-                "-fx-padding: 8 18; -fx-background-radius: 4; -fx-font-weight: bold; -fx-cursor: hand;");
+        allocateBtn.getStyleClass().addAll("button", "button-primary");
         allocateBtn.setOnAction(e -> startExecution());
 
         actionRow.getChildren().addAll(spacer, cancelBtn, allocateBtn);
@@ -236,7 +228,7 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
         VBox progressSection = new VBox(20);
         progressSection.setPadding(new Insets(50, 24, 50, 24));
         progressSection.setAlignment(Pos.CENTER);
-        progressSection.setStyle("-fx-background-color: " + COLOR_BG_CARD + ";");
+        progressSection.getStyleClass().add("bg-surface");
         VBox.setVgrow(progressSection, Priority.ALWAYS);
 
         // Status icon
@@ -246,23 +238,22 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
 
         // Status label
         statusLabel = new Label("Allocating...");
-        statusLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_TEXT + ";");
+        statusLabel.getStyleClass().add("label-subtitle");
 
         // Progress bar
         progressBar = new ProgressBar(0);
         progressBar.setPrefWidth(300);
         progressBar.setPrefHeight(6);
-        progressBar.setStyle("-fx-accent: " + COLOR_PRIMARY + ";");
 
         // Result label (shows allocated IPs)
         resultLabel = new Label("");
-        resultLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + COLOR_ACCENT + "; -fx-font-family: 'JetBrains Mono', monospace;");
+        resultLabel.getStyleClass().addAll("label-caption", "mono");
         resultLabel.setWrapText(true);
         resultLabel.setAlignment(Pos.CENTER);
 
         // Elapsed time label
         elapsedLabel = new Label("Elapsed: 0s");
-        elapsedLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + COLOR_TEXT_MUTED + ";");
+        elapsedLabel.getStyleClass().add("label-caption");
 
         progressSection.getChildren().addAll(spinnerIcon, statusLabel, progressBar, elapsedLabel, resultLabel);
 
@@ -270,7 +261,7 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
         HBox actionRow = new HBox(10);
         actionRow.setPadding(new Insets(16, 24, 16, 24));
         actionRow.setAlignment(Pos.CENTER_RIGHT);
-        actionRow.setStyle("-fx-background-color: " + COLOR_BG_CARD + "; -fx-border-color: " + COLOR_BORDER + "; -fx-border-width: 1 0 0 0;");
+        actionRow.getStyleClass().add("dialog-footer");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -280,8 +271,7 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
         bgIcon.setIconSize(11);
         bgIcon.setIconColor(Color.WHITE);
         moveToBackgroundBtn.setGraphic(bgIcon);
-        moveToBackgroundBtn.setStyle("-fx-background-color: " + AppTheme.NEUTRAL_DARK + "; -fx-text-fill: white; " +
-                "-fx-padding: 8 16; -fx-background-radius: 4; -fx-cursor: hand;");
+        moveToBackgroundBtn.getStyleClass().addAll("button", "button-ghost");
         moveToBackgroundBtn.setOnAction(e -> moveToBackground());
 
         retryBtn = new Button("Retry");
@@ -289,15 +279,13 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
         retryIcon.setIconSize(11);
         retryIcon.setIconColor(Color.WHITE);
         retryBtn.setGraphic(retryIcon);
-        retryBtn.setStyle("-fx-background-color: " + AppTheme.WARNING + "; -fx-text-fill: white; " +
-                "-fx-padding: 8 16; -fx-background-radius: 4; -fx-font-weight: bold; -fx-cursor: hand;");
+        retryBtn.getStyleClass().addAll("button", "button-warning");
         retryBtn.setOnAction(e -> retryExecution());
         retryBtn.setVisible(false);
         retryBtn.setManaged(false);
 
         closeBtn = new Button("Done");
-        closeBtn.setStyle("-fx-background-color: " + COLOR_SUCCESS + "; -fx-text-fill: white; " +
-                "-fx-padding: 8 18; -fx-background-radius: 4; -fx-font-weight: bold; -fx-cursor: hand;");
+        closeBtn.getStyleClass().addAll("button", "button-success");
         closeBtn.setOnAction(e -> close());
         closeBtn.setVisible(false);
         closeBtn.setManaged(false);
@@ -311,9 +299,11 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
     private void retryExecution() {
         // Reset UI for a fresh execution attempt
         statusLabel.setText("Allocating...");
-        statusLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: " + COLOR_TEXT + ";");
+        statusLabel.setStyle("");
+        statusLabel.getStyleClass().removeIf(s -> s.startsWith("label-"));
+        statusLabel.getStyleClass().add("label-subtitle");
         resultLabel.setText("");
-        resultLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + COLOR_ACCENT + "; -fx-font-family: 'JetBrains Mono', monospace;");
+        resultLabel.setStyle("");
         progressBar.setProgress(0);
         elapsedLabel.setText("Elapsed: 0s");
 
@@ -493,7 +483,7 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
 
         if (!success) {
             resultLabel.setText(message);
-            resultLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + COLOR_TEXT_MUTED + ";");
+            resultLabel.getStyleClass().add("label-caption");
         }
 
         moveToBackgroundBtn.setVisible(false);
@@ -502,8 +492,8 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
         closeBtn.setManaged(true);
 
         if (!success) {
-            closeBtn.setStyle("-fx-background-color: " + COLOR_DANGER + "; -fx-text-fill: white; " +
-                    "-fx-padding: 8 18; -fx-background-radius: 4; -fx-font-weight: bold; -fx-cursor: hand;");
+            closeBtn.getStyleClass().removeIf(s -> s.startsWith("button-"));
+            closeBtn.getStyleClass().add("button-danger");
             closeBtn.setText("Close");
 
             // Show retry button on failure

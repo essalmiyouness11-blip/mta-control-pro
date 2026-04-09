@@ -57,13 +57,12 @@ public abstract class BaseDialog<R> extends Dialog<R> {
         setResizable(true);
 
         dialogPane = getDialogPane();
-        dialogPane.setStyle("-fx-background-color: " + COLOR_BACKGROUND + ";");
+        dialogPane.getStyleClass().add("bg-surface");
 
         // Header container
         headerContainer = new VBox(8);
         headerContainer.setPadding(new Insets(20, 24, 16, 24));
-        headerContainer.setStyle("-fx-background-color: " + COLOR_BACKGROUND_SUBTLE + "; " +
-                "-fx-border-color: " + COLOR_BORDER + "; -fx-border-width: 0 0 1 0;");
+        headerContainer.getStyleClass().add("dialog-header");
 
         // Build header with icon and title
         titleRow = new HBox(12);
@@ -77,7 +76,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
         }
 
         Label titleLabel = new Label(title);
-        titleLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: 600; -fx-text-fill: " + COLOR_TEXT + ";");
+        titleLabel.getStyleClass().add("dialog-title");
         titleRow.getChildren().add(titleLabel);
 
         headerContainer.getChildren().add(titleRow);
@@ -91,8 +90,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
         footerContainer = new HBox(12);
         footerContainer.setAlignment(Pos.CENTER_RIGHT);
         footerContainer.setPadding(new Insets(16, 24, 20, 24));
-        footerContainer.setStyle("-fx-background-color: " + COLOR_BACKGROUND_SUBTLE + "; " +
-                "-fx-border-color: " + COLOR_BORDER + "; -fx-border-width: 1 0 0 0;");
+        footerContainer.getStyleClass().add("dialog-footer");
 
         // Main layout
         VBox mainLayout = new VBox();
@@ -180,7 +178,6 @@ public abstract class BaseDialog<R> extends Dialog<R> {
     protected void styleButton(Button button, ButtonType buttonType) {
         button.setMinWidth(100);
         button.setPrefHeight(36);
-        button.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-cursor: hand;");
 
         if (buttonType == ButtonType.OK || buttonType == ButtonType.APPLY) {
             stylePrimaryButton(button);
@@ -234,7 +231,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
      */
     protected void setHeaderDescription(String description) {
         Label descLabel = new Label(description);
-        descLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + COLOR_TEXT_SUBTLE + ";");
+        descLabel.getStyleClass().add("dialog-description");
         descLabel.setWrapText(true);
         headerContainer.getChildren().add(descLabel);
     }
@@ -251,8 +248,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
             titleRow.getChildren().addAll(spacer, headerBadge);
         }
         headerBadge.setText(text);
-        headerBadge.setStyle("-fx-background-color: " + bgColor + "; -fx-text-fill: white; " +
-            "-fx-background-radius: 10; -fx-padding: 2 10; -fx-font-size: 11px; -fx-font-weight: 600;");
+        headerBadge.setStyle("-fx-background-color: " + bgColor + ";");
         headerBadge.setVisible(true);
         headerBadge.setManaged(true);
     }
@@ -262,7 +258,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
      */
     protected Label createSectionHeader(String text) {
         Label label = new Label(text);
-        label.setStyle("-fx-font-size: 14px; -fx-font-weight: 600; -fx-text-fill: " + COLOR_TEXT + ";");
+        label.getStyleClass().add("label-section-header");
         return label;
     }
 
@@ -271,7 +267,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
      */
     protected Label createFieldLabel(String text) {
         Label label = new Label(text);
-        label.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: " + COLOR_TEXT + ";");
+        label.getStyleClass().add("label-field");
         return label;
     }
 
@@ -281,9 +277,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
     protected TextField createStyledTextField(String promptText) {
         TextField field = new TextField();
         field.setPromptText(promptText);
-        field.setStyle("-fx-font-size: 14px; -fx-padding: 8 12; " +
-                "-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + COLOR_BORDER + "; " +
-                "-fx-border-radius: 8; -fx-background-radius: 8;");
+        field.getStyleClass().add("styled-input");
         field.setPrefHeight(40);
         return field;
     }
@@ -293,8 +287,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
      */
     protected <T> ComboBox<T> createStyledComboBox() {
         ComboBox<T> combo = new ComboBox<>();
-        combo.setStyle("-fx-font-size: 14px; -fx-background-color: " + AppTheme.surface() + "; " +
-                "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 8; -fx-background-radius: 8;");
+        combo.getStyleClass().add("styled-combo");
         combo.setPrefHeight(40);
         combo.setMaxWidth(Double.MAX_VALUE);
         return combo;
@@ -335,9 +328,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
     protected TextArea createStyledTextArea(String promptText, int rows) {
         TextArea area = new TextArea();
         area.setPromptText(promptText);
-        area.setStyle("-fx-font-size: 13px; -fx-font-family: monospace; " +
-                "-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + COLOR_BORDER + "; " +
-                "-fx-border-radius: 8; -fx-background-radius: 8;");
+        area.getStyleClass().add("styled-textarea");
         area.setPrefRowCount(rows);
         area.setWrapText(true);
         return area;
@@ -348,7 +339,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
      */
     protected CheckBox createStyledCheckBox(String text) {
         CheckBox checkBox = new CheckBox(text);
-        checkBox.setStyle("-fx-font-size: 13px; -fx-text-fill: " + COLOR_TEXT + ";");
+        checkBox.getStyleClass().add("styled-checkbox");
         return checkBox;
     }
 
@@ -396,14 +387,15 @@ public abstract class BaseDialog<R> extends Dialog<R> {
         row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
 
         Label label = new Label(labelText);
-        label.setStyle("-fx-font-size: 13px; -fx-font-weight: 500; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        label.getStyleClass().add("label-form-field");
         label.setMinWidth(120);
 
         row.getChildren().addAll(label, field);
         HBox.setHgrow(field, javafx.scene.layout.Priority.ALWAYS);
 
         Label help = new Label(helpText);
-        help.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + "; -fx-padding: 0 0 0 128;");
+        help.getStyleClass().add("label-helper");
+        help.setPadding(new Insets(0, 0, 0, 128));
         help.setWrapText(true);
 
         container.getChildren().addAll(row, help);
@@ -417,14 +409,24 @@ public abstract class BaseDialog<R> extends Dialog<R> {
         HBox box = new HBox(12);
         box.setAlignment(Pos.CENTER_LEFT);
         box.setPadding(new Insets(12));
-        box.setStyle("-fx-background-color: " + getInfoBackground(type) + "; -fx-background-radius: 6;");
+
+        // Apply CSS alert-box class by type
+        box.getStyleClass().add("alert-box");
+        String alertClass = switch (type) {
+            case SUCCESS -> "alert-box-success";
+            case WARNING -> "alert-box-warning";
+            case DANGER -> "alert-box-danger";
+            case INFO -> "alert-box-info";
+            default -> "alert-box-neutral";
+        };
+        box.getStyleClass().add(alertClass);
 
         FontIcon icon = new FontIcon(getInfoIcon(type));
         icon.setIconSize(16);
         icon.setIconColor(Color.web(getTypeColor(type)));
 
         Label label = new Label(message);
-        label.setStyle("-fx-font-size: 12px; -fx-text-fill: " + COLOR_TEXT + ";");
+        label.getStyleClass().add("label-caption");
         label.setWrapText(true);
         HBox.setHgrow(label, Priority.ALWAYS);
 
@@ -463,7 +465,6 @@ public abstract class BaseDialog<R> extends Dialog<R> {
         }
         Label errorLabel = new Label(errorMessage);
         errorLabel.getStyleClass().add("input-error-label");
-        errorLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-size: 11px; -fx-padding: 2 0 0 4;");
         // Store reference on the field for later removal
         field.getProperties().put("error-label", errorLabel);
         // Try to add after the field in its parent
@@ -520,7 +521,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
         Region separator = new Region();
         separator.setMinHeight(1);
         separator.setMaxHeight(1);
-        separator.setStyle("-fx-background-color: " + COLOR_BORDER + ";");
+        separator.getStyleClass().add("separator-line");
         return separator;
     }
 
@@ -537,8 +538,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
     protected VBox createCard(String title, Ikon icon, Node... content) {
         VBox card = new VBox(12);
         card.setPadding(new Insets(16));
-        card.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 12; " +
-                "-fx-border-color: " + COLOR_BORDER + "; -fx-border-radius: 12;");
+        card.getStyleClass().add("card-flat");
 
         if (title != null && !title.isEmpty()) {
             HBox headerRow = new HBox(8);
@@ -566,23 +566,16 @@ public abstract class BaseDialog<R> extends Dialog<R> {
      */
     protected VBox createFormSection(String title, String description, Node... content) {
         VBox section = new VBox(12);
-        section.setStyle(
-            "-fx-background-color: " + AppTheme.surface() + ";" +
-            "-fx-border-color: " + AppTheme.border() + ";" +
-            "-fx-border-radius: 12;" +
-            "-fx-background-radius: 12;" +
-            "-fx-padding: 20;" +
-            "-fx-effect: " + AppTheme.SHADOW_XS + ";"
-        );
+        section.getStyleClass().add("form-section");
 
         VBox headerBox = new VBox(4);
         Label titleLabel = new Label(title);
-        titleLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        titleLabel.getStyleClass().add("form-section-title");
         headerBox.getChildren().add(titleLabel);
 
         if (description != null && !description.isEmpty()) {
             Label descLabel = new Label(description);
-            descLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+            descLabel.getStyleClass().add("form-section-description");
             descLabel.setWrapText(true);
             headerBox.getChildren().add(descLabel);
         }
@@ -611,14 +604,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
      */
     protected VBox createFormSection(String title, Ikon icon, String description, Node... content) {
         VBox section = new VBox(12);
-        section.setStyle(
-            "-fx-background-color: " + AppTheme.surface() + ";" +
-            "-fx-border-color: " + AppTheme.border() + ";" +
-            "-fx-border-radius: 12;" +
-            "-fx-background-radius: 12;" +
-            "-fx-padding: 20;" +
-            "-fx-effect: " + AppTheme.SHADOW_XS + ";"
-        );
+        section.getStyleClass().add("form-section");
 
         VBox headerBox = new VBox(4);
 
@@ -633,13 +619,13 @@ public abstract class BaseDialog<R> extends Dialog<R> {
         }
 
         Label titleLabel = new Label(title);
-        titleLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        titleLabel.getStyleClass().add("form-section-title");
         titleRow.getChildren().add(titleLabel);
         headerBox.getChildren().add(titleRow);
 
         if (description != null && !description.isEmpty()) {
             Label descLabel = new Label(description);
-            descLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+            descLabel.getStyleClass().add("form-section-description");
             descLabel.setWrapText(true);
             headerBox.getChildren().add(descLabel);
         }
@@ -688,7 +674,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
         ScrollPane scrollPane = new ScrollPane(contentContainer);
         scrollPane.setFitToWidth(true);
         scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        scrollPane.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+        scrollPane.getStyleClass().add("scroll-transparent");
 
         // Insert after header (index 1), before footer
         mainLayout.getChildren().add(1, scrollPane);
@@ -746,7 +732,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
         VBox container = new VBox(4);
         TextField field = createStyledTextField(promptText);
         Label errorLabel = new Label();
-        errorLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_DANGER + ";");
+        errorLabel.getStyleClass().add("label-error");
         errorLabel.setVisible(false);
         errorLabel.setManaged(false);
 
@@ -810,7 +796,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
         row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
 
         Label label = new Label(labelText);
-        label.setStyle("-fx-font-size: 13px; -fx-font-weight: 500; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        label.getStyleClass().add("label-form-field");
 
         javafx.scene.layout.Region spacer = new javafx.scene.layout.Region();
         HBox.setHgrow(spacer, javafx.scene.layout.Priority.ALWAYS);
@@ -820,6 +806,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
         toggle.setMinSize(44, 24);
         toggle.setMaxSize(44, 24);
         toggle.setCursor(javafx.scene.Cursor.HAND);
+        toggle.getStyleClass().add("toggle-switch");
 
         // Toggle thumb
         javafx.scene.shape.Circle thumb = new javafx.scene.shape.Circle(10);
@@ -832,8 +819,11 @@ public abstract class BaseDialog<R> extends Dialog<R> {
         // State management
         Runnable updateToggle = () -> {
             boolean on = bindTo.get();
-            toggle.setStyle("-fx-background-color: " + (on ? AppTheme.PRIMARY : AppTheme.BORDER_MEDIUM) +
-                "; -fx-background-radius: 12;");
+            if (on) {
+                toggle.getStyleClass().add("active");
+            } else {
+                toggle.getStyleClass().remove("active");
+            }
             thumb.setTranslateX(on ? 10 : -10);
         };
 
@@ -851,14 +841,14 @@ public abstract class BaseDialog<R> extends Dialog<R> {
      */
     protected Label createRequiredLabel(String text) {
         Label label = new Label(text + " ");
-        label.setStyle("-fx-font-size: 13px; -fx-font-weight: 500; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        label.getStyleClass().add("label-form-field");
 
         javafx.scene.text.Text asterisk = new javafx.scene.text.Text("*");
-        asterisk.setStyle("-fx-fill: " + AppTheme.DANGER + "; -fx-font-size: 14px; -fx-font-weight: bold;");
+        asterisk.getStyleClass().add("required-asterisk");
 
         // Use TextFlow for inline asterisk
         javafx.scene.text.TextFlow flow = new javafx.scene.text.TextFlow(
-            new javafx.scene.text.Text(text + " ") {{ setStyle("-fx-font-size: 13px; -fx-font-weight: 500;"); }},
+            new javafx.scene.text.Text(text + " ") {{ getStyleClass().add("label-form-field"); }},
             asterisk
         );
 
@@ -892,20 +882,24 @@ public abstract class BaseDialog<R> extends Dialog<R> {
         TextField field = createStyledTextField(prompt);
 
         Label counter = new Label("0/" + maxLength);
-        counter.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+        counter.getStyleClass().add("char-counter");
         counter.setAlignment(javafx.geometry.Pos.CENTER_RIGHT);
         counter.setMaxWidth(Double.MAX_VALUE);
 
         field.textProperty().addListener((obs, old, val) -> {
             int len = val != null ? val.length() : 0;
             counter.setText(len + "/" + maxLength);
+            counter.getStyleClass().removeAll("warning", "error");
             if (len > maxLength) {
-                counter.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: 600;");
-                field.setStyle(field.getStyle() + "; -fx-border-color: " + AppTheme.DANGER + ";");
-            } else if (len > maxLength * 0.9) {
-                counter.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.WARNING + ";");
+                counter.getStyleClass().add("error");
+                if (!field.getStyleClass().contains("input-error")) {
+                    field.getStyleClass().add("input-error");
+                }
             } else {
-                counter.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+                field.getStyleClass().remove("input-error");
+                if (len > maxLength * 0.9) {
+                    counter.getStyleClass().add("warning");
+                }
             }
         });
 

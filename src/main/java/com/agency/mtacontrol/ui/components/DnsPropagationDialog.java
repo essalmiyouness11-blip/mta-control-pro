@@ -63,7 +63,7 @@ public class DnsPropagationDialog extends Dialog<Void> {
         dialogPane.setPrefHeight(700);
 
         // Style the dialog
-        dialogPane.setStyle("-fx-background-color: #f6f8fa;");
+        dialogPane.getStyleClass().add("bg-primary");
 
         // Handle close
         setOnCloseRequest(event -> cleanup());
@@ -91,7 +91,7 @@ public class DnsPropagationDialog extends Dialog<Void> {
     private VBox createContent() {
         VBox content = new VBox(16);
         content.setPadding(new Insets(20));
-        content.setStyle("-fx-background-color: #f6f8fa;");
+        content.getStyleClass().add("bg-primary");
 
         // Header
         content.getChildren().add(createHeader());
@@ -105,7 +105,7 @@ public class DnsPropagationDialog extends Dialog<Void> {
         // Results section (scrollable)
         ScrollPane scrollPane = new ScrollPane(createResultsSection());
         scrollPane.setFitToWidth(true);
-        scrollPane.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+        scrollPane.getStyleClass().add("scroll-transparent");
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
         content.getChildren().add(scrollPane);
 
@@ -122,10 +122,10 @@ public class DnsPropagationDialog extends Dialog<Void> {
 
         VBox titleBox = new VBox(2);
         Label title = new Label("DNS Propagation Checker");
-        title.setStyle("-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #1f2328;");
+        title.getStyleClass().add("label-page-header");
 
         Label subtitle = new Label("Monitor DNS record propagation across global resolvers");
-        subtitle.setStyle("-fx-font-size: 13px; -fx-text-fill: #656d76;");
+        subtitle.getStyleClass().add("label-caption");
 
         titleBox.getChildren().addAll(title, subtitle);
         header.getChildren().addAll(icon, titleBox);
@@ -145,7 +145,7 @@ public class DnsPropagationDialog extends Dialog<Void> {
 
         VBox hostnameBox = new VBox(4);
         Label hostnameLabel = new Label("Hostname");
-        hostnameLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #1f2328;");
+        hostnameLabel.getStyleClass().add("label-field");
         hostnameField = new TextField();
         hostnameField.setPromptText("example.com or mail.example.com");
         hostnameField.setPrefWidth(350);
@@ -156,7 +156,7 @@ public class DnsPropagationDialog extends Dialog<Void> {
 
         VBox typeBox = new VBox(4);
         Label typeLabel = new Label("Record Type");
-        typeLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #1f2328;");
+        typeLabel.getStyleClass().add("label-field");
         recordTypeCombo = new ComboBox<>();
         recordTypeCombo.getItems().addAll(DnsVerificationService.RecordType.values());
         recordTypeCombo.setValue(DnsVerificationService.RecordType.A);
@@ -169,7 +169,7 @@ public class DnsPropagationDialog extends Dialog<Void> {
         // Row 2: Expected value (optional)
         VBox expectedBox = new VBox(4);
         Label expectedLabel = new Label("Expected Value (Optional)");
-        expectedLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #1f2328;");
+        expectedLabel.getStyleClass().add("label-field");
         expectedValueField = new TextField();
         expectedValueField.setPromptText("Enter expected record value to verify propagation");
         expectedValueField.setStyle("-fx-background-radius: 6; -fx-border-radius: 6; " +
@@ -185,8 +185,7 @@ public class DnsPropagationDialog extends Dialog<Void> {
         checkIcon.setIconSize(14);
         checkIcon.setIconColor(Color.WHITE);
         checkButton.setGraphic(checkIcon);
-        checkButton.setStyle("-fx-background-color: #0969DA; -fx-text-fill: white; " +
-                "-fx-background-radius: 6; -fx-padding: 8 16; -fx-font-weight: bold; -fx-cursor: hand;");
+        checkButton.getStyleClass().addAll("button", "button-primary");
         checkButton.setOnAction(e -> performCheck());
 
         monitorButton = new Button("Start Monitoring");
@@ -194,8 +193,7 @@ public class DnsPropagationDialog extends Dialog<Void> {
         monitorIcon.setIconSize(14);
         monitorIcon.setIconColor(Color.WHITE);
         monitorButton.setGraphic(monitorIcon);
-        monitorButton.setStyle("-fx-background-color: #1A7F37; -fx-text-fill: white; " +
-                "-fx-background-radius: 6; -fx-padding: 8 16; -fx-font-weight: bold; -fx-cursor: hand;");
+        monitorButton.getStyleClass().addAll("button", "button-success");
         monitorButton.setOnAction(e -> startMonitoring());
 
         stopButton = new Button("Stop");
@@ -203,8 +201,7 @@ public class DnsPropagationDialog extends Dialog<Void> {
         stopIcon.setIconSize(14);
         stopIcon.setIconColor(Color.WHITE);
         stopButton.setGraphic(stopIcon);
-        stopButton.setStyle("-fx-background-color: #CF222E; -fx-text-fill: white; " +
-                "-fx-background-radius: 6; -fx-padding: 8 16; -fx-font-weight: bold; -fx-cursor: hand;");
+        stopButton.getStyleClass().addAll("button", "button-danger");
         stopButton.setOnAction(e -> stopMonitoring());
         stopButton.setVisible(false);
         stopButton.setManaged(false);
@@ -214,10 +211,10 @@ public class DnsPropagationDialog extends Dialog<Void> {
 
         // Stats labels
         avgResponseLabel = new Label("");
-        avgResponseLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #656d76;");
+        avgResponseLabel.getStyleClass().add("label-caption");
 
         checkTimeLabel = new Label("");
-        checkTimeLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #656d76;");
+        checkTimeLabel.getStyleClass().add("label-caption");
 
         buttonRow.getChildren().addAll(checkButton, monitorButton, stopButton, spacer, avgResponseLabel, checkTimeLabel);
 
@@ -404,7 +401,7 @@ public class DnsPropagationDialog extends Dialog<Void> {
         // Region stats
         long propagated = results.stream().filter(DnsPropagationService.ResolverResult::isPropagated).count();
         Label statsLabel = new Label(String.format("%d/%d propagated", propagated, results.size()));
-        statsLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #656d76;");
+        statsLabel.getStyleClass().add("label-caption");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);

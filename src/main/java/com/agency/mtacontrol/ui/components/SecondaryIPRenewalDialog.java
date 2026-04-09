@@ -118,7 +118,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         HBox headerBox = new HBox(8);
         headerBox.setAlignment(Pos.CENTER_LEFT);
         Label headerLabel = new Label("Automated Secondary IP Renewal for EC2 Instances");
-        headerLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-font-weight: bold;");
+        headerLabel.getStyleClass().add("label-section-header");
         headerBox.getChildren().addAll(headerIcon, headerLabel);
 
         getDialogPane().setHeader(headerBox);
@@ -158,8 +158,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         // Action buttons bar
         HBox actionRow = buildActionRow();
         actionRow.setPadding(new Insets(10, 16, 10, 16));
-        actionRow.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " +
-                AppTheme.border() + "; -fx-border-width: 1 0 0 0;");
+        actionRow.getStyleClass().add("dialog-footer");
 
         // Progress (expands when running)
         VBox progressSection = buildProgressSection();
@@ -179,10 +178,10 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         HBox row = new HBox(12);
         row.setAlignment(Pos.CENTER_LEFT);
         row.setPadding(new Insets(8));
-        row.setStyle("-fx-background-color: " + AppTheme.bgPrimary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 8; -fx-background-radius: 8;");
+        row.getStyleClass().add("card-flat");
 
         Label configLabel = new Label("Configuration:");
-        configLabel.setStyle("-fx-font-weight: bold;");
+        configLabel.getStyleClass().add("label-field");
 
         // RDNS Enabled checkbox
         CheckBox rdnsEnabledCheckbox = new CheckBox("Enable RDNS");
@@ -204,7 +203,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         // SPF Config button
         Button spfConfigBtn = new Button("SPF Groups");
         spfConfigBtn.setGraphic(createIcon(FontAwesomeSolid.LAYER_GROUP));
-        spfConfigBtn.setStyle("-fx-background-color: " + AppTheme.ACCENT + "; -fx-text-fill: white;");
+        spfConfigBtn.getStyleClass().addAll("button", "button-primary");
         spfConfigBtn.setOnAction(e -> showSpfConfigDialog());
 
         Region spacer = new Region();
@@ -236,7 +235,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         selectionCountLabel = new Label("Selected: 0 instances (0 IPs)");
-        selectionCountLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + AppTheme.PRIMARY + ";");
+        selectionCountLabel.getStyleClass().add("label-field");
 
         header.getChildren().addAll(selectAllBtn, deselectAllBtn, spacer, selectionCountLabel);
 
@@ -308,7 +307,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         setupTableContextMenu();
 
         Label hint = new Label("Double-click an instance to view its secondary IPs. Select instances to renew ALL their secondary public IPs.");
-        hint.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: " + (int)AppTheme.FONT_XXS + "px;");
+        hint.getStyleClass().add("label-helper");
 
         section.getChildren().addAll(header, instancesTable, hint);
         return section;
@@ -366,7 +365,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         content.setPrefWidth(600);
 
         Label header = new Label("Secondary Public IPs for " + instance.getInstanceName());
-        header.setStyle("-fx-font-weight: bold; -fx-font-size: " + (int)AppTheme.FONT_MD + "px;");
+        header.getStyleClass().add("label-subtitle");
 
         TableView<SecondaryIPInfo> ipTable = new TableView<>(FXCollections.observableArrayList(ips));
         ipTable.setPrefHeight(200);
@@ -407,27 +406,27 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
 
         // Full renewal button
         renewBtn = new Button("▶ Start Renewal");
-        renewBtn.setStyle("-fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-padding: 8 16; -fx-background-color: " + AppTheme.SUCCESS_DARK + "; -fx-text-fill: white; -fx-font-weight: bold;");
+        renewBtn.getStyleClass().addAll("button", "button-success", "button-lg");
         renewBtn.setGraphic(createIcon(FontAwesomeSolid.PLAY));
         renewBtn.setOnAction(e -> executeRenewal());
 
         // Stop button
         stopBtn = new Button("⏹ Stop");
-        stopBtn.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-padding: 6 12; -fx-background-color: " + AppTheme.DANGER + "; -fx-text-fill: white;");
+        stopBtn.getStyleClass().addAll("button", "button-danger");
         stopBtn.setGraphic(createIcon(FontAwesomeSolid.STOP));
         stopBtn.setOnAction(e -> handleStop());
         stopBtn.setDisable(true);
 
         // Pause button
         pauseBtn = new Button("⏸ Pause");
-        pauseBtn.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-padding: 6 12; -fx-background-color: " + AppTheme.WARNING + "; -fx-text-fill: white;");
+        pauseBtn.getStyleClass().addAll("button", "button-warning");
         pauseBtn.setGraphic(createIcon(FontAwesomeSolid.PAUSE));
         pauseBtn.setOnAction(e -> handlePause());
         pauseBtn.setDisable(true);
 
         // Resume button
         resumeBtn = new Button("▶ Resume");
-        resumeBtn.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-padding: 6 12; -fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white;");
+        resumeBtn.getStyleClass().addAll("button", "button-primary");
         resumeBtn.setGraphic(createIcon(FontAwesomeSolid.PLAY));
         resumeBtn.setOnAction(e -> handleResume());
         resumeBtn.setDisable(true);
@@ -435,7 +434,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
 
         // Move to background button - allows closing dialog while operation continues
         backgroundBtn = new Button("↓ Move to Background");
-        backgroundBtn.setStyle("-fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-padding: 6 12; -fx-background-color: " + AppTheme.NEUTRAL + "; -fx-text-fill: white;");
+        backgroundBtn.getStyleClass().addAll("button", "button-ghost");
         backgroundBtn.setGraphic(createIcon(FontAwesomeSolid.WINDOW_MINIMIZE));
         backgroundBtn.setOnAction(e -> handleRunInBackground());
         backgroundBtn.setDisable(true);  // Only enabled when operation is running
@@ -445,7 +444,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         statusLabel = new Label("Ready");
-        statusLabel.setStyle("-fx-font-weight: bold; -fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
+        statusLabel.getStyleClass().add("label-field");
 
         row.getChildren().addAll(renewBtn, stopBtn, pauseBtn, resumeBtn, backgroundBtn, spacer, statusLabel);
         return row;
@@ -455,7 +454,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         if (resilienceController != null) resilienceController.gracefulStop();
         renewalService.requestStop();
         statusLabel.setText("⏹️ Stopping...");
-        statusLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + AppTheme.DANGER + ";");
+        statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
         appendLog("⏹️ STOP REQUESTED - Operation will stop at next safe point...");
     }
 
@@ -463,7 +462,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         if (resilienceController != null) resilienceController.pause();
         renewalService.requestPause();
         statusLabel.setText("⏸️ Pausing...");
-        statusLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + AppTheme.WARNING + ";");
+        statusLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING + ";");
         pauseBtn.setDisable(true);
         resumeBtn.setDisable(false);
         resumeBtn.setVisible(true);
@@ -474,7 +473,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         if (resilienceController != null) resilienceController.resume();
         renewalService.requestResume();
         statusLabel.setText("▶️ Resuming...");
-        statusLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + AppTheme.PRIMARY + ";");
+        statusLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + ";");
         pauseBtn.setDisable(false);
         resumeBtn.setDisable(true);
         resumeBtn.setVisible(false);
@@ -570,13 +569,13 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
 
         // Results summary
         Label resultLabel = new Label("Results Summary");
-        resultLabel.setStyle("-fx-font-weight: bold; -fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        resultLabel.getStyleClass().add("label-field");
 
         resultArea = new TextArea();
         resultArea.setEditable(false);
         resultArea.setPrefHeight(100);
         resultArea.setWrapText(true);
-        resultArea.setStyle("-fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
+        resultArea.getStyleClass().add("mono");
         resultArea.setPromptText("Select instances and click 'Start Renewal' to begin...");
 
         section.getChildren().addAll(executionPanel, resultLabel, resultArea);
@@ -671,7 +670,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         HBox.setHgrow(newDomainField, Priority.ALWAYS);
 
         Button genDomainBtn = new Button("🎲 Generate");
-        genDomainBtn.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
+        genDomainBtn.getStyleClass().addAll("button", "button-sm");
         genDomainBtn.setTooltip(new Tooltip("Generate random domain name"));
         genDomainBtn.setOnAction(e -> newDomainField.setText(generateRandomWords()));
         genDomainBtn.setDisable(true);
@@ -679,7 +678,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         newDomainBox.getChildren().addAll(newDomainLabel, newDomainField, genDomainBtn);
 
         Label domainNote = new Label("Note: Free DeSec accounts allow only 1 domain. Creating a new domain will delete the existing one.");
-        domainNote.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + AppTheme.DANGER + ";");
+        domainNote.getStyleClass().add("label-error");
         domainNote.setWrapText(true);
         domainNote.setVisible(false);
         domainNote.setManaged(false);
@@ -708,7 +707,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         HBox.setHgrow(patternField, Priority.ALWAYS);
 
         Button genPatternBtn = new Button("🎲 Generate");
-        genPatternBtn.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
+        genPatternBtn.getStyleClass().addAll("button", "button-sm");
         genPatternBtn.setTooltip(new Tooltip("Generate random hostname"));
         genPatternBtn.setOnAction(e -> patternField.setText(generateRandomWords()));
 
@@ -716,7 +715,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
 
         // Pattern help text
         Label patternHelp = new Label("Patterns: {random_unique_word} = random word, {ip} = full IP (1-2-3-4), {ip_last} = last octet, {index} = sequence number");
-        patternHelp.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: #666;");
+        patternHelp.getStyleClass().add("label-caption");
         patternHelp.setWrapText(true);
         patternHelp.setMaxWidth(Double.MAX_VALUE);
 
@@ -734,11 +733,11 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
             }
         });
         Label ipCountUnit = new Label("IP(s)");
-        ipCountUnit.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        ipCountUnit.getStyleClass().add("label-caption");
         ipCountBox.getChildren().addAll(ipCountLabel, ipCountSpinner, ipCountUnit);
 
         Label ipCountHelp = new Label("(Number of A records to add to domain - AWS requires A record before setting PTR)");
-        ipCountHelp.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+        ipCountHelp.getStyleClass().add("label-helper");
         ipCountHelp.setWrapText(true);
         ipCountHelp.setMaxWidth(Double.MAX_VALUE);
 
@@ -756,11 +755,11 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
             }
         });
         Label propagationUnit = new Label("seconds");
-        propagationUnit.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        propagationUnit.getStyleClass().add("label-caption");
         propagationBox.getChildren().addAll(propagationLabel, propagationSpinner, propagationUnit);
 
         Label propagationHelp = new Label("(Wait time after adding A records before setting PTR on AWS)");
-        propagationHelp.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+        propagationHelp.getStyleClass().add("label-helper");
         propagationHelp.setWrapText(true);
 
         // Store selected credentials
@@ -1111,14 +1110,10 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         Vault vault = vaultService.getCurrentVault();
         if (vault != null) {
             vault.addCredential(cred);
-            try {
-                vaultService.saveCurrentVault();
-                accountCombo.getItems().add(cred.getLabel());
-                accountCombo.setValue(cred.getLabel());
-                showInfo("Account Added", cred.getLabel() + " account added successfully.");
-            } catch (java.io.IOException ex) {
-                showError("Save Error", "Failed to save credentials: " + ex.getMessage());
-            }
+            vaultService.saveCurrentVaultAsync();
+            accountCombo.getItems().add(cred.getLabel());
+            accountCombo.setValue(cred.getLabel());
+            showInfo("Account Added", cred.getLabel() + " account added successfully.");
         }
     }
 
@@ -1212,7 +1207,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
 
         CheckBox enableDns = new CheckBox("Enable Forward DNS (A records)");
         enableDns.setSelected(dnsProviderConfig.enabled);
-        enableDns.setStyle("-fx-font-weight: bold;");
+        enableDns.getStyleClass().add("label-field");
 
         VBox configSection = new VBox(12);
         configSection.setPadding(new Insets(10, 0, 0, 20));
@@ -1273,14 +1268,14 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         refreshDomainsBtn.setTooltip(new Tooltip("Refresh domains"));
 
         Label statusLabel = new Label("");
-        statusLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
+        statusLabel.getStyleClass().add("label-caption");
 
         // Load domains when account selected
         accountCombo.valueProperty().addListener((obs, old, val) -> {
             if (val == null) return;
             domainCombo.getItems().clear();
             statusLabel.setText("Loading domains...");
-            statusLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + ";");
+            statusLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + ";"); // dynamic color
 
             CompletableFuture.runAsync(() -> {
                 try {
@@ -1375,11 +1370,11 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         // Info section
         VBox infoSection = new VBox(4);
         Label titleLabel = new Label("Instance IP Renewal - Timing & Parallel Configuration");
-        titleLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + AppTheme.PRIMARY + ";");
+        titleLabel.getStyleClass().add("label-section-header");
         Label infoLabel = new Label(
                 "Flow: Remove RDNS → Release ALL IPs → WAIT → Allocate new IPs → Set RDNS\n" +
                 "Operations run in PARALLEL with controlled concurrency for speed + AWS rate limit safety.");
-        infoLabel.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + "; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
+        infoLabel.getStyleClass().add("label-caption");
         infoLabel.setWrapText(true);
         infoSection.getChildren().addAll(titleLabel, infoLabel);
 
@@ -1392,18 +1387,18 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
 
         // === PARALLEL PROCESSING SECTION ===
         Label parallelHeader = new Label("⚡ Parallel Processing");
-        parallelHeader.setStyle("-fx-font-weight: bold; -fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
+        parallelHeader.getStyleClass().add("label-section-header");
         grid.add(parallelHeader, 0, row, 3, 1);
         row++;
 
         // Max concurrent operations
         Label concurrentLabel = new Label("Max Concurrent Operations:");
-        concurrentLabel.setStyle("-fx-font-weight: bold;");
+        concurrentLabel.getStyleClass().add("label-field");
         Spinner<Integer> concurrentSpinner = new Spinner<>(1, 10, delayConfig.maxConcurrentOperations);
         concurrentSpinner.setEditable(true);
         concurrentSpinner.setPrefWidth(100);
         Label concurrentHint = new Label("⚡ Parallel threads (1-10, higher = faster but more AWS load)");
-        concurrentHint.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-font-weight: bold;");
+        concurrentHint.getStyleClass().add("label-helper");
 
         grid.add(concurrentLabel, 0, row);
         grid.add(concurrentSpinner, 1, row);
@@ -1416,7 +1411,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         batchDelaySpinner.setEditable(true);
         batchDelaySpinner.setPrefWidth(100);
         Label batchDelayHint = new Label("Stagger delay between parallel requests (AWS rate limit)");
-        batchDelayHint.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: " + (int)AppTheme.FONT_XXS + "px;");
+        batchDelayHint.getStyleClass().add("label-helper");
 
         grid.add(batchDelayLabel, 0, row);
         grid.add(batchDelaySpinner, 1, row);
@@ -1428,12 +1423,12 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
 
         // === RELEASE WAIT SECTION ===
         Label releaseWaitLabel = new Label("Release Wait (seconds):");
-        releaseWaitLabel.setStyle("-fx-font-weight: bold;");
+        releaseWaitLabel.getStyleClass().add("label-field");
         Spinner<Integer> releaseWaitSpinner = new Spinner<>(0, 300, delayConfig.releaseWaitSeconds, 10);
         releaseWaitSpinner.setEditable(true);
         releaseWaitSpinner.setPrefWidth(100);
         Label releaseWaitHint = new Label("⏳ Wait after ALL IPs released before allocating new ones");
-        releaseWaitHint.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-font-weight: bold;");
+        releaseWaitHint.getStyleClass().add("label-helper");
 
         grid.add(releaseWaitLabel, 0, row);
         grid.add(releaseWaitSpinner, 1, row);
@@ -1445,7 +1440,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
 
         // === OTHER TIMING SETTINGS ===
         Label otherHeader = new Label("Other Timing Settings");
-        otherHeader.setStyle("-fx-font-weight: bold; -fx-text-fill: " + AppTheme.NEUTRAL_DARK + "; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
+        otherHeader.getStyleClass().add("label-field");
         grid.add(otherHeader, 0, row, 3, 1);
         row++;
 
@@ -1455,7 +1450,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         propagationDelaySpinner.setEditable(true);
         propagationDelaySpinner.setPrefWidth(100);
         Label propagationDelayHint = new Label("Wait after RDNS removal for propagation");
-        propagationDelayHint.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: " + (int)AppTheme.FONT_XXS + "px;");
+        propagationDelayHint.getStyleClass().add("label-helper");
 
         grid.add(propagationDelayLabel, 0, row);
         grid.add(propagationDelaySpinner, 1, row);
@@ -1468,7 +1463,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         retryAttemptsSpinner.setEditable(true);
         retryAttemptsSpinner.setPrefWidth(100);
         Label retryAttemptsHint = new Label("Max retries on failure (with exponential backoff)");
-        retryAttemptsHint.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: " + (int)AppTheme.FONT_XXS + "px;");
+        retryAttemptsHint.getStyleClass().add("label-helper");
 
         grid.add(retryAttemptsLabel, 0, row);
         grid.add(retryAttemptsSpinner, 1, row);
@@ -1481,7 +1476,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         retryDelaySpinner.setEditable(true);
         retryDelaySpinner.setPrefWidth(100);
         Label retryDelayHint = new Label("Base delay between retries (doubles each retry)");
-        retryDelayHint.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: " + (int)AppTheme.FONT_XXS + "px;");
+        retryDelayHint.getStyleClass().add("label-helper");
 
         grid.add(retryDelayLabel, 0, row);
         grid.add(retryDelaySpinner, 1, row);
@@ -1494,7 +1489,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         // Estimated time display
         Label estimatedTimeLabel = new Label("Estimated Time:");
         Label estimatedTimeValue = new Label();
-        estimatedTimeValue.setStyle("-fx-font-weight: bold; -fx-text-fill: " + AppTheme.PRIMARY + ";");
+        estimatedTimeValue.getStyleClass().add("label-field");
 
         Runnable updateEstimate = () -> {
             int concurrent = concurrentSpinner.getValue();
@@ -1537,14 +1532,14 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         saveDefaultBox.setAlignment(Pos.CENTER_LEFT);
 
         CheckBox saveAsDefaultCheckbox = new CheckBox("Save as default settings");
-        saveAsDefaultCheckbox.setStyle("-fx-font-weight: bold;");
+        saveAsDefaultCheckbox.getStyleClass().add("label-field");
 
         FontIcon saveIcon = new FontIcon(FontAwesomeSolid.SAVE);
         saveIcon.setIconSize(14);
         saveIcon.setIconColor(Color.web(AppTheme.PRIMARY));
 
         Label saveHint = new Label("(These settings will be loaded automatically next time)");
-        saveHint.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: " + (int)AppTheme.FONT_XXS + "px;");
+        saveHint.getStyleClass().add("label-helper");
 
         saveDefaultBox.getChildren().addAll(saveIcon, saveAsDefaultCheckbox, saveHint);
         grid.add(saveDefaultBox, 0, row, 3, 1);
@@ -1620,12 +1615,8 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
                     Vault vault = vaultService.getCurrentVault();
                     if (vault != null) {
                         vault.addCredential(creds);
-                        try {
-                            vaultService.saveCurrentVault();
-                            showInfo("Account Added", "DeSec account '" + label + "' added successfully.");
-                        } catch (java.io.IOException ex) {
-                            showError("Save Error", "Failed to save credentials: " + ex.getMessage());
-                        }
+                        vaultService.saveCurrentVaultAsync();
+                        showInfo("Account Added", "DeSec account '" + label + "' added successfully.");
                     }
                 }
             }
@@ -1720,7 +1711,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         settings.setSpfAutoCreate(spfConfig.autoCreateAfterRenewal);
 
         try {
-            vaultService.saveCurrentVault();
+            vaultService.saveCurrentVaultAsync();
             log.info("SPF configuration saved to vault settings");
         } catch (Exception e) {
             log.error("Failed to save SPF settings", e);
@@ -1746,7 +1737,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         HBox headerBox = new HBox(10);
         headerBox.setAlignment(Pos.CENTER_LEFT);
         headerBox.setPadding(new Insets(10));
-        headerBox.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
+        headerBox.getStyleClass().add("dialog-header");
 
         FontIcon headerIcon = new FontIcon(FontAwesomeSolid.SHIELD_ALT);
         headerIcon.setIconSize(24);
@@ -1754,9 +1745,9 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
 
         VBox headerText = new VBox(2);
         Label titleLabel = new Label("SPF & DMARC Configuration");
-        titleLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_LG + "px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        titleLabel.getStyleClass().add("label-title");
         Label subtitleLabel = new Label("Configure email authentication records for your instances");
-        subtitleLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        subtitleLabel.getStyleClass().add("label-caption");
         headerText.getChildren().addAll(titleLabel, subtitleLabel);
 
         headerBox.getChildren().addAll(headerIcon, headerText);
@@ -1786,15 +1777,14 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
 
         CheckBox enableSpfCheckbox = new CheckBox("Enable SPF Record Creation");
         enableSpfCheckbox.setSelected(spfConfig.enabled);
-        enableSpfCheckbox.setStyle("-fx-font-weight: bold; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        enableSpfCheckbox.getStyleClass().add("label-field");
 
         CheckBox autoCreateCheckbox = new CheckBox("Auto-create after successful IP renewal");
         autoCreateCheckbox.setSelected(spfConfig.autoCreateAfterRenewal);
-        autoCreateCheckbox.setStyle("-fx-text-fill: " + AppTheme.textPrimary() + ";");
 
         CheckBox saveAsDefaultCheckbox = new CheckBox("Save as default settings");
         saveAsDefaultCheckbox.setSelected(true);
-        saveAsDefaultCheckbox.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
+        saveAsDefaultCheckbox.getStyleClass().add("label-caption");
 
         enableRow.getChildren().addAll(enableSpfCheckbox, autoCreateCheckbox, saveAsDefaultCheckbox);
         enableSection.getChildren().add(enableRow);
@@ -1826,7 +1816,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
 
         Button refreshBtn = new Button("Refresh");
         refreshBtn.setGraphic(createSmallIcon(FontAwesomeSolid.SYNC));
-        refreshBtn.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + ";");
+        refreshBtn.getStyleClass().addAll("button", "button-ghost");
 
         dnsGrid.add(createFieldLabel("Provider:"), 0, 0);
         dnsGrid.add(providerCombo, 1, 0);
@@ -1876,7 +1866,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
 
         Button generateEmailBtn = new Button("Generate");
         generateEmailBtn.setGraphic(createSmallIcon(FontAwesomeSolid.MAGIC));
-        generateEmailBtn.setStyle("-fx-background-color: " + AppTheme.ACCENT + "; -fx-text-fill: white;");
+        generateEmailBtn.getStyleClass().addAll("button", "button-primary");
         generateEmailBtn.setOnAction(e -> {
             String domain = domainCombo.getValue();
             if (domain != null && !domain.isEmpty()) {
@@ -1891,14 +1881,14 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         dmarcGrid.add(generateEmailBtn, 2, 1);
 
         Label dmarcHint = new Label("Policy: none=just monitor, quarantine=send to spam, reject=block messages that fail");
-        dmarcHint.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: " + (int)AppTheme.FONT_XXS + "px;");
+        dmarcHint.getStyleClass().add("label-helper");
 
         dmarcSection.getChildren().addAll(dmarcGrid, dmarcHint);
         settingsContent.getChildren().add(dmarcSection);
 
         settingsTab.setContent(new ScrollPane(settingsContent) {{
             setFitToWidth(true);
-            setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
+            getStyleClass().add("scroll-transparent");
         }});
 
         // ========== TAB 2: Instance Groups ==========
@@ -1914,7 +1904,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
 
         HBox selectedInfo = new HBox(8);
         selectedInfo.setPadding(new Insets(10));
-        selectedInfo.setStyle("-fx-background-color: " + AppTheme.SUCCESS_BG + "; -fx-border-color: " + AppTheme.SUCCESS + "; -fx-border-radius: 8; -fx-background-radius: 8;");
+        selectedInfo.getStyleClass().addAll("alert-box", "alert-box-success");
         selectedInfo.setAlignment(Pos.CENTER_LEFT);
 
         FontIcon checkIcon = new FontIcon(FontAwesomeSolid.CHECK_CIRCLE);
@@ -1922,7 +1912,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         checkIcon.setIconColor(Color.web(AppTheme.SUCCESS));
 
         Label selectedLabel = new Label(String.format("Selected: %d instance(s) with %d IP(s) ready for grouping", selectedCount, totalIPs));
-        selectedLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-weight: bold;");
+        selectedLabel.getStyleClass().add("label-field");
 
         selectedInfo.getChildren().addAll(checkIcon, selectedLabel);
         groupsContent.getChildren().add(selectedInfo);
@@ -1932,7 +1922,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         groupControls.setAlignment(Pos.CENTER_LEFT);
 
         Label groupSizeLabel = new Label("IPs per group:");
-        groupSizeLabel.setStyle("-fx-text-fill: " + AppTheme.textPrimary() + ";");
+        groupSizeLabel.getStyleClass().add("label-body");
 
         Spinner<Integer> groupSizeSpinner = new Spinner<>(1, 20, 4);
         groupSizeSpinner.setPrefWidth(80);
@@ -1940,15 +1930,15 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
 
         Button autoGroupBtn = new Button("Auto-Group Selected");
         autoGroupBtn.setGraphic(createSmallIcon(FontAwesomeSolid.MAGIC));
-        autoGroupBtn.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white; -fx-font-weight: bold;");
+        autoGroupBtn.getStyleClass().addAll("button", "button-primary");
 
         Button addGroupBtn = new Button("Add Empty Group");
         addGroupBtn.setGraphic(createSmallIcon(FontAwesomeSolid.PLUS));
-        addGroupBtn.setStyle("-fx-background-color: " + AppTheme.SUCCESS + "; -fx-text-fill: white;");
+        addGroupBtn.getStyleClass().addAll("button", "button-success");
 
         Button randomizeNamesBtn = new Button("Randomize Names");
         randomizeNamesBtn.setGraphic(createSmallIcon(FontAwesomeSolid.RANDOM));
-        randomizeNamesBtn.setStyle("-fx-background-color: " + AppTheme.ACCENT + "; -fx-text-fill: white;");
+        randomizeNamesBtn.getStyleClass().addAll("button", "button-primary");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -1960,7 +1950,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         VBox groupsContainer = new VBox(10);
         ScrollPane groupsScroll = new ScrollPane(groupsContainer);
         groupsScroll.setFitToWidth(true);
-        groupsScroll.setStyle("-fx-background-color: transparent; -fx-background: " + AppTheme.SURFACE_HOVER + ";");
+        groupsScroll.getStyleClass().add("scroll-transparent");
         VBox.setVgrow(groupsScroll, Priority.ALWAYS);
         groupsScroll.setPrefHeight(350);
 
@@ -2021,7 +2011,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         // Style OK button
         Button okButton = (Button) dialogPane.lookupButton(ButtonType.OK);
         okButton.setText("Apply Configuration");
-        okButton.setStyle("-fx-background-color: " + AppTheme.ACCENT + "; -fx-text-fill: white; -fx-font-weight: bold;");
+        okButton.getStyleClass().addAll("button", "button-primary");
 
         dialog.setResultConverter(buttonType -> {
             if (buttonType == ButtonType.OK) {
@@ -2083,7 +2073,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
     private VBox createSection(String title, FontAwesomeSolid icon) {
         VBox section = new VBox(10);
         section.setPadding(new Insets(12));
-        section.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 8; -fx-background-radius: 8;");
+        section.getStyleClass().add("card-flat");
 
         HBox header = new HBox(8);
         header.setAlignment(Pos.CENTER_LEFT);
@@ -2093,7 +2083,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         sectionIcon.setIconColor(Color.web(AppTheme.ACCENT));
 
         Label titleLabel = new Label(title);
-        titleLabel.setStyle("-fx-font-weight: bold; -fx-font-size: " + (int)AppTheme.FONT_MD + "px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        titleLabel.getStyleClass().add("label-subtitle");
 
         header.getChildren().addAll(sectionIcon, titleLabel);
         section.getChildren().add(header);
@@ -2116,17 +2106,17 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
 
     private Label createFieldLabel(String text) {
         Label label = new Label(text);
-        label.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
+        label.getStyleClass().add("label-form-field");
         label.setMinWidth(80);
         return label;
     }
 
     private void styleComboBox(ComboBox<?> combo) {
-        combo.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 8; -fx-background-radius: 8;");
+        combo.getStyleClass().add("styled-combo");
     }
 
     private void styleTextField(TextField tf) {
-        tf.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 8; -fx-background-radius: 8; -fx-padding: 6 8;");
+        tf.getStyleClass().add("styled-input");
     }
 
     private void autoGroupSelectedInstances(int groupSize, List<SpfGroupPanel> groupPanels, VBox groupsContainer, List<InstanceRowData> selectedInstances) {
@@ -2297,14 +2287,14 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
 
             setSpacing(8);
             setPadding(new Insets(12));
-            setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 8; -fx-background-radius: 8;");
+            getStyleClass().add("card-flat");
 
             // Header with remove button
             HBox header = new HBox(8);
             header.setAlignment(Pos.CENTER_LEFT);
 
             groupNameField = new TextField(config.groupName);
-            groupNameField.setStyle("-fx-font-weight: bold;");
+            groupNameField.getStyleClass().add("styled-input");
             groupNameField.setPrefWidth(100);
 
             // Record name field with generate button
@@ -2315,7 +2305,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
             subdomainField.setPrefWidth(120);
 
             Button genSubdomainBtn = new Button("🎲");
-            genSubdomainBtn.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-padding: 2 6;");
+            genSubdomainBtn.getStyleClass().addAll("button", "button-sm");
             genSubdomainBtn.setTooltip(new Tooltip("Generate random word"));
             genSubdomainBtn.setOnAction(e -> subdomainField.setText(generateRandomWords()));
             subdomainBox.getChildren().addAll(subdomainField, genSubdomainBtn);
@@ -2327,17 +2317,17 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
 
             includeACheckbox = new CheckBox("a");
             includeACheckbox.setSelected(config.includeA);
-            includeACheckbox.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
+            includeACheckbox.getStyleClass().add("label-caption");
 
             includeMxCheckbox = new CheckBox("mx");
             includeMxCheckbox.setSelected(config.includeMx);
-            includeMxCheckbox.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
+            includeMxCheckbox.getStyleClass().add("label-caption");
 
             Region spacer = new Region();
             HBox.setHgrow(spacer, Priority.ALWAYS);
 
             Button removeBtn = new Button("✕");
-            removeBtn.setStyle("-fx-background-color: transparent; -fx-text-fill: " + AppTheme.DANGER + "; -fx-font-size: " + (int)AppTheme.FONT_BASE + "px; -fx-font-weight: bold;");
+            removeBtn.getStyleClass().addAll("button", "button-icon", "button-danger");
             removeBtn.setTooltip(new Tooltip("Remove this group"));
             removeBtn.setOnAction(e -> {
                 allPanels.remove(this);
@@ -2356,24 +2346,25 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
             // DMARC settings row for this group
             HBox dmarcRow = new HBox(8);
             dmarcRow.setAlignment(Pos.CENTER_LEFT);
-            dmarcRow.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-padding: 6; -fx-background-radius: 4;");
+            dmarcRow.getStyleClass().add("bg-secondary");
+            dmarcRow.setPadding(new Insets(6));
 
             Label dmarcLabel = new Label("DMARC:");
-            dmarcLabel.setStyle("-fx-font-weight: bold; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
+            dmarcLabel.getStyleClass().add("label-field");
 
             dmarcPolicyCombo = new ComboBox<>();
             dmarcPolicyCombo.getItems().addAll("none", "quarantine", "reject");
             dmarcPolicyCombo.setValue(config.dmarcPolicy != null ? config.dmarcPolicy : "quarantine");
             dmarcPolicyCombo.setPrefWidth(90);
-            dmarcPolicyCombo.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
+            dmarcPolicyCombo.getStyleClass().add("styled-combo");
 
             dmarcEmailField = new TextField(config.dmarcEmail != null ? config.dmarcEmail : "");
             dmarcEmailField.setPromptText("report@domain.com");
             dmarcEmailField.setPrefWidth(180);
-            dmarcEmailField.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
+            dmarcEmailField.getStyleClass().add("styled-input");
 
             Button genEmailBtn = new Button("🎲");
-            genEmailBtn.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XXS + "px; -fx-padding: 2 6;");
+            genEmailBtn.getStyleClass().addAll("button", "button-sm");
             genEmailBtn.setTooltip(new Tooltip("Generate random email"));
             genEmailBtn.setOnAction(e -> {
                 String domain = spfConfig.dnsDomain;
@@ -2391,7 +2382,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
 
             VBox listBox = new VBox(4);
             Label instanceLabel = new Label("Instances (primary + secondary IPs will be included):");
-            instanceLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+            instanceLabel.getStyleClass().add("label-caption");
 
             instanceListView = new ListView<>(selectedInstanceIds);
             instanceListView.setPrefHeight(80);
@@ -2425,18 +2416,18 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
             buttonBox.setPadding(new Insets(15, 0, 0, 0));
 
             Button addInstanceBtn = new Button("← Add");
-            addInstanceBtn.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
+            addInstanceBtn.getStyleClass().addAll("button", "button-sm");
             addInstanceBtn.setOnAction(e -> showAddInstanceDialog(allInstances, allPanels));
 
             Button removeInstanceBtn = new Button("Remove →");
-            removeInstanceBtn.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
+            removeInstanceBtn.getStyleClass().addAll("button", "button-sm");
             removeInstanceBtn.setOnAction(e -> {
                 List<String> selected = new ArrayList<>(instanceListView.getSelectionModel().getSelectedItems());
                 selectedInstanceIds.removeAll(selected);
             });
 
             Button moveToBtn = new Button("Move to...");
-            moveToBtn.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
+            moveToBtn.getStyleClass().addAll("button", "button-sm");
             moveToBtn.setOnAction(e -> showMoveToDialog(allPanels));
 
             buttonBox.getChildren().addAll(addInstanceBtn, removeInstanceBtn, moveToBtn);
@@ -2446,7 +2437,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
 
             // Count label
             Label countLabel = new Label(selectedInstanceIds.size() + " instance(s)");
-            countLabel.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: " + (int)AppTheme.FONT_XXS + "px;");
+            countLabel.getStyleClass().add("label-helper");
             selectedInstanceIds.addListener((javafx.collections.ListChangeListener<String>) c ->
                     countLabel.setText(selectedInstanceIds.size() + " instance(s)"));
             getChildren().add(countLabel);
@@ -2591,7 +2582,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
 
     private void autoLoadInstances() {
         statusLabel.setText("Loading instances...");
-        statusLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-font-weight: bold;");
+        statusLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + ";");
         resultArea.clear();
 
         CompletableFuture.runAsync(() -> {
@@ -2620,13 +2611,13 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
 
                     if (totalInstances == 0) {
                         statusLabel.setText("No instances with secondary IPs found");
-                        statusLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING + "; -fx-font-weight: bold;");
+                        statusLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING + ";");
                         resultArea.setText("No running instances with secondary public IPs found.\n\n" +
                                 "Note: Only secondary private IPs with attached Elastic IPs are shown.\n" +
                                 "Primary IPs are excluded from renewal.");
                     } else {
                         statusLabel.setText(String.format("Found %d instance(s) with %d secondary IP(s)", totalInstances, totalIPs));
-                        statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-weight: bold;");
+                        statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
                         resultArea.setText(String.format("Loaded %d instance(s) with %d secondary IP(s).\n\n" +
                                 "1. Configure RDNS Settings (pattern for new PTR records)\n" +
                                 "2. Configure DNS Provider (for forward A records)\n" +
@@ -2641,7 +2632,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
             } catch (Exception e) {
                 Platform.runLater(() -> {
                     statusLabel.setText("Load failed");
-                    statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: bold;");
+                    statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
                     resultArea.setText("Error loading instances: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e));
                 });
             }
@@ -2806,7 +2797,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         }));
         resilienceController.start();
         statusLabel.setText("🚀 Renewing IPs...");
-        statusLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-font-weight: bold;");
+        statusLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + ";");
 
         // Create operation for tracking (don't use submit() as we manage execution separately)
         String operationName = "IP Renewal: " + selectedInstances.size() + " instance(s), " + ipsToRenew.size() + " IP(s)";
@@ -2898,12 +2889,12 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
                     String stopMsg = !com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()
                             ? "Operation stopped: Network connection lost" : "Operation stopped by user";
                     statusLabel.setText("⏹️ " + stopMsg);
-                    statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: bold;");
+                    statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
                     appendLog("⏹️ " + stopMsg.toUpperCase());
                     appendLog("   Phase: " + result.currentPhase);
                 } else if (result.success) {
                     statusLabel.setText("✅ Renewal completed successfully!");
-                    statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-weight: bold;");
+                    statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
                     appendLog("✅ RENEWAL COMPLETED SUCCESSFULLY");
 
                     // Auto-create SPF records if enabled
@@ -2916,7 +2907,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
                     }
                 } else {
                     statusLabel.setText("⚠️ Renewal completed with errors");
-                    statusLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING + "; -fx-font-weight: bold;");
+                    statusLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING + ";");
                     appendLog("⚠️ RENEWAL COMPLETED WITH ERRORS");
                 }
 
@@ -3119,7 +3110,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         HBox headerBox = new HBox(10);
         headerBox.setAlignment(Pos.CENTER_LEFT);
         headerBox.setPadding(new Insets(12));
-        headerBox.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
+        headerBox.getStyleClass().add("dialog-header");
 
         FontIcon headerIcon = new FontIcon(FontAwesomeSolid.CHECK_CIRCLE);
         headerIcon.setIconSize(24);
@@ -3127,9 +3118,9 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
 
         VBox headerText = new VBox(2);
         Label titleLabel = new Label("SPF & DMARC Records Created Successfully");
-        titleLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_LG + "px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        titleLabel.getStyleClass().add("label-title");
         Label subtitleLabel = new Label(String.format("%d records created, %d failed", successCount, failCount));
-        subtitleLabel.setStyle("-fx-font-size: " + (int)AppTheme.FONT_XS + "px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        subtitleLabel.getStyleClass().add("label-caption");
         headerText.getChildren().addAll(titleLabel, subtitleLabel);
         headerBox.getChildren().addAll(headerIcon, headerText);
 
@@ -3141,7 +3132,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         content.setPrefWidth(700);
 
         Label infoLabel = new Label("The following DNS records have been created:");
-        infoLabel.setStyle("-fx-font-weight: bold; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        infoLabel.getStyleClass().add("label-field");
         content.getChildren().add(infoLabel);
 
         // Build summary of all records created per group
@@ -3179,19 +3170,20 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         TextArea recordsArea = new TextArea(recordsSummary.toString());
         recordsArea.setEditable(false);
         recordsArea.setPrefRowCount(15);
-        recordsArea.setStyle("-fx-font-family: 'Consolas', 'SF Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace; -fx-font-size: " + (int)AppTheme.FONT_SM + "px;");
+        recordsArea.getStyleClass().add("mono");
         VBox.setVgrow(recordsArea, Priority.ALWAYS);
 
         // Copy button
         Button copyBtn = new Button("Copy All Records");
         copyBtn.setGraphic(new FontIcon(FontAwesomeSolid.COPY));
-        copyBtn.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-text-fill: white;");
+        copyBtn.getStyleClass().addAll("button", "button-primary");
         copyBtn.setOnAction(e -> {
             ClipboardContent clipContent = new ClipboardContent();
             clipContent.putString(recordsSummary.toString());
             Clipboard.getSystemClipboard().setContent(clipContent);
             copyBtn.setText("Copied!");
-            copyBtn.setStyle("-fx-background-color: " + AppTheme.SUCCESS + "; -fx-text-fill: white;");
+            copyBtn.getStyleClass().removeAll("button-primary");
+            copyBtn.getStyleClass().add("button-success");
         });
 
         HBox buttonRow = new HBox(10);
@@ -3512,7 +3504,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         settings.setRenewalRetryDelaySeconds(delayConfig.retryDelaySeconds);
 
         try {
-            vaultService.saveCurrentVault();
+            vaultService.saveCurrentVaultAsync();
             showInfo("Settings Saved", "Timing settings saved as defaults.");
             log.info("Saved timing defaults: concurrent={}, batchDelay={}, releaseWait={}",
                     delayConfig.maxConcurrentOperations, delayConfig.batchDelaySeconds, delayConfig.releaseWaitSeconds);

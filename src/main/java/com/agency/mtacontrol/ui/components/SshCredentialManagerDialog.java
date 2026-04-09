@@ -262,7 +262,7 @@ public class SshCredentialManagerDialog extends BaseDialog<Void> {
         try {
             Vault vault = vaultService.getCurrentVault();
             vault.setGlobalSshCredentials(creds);
-            vaultService.saveCurrentVault();
+            vaultService.saveCurrentVaultAsync();
             log.info("Saved global SSH: username={}, authType={}, hasKey={}, hasPassword={}",
                     creds.getUsername(), creds.getAuthType(),
                     creds.getPrivateKey() != null && !creds.getPrivateKey().isBlank(),
@@ -453,7 +453,7 @@ public class SshCredentialManagerDialog extends BaseDialog<Void> {
         try {
             Vault vault = vaultService.getCurrentVault();
             vault.setProviderSshDefault(provider, creds);
-            vaultService.saveCurrentVault();
+            vaultService.saveCurrentVaultAsync();
             ToastNotification.success(provider.getDisplayName() + " SSH default saved");
         } catch (Exception ex) {
             log.error("Failed to save provider SSH default for {}", provider, ex);
@@ -475,7 +475,7 @@ public class SshCredentialManagerDialog extends BaseDialog<Void> {
         try {
             Vault vault = vaultService.getCurrentVault();
             vault.setProviderSshDefault(provider, null);
-            vaultService.saveCurrentVault();
+            vaultService.saveCurrentVaultAsync();
 
             usernameField.clear();
             portField.setText("22");
@@ -796,7 +796,7 @@ public class SshCredentialManagerDialog extends BaseDialog<Void> {
             }
 
             vault.addCredential(creds);
-            vaultService.saveCurrentVault();
+            vaultService.saveCurrentVaultAsync();
 
             refreshServerTable();
             ToastNotification.success("SSH override saved for " +
@@ -827,7 +827,7 @@ public class SshCredentialManagerDialog extends BaseDialog<Void> {
                         c instanceof Credentials.SshCredentials ssh
                                 && sId.equals(ssh.getServerId()));
             }
-            vaultService.saveCurrentVault();
+            vaultService.saveCurrentVaultAsync();
 
             refreshServerTable();
             populateServerDetail(selectedServer);
@@ -1008,7 +1008,7 @@ public class SshCredentialManagerDialog extends BaseDialog<Void> {
 
                         vault.addCredential(creds);
                     }
-                    vaultService.saveCurrentVault();
+                    vaultService.saveCurrentVaultAsync();
                     refreshServerTable();
                     ToastNotification.success("SSH credentials assigned to " + selected.size() + " server(s)");
                 } catch (Exception ex) {

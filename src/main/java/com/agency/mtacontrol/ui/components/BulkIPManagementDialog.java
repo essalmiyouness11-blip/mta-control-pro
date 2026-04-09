@@ -215,7 +215,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
         HBox headerBox = new HBox(8);
         headerBox.setAlignment(Pos.CENTER_LEFT);
         Label headerLabel = new Label("Bulk Operations for Elastic IPs");
-        headerLabel.setStyle("-fx-font-size: 14px; -fx-font-weight: bold;");
+        headerLabel.getStyleClass().add("label-section-header");
         headerBox.getChildren().addAll(headerIcon, headerLabel);
 
         getDialogPane().setHeader(headerBox);
@@ -286,7 +286,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
         VBox section = new VBox(8);
 
         Label label = new Label("Select Operation");
-        label.setStyle("-fx-font-weight: bold;");
+        label.getStyleClass().add("font-bold");
 
         operationCombo = new ComboBox<>();
         operationCombo.getItems().addAll(OperationType.values());
@@ -315,7 +315,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
         section.setStyle("-fx-background-color: #f8f9fa; -fx-background-radius: 4px; -fx-border-color: #dee2e6; -fx-border-radius: 4px;");
 
         Label titleLabel = new Label("Search & Filters");
-        titleLabel.setStyle("-fx-font-weight: bold; -fx-font-size: 12px;");
+        titleLabel.getStyleClass().add("label-field");
 
         // Search field with multi-value support
         HBox searchBox = new HBox(10);
@@ -334,7 +334,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
         searchIcon.setIconColor(Color.web("#6c757d"));
 
         Label searchHint = new Label("Tip: Use commas for multiple values (e.g., ABS1,CBS2,NEXT)");
-        searchHint.setStyle("-fx-text-fill: #6c757d; -fx-font-size: 10px;");
+        searchHint.getStyleClass().add("label-helper");
 
         searchBox.getChildren().addAll(searchLabel, searchIcon, searchField);
 
@@ -345,7 +345,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
         // Instance name filter
         VBox instanceFilterBox = new VBox(4);
         Label instanceLabel = new Label("Instance Name:");
-        instanceLabel.setStyle("-fx-font-size: 11px;");
+        instanceLabel.getStyleClass().add("text-xs");
         instanceNameFilter = new TextField();
         instanceNameFilter.setPromptText("Filter by name (comma-separated)");
         instanceNameFilter.setPrefWidth(200);
@@ -354,7 +354,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
         // RDNS filter
         VBox rdnsFilterBox = new VBox(4);
         Label rdnsLabel = new Label("RDNS Status:");
-        rdnsLabel.setStyle("-fx-font-size: 11px;");
+        rdnsLabel.getStyleClass().add("text-xs");
         rdnsFilterCombo = new ComboBox<>();
         rdnsFilterCombo.getItems().addAll("All", "Has RDNS", "No RDNS");
         rdnsFilterCombo.setValue("All");
@@ -446,7 +446,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
         header.setAlignment(Pos.CENTER_LEFT);
 
         Label label = new Label("Elastic IPs");
-        label.setStyle("-fx-font-weight: bold; -fx-font-size: 13px;");
+        label.getStyleClass().add("label-form-field");
 
         loadIpsButton = new Button("Refresh");
         FontIcon refreshIcon = new FontIcon(FontAwesomeSolid.SYNC_ALT);
@@ -540,7 +540,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
 
         // Keyboard hint
         Label keyboardHint = new Label("Tip: Ctrl+Click to toggle, Shift+Click to range select, Right-click to copy column values");
-        keyboardHint.setStyle("-fx-text-fill: #6c757d; -fx-font-size: 10px;");
+        keyboardHint.getStyleClass().add("label-helper");
 
         section.getChildren().addAll(header, ipsTable, keyboardHint);
         return section;
@@ -705,7 +705,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
         section.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-background-radius: 4px;");
 
         Label titleLabel = new Label("PTR Verification Options");
-        titleLabel.setStyle("-fx-font-weight: bold;");
+        titleLabel.getStyleClass().add("font-bold");
 
         verifyPtrCheckBox = new CheckBox("Verify PTR removal after reset");
         verifyPtrCheckBox.setSelected(true);
@@ -715,7 +715,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
 
         VBox maxAttemptsBox = new VBox(4);
         Label maxAttemptsLabel = new Label("Max Verification Attempts:");
-        maxAttemptsLabel.setStyle("-fx-font-size: 11px;");
+        maxAttemptsLabel.getStyleClass().add("text-xs");
         maxAttemptsSpinner = new Spinner<>(1, 20, 5);
         maxAttemptsSpinner.setPrefWidth(80);
         maxAttemptsSpinner.setEditable(true);
@@ -723,7 +723,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
 
         VBox delayBox = new VBox(4);
         Label delayLabel = new Label("Delay Between Attempts (s):");
-        delayLabel.setStyle("-fx-font-size: 11px;");
+        delayLabel.getStyleClass().add("text-xs");
         delaySecondsSpinner = new Spinner<>(1, 60, 10);
         delaySecondsSpinner.setPrefWidth(80);
         delaySecondsSpinner.setEditable(true);
@@ -751,7 +751,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
         executeButton.setOnAction(e -> executeOperation());
 
         statusLabel = new Label();
-        statusLabel.setStyle("-fx-font-weight: bold; -fx-font-size: 12px;");
+        statusLabel.getStyleClass().add("label-field");
 
         section.getChildren().addAll(executeButton, statusLabel);
         return section;
@@ -776,13 +776,13 @@ public class BulkIPManagementDialog extends Dialog<Void> {
         VBox section = new VBox(8);
 
         Label label = new Label("Results");
-        label.setStyle("-fx-font-weight: bold;");
+        label.getStyleClass().add("font-bold");
 
         resultArea = new TextArea();
         resultArea.setEditable(false);
         resultArea.setPrefRowCount(10);
         resultArea.setWrapText(true);
-        resultArea.setStyle("-fx-font-family: 'Courier New', monospace; -fx-font-size: 11px;");
+        resultArea.getStyleClass().addAll("styled-textarea", "mono");
 
         section.getChildren().addAll(label, resultArea);
         return section;

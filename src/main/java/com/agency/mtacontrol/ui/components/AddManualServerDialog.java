@@ -79,17 +79,16 @@ public class AddManualServerDialog extends Dialog<Server> {
         DialogPane dialogPane = getDialogPane();
         dialogPane.getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
         dialogPane.setPrefWidth(500);
-        dialogPane.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+        dialogPane.getStyleClass().add("bg-surface");
 
         // Style buttons
         Button okButton = (Button) dialogPane.lookupButton(ButtonType.OK);
         okButton.setText(isEditMode ? "Save" : "Add Server");
-        okButton.setStyle("-fx-background-color: " + COLOR_ACCENT + "; -fx-text-fill: " + AppTheme.TEXT_INVERSE + "; " +
-                "-fx-font-weight: bold; -fx-padding: 8 24; -fx-background-radius: 8;");
+        okButton.getStyleClass().addAll("button", "button-primary");
 
         // Main container
         VBox container = new VBox(0);
-        container.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+        container.getStyleClass().add("bg-surface");
 
         // Header
         container.getChildren().add(buildHeader());
@@ -104,7 +103,7 @@ public class AddManualServerDialog extends Dialog<Server> {
         HBox headerBox = new HBox(12);
         headerBox.setAlignment(Pos.CENTER_LEFT);
         headerBox.setPadding(new Insets(16, 20, 16, 20));
-        headerBox.setStyle("-fx-background-color: " + COLOR_HEADER + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
+        headerBox.getStyleClass().add("dialog-header");
 
         // Icon
         StackPane iconBox = new StackPane();
@@ -118,10 +117,10 @@ public class AddManualServerDialog extends Dialog<Server> {
 
         // Title
         Label titleLabel = new Label(isEditMode ? "Edit VPS Server" : "Add VPS Server");
-        titleLabel.setStyle("-fx-font-size: 18px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        titleLabel.getStyleClass().add("label-title");
 
         Label subtitleLabel = new Label("Configure SSH connection to your server");
-        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        subtitleLabel.getStyleClass().add("label-caption");
 
         VBox titleBox = new VBox(2, titleLabel, subtitleLabel);
 
@@ -132,7 +131,7 @@ public class AddManualServerDialog extends Dialog<Server> {
     private VBox buildForm() {
         VBox form = new VBox(16);
         form.setPadding(new Insets(20));
-        form.setStyle("-fx-background-color: " + AppTheme.surface() + ";");
+        form.getStyleClass().add("bg-surface");
 
         // Server Label
         labelField = new TextField();
@@ -256,8 +255,7 @@ public class AddManualServerDialog extends Dialog<Server> {
         testBox.setAlignment(Pos.CENTER_LEFT);
 
         testConnectionBtn = new Button("Test Connection");
-        testConnectionBtn.setStyle("-fx-background-color: " + AppTheme.SUCCESS + "; -fx-text-fill: " + AppTheme.TEXT_INVERSE + "; " +
-                "-fx-padding: 8 16; -fx-background-radius: 8;");
+        testConnectionBtn.getStyleClass().addAll("button", "button-success");
         FontIcon testIcon = new FontIcon(FontAwesomeSolid.PLUG);
         testIcon.setIconSize(14);
         testIcon.setIconColor(Color.WHITE);
@@ -279,24 +277,24 @@ public class AddManualServerDialog extends Dialog<Server> {
         VBox container = new VBox(4);
 
         Label lbl = new Label(label);
-        lbl.setStyle("-fx-font-weight: 600; -fx-font-size: 13px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        lbl.getStyleClass().add("label-form-field");
 
         container.getChildren().add(lbl);
         container.getChildren().add(field);
 
         if (hint != null) {
             Label hintLbl = new Label(hint);
-            hintLbl.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+            hintLbl.getStyleClass().add("label-helper");
             container.getChildren().add(hintLbl);
         }
 
         if (field instanceof TextField) {
-            ((TextField) field).setStyle("-fx-padding: 8; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 8; -fx-background-radius: 8;");
+            ((TextField) field).getStyleClass().add("styled-input");
             ((TextField) field).setPrefHeight(40);
         } else if (field instanceof TextArea) {
-            ((TextArea) field).setStyle("-fx-padding: 8; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 8; -fx-background-radius: 8;");
+            ((TextArea) field).getStyleClass().add("styled-textarea");
         } else if (field instanceof ComboBox) {
-            ((ComboBox<?>) field).setStyle("-fx-padding: 4; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 8; -fx-background-radius: 8;");
+            ((ComboBox<?>) field).getStyleClass().add("styled-combo");
         }
 
         return container;
