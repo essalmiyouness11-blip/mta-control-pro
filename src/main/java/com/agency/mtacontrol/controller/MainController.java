@@ -5996,6 +5996,7 @@ public class MainController {
         VBox.setVgrow(rblCard, Priority.ALWAYS);
 
         view.getChildren().addAll(header, statsRow, actionBar, rblCard);
+        com.agency.mtacontrol.ui.PageTransitions.staggerFadeIn(60, header, statsRow, actionBar, rblCard).play();
 
         ScrollPane scrollPane = new ScrollPane(view);
         scrollPane.setFitToWidth(true);
@@ -8890,6 +8891,7 @@ public class MainController {
         });
 
         view.getChildren().addAll(titleBox, statusLabel, searchBar, toolbar, table);
+        com.agency.mtacontrol.ui.PageTransitions.staggerFadeIn(50, titleBox, searchBar, toolbar, table).play();
 
         // Initial load
         refreshAction.run();
@@ -9361,6 +9363,7 @@ public class MainController {
 
         VBox.setVgrow(table, Priority.ALWAYS);
         view.getChildren().addAll(titleBox, searchBar, statusLabel, actionBar, table);
+        com.agency.mtacontrol.ui.PageTransitions.staggerFadeIn(50, titleBox, searchBar, actionBar, table).play();
 
         return view;
     }
@@ -9541,6 +9544,7 @@ public class MainController {
 
         VBox.setVgrow(table, Priority.ALWAYS);
         view.getChildren().addAll(titleBox, statusLabel, actionBar, table);
+        com.agency.mtacontrol.ui.PageTransitions.staggerFadeIn(50, titleBox, actionBar, table).play();
 
         return view;
     }
@@ -9861,6 +9865,7 @@ public class MainController {
 
         VBox.setVgrow(table, Priority.ALWAYS);
         view.getChildren().addAll(titleBox, searchBar, statusLabel, actionBar, table);
+        com.agency.mtacontrol.ui.PageTransitions.staggerFadeIn(50, titleBox, searchBar, actionBar, table).play();
 
         return view;
     }
@@ -14135,6 +14140,7 @@ public class MainController {
         HBox.setHgrow(taskGroupsCard, Priority.ALWAYS);
 
         view.getChildren().addAll(title, subtitle, cardsRow, ipMgmtCard);
+        com.agency.mtacontrol.ui.PageTransitions.staggerFadeIn(60, title, subtitle, cardsRow, ipMgmtCard).play();
 
         return view;
     }
@@ -15268,6 +15274,7 @@ public class MainController {
         legendContainer.getChildren().addAll(legendTitle, legendBox, licenseTitle, licenseBox);
 
         view.getChildren().addAll(title, subtitle, actionBar, table, legendContainer);
+        com.agency.mtacontrol.ui.PageTransitions.staggerFadeIn(50, title, actionBar, table, legendContainer).play();
 
         return view;
     }
