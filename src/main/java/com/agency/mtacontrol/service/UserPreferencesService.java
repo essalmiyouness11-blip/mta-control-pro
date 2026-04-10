@@ -64,6 +64,44 @@ public class UserPreferencesService {
         }
     }
 
+    // ==================== Welcome Tour ====================
+
+    public boolean isWelcomeTourCompleted() {
+        return preferences.welcomeTourCompleted;
+    }
+
+    public void setWelcomeTourCompleted(boolean completed) {
+        if (preferences.welcomeTourCompleted != completed) {
+            preferences.welcomeTourCompleted = completed;
+            savePreferences();
+        }
+    }
+
+    // ==================== Density Mode ====================
+
+    public String getDensityMode() {
+        return preferences.densityMode != null ? preferences.densityMode : "comfortable";
+    }
+
+    public void setDensityMode(String mode) {
+        if (mode == null) mode = "comfortable";
+        if (!mode.equals(preferences.densityMode)) {
+            preferences.densityMode = mode;
+            savePreferences();
+            notifyDensityModeListeners();
+        }
+    }
+
+    private final List<Runnable> densityModeListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    public void addDensityModeListener(Runnable listener) {
+        densityModeListeners.add(listener);
+    }
+
+    private void notifyDensityModeListeners() {
+        densityModeListeners.forEach(Runnable::run);
+    }
+
     public void addDarkModeListener(Runnable listener) {
         darkModeListeners.add(listener);
     }
@@ -277,6 +315,8 @@ public class UserPreferencesService {
 
     private static class UserPreferences {
         boolean darkModeEnabled = false;
+        boolean welcomeTourCompleted = false;
+        String densityMode = "comfortable"; // comfortable | compact | dense
         Map<String, List<String>> tableColumnOrder = new HashMap<>();
         Map<String, Set<String>> tableColumnVisibility = new HashMap<>();
         Map<String, Map<String, Double>> tableColumnWidths = new HashMap<>();

@@ -59,6 +59,8 @@ import com.agency.mtacontrol.ui.components.IPOperationDialog;
 import com.agency.mtacontrol.ui.components.ElasticIPReleaseExecutionDialog;
 import com.agency.mtacontrol.ui.components.NotificationDrawer;
 import com.agency.mtacontrol.ui.components.ToastNotification;
+import com.agency.mtacontrol.ui.components.WelcomeTourDialog;
+import javafx.stage.Stage;
 import com.agency.mtacontrol.ui.TableViewEnhancer;
 import com.agency.mtacontrol.ui.TableViewStyler;
 import com.agency.mtacontrol.ui.components.OperationCenterPanel;
@@ -401,6 +403,36 @@ public class MainController {
         }
         log.info("Showing dashboard...");
         showDashboard();
+
+        // Apply saved density mode to scene root
+        try {
+            com.agency.mtacontrol.service.UserPreferencesService prefs0 =
+                com.agency.mtacontrol.service.UserPreferencesService.getInstance();
+            if (prefs0 != null) {
+                Platform.runLater(() -> applyDensityModeToScene(prefs0.getDensityMode()));
+            }
+        } catch (Exception ignored) {}
+
+        // Show welcome tour on first launch (after the dashboard renders)
+        try {
+            com.agency.mtacontrol.service.UserPreferencesService prefs =
+                com.agency.mtacontrol.service.UserPreferencesService.getInstance();
+            if (prefs != null && !prefs.isWelcomeTourCompleted()) {
+                Platform.runLater(() -> {
+                    try {
+                        Stage owner = (Stage) contentArea.getScene().getWindow();
+                        WelcomeTourDialog tour = WelcomeTourDialog.buildDefaultTour(owner);
+                        tour.setOnHidden(ev -> prefs.setWelcomeTourCompleted(true));
+                        tour.start();
+                    } catch (Exception ex) {
+                        log.warn("Could not show welcome tour: {}", ex.getMessage());
+                    }
+                });
+            }
+        } catch (Exception e) {
+            log.warn("Welcome tour check failed: {}", e.getMessage());
+        }
+
         log.info("MainController constructor completed");
     }
 
@@ -777,6 +809,19 @@ public class MainController {
      * Initialize keyboard shortcuts for power users.
      * Uses the existing KeyboardShortcutManager which is initialized in MtaControlApp.
      */
+    /**
+     * Apply a density mode CSS class to the scene root, replacing any existing density class.
+     * Modes: "comfortable" | "compact" | "dense"
+     */
+    private void applyDensityModeToScene(String mode) {
+        if (contentArea == null || contentArea.getScene() == null) return;
+        var root = contentArea.getScene().getRoot();
+        root.getStyleClass().removeAll("density-comfortable", "density-compact", "density-dense");
+        if (mode != null && !mode.isBlank()) {
+            root.getStyleClass().add("density-" + mode);
+        }
+    }
+
     private void initializeKeyboardShortcuts() {
         KeyboardShortcutManager shortcuts = KeyboardShortcutManager.getInstance();
 
@@ -14171,6 +14216,32 @@ public class MainController {
         });
         themeRow.getChildren().addAll(themeIconBox, themeInfo, darkModeToggle);
 
+        // Density mode row
+        HBox densityRow = new HBox(12);
+        densityRow.getStyleClass().add("settings-provider-row");
+        densityRow.setAlignment(Pos.CENTER_LEFT);
+
+        StackPane densityIconBox = buildSettingsIconBox(FontAwesomeSolid.COMPRESS_ARROWS_ALT, AppTheme.PRIMARY);
+        VBox densityInfo = new VBox(2);
+        Label densityName = new Label("Display Density");
+        densityName.getStyleClass().add("label-section-header");
+        Label densityDesc = new Label("Adjust spacing for tables, buttons, and inputs");
+        densityDesc.getStyleClass().add("label-caption");
+        densityInfo.getChildren().addAll(densityName, densityDesc);
+        HBox.setHgrow(densityInfo, Priority.ALWAYS);
+
+        ComboBox<String> densityCombo = new ComboBox<>();
+        densityCombo.getItems().addAll("comfortable", "compact", "dense");
+        densityCombo.setValue(com.agency.mtacontrol.service.UserPreferencesService.getInstance().getDensityMode());
+        densityCombo.setPrefWidth(140);
+        densityCombo.getStyleClass().add("styled-combo");
+        densityCombo.setOnAction(e -> {
+            String mode = densityCombo.getValue();
+            com.agency.mtacontrol.service.UserPreferencesService.getInstance().setDensityMode(mode);
+            applyDensityModeToScene(mode);
+        });
+        densityRow.getChildren().addAll(densityIconBox, densityInfo, densityCombo);
+
         // Version info row
         HBox versionRow = new HBox(12);
         versionRow.getStyleClass().add("settings-info-row");
@@ -14186,7 +14257,7 @@ public class MainController {
         verInfo.getChildren().addAll(verName, verDesc);
         versionRow.getChildren().addAll(verIconBox, verInfo);
 
-        appRows.getChildren().addAll(themeRow, versionRow);
+        appRows.getChildren().addAll(themeRow, densityRow, versionRow);
         appCard.getChildren().add(appRows);
 
         // ===== Team Sync Card =====

@@ -3125,6 +3125,14 @@
 .density-comfortable .table-view .table-row-cell { -fx-cell-size: 52; }
 .density-comfortable .table-view .table-cell { -fx-padding: 8 16; -fx-font-size: 14px; }
 
+.density-dense .table-view .table-row-cell { -fx-cell-size: 28; }
+.density-dense .table-view .table-cell { -fx-padding: 1 8; -fx-font-size: 11px; }
+.density-dense .table-view .column-header { -fx-pref-height: 28; }
+.density-dense .button { -fx-padding: 3 8; -fx-font-size: 11px; }
+.density-dense .text-field, .density-dense .combo-box { -fx-pref-height: 26; }
+.density-dense .label-form-field { -fx-font-size: 11px; }
+.density-dense .label-caption { -fx-font-size: 10px; }
+
 /* ===== Wizard Dialog ===== */
 .wizard-step-indicator {
     -fx-min-width: 32;
