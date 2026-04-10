@@ -14357,6 +14357,62 @@ public class MainController {
         });
         densityRow.getChildren().addAll(densityIconBox, densityInfo, densityCombo);
 
+        // Keyboard shortcuts row
+        HBox shortcutsRow = new HBox(12);
+        shortcutsRow.getStyleClass().add("settings-provider-row");
+        shortcutsRow.setAlignment(Pos.CENTER_LEFT);
+
+        StackPane shortcutsIconBox = buildSettingsIconBox(FontAwesomeSolid.KEYBOARD, AppTheme.NEUTRAL);
+        VBox shortcutsInfo = new VBox(2);
+        Label shortcutsName = new Label("Keyboard Shortcuts");
+        shortcutsName.getStyleClass().add("label-section-header");
+        Label shortcutsDesc = new Label("View all keyboard shortcuts and accelerators (Ctrl+/)");
+        shortcutsDesc.getStyleClass().add("label-caption");
+        shortcutsInfo.getChildren().addAll(shortcutsName, shortcutsDesc);
+        HBox.setHgrow(shortcutsInfo, Priority.ALWAYS);
+
+        Button viewShortcutsBtn = new Button("View All");
+        FontIcon viewShortcutsIcon = new FontIcon(FontAwesomeSolid.EYE);
+        viewShortcutsIcon.setIconSize(12);
+        viewShortcutsBtn.setGraphic(viewShortcutsIcon);
+        viewShortcutsBtn.getStyleClass().addAll("button");
+        viewShortcutsBtn.setOnAction(e -> {
+            if (shortcutLegend != null) {
+                shortcutLegend.toggle();
+            }
+        });
+        shortcutsRow.getChildren().addAll(shortcutsIconBox, shortcutsInfo, viewShortcutsBtn);
+
+        // Welcome tour row — re-runnable
+        HBox tourRow = new HBox(12);
+        tourRow.getStyleClass().add("settings-provider-row");
+        tourRow.setAlignment(Pos.CENTER_LEFT);
+
+        StackPane tourIconBox = buildSettingsIconBox(FontAwesomeSolid.ROCKET, AppTheme.PRIMARY);
+        VBox tourInfo = new VBox(2);
+        Label tourName = new Label("Welcome Tour");
+        tourName.getStyleClass().add("label-section-header");
+        Label tourDesc = new Label("Replay the introductory feature tour");
+        tourDesc.getStyleClass().add("label-caption");
+        tourInfo.getChildren().addAll(tourName, tourDesc);
+        HBox.setHgrow(tourInfo, Priority.ALWAYS);
+
+        Button replayTourBtn = new Button("Replay");
+        FontIcon replayIcon = new FontIcon(FontAwesomeSolid.REDO);
+        replayIcon.setIconSize(12);
+        replayTourBtn.setGraphic(replayIcon);
+        replayTourBtn.getStyleClass().addAll("button");
+        replayTourBtn.setOnAction(e -> {
+            try {
+                Stage owner = (Stage) contentArea.getScene().getWindow();
+                WelcomeTourDialog tour = WelcomeTourDialog.buildDefaultTour(owner);
+                tour.start();
+            } catch (Exception ex) {
+                ToastNotification.error("Could not show tour: " + ex.getMessage());
+            }
+        });
+        tourRow.getChildren().addAll(tourIconBox, tourInfo, replayTourBtn);
+
         // Version info row
         HBox versionRow = new HBox(12);
         versionRow.getStyleClass().add("settings-info-row");
@@ -14372,7 +14428,7 @@ public class MainController {
         verInfo.getChildren().addAll(verName, verDesc);
         versionRow.getChildren().addAll(verIconBox, verInfo);
 
-        appRows.getChildren().addAll(themeRow, densityRow, versionRow);
+        appRows.getChildren().addAll(themeRow, densityRow, shortcutsRow, tourRow, versionRow);
         appCard.getChildren().add(appRows);
 
         // ===== Team Sync Card =====
