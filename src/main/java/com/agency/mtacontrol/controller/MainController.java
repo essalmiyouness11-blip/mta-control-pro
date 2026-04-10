@@ -413,6 +413,13 @@ public class MainController {
             }
         } catch (Exception ignored) {}
 
+        // Wire sidebar badge counts to live operation state
+        try {
+            wireSidebarBadgeCounts();
+        } catch (Exception ex) {
+            log.warn("Failed to wire sidebar badge counts: {}", ex.getMessage());
+        }
+
         // Show welcome tour on first launch (after the dashboard renders)
         try {
             com.agency.mtacontrol.service.UserPreferencesService prefs =
@@ -820,6 +827,56 @@ public class MainController {
         if (mode != null && !mode.isBlank()) {
             root.getStyleClass().add("density-" + mode);
         }
+    }
+
+    /**
+     * Wire sidebar nav items to display live badges for active operations and
+     * unread notifications. Called after the dashboard is shown.
+     */
+    private void wireSidebarBadgeCounts() {
+        OperationManager om = OperationManager.getInstance();
+        if (om == null) return;
+
+        // Bulk Operations badge: count of currently RUNNING operations
+        Runnable updateBulkOpsBadge = () -> Platform.runLater(() -> {
+            if (bulkOpsNav == null) return;
+            long running = om.getRunningCount();
+            if (running > 0) {
+                bulkOpsNav.setBadge(String.valueOf(running), AppTheme.PRIMARY);
+            } else {
+                bulkOpsNav.clearBadge();
+            }
+        });
+
+        // Listen to the observable operations list
+        try {
+            om.getOperations().addListener(
+                (javafx.collections.ListChangeListener<OperationManager.Operation>) c -> updateBulkOpsBadge.run());
+        } catch (Exception ignored) {}
+
+        // Audit Log badge: count of FAILED operations as a "needs attention" indicator
+        Runnable updateAuditBadge = () -> Platform.runLater(() -> {
+            if (auditLogNav == null) return;
+            long failed = om.getFailedCount();
+            if (failed > 0) {
+                auditLogNav.setBadge(String.valueOf(failed), AppTheme.DANGER);
+            } else {
+                auditLogNav.clearBadge();
+            }
+        });
+
+        // Initial population
+        updateBulkOpsBadge.run();
+        updateAuditBadge.run();
+
+        // Refresh failed-count badge on a timer (status changes are not always observable)
+        javafx.animation.Timeline failedPoll = new javafx.animation.Timeline(
+            new javafx.animation.KeyFrame(javafx.util.Duration.seconds(3), e -> {
+                updateBulkOpsBadge.run();
+                updateAuditBadge.run();
+            }));
+        failedPoll.setCycleCount(javafx.animation.Animation.INDEFINITE);
+        failedPoll.play();
     }
 
     private void initializeKeyboardShortcuts() {
