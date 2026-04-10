@@ -5531,33 +5531,28 @@ public class MainController {
         VBox activityContent = new VBox(8);
         activityContent.getStyleClass().add("card-content");
 
-        // Get recent audit entries
+        // Build timeline of recent operations
+        TimelineView activityTimeline = new TimelineView();
+        activityTimeline.setPrefHeight(280);
         try {
             var auditLog = OperationAuditLog.getInstance();
-            var recentEntries = auditLog.getRecentEntries(5);
-            if (recentEntries.isEmpty()) {
-                activityContent.getChildren().add(
-                        buildActivityItem("No recent operations", "", true)
-                );
-            } else {
-                for (var entry : recentEntries) {
-                    String timeAgo = formatTimeAgo(entry.getTimestamp());
-                    boolean success = "SUCCESS".equals(entry.getStatus());
-                    String opType = entry.getOperationType() != null ? entry.getOperationType() : "Operation";
-                    int targetCount = (entry.getTargetServers() != null ? entry.getTargetServers().size() : 0) +
-                                      (entry.getTargetIps() != null ? entry.getTargetIps().size() : 0);
-                    activityContent.getChildren().add(
-                            buildActivityItem(opType + (targetCount > 0 ? " on " + targetCount + " targets" : ""),
-                                    timeAgo, success)
-                    );
-                }
+            var recentEntries = auditLog.getRecentEntries(8);
+            java.util.List<TimelineView.Entry> timelineEntries = new java.util.ArrayList<>();
+            for (var entry : recentEntries) {
+                boolean success = "SUCCESS".equals(entry.getStatus());
+                String opType = entry.getOperationType() != null ? entry.getOperationType() : "Operation";
+                int targetCount = (entry.getTargetServers() != null ? entry.getTargetServers().size() : 0) +
+                                  (entry.getTargetIps() != null ? entry.getTargetIps().size() : 0);
+                String desc = targetCount > 0 ? "On " + targetCount + " target(s)" : entry.getStatus();
+                TimelineView.Type type = success ? TimelineView.Type.SUCCESS : TimelineView.Type.ERROR;
+                timelineEntries.add(new TimelineView.Entry(opType, desc,
+                    entry.getTimestamp() != null ? entry.getTimestamp() : java.time.LocalDateTime.now(), type));
             }
+            activityTimeline.setEntries(timelineEntries);
         } catch (Exception e) {
             log.warn("Could not load recent audit entries: {}", e.getMessage());
-            activityContent.getChildren().add(
-                    buildActivityItem("No recent operations", "", true)
-            );
         }
+        activityContent.getChildren().add(activityTimeline);
 
         activityCard.getChildren().addAll(activityHeader, activityContent);
 
