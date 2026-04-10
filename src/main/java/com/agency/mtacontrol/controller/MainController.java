@@ -14323,6 +14323,9 @@ public class MainController {
 
         view.getChildren().addAll(header, row1);
 
+        // Staggered fade-in for settings sections
+        com.agency.mtacontrol.ui.PageTransitions.staggerFadeIn(60, header, leftCol, rightCol).play();
+
         scrollPane.setContent(view);
         // Wrap in a StackPane to satisfy Pane return type
         StackPane wrapper = new StackPane(scrollPane);
