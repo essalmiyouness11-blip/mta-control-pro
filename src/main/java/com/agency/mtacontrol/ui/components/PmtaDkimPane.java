@@ -83,8 +83,8 @@ public class PmtaDkimPane extends VBox {
 
     // Details panel
     private VBox detailsPane;
-    private TextArea publicKeyArea;
-    private TextArea dnsRecordArea;
+    private CodeViewer publicKeyArea;
+    private CodeViewer dnsRecordArea;
     private Button copyDnsButton;
 
     // Empty state container
@@ -502,21 +502,25 @@ public class PmtaDkimPane extends VBox {
         Label pubKeyLabel = new Label("DKIM Public Key");
         pubKeyLabel.getStyleClass().add("label-field");
 
-        publicKeyArea = new TextArea();
-        publicKeyArea.setEditable(false);
-        publicKeyArea.setPrefRowCount(4);
-        publicKeyArea.setWrapText(true);
-        publicKeyArea.getStyleClass().add("mono");
+        publicKeyArea = CodeViewer.of("")
+            .readOnly()
+            .wordWrap()
+            .withoutLineNumbers()
+            .language("pem")
+            .rows(4)
+            .build();
 
         // DNS record preview
         Label dnsLabel = new Label("Expected DNS TXT Record");
         dnsLabel.getStyleClass().add("label-field");
 
-        dnsRecordArea = new TextArea();
-        dnsRecordArea.setEditable(false);
-        dnsRecordArea.setPrefRowCount(3);
-        dnsRecordArea.setWrapText(true);
-        dnsRecordArea.getStyleClass().add("mono");
+        dnsRecordArea = CodeViewer.of("")
+            .readOnly()
+            .wordWrap()
+            .withoutLineNumbers()
+            .language("dns")
+            .rows(3)
+            .build();
 
         copyDnsButton = new Button("Copy DNS Record");
         FontIcon copyIcon = new FontIcon(FontAwesomeSolid.COPY);
@@ -844,18 +848,18 @@ public class PmtaDkimPane extends VBox {
                     String pubKey = (pubKeyResult.isSuccess() && pubKeyResult.stdout != null)
                             ? pubKeyResult.stdout.trim() : "Unable to read public key";
 
-                    Platform.runLater(() -> publicKeyArea.setText(pubKey));
+                    Platform.runLater(() -> publicKeyArea.setContent(pubKey));
                 } else {
-                    Platform.runLater(() -> publicKeyArea.setText("SSH credentials not available"));
+                    Platform.runLater(() -> publicKeyArea.setContent("SSH credentials not available"));
                 }
             });
         } else {
-            publicKeyArea.setText("Key file does not exist at: " + keyInfo.keyPath);
+            publicKeyArea.setContent("Key file does not exist at: " + keyInfo.keyPath);
         }
 
         // Build DNS TXT record preview
         String dnsRecord = buildDnsRecordPreview(keyInfo);
-        dnsRecordArea.setText(dnsRecord);
+        dnsRecordArea.setContent(dnsRecord);
     }
 
     private String buildDnsRecordPreview(DkimKeyInfo keyInfo) {
@@ -874,7 +878,7 @@ public class PmtaDkimPane extends VBox {
     }
 
     private void copyDnsRecord() {
-        String content = dnsRecordArea.getText();
+        String content = dnsRecordArea.getContent();
         if (content != null && !content.isEmpty()) {
             ClipboardContent cc = new ClipboardContent();
             cc.putString(content);

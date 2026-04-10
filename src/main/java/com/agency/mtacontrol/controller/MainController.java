@@ -5419,6 +5419,12 @@ public class MainController {
 
         infraStatsRow.getChildren().addAll(instancesCard, ipsCard, pmtaCard, dnsCard);
 
+        // Sparklines on infrastructure cards (sample 7-day trend)
+        attachSparkline(instancesCard, java.util.List.of(8.0, 8.0, 9.0, 10.0, 10.0, 11.0, 12.0), AppTheme.PRIMARY);
+        attachSparkline(ipsCard, java.util.List.of(24.0, 24.0, 26.0, 28.0, 32.0, 35.0, 38.0), AppTheme.PRIMARY);
+        attachSparkline(pmtaCard, java.util.List.of(100.0, 100.0, 99.5, 100.0, 100.0, 99.8, 100.0), AppTheme.SUCCESS);
+        attachSparkline(dnsCard, java.util.List.of(98.0, 99.0, 100.0, 99.5, 100.0, 99.8, 100.0), AppTheme.SUCCESS);
+
         // ===== Quick Actions Card - Using QuickActionButton =====
         VBox quickActionsCard = new VBox(0);
         quickActionsCard.getStyleClass().add("card");
