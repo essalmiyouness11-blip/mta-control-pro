@@ -147,6 +147,9 @@ public class PmtaServiceStatusPane extends VBox {
         mainContent.setPadding(new Insets(AppTheme.SPACING_XXL));
         mainContent.getChildren().addAll(header, summaryCards, toolbar, contentStack);
 
+        // Staggered fade-in entrance
+        com.agency.mtacontrol.ui.PageTransitions.staggerFadeIn(50, header, summaryCards, toolbar, contentStack).play();
+
         ScrollPane scrollPane = new ScrollPane(mainContent);
         scrollPane.setFitToWidth(true);
         scrollPane.setFitToHeight(true);

@@ -128,12 +128,15 @@ public class PmtaDkimPane extends VBox {
         VBox mainContent = new VBox(AppTheme.SPACING_LG);
         mainContent.setPadding(new Insets(AppTheme.SPACING_XXL));
 
-        mainContent.getChildren().addAll(
-                buildHeader(),
-                buildMetricCardsRow(),
-                buildToolbar(),
-                buildContentArea()
-        );
+        var dkimHeader = buildHeader();
+        var dkimMetrics = buildMetricCardsRow();
+        var dkimToolbar = buildToolbar();
+        var dkimContent = buildContentArea();
+
+        mainContent.getChildren().addAll(dkimHeader, dkimMetrics, dkimToolbar, dkimContent);
+
+        // Staggered fade-in entrance
+        com.agency.mtacontrol.ui.PageTransitions.staggerFadeIn(50, dkimHeader, dkimMetrics, dkimToolbar, dkimContent).play();
 
         ScrollPane scrollPane = new ScrollPane(mainContent);
         scrollPane.setFitToWidth(true);

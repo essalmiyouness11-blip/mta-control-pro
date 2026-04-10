@@ -58,13 +58,15 @@ public class DomainHealthDashboard extends VBox {
                 AppTheme.FONT_MD, AppTheme.FONT_WEIGHT_MEDIUM, AppTheme.textSecondary(), AppTheme.bgSecondary(), AppTheme.RADIUS_MD));
         aggregateSummaryLabel.setVisible(false);
 
-        getChildren().addAll(
-                buildHeader(),
-                buildSummaryCards(),
-                aggregateSummaryLabel,
-                buildAddDomainBar(),
-                buildDomainList()
-        );
+        var hdr = buildHeader();
+        var summary = buildSummaryCards();
+        var addBar = buildAddDomainBar();
+        var list = buildDomainList();
+
+        getChildren().addAll(hdr, summary, aggregateSummaryLabel, addBar, list);
+
+        // Staggered fade-in entrance
+        com.agency.mtacontrol.ui.PageTransitions.staggerFadeIn(50, hdr, summary, addBar, list).play();
     }
 
     // ==================== Header ====================

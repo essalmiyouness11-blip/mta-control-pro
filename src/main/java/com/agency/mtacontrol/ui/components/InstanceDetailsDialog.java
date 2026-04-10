@@ -65,7 +65,7 @@ public class InstanceDetailsDialog extends Dialog<Void> {
 
         TabPane tabPane = new TabPane();
         tabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-        tabPane.getTabs().addAll(buildOverviewTab(), buildEmailAuthTab(), buildHistoryTab());
+        tabPane.getTabs().addAll(buildOverviewTab(), buildLiveStatsTab(), buildEmailAuthTab(), buildHistoryTab());
         pane.setContent(tabPane);
 
         pane.getButtonTypes().add(ButtonType.CLOSE);
@@ -295,6 +295,68 @@ public class InstanceDetailsDialog extends Dialog<Void> {
         scroll.setContent(content);
         tab.setContent(scroll);
         return tab;
+    }
+
+    // ==================== TAB: LIVE STATS ====================
+    private Tab buildLiveStatsTab() {
+        Tab tab = new Tab("Live Stats");
+        tab.setGraphic(createTabIcon(FontAwesomeSolid.CHART_LINE));
+
+        VBox content = new VBox(16);
+        content.setPadding(new Insets(20));
+        content.getStyleClass().add("bg-surface");
+
+        Label header = new Label("Real-Time Resource Usage");
+        header.getStyleClass().add("label-subtitle");
+
+        Label hint = new Label("CPU, memory, and disk usage updated every 5 seconds");
+        hint.getStyleClass().add("label-helper");
+
+        // Build the widget — uses sample data until real SSH polling is wired
+        ServerStatsWidget statsWidget = new ServerStatsWidget(
+            server.getDisplayName() != null ? server.getDisplayName() : server.getId());
+
+        // Sample stats supplier — generates plausible random values for demo
+        // To wire real data, replace this with an SSH executor that runs
+        // top/free/df on the server and parses output.
+        java.util.Random rng = new java.util.Random();
+        double[] cpuBase = {25.0};
+        double[] memBase = {55.0};
+        double[] diskBase = {42.0};
+        statsWidget.setStatsSupplier(() -> {
+            // Random walk: each call drifts ±5% from previous value
+            cpuBase[0] = clamp01(cpuBase[0] + (rng.nextDouble() - 0.5) * 10);
+            memBase[0] = clamp01(memBase[0] + (rng.nextDouble() - 0.5) * 4);
+            diskBase[0] = clamp01(diskBase[0] + (rng.nextDouble() - 0.5) * 1);
+            return new ServerStatsWidget.Stats(cpuBase[0], memBase[0], diskBase[0]);
+        });
+        statsWidget.setIntervalSeconds(5);
+        statsWidget.start();
+
+        // Auto-stop polling when the dialog is closed
+        sceneProperty().addListener((obs, old, scene) -> {
+            if (scene == null) statsWidget.stop();
+        });
+
+        Label note = new Label("Note: this view shows sample data. To enable real-time monitoring, configure SSH credentials for this server.");
+        note.getStyleClass().add("label-helper");
+        note.setWrapText(true);
+        note.setMaxWidth(560);
+
+        content.getChildren().addAll(header, hint, statsWidget, note);
+        VBox.setVgrow(statsWidget, Priority.ALWAYS);
+
+        ScrollPane scroll = new ScrollPane(content);
+        scroll.setFitToWidth(true);
+        scroll.getStyleClass().add("scroll-transparent");
+        tab.setContent(scroll);
+        return tab;
+    }
+
+    private static double clamp01(double v) {
+        if (v < 5) return 5;
+        if (v > 95) return 95;
+        return v;
     }
 
     // ==================== TAB 2: EMAIL AUTH ====================

@@ -67,10 +67,12 @@ public class DnsHealthDashboard extends VBox {
         getStyleClass().add("dns-health-dashboard");
 
         // Header
-        getChildren().add(createHeader());
+        var header = createHeader();
+        getChildren().add(header);
 
         // Domain input section
-        getChildren().add(createDomainInputSection());
+        var inputSection = createDomainInputSection();
+        getChildren().add(inputSection);
 
         // Results container
         resultsContainer = new VBox(20);
@@ -79,7 +81,11 @@ public class DnsHealthDashboard extends VBox {
         getChildren().add(resultsContainer);
 
         // Recent activity section
-        getChildren().add(createRecentActivitySection());
+        var activity = createRecentActivitySection();
+        getChildren().add(activity);
+
+        // Staggered fade-in entrance
+        com.agency.mtacontrol.ui.PageTransitions.staggerFadeIn(60, header, inputSection, activity).play();
     }
 
     private HBox createHeader() {
