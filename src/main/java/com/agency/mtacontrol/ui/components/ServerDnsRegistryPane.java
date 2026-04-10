@@ -629,11 +629,8 @@ public class ServerDnsRegistryPane extends VBox {
             }
         });
 
-        MenuItem removeRecord = new MenuItem("Remove Record");
-        FontIcon removeIcon = new FontIcon(FontAwesomeSolid.TRASH_ALT);
-        removeIcon.setIconSize(AppTheme.ICON_SM);
-        removeIcon.setIconColor(AppTheme.color(AppTheme.DANGER));
-        removeRecord.setGraphic(removeIcon);
+        MenuItem removeRecord = com.agency.mtacontrol.ui.ContextMenuBuilder.makeDangerItem(
+            "Remove Record", FontAwesomeSolid.TRASH_ALT, null);
         PermissionGuard.guard(removeRecord, Permission.DNS_MANAGE, "remove DNS record", () -> removeSelectedRecord());
 
         ctx.getItems().addAll(copyMenu, viewDetails, new SeparatorMenuItem(),

@@ -292,6 +292,17 @@ public class ExecutionConsole extends VBox {
         copyBtn.setStyle("-fx-background-color: " + AppTheme.DARK_SURFACE_ELEVATED + "; -fx-background-radius: 3; -fx-cursor: hand;");
         copyBtn.setOnAction(e -> copyToClipboard());
 
+        // Download button
+        Button downloadBtn = new Button();
+        FontIcon downloadIcon = new FontIcon(FontAwesomeSolid.DOWNLOAD);
+        downloadIcon.setIconSize(10);
+        downloadIcon.setIconColor(Color.web(AppTheme.DARK_TEXT));
+        downloadBtn.setGraphic(downloadIcon);
+        downloadBtn.setTooltip(new Tooltip("Save log to file"));
+        downloadBtn.setPrefSize(22, 22);
+        downloadBtn.setStyle("-fx-background-color: " + AppTheme.DARK_SURFACE_ELEVATED + "; -fx-background-radius: 3; -fx-cursor: hand;");
+        downloadBtn.setOnAction(e -> saveToFile());
+
         // Clear button
         Button clearBtn = new Button();
         FontIcon clearIcon = new FontIcon(FontAwesomeSolid.TRASH_ALT);
@@ -305,7 +316,7 @@ public class ExecutionConsole extends VBox {
 
         toolbar.getChildren().addAll(
             termIcon, title, lineCountLabel, spacer,
-            filterCombo, searchField, autoScrollBtn, copyBtn, clearBtn
+            filterCombo, searchField, autoScrollBtn, copyBtn, downloadBtn, clearBtn
         );
         return toolbar;
     }
@@ -413,6 +424,40 @@ public class ExecutionConsole extends VBox {
         ClipboardContent content = new ClipboardContent();
         content.putString(sb.toString());
         Clipboard.getSystemClipboard().setContent(content);
+        com.agency.mtacontrol.ui.components.ToastNotification.success(
+            "Copied " + allEntries.size() + " log entries to clipboard");
+    }
+
+    /**
+     * Save the full log to a file. Opens a file chooser dialog.
+     */
+    public void saveToFile() {
+        javafx.stage.FileChooser fileChooser = new javafx.stage.FileChooser();
+        fileChooser.setTitle("Save Execution Log");
+        String timestamp = java.time.LocalDateTime.now().format(
+            java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
+        fileChooser.setInitialFileName("execution-log-" + timestamp + ".log");
+        fileChooser.getExtensionFilters().addAll(
+            new javafx.stage.FileChooser.ExtensionFilter("Log Files", "*.log", "*.txt"),
+            new javafx.stage.FileChooser.ExtensionFilter("All Files", "*.*"));
+
+        java.io.File file = fileChooser.showSaveDialog(getScene() != null ? getScene().getWindow() : null);
+        if (file == null) return;
+
+        try (java.io.PrintWriter writer = new java.io.PrintWriter(file)) {
+            writer.println("# Execution Log");
+            writer.println("# Saved: " + java.time.LocalDateTime.now());
+            writer.println("# Entries: " + allEntries.size());
+            writer.println();
+            for (LogEntry entry : allEntries) {
+                writer.println(entry.getFormattedLine());
+            }
+            com.agency.mtacontrol.ui.components.ToastNotification.success(
+                "Saved " + allEntries.size() + " log entries to " + file.getName());
+        } catch (Exception ex) {
+            com.agency.mtacontrol.ui.components.ToastNotification.error(
+                "Failed to save log: " + ex.getMessage());
+        }
     }
 
     public String getPlainText() {
