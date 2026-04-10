@@ -57,6 +57,7 @@ import com.agency.mtacontrol.ui.components.SshCredentialManagerDialog;
 import com.agency.mtacontrol.ui.components.SetPtrDialog;
 import com.agency.mtacontrol.ui.components.IPOperationDialog;
 import com.agency.mtacontrol.ui.components.ElasticIPReleaseExecutionDialog;
+import com.agency.mtacontrol.ui.components.NotificationDrawer;
 import com.agency.mtacontrol.ui.components.ToastNotification;
 import com.agency.mtacontrol.ui.TableViewEnhancer;
 import com.agency.mtacontrol.ui.TableViewStyler;
@@ -10360,74 +10361,9 @@ public class MainController {
      * Show notification history dialog.
      */
     private void showNotificationHistory() {
-        Dialog<Void> dialog = new Dialog<>();
-        dialog.setTitle("Notification History");
-        dialog.initOwner(contentArea.getScene().getWindow());
-        dialog.setResizable(true);
-        dialog.getDialogPane().setPrefSize(500, 450);
-        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
-
-        VBox content = new VBox(0);
-        List<ToastNotification.NotificationRecord> records = ToastNotification.getHistoryForCurrentUser();
-
-        if (records.isEmpty()) {
-            Label emptyLabel = new Label("No notifications yet");
-            emptyLabel.getStyleClass().add("label-body");
-            emptyLabel.setStyle("-fx-padding: 40;");
-            emptyLabel.setAlignment(Pos.CENTER);
-            emptyLabel.setMaxWidth(Double.MAX_VALUE);
-            content.getChildren().add(emptyLabel);
-        } else {
-            for (ToastNotification.NotificationRecord record : records) {
-                HBox row = new HBox(10);
-                row.setPadding(new Insets(10, 16, 10, 16));
-                row.setAlignment(Pos.CENTER_LEFT);
-                row.setStyle("-fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
-
-                FontIcon icon = new FontIcon(record.type.getIcon());
-                icon.setIconSize(14);
-                icon.setIconColor(Color.web(record.type.getColor()));
-
-                Label msgLabel = new Label(record.message);
-                msgLabel.setWrapText(true);
-                msgLabel.setMaxWidth(340);
-                msgLabel.getStyleClass().add("label-form-field");
-                HBox.setHgrow(msgLabel, Priority.ALWAYS);
-
-                Label timeLabel = new Label(record.getFormattedTime());
-                timeLabel.getStyleClass().add("label-helper");
-
-                row.getChildren().addAll(icon, msgLabel, timeLabel);
-                content.getChildren().add(row);
-            }
-        }
-
-        ScrollPane scrollPane = new ScrollPane(content);
-        scrollPane.setFitToWidth(true);
-        scrollPane.setStyle("-fx-background-color: transparent;");
-
-        VBox wrapper = new VBox(0);
-        HBox header = new HBox(10);
-        header.setPadding(new Insets(12, 16, 12, 16));
-        header.setAlignment(Pos.CENTER_LEFT);
-        header.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
-        Label titleLabel = new Label("Recent Notifications (" + records.size() + ")");
-        titleLabel.getStyleClass().add("label-section-header");
-        Region hSpacer = new Region();
-        HBox.setHgrow(hSpacer, Priority.ALWAYS);
-        Button clearBtn = new Button("Clear All");
-        clearBtn.getStyleClass().addAll("button");
-        clearBtn.setOnAction(e -> {
-            ToastNotification.clearHistory();
-            dialog.close();
-        });
-        header.getChildren().addAll(titleLabel, hSpacer, clearBtn);
-
-        VBox.setVgrow(scrollPane, Priority.ALWAYS);
-        wrapper.getChildren().addAll(header, scrollPane);
-
-        dialog.getDialogPane().setContent(wrapper);
-        dialog.showAndWait();
+        // Slide-out drawer overlayed on the main content area
+        NotificationDrawer drawer = new NotificationDrawer();
+        drawer.show(contentArea);
     }
 
     /**
