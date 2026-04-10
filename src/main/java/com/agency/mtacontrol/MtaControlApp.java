@@ -72,6 +72,13 @@ public class MtaControlApp extends Application {
 
         log.info("Starting {} v{}", APP_NAME, APP_VERSION);
 
+        // Load bundled fonts (Inter, JetBrains Mono) — silently falls back to
+        // system fonts if /fonts/ resources are not present
+        com.agency.mtacontrol.ui.FontLoader.loadAll();
+
+        // Start FX thread performance monitor
+        com.agency.mtacontrol.service.FxThreadMonitor.start();
+
         // Global uncaught exception handler for non-FX threads
         Thread.setDefaultUncaughtExceptionHandler((thread, throwable) -> {
             log.error("Uncaught exception in thread {}: {}", thread.getName(), throwable.getMessage(), throwable);
@@ -407,6 +414,9 @@ public class MtaControlApp extends Application {
         }
 
         log.info("Application shutting down");
+
+        // Stop FX thread monitor and log final stats
+        com.agency.mtacontrol.service.FxThreadMonitor.stop();
 
         // Shutdown S3SyncService
         if (s3SyncService != null) {
