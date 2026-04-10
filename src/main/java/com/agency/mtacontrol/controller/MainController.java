@@ -60,6 +60,8 @@ import com.agency.mtacontrol.ui.components.ElasticIPReleaseExecutionDialog;
 import com.agency.mtacontrol.ui.components.NotificationDrawer;
 import com.agency.mtacontrol.ui.components.ToastNotification;
 import com.agency.mtacontrol.ui.components.WelcomeTourDialog;
+import com.agency.mtacontrol.ui.components.HealthHeatmap;
+import com.agency.mtacontrol.ui.components.SparklineChart;
 import javafx.stage.Stage;
 import com.agency.mtacontrol.ui.TableViewEnhancer;
 import com.agency.mtacontrol.ui.TableViewStyler;
@@ -255,6 +257,7 @@ public class MainController {
     private MetricCard queueSizeCard;
     private MetricCard bounceRateCard;
     private MetricCard rblStatusCard;
+    private com.agency.mtacontrol.ui.components.HealthHeatmap<Server> dashboardHeatmap;
 
     // Operation Center Panel
     private OperationCenterPanel operationCenterPanel;
@@ -2531,6 +2534,8 @@ public class MainController {
         } else {
             cachedServers.clear();
         }
+        // Refresh dashboard heatmap with new account's servers
+        refreshDashboardHeatmap();
         if (newAccount != null && perAccountElasticIps.containsKey(newAccount.getId())) {
             cachedElasticIps.setAll(perAccountElasticIps.get(newAccount.getId()));
         } else {
@@ -5489,22 +5494,14 @@ public class MainController {
         healthContent.getStyleClass().add("card-content");
 
         // Health heatmap — visual grid of all servers colored by status
-        HealthHeatmap<Server> heatmap = new HealthHeatmap<>();
-        heatmap.setTitle("Fleet Status");
-        heatmap.setItems(cachedServers,
-            s -> s.getDisplayName() != null ? s.getDisplayName() : (s.getId() != null ? s.getId() : "server"),
-            s -> {
-                Server.HealthStatus hs = s.getHealthStatus();
-                if (hs == Server.HealthStatus.HEALTHY) return HealthHeatmap.Status.HEALTHY;
-                if (hs == Server.HealthStatus.NEEDS_ATTENTION) return HealthHeatmap.Status.WARNING;
-                if (hs == Server.HealthStatus.CRITICAL) return HealthHeatmap.Status.CRITICAL;
-                return HealthHeatmap.Status.UNKNOWN;
-            });
-        heatmap.setOnCellClick(s -> showServerHealthDashboard());
+        dashboardHeatmap = new HealthHeatmap<>();
+        dashboardHeatmap.setTitle("Fleet Status");
+        refreshDashboardHeatmap();
+        dashboardHeatmap.setOnCellClick(s -> showServerHealthDashboard());
 
         // Sample server health items (will be populated dynamically)
         healthContent.getChildren().addAll(
-                heatmap,
+                dashboardHeatmap,
                 buildServerHealthItem("mail-server-01", "Running", 98.5, 1.2, 234),
                 buildServerHealthItem("mail-server-02", "Running", 97.8, 1.5, 456),
                 buildServerHealthItem("mail-server-03", "Running", 99.1, 0.8, 123),
@@ -5715,6 +5712,24 @@ public class MainController {
         card.getChildren().add(spark);
     }
 
+    /**
+     * Re-bind the dashboard heatmap to the current cachedServers list. Called
+     * after cachedServers is updated (e.g., from refreshServerHealth or
+     * account switch) so the visualization always reflects live data.
+     */
+    private void refreshDashboardHeatmap() {
+        if (dashboardHeatmap == null) return;
+        dashboardHeatmap.setItems(cachedServers,
+            s -> s.getDisplayName() != null ? s.getDisplayName() : (s.getId() != null ? s.getId() : "server"),
+            s -> {
+                Server.HealthStatus hs = s.getHealthStatus();
+                if (hs == Server.HealthStatus.HEALTHY) return HealthHeatmap.Status.HEALTHY;
+                if (hs == Server.HealthStatus.NEEDS_ATTENTION) return HealthHeatmap.Status.WARNING;
+                if (hs == Server.HealthStatus.CRITICAL) return HealthHeatmap.Status.CRITICAL;
+                return HealthHeatmap.Status.UNKNOWN;
+            });
+    }
+
     private HBox buildServerHealthItem(String serverName, String status, double deliveryRate,
                                         double bounceRate, int queueSize) {
         HBox item = new HBox(12);
@@ -5832,6 +5847,7 @@ public class MainController {
     }
 
     private void refreshServerHealth() {
+        refreshDashboardHeatmap();
         ToastNotification.success("Server health data refreshed");
     }
 
@@ -6915,6 +6931,8 @@ public class MainController {
             discoveryTask.setOnSucceeded(event -> {
                 List<Server> servers = discoveryTask.getValue();
                 cachedServers.setAll(servers);
+                // Refresh dashboard heatmap to reflect new server list
+                refreshDashboardHeatmap();
                 // Sync filtered list so table shows data
                 filteredServers.setAll(servers);
                 // Save to per-account cache for instant switching
