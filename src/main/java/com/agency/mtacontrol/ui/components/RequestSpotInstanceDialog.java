@@ -610,7 +610,8 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
         Tab quickStartTab = new Tab("Quick Start");
         VBox quickStartContent = new VBox(AppTheme.SPACING_SM);
         quickStartContent.setPadding(new Insets(AppTheme.SPACING_SM, 0, 0, 0));
-        quickStartContent.getChildren().addAll(amiSearchField, amiTable, amiStatusLabel);
+        HBox amiTableToolbar = new com.agency.mtacontrol.ui.TableViewEnhancer<>(amiTable).buildCompactToolbar();
+        quickStartContent.getChildren().addAll(amiSearchField, amiTableToolbar, amiTable, amiStatusLabel);
         quickStartTab.setContent(quickStartContent);
 
         // --- Tab: My AMIs ---
