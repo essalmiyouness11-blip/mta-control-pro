@@ -259,7 +259,8 @@ public class PmtaDkimPane extends VBox {
         contentContainer.setVisible(false);
         contentContainer.setManaged(false);
 
-        content.getChildren().addAll(loadingBar, keysTable, scanLogPane, detailsPane, contentContainer);
+        HBox dkimTableToolbar = new com.agency.mtacontrol.ui.TableViewEnhancer<>(keysTable).buildCompactToolbar();
+        content.getChildren().addAll(loadingBar, dkimTableToolbar, keysTable, scanLogPane, detailsPane, contentContainer);
         return content;
     }
 

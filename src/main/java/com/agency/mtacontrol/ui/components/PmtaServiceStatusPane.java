@@ -138,7 +138,8 @@ public class PmtaServiceStatusPane extends VBox {
         // Add all to content stack
         VBox innerContent = new VBox(AppTheme.SPACING_MD);
         VBox.setVgrow(innerContent, Priority.ALWAYS);
-        innerContent.getChildren().addAll(statusTable, detailsSection);
+        HBox statusTableToolbar = new com.agency.mtacontrol.ui.TableViewEnhancer<>(statusTable).buildCompactToolbar();
+        innerContent.getChildren().addAll(statusTableToolbar, statusTable, detailsSection);
 
         contentStack.getChildren().add(innerContent);
 
@@ -1175,7 +1176,8 @@ public class PmtaServiceStatusPane extends VBox {
             contentStack.getChildren().clear();
             VBox mainContent = new VBox(AppTheme.SPACING_MD);
             VBox.setVgrow(mainContent, Priority.ALWAYS);
-            mainContent.getChildren().addAll(statusTable, detailsSection);
+            HBox statusTableToolbar = new com.agency.mtacontrol.ui.TableViewEnhancer<>(statusTable).buildCompactToolbar();
+            mainContent.getChildren().addAll(statusTableToolbar, statusTable, detailsSection);
             contentStack.getChildren().add(mainContent);
         });
     }

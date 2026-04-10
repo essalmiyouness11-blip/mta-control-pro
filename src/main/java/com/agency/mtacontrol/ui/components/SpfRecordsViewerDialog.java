@@ -154,7 +154,8 @@ public class SpfRecordsViewerDialog extends Dialog<Void> {
         // Legend
         HBox legend = createLegend();
 
-        content.getChildren().addAll(header, statusLabel, filterBar, table, legend);
+        HBox spfTableToolbar = new com.agency.mtacontrol.ui.TableViewEnhancer<>(table).buildCompactToolbar();
+        content.getChildren().addAll(header, statusLabel, filterBar, spfTableToolbar, table, legend);
         return content;
     }
 
