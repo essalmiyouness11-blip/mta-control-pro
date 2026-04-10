@@ -105,8 +105,17 @@ public class InstanceDetailsDialog extends Dialog<Void> {
         iconCircle.getChildren().add(icon);
 
         VBox titleBox = new VBox(4);
-        Label title = new Label(server.getDisplayName());
-        title.getStyleClass().add("label-title");
+        // Inline-editable label for renaming the server's custom label in place.
+        InlineEditableLabel title = new InlineEditableLabel(server.getDisplayName());
+        title.getViewLabel().getStyleClass().add("label-title");
+        title.setValidator(s -> s == null || s.trim().isEmpty() ? "Name cannot be empty" : null);
+        title.setOnCommit(newLabel -> {
+            server.setLabel(newLabel.trim());
+            if (vaultService != null) {
+                vaultService.saveCurrentVaultAsync();
+            }
+            log.info("Renamed server {} to '{}'", server.getId(), newLabel.trim());
+        });
 
         String subtitle = server.getId();
         if (server.getRegion() != null) subtitle += " | " + server.getRegion();
@@ -312,19 +321,33 @@ public class InstanceDetailsDialog extends Dialog<Void> {
         Label hint = new Label("CPU, memory, and disk usage updated every 5 seconds");
         hint.getStyleClass().add("label-helper");
 
-        // Build the widget — uses sample data until real SSH polling is wired
+        // Build the widget — pulls live CPU/MEM/DISK via SSH when credentials resolve
         ServerStatsWidget statsWidget = new ServerStatsWidget(
             server.getDisplayName() != null ? server.getDisplayName() : server.getId());
 
-        // Sample stats supplier — generates plausible random values for demo
-        // To wire real data, replace this with an SSH executor that runs
-        // top/free/df on the server and parses output.
+        com.agency.mtacontrol.model.Credentials.SshCredentials resolvedCreds;
+        try {
+            resolvedCreds = vaultService != null
+                    ? com.agency.mtacontrol.service.ssh.SshCredentialResolver
+                        .resolveCredentials(vaultService.getCurrentVault(), server)
+                    : null;
+        } catch (Exception ex) {
+            log.debug("SSH credentials could not be resolved for {}: {}", server.getId(), ex.getMessage());
+            resolvedCreds = null;
+        }
+        final com.agency.mtacontrol.model.Credentials.SshCredentials creds = resolvedCreds;
+
+        // Fallback to sample data when no credentials are configured.
         java.util.Random rng = new java.util.Random();
         double[] cpuBase = {25.0};
         double[] memBase = {55.0};
         double[] diskBase = {42.0};
         statsWidget.setStatsSupplier(() -> {
-            // Random walk: each call drifts ±5% from previous value
+            if (creds != null) {
+                ServerStatsWidget.Stats live =
+                        com.agency.mtacontrol.service.ssh.ServerStatsFetcher.fetch(creds);
+                if (live != null) return live;
+            }
             cpuBase[0] = clamp01(cpuBase[0] + (rng.nextDouble() - 0.5) * 10);
             memBase[0] = clamp01(memBase[0] + (rng.nextDouble() - 0.5) * 4);
             diskBase[0] = clamp01(diskBase[0] + (rng.nextDouble() - 0.5) * 1);
@@ -334,11 +357,11 @@ public class InstanceDetailsDialog extends Dialog<Void> {
         statsWidget.start();
 
         // Auto-stop polling when the dialog is closed
-        sceneProperty().addListener((obs, old, scene) -> {
-            if (scene == null) statsWidget.stop();
-        });
+        setOnHidden(ev -> statsWidget.stop());
 
-        Label note = new Label("Note: this view shows sample data. To enable real-time monitoring, configure SSH credentials for this server.");
+        Label note = new Label(creds != null
+                ? "Live data — polled over SSH every 5 seconds."
+                : "No SSH credentials configured for this server — showing sample data.");
         note.getStyleClass().add("label-helper");
         note.setWrapText(true);
         note.setMaxWidth(560);

@@ -301,7 +301,11 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
         javafx.scene.layout.HBox selectBox = new javafx.scene.layout.HBox(10, selectAllCheck);
         selectBox.setAlignment(Pos.CENTER_LEFT);
 
-        tableBox.getChildren().addAll(tableTitle, instanceTable, selectBox);
+        com.agency.mtacontrol.ui.TableViewEnhancer<InstanceIPInfo> enhancer =
+                new com.agency.mtacontrol.ui.TableViewEnhancer<>(instanceTable);
+        javafx.scene.layout.HBox tableToolbar = enhancer.buildCompactToolbar();
+
+        tableBox.getChildren().addAll(tableTitle, tableToolbar, instanceTable, selectBox);
         return tableBox;
     }
 

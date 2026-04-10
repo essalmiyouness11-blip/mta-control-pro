@@ -1809,3 +1809,35 @@
 .dark-mode .code-viewer .code-gutter .content {
     -fx-background-color: #161B22;
 }
+
+/* ===== Status labels — dark mode ===== */
+.dark-mode .status-label-info {
+    -fx-background-color: rgba(79, 140, 255, 0.18);
+    -fx-text-fill: #79B8FF;
+}
+.dark-mode .status-label-success {
+    -fx-background-color: rgba(63, 185, 80, 0.18);
+    -fx-text-fill: #56D364;
+}
+.dark-mode .status-label-warning {
+    -fx-background-color: rgba(210, 153, 34, 0.18);
+    -fx-text-fill: #E3B341;
+}
+.dark-mode .status-label-danger {
+    -fx-background-color: rgba(248, 81, 73, 0.18);
+    -fx-text-fill: #FF7B72;
+}
+.dark-mode .status-label-neutral {
+    -fx-background-color: #21262D;
+    -fx-text-fill: #8B949E;
+}
+
+.dark-mode .text-tertiary { -fx-text-fill: #6E7681; }
+.dark-mode .text-neutral { -fx-text-fill: #8B949E; }
+.dark-mode .text-primary-color { -fx-text-fill: #58A6FF; }
+.dark-mode .text-success { -fx-text-fill: #3FB950; }
+.dark-mode .text-warning { -fx-text-fill: #D29922; }
+.dark-mode .text-danger { -fx-text-fill: #F85149; }
+
+.dark-mode .scroll-pane-transparent { -fx-background-color: transparent; }
+.dark-mode .scroll-pane-transparent .viewport { -fx-background-color: transparent; }

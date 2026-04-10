@@ -221,9 +221,13 @@ public class IPOperationDialog extends Stage {
         VBox.setVgrow(instanceTable, Priority.ALWAYS);
         instanceTable.setPrefHeight(200);
 
+        com.agency.mtacontrol.ui.TableViewEnhancer<InstanceQueueEntry> instanceEnhancer =
+                new com.agency.mtacontrol.ui.TableViewEnhancer<>(instanceTable);
+        HBox instanceToolbar = instanceEnhancer.buildCompactToolbar();
+
         HBox overallProgressBox = buildOverallProgress();
 
-        topSection.getChildren().addAll(instanceTable, overallProgressBox);
+        topSection.getChildren().addAll(instanceToolbar, instanceTable, overallProgressBox);
 
         VBox bottomSection = new VBox(0);
         executionConsole = new ExecutionConsole(250);

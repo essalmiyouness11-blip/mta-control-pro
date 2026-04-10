@@ -641,38 +641,18 @@ public class DnsRecordsManagerPane extends VBox {
     }
 
     private ContextMenu buildRecordContextMenu(UnifiedDnsRecord record) {
-        ContextMenu menu = new ContextMenu();
-
-        MenuItem editItem = new MenuItem("Edit");
-        editItem.setGraphic(createMenuIcon(FontAwesomeSolid.PEN));
-        editItem.setDisable(!record.isEditable());
-        editItem.setOnAction(e -> handleEditRecord(record));
-
-        MenuItem deleteItem = new MenuItem("Delete");
-        deleteItem.setGraphic(createMenuIcon(FontAwesomeSolid.TRASH_ALT));
-        deleteItem.setDisable(!record.isDeletable());
-        deleteItem.setOnAction(e -> handleDeleteRecord(record));
-
-        SeparatorMenuItem sep = new SeparatorMenuItem();
-
-        MenuItem copyName = new MenuItem("Copy Name");
-        copyName.setGraphic(createMenuIcon(FontAwesomeSolid.COPY));
-        copyName.setOnAction(e -> copyToClipboard(record.getName()));
-
-        MenuItem copyValue = new MenuItem("Copy Value");
-        copyValue.setGraphic(createMenuIcon(FontAwesomeSolid.CLIPBOARD));
-        copyValue.setOnAction(e -> copyToClipboard(record.getDisplayValue()));
-
-        MenuItem copyZoneLine = new MenuItem("Copy as Zone Line");
-        copyZoneLine.setGraphic(createMenuIcon(FontAwesomeSolid.FILE_CODE));
-        copyZoneLine.setOnAction(e -> {
-            String zoneLine = record.getHostname() + "\t" + record.getTtl() + "\tIN\t" +
-                    record.getType().name() + "\t" + record.getDisplayValue();
-            copyToClipboard(zoneLine);
-        });
-
-        menu.getItems().addAll(editItem, deleteItem, sep, copyName, copyValue, copyZoneLine);
-        return menu;
+        return com.agency.mtacontrol.ui.ContextMenuBuilder.create()
+                .itemIf(record.isEditable(), "Edit", FontAwesomeSolid.PEN, () -> handleEditRecord(record))
+                .dangerIf(record.isDeletable(), "Delete", FontAwesomeSolid.TRASH_ALT, () -> handleDeleteRecord(record))
+                .separator()
+                .item("Copy Name", FontAwesomeSolid.COPY, () -> copyToClipboard(record.getName()))
+                .item("Copy Value", FontAwesomeSolid.CLIPBOARD, () -> copyToClipboard(record.getDisplayValue()))
+                .item("Copy as Zone Line", FontAwesomeSolid.FILE_CODE, () -> {
+                    String zoneLine = record.getHostname() + "\t" + record.getTtl() + "\tIN\t" +
+                            record.getType().name() + "\t" + record.getDisplayValue();
+                    copyToClipboard(zoneLine);
+                })
+                .build();
     }
 
     private FontIcon createMenuIcon(FontAwesomeSolid icon) {

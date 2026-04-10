@@ -4567,23 +4567,21 @@ public class IPRenewalWizard extends WizardDialog {
         liveResultsTable.getColumns().addAll(srvCol, newIpCol, privCol, ptrCol, spfCol, phaseCol, statCol);
 
         // Right-click context menu
-        ContextMenu ctx = new ContextMenu();
-        MenuItem copySelIp = new MenuItem("Copy Selected IP(s)");
-        copySelIp.setOnAction(e -> {
-            String ips = liveResultsTable.getSelectionModel().getSelectedItems().stream()
-                    .filter(r -> r.getPublicIp() != null).map(OperationManager.ResultEntry::getPublicIp)
-                    .collect(Collectors.joining("\n"));
-            if (!ips.isEmpty()) copyToClipboardWithToast(ips, "selected IPs");
-        });
-        MenuItem copySelRow = new MenuItem("Copy Selected Row(s)");
-        copySelRow.setOnAction(e -> {
-            StringBuilder sb = new StringBuilder();
-            for (var r : liveResultsTable.getSelectionModel().getSelectedItems()) {
-                sb.append(r.toCopyString()).append("\n");
-            }
-            if (!sb.isEmpty()) copyToClipboardWithToast(sb.toString(), "selected rows");
-        });
-        ctx.getItems().addAll(copySelIp, copySelRow);
+        ContextMenu ctx = com.agency.mtacontrol.ui.ContextMenuBuilder.create()
+                .item("Copy Selected IP(s)", org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.COPY, () -> {
+                    String ips = liveResultsTable.getSelectionModel().getSelectedItems().stream()
+                            .filter(r -> r.getPublicIp() != null).map(OperationManager.ResultEntry::getPublicIp)
+                            .collect(Collectors.joining("\n"));
+                    if (!ips.isEmpty()) copyToClipboardWithToast(ips, "selected IPs");
+                })
+                .item("Copy Selected Row(s)", org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.CLONE, () -> {
+                    StringBuilder sb = new StringBuilder();
+                    for (var r : liveResultsTable.getSelectionModel().getSelectedItems()) {
+                        sb.append(r.toCopyString()).append("\n");
+                    }
+                    if (!sb.isEmpty()) copyToClipboardWithToast(sb.toString(), "selected rows");
+                })
+                .build();
         liveResultsTable.setContextMenu(ctx);
 
         // Collapse toggle behavior

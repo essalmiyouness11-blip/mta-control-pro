@@ -219,6 +219,24 @@ public class VaultService {
     }
 
     /**
+     * Saves the current vault asynchronously on a background thread.
+     * Safe to call from the FX thread — will not block the UI.
+     * Errors are logged but not thrown (fire-and-forget for non-critical saves).
+     */
+    public void saveCurrentVaultAsync() {
+        if (currentVault == null || currentPassword == null) return;
+        com.agency.mtacontrol.service.ThreadPoolManager.get().ioPool().execute(() -> {
+            try {
+                synchronized (this) {
+                    saveVault(currentVault, currentPassword);
+                }
+            } catch (Exception e) {
+                log.error("Async vault save failed", e);
+            }
+        });
+    }
+
+    /**
      * Gets the currently open vault.
      */
     public Vault getCurrentVault() {

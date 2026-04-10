@@ -3314,3 +3314,47 @@
     -fx-border-width: 0 1 0 0;
     -fx-effect: null;
 }
+
+/* ===== Status labels (inline badges for operation feedback) ===== */
+.status-label-info {
+    -fx-padding: 8;
+    -fx-background-color: #DEEBFF;
+    -fx-background-radius: 4;
+    -fx-text-fill: #0052CC;
+}
+.status-label-success {
+    -fx-padding: 8;
+    -fx-background-color: #E3FCEF;
+    -fx-background-radius: 4;
+    -fx-text-fill: #006644;
+}
+.status-label-warning {
+    -fx-padding: 8;
+    -fx-background-color: #FFFAE6;
+    -fx-background-radius: 4;
+    -fx-text-fill: #974F0C;
+}
+.status-label-danger {
+    -fx-padding: 8;
+    -fx-background-color: #FFEBE6;
+    -fx-background-radius: 4;
+    -fx-text-fill: #BF2600;
+}
+.status-label-neutral {
+    -fx-padding: 8;
+    -fx-background-color: #F4F5F7;
+    -fx-background-radius: 4;
+    -fx-text-fill: #42526E;
+}
+
+/* ===== Text color helpers ===== */
+.text-tertiary { -fx-text-fill: #97A0AF; }
+.text-neutral { -fx-text-fill: #42526E; }
+.text-primary-color { -fx-text-fill: #0052CC; }
+.text-success { -fx-text-fill: #36B37E; }
+.text-warning { -fx-text-fill: #FFAB00; }
+.text-danger { -fx-text-fill: #DE350B; }
+
+/* ===== Scroll pane with transparent background ===== */
+.scroll-pane-transparent { -fx-background-color: transparent; }
+.scroll-pane-transparent .viewport { -fx-background-color: transparent; }

@@ -356,8 +356,12 @@ public class ServerHealthDashboard extends VBox {
         detailsTable.getColumns().addAll(List.of(nameCol, ipCol, versionCol, statusCol, queueCol, lastCheckedCol));
         detailsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
 
+        com.agency.mtacontrol.ui.TableViewEnhancer<ServerHealthRow> enhancer =
+                new com.agency.mtacontrol.ui.TableViewEnhancer<>(detailsTable);
+        javafx.scene.layout.HBox tableToolbar = enhancer.buildCompactToolbar();
+
         VBox tableSection = new VBox(AppTheme.SPACING_SM);
-        tableSection.getChildren().addAll(tableTitle, detailsTable);
+        tableSection.getChildren().addAll(tableTitle, tableToolbar, detailsTable);
         VBox.setVgrow(tableSection, Priority.ALWAYS);
 
         getChildren().add(tableSection);

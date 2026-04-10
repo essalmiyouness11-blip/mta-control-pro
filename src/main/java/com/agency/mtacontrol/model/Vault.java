@@ -266,10 +266,28 @@ public class Vault {
                 .findFirst().orElse(null);
     }
 
+    /**
+     * @deprecated Use {@link #findDnsRecordsByServerIps(java.util.Collection)} instead.
+     * This method fails when records were created by IP without serverId.
+     */
+    @Deprecated
     public List<ServerDnsRecord> findDnsRecordsByServer(String serverId) {
         if (serverId == null) return List.of();
         return getServerDnsRecords().stream()
                 .filter(r -> serverId.equals(r.getServerId()))
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Find all ACTIVE DNS records for a server by matching against its known IPs.
+     * This is the preferred lookup method since records may lack serverId.
+     */
+    public List<ServerDnsRecord> findDnsRecordsByServerIps(java.util.Collection<String> serverIps) {
+        if (serverIps == null || serverIps.isEmpty()) return List.of();
+        java.util.Set<String> ipSet = new java.util.HashSet<>(serverIps);
+        return getServerDnsRecords().stream()
+                .filter(r -> r.getPublicIp() != null && ipSet.contains(r.getPublicIp()))
+                .filter(r -> r.getStatus() == ServerDnsRecord.DnsRecordStatus.ACTIVE)
                 .collect(Collectors.toList());
     }
 

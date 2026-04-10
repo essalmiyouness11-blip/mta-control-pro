@@ -309,7 +309,11 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         Label hint = new Label("Double-click an instance to view its secondary IPs. Select instances to renew ALL their secondary public IPs.");
         hint.getStyleClass().add("label-helper");
 
-        section.getChildren().addAll(header, instancesTable, hint);
+        com.agency.mtacontrol.ui.TableViewEnhancer<InstanceRowData> enhancer =
+                new com.agency.mtacontrol.ui.TableViewEnhancer<>(instancesTable);
+        javafx.scene.layout.HBox tableToolbar = enhancer.buildCompactToolbar();
+
+        section.getChildren().addAll(header, tableToolbar, instancesTable, hint);
         return section;
     }
 

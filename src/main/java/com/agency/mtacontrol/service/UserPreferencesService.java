@@ -92,6 +92,55 @@ public class UserPreferencesService {
         }
     }
 
+    // ==================== High Contrast Mode ====================
+
+    public boolean isHighContrastEnabled() {
+        return preferences.highContrastEnabled;
+    }
+
+    public void setHighContrastEnabled(boolean enabled) {
+        if (preferences.highContrastEnabled != enabled) {
+            preferences.highContrastEnabled = enabled;
+            savePreferences();
+        }
+    }
+
+    // ==================== Notification Sounds ====================
+
+    public boolean isNotificationSoundsEnabled() {
+        return preferences.notificationSoundsEnabled;
+    }
+
+    public void setNotificationSoundsEnabled(boolean enabled) {
+        if (preferences.notificationSoundsEnabled != enabled) {
+            preferences.notificationSoundsEnabled = enabled;
+            savePreferences();
+        }
+    }
+
+    // ==================== Dashboard Widget Visibility ====================
+
+    /** Defaults to true when the widget has never been toggled before. */
+    public boolean isDashboardWidgetVisible(String widgetKey) {
+        if (preferences.dashboardWidgets == null) return true;
+        return preferences.dashboardWidgets.getOrDefault(widgetKey, true);
+    }
+
+    public void setDashboardWidgetVisible(String widgetKey, boolean visible) {
+        if (preferences.dashboardWidgets == null) {
+            preferences.dashboardWidgets = new java.util.HashMap<>();
+        }
+        preferences.dashboardWidgets.put(widgetKey, visible);
+        savePreferences();
+        dashboardWidgetListeners.forEach(Runnable::run);
+    }
+
+    private final List<Runnable> dashboardWidgetListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    public void addDashboardWidgetListener(Runnable listener) {
+        dashboardWidgetListeners.add(listener);
+    }
+
     private final List<Runnable> densityModeListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     public void addDensityModeListener(Runnable listener) {
@@ -317,6 +366,9 @@ public class UserPreferencesService {
         boolean darkModeEnabled = false;
         boolean welcomeTourCompleted = false;
         String densityMode = "comfortable"; // comfortable | compact | dense
+        boolean highContrastEnabled = false;
+        boolean notificationSoundsEnabled = true;
+        java.util.Map<String, Boolean> dashboardWidgets = new java.util.HashMap<>();
         Map<String, List<String>> tableColumnOrder = new HashMap<>();
         Map<String, Set<String>> tableColumnVisibility = new HashMap<>();
         Map<String, Map<String, Double>> tableColumnWidths = new HashMap<>();

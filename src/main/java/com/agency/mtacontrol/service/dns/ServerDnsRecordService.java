@@ -155,7 +155,7 @@ public class ServerDnsRecordService {
 
         if (registered > 0) {
             try {
-                vaultService.saveCurrentVault();
+                vaultService.saveCurrentVaultAsync();
                 log.info("Registered {} DNS records from renewal operation {}", registered, operationId);
             } catch (Exception e) {
                 log.error("Failed to save DNS records to vault", e);
@@ -342,9 +342,50 @@ public class ServerDnsRecordService {
         return vault != null ? vault.getActiveDnsRecords() : List.of();
     }
 
+    /**
+     * Backfill serverId on records that have a publicIp but no serverId.
+     * Call after discovery refresh to link orphaned records to their servers.
+     */
+    public void backfillServerIds(List<com.agency.mtacontrol.model.Server> servers) {
+        Vault vault = vaultService.getCurrentVault();
+        if (vault == null || servers == null) return;
+
+        // Build IP → (serverId, serverName) map
+        Map<String, String[]> ipToServer = new HashMap<>();
+        for (com.agency.mtacontrol.model.Server s : servers) {
+            for (String ip : s.getAllPublicIps()) {
+                ipToServer.put(ip, new String[]{s.getId(), s.getDisplayName()});
+            }
+        }
+
+        boolean changed = false;
+        for (ServerDnsRecord r : vault.getServerDnsRecords()) {
+            if (r.getPublicIp() != null && r.getStatus() == ServerDnsRecord.DnsRecordStatus.ACTIVE) {
+                String[] info = ipToServer.get(r.getPublicIp());
+                if (info != null) {
+                    // Backfill missing serverId
+                    if (r.getServerId() == null) {
+                        r.setServerId(info[0]);
+                        r.setServerName(info[1]);
+                        changed = true;
+                    }
+                    // Also update serverName if it changed (e.g. instance was renamed)
+                    else if (info[1] != null && !info[1].equals(r.getServerName())) {
+                        r.setServerName(info[1]);
+                        changed = true;
+                    }
+                }
+            }
+        }
+        if (changed) {
+            log.info("Backfilled serverId on orphaned DNS records");
+            saveQuietly();
+        }
+    }
+
     private void saveQuietly() {
         try {
-            vaultService.saveCurrentVault();
+            vaultService.saveCurrentVaultAsync();
         } catch (Exception e) {
             log.error("Failed to save vault after DNS record update", e);
         }

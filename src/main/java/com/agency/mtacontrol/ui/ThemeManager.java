@@ -17,12 +17,15 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public class ThemeManager {
     private static final Logger log = LoggerFactory.getLogger(ThemeManager.class);
     private static final String DARK_MODE_STYLE_CLASS = "dark-mode";
+    private static final String HIGH_CONTRAST_STYLE_CLASS = "high-contrast";
     private static final String DARK_THEME_CSS = "/css/dark-theme.css";
+    private static final String HIGH_CONTRAST_CSS = "/css/high-contrast.css";
 
     private static ThemeManager instance;
 
     private Scene mainScene;
     private boolean darkMode = false;
+    private boolean highContrast = false;
     private final List<Runnable> themeChangeListeners = new CopyOnWriteArrayList<>();
 
     private ThemeManager() {
@@ -94,21 +97,32 @@ public class ThemeManager {
                 return;
             }
 
-            // Apply or remove dark mode class
+            // Dark mode
+            String darkThemeUrl = getClass().getResource(DARK_THEME_CSS).toExternalForm();
             if (darkMode) {
                 if (!root.getStyleClass().contains(DARK_MODE_STYLE_CLASS)) {
                     root.getStyleClass().add(DARK_MODE_STYLE_CLASS);
                 }
-                // Add dark theme CSS if not already present
-                String darkThemeUrl = getClass().getResource(DARK_THEME_CSS).toExternalForm();
                 if (!mainScene.getStylesheets().contains(darkThemeUrl)) {
                     mainScene.getStylesheets().add(darkThemeUrl);
                 }
             } else {
                 root.getStyleClass().remove(DARK_MODE_STYLE_CLASS);
-                // Remove dark theme CSS
-                String darkThemeUrl = getClass().getResource(DARK_THEME_CSS).toExternalForm();
                 mainScene.getStylesheets().remove(darkThemeUrl);
+            }
+
+            // High contrast
+            String hcUrl = getClass().getResource(HIGH_CONTRAST_CSS).toExternalForm();
+            if (highContrast) {
+                if (!root.getStyleClass().contains(HIGH_CONTRAST_STYLE_CLASS)) {
+                    root.getStyleClass().add(HIGH_CONTRAST_STYLE_CLASS);
+                }
+                if (!mainScene.getStylesheets().contains(hcUrl)) {
+                    mainScene.getStylesheets().add(hcUrl);
+                }
+            } else {
+                root.getStyleClass().remove(HIGH_CONTRAST_STYLE_CLASS);
+                mainScene.getStylesheets().remove(hcUrl);
             }
         });
     }
@@ -146,20 +160,54 @@ public class ThemeManager {
                 return;
             }
 
+            String darkThemeUrl = getClass().getResource(DARK_THEME_CSS).toExternalForm();
             if (darkMode) {
                 if (!root.getStyleClass().contains(DARK_MODE_STYLE_CLASS)) {
                     root.getStyleClass().add(DARK_MODE_STYLE_CLASS);
                 }
-                String darkThemeUrl = getClass().getResource(DARK_THEME_CSS).toExternalForm();
                 if (!scene.getStylesheets().contains(darkThemeUrl)) {
                     scene.getStylesheets().add(darkThemeUrl);
                 }
             } else {
                 root.getStyleClass().remove(DARK_MODE_STYLE_CLASS);
-                String darkThemeUrl = getClass().getResource(DARK_THEME_CSS).toExternalForm();
                 scene.getStylesheets().remove(darkThemeUrl);
             }
+
+            String hcUrl = getClass().getResource(HIGH_CONTRAST_CSS).toExternalForm();
+            if (highContrast) {
+                if (!root.getStyleClass().contains(HIGH_CONTRAST_STYLE_CLASS)) {
+                    root.getStyleClass().add(HIGH_CONTRAST_STYLE_CLASS);
+                }
+                if (!scene.getStylesheets().contains(hcUrl)) {
+                    scene.getStylesheets().add(hcUrl);
+                }
+            } else {
+                root.getStyleClass().remove(HIGH_CONTRAST_STYLE_CLASS);
+                scene.getStylesheets().remove(hcUrl);
+            }
         });
+    }
+
+    /** Returns whether high-contrast accessibility mode is enabled. */
+    public boolean isHighContrast() {
+        return highContrast;
+    }
+
+    /**
+     * Toggle high-contrast accessibility theme. Layers on top of the current
+     * (light/dark) theme, boosting borders, focus indicators, and text weight.
+     */
+    public void setHighContrast(boolean enabled) {
+        if (this.highContrast != enabled) {
+            this.highContrast = enabled;
+            applyTheme();
+            UserPreferencesService prefs = UserPreferencesService.getInstance();
+            if (prefs != null) {
+                prefs.setHighContrastEnabled(enabled);
+            }
+            notifyListeners();
+            log.info("High-contrast mode: {}", enabled ? "ON" : "OFF");
+        }
     }
 
     /**
@@ -190,6 +238,7 @@ public class ThemeManager {
         UserPreferencesService prefs = UserPreferencesService.getInstance();
         if (prefs != null) {
             this.darkMode = prefs.isDarkModeEnabled();
+            this.highContrast = prefs.isHighContrastEnabled();
         }
     }
 

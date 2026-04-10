@@ -415,8 +415,7 @@ public class SpfDmarcService {
 
             if (!allRecords.isEmpty()) {
                 // Use parallel deletion with executor service for speed
-                int threadCount = Math.min(16, allRecords.size());
-                ExecutorService executor = Executors.newFixedThreadPool(threadCount);
+                ExecutorService executor = com.agency.mtacontrol.service.ThreadPoolManager.get().ioPool();
                 AtomicInteger aDeleted = new AtomicInteger(0);
                 AtomicInteger txtDeleted = new AtomicInteger(0);
 
@@ -437,9 +436,15 @@ public class SpfDmarcService {
                     futures.add(future);
                 }
 
-                // Wait for all deletions to complete
-                CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
-                executor.shutdown();
+                // Wait for all deletions to complete (with timeout)
+                try {
+                    CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).get(120, java.util.concurrent.TimeUnit.SECONDS);
+                } catch (java.util.concurrent.TimeoutException tex) {
+                    log.warn("Cloudflare wipe timed out after 120s");
+                } catch (Exception ex) {
+                    log.warn("Cloudflare wipe error", ex);
+                }
+                // Don't shutdown — using shared ThreadPoolManager.ioPool()
 
                 result.aRecordsDeleted = aDeleted.get();
                 result.txtRecordsDeleted = txtDeleted.get();
@@ -572,8 +577,7 @@ public class SpfDmarcService {
             toDelete.addAll(txtRecords);
 
             if (!toDelete.isEmpty()) {
-                int threadCount = Math.min(8, toDelete.size()); // DeSec has rate limits, keep lower
-                ExecutorService executor = Executors.newFixedThreadPool(threadCount);
+                ExecutorService executor = com.agency.mtacontrol.service.ThreadPoolManager.get().ioPool();
                 AtomicInteger aDeleted = new AtomicInteger(0);
                 AtomicInteger txtDeleted = new AtomicInteger(0);
 
@@ -601,8 +605,14 @@ public class SpfDmarcService {
                     futures.add(future);
                 }
 
-                CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
-                executor.shutdown();
+                try {
+                    CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).get(120, java.util.concurrent.TimeUnit.SECONDS);
+                } catch (java.util.concurrent.TimeoutException tex) {
+                    log.warn("DeSec wipe timed out after 120s");
+                } catch (Exception ex) {
+                    log.warn("DeSec wipe error", ex);
+                }
+                // Don't shutdown — using shared ThreadPoolManager.ioPool()
 
                 result.aRecordsDeleted = aDeleted.get();
                 result.txtRecordsDeleted = txtDeleted.get();
@@ -814,7 +824,7 @@ public class SpfDmarcService {
                 return result;
             }
 
-            ExecutorService executor = Executors.newFixedThreadPool(threadCount);
+            ExecutorService executor = com.agency.mtacontrol.service.ThreadPoolManager.get().ioPool();
             AtomicInteger aDeleted = new AtomicInteger(0);
             AtomicInteger txtDeleted = new AtomicInteger(0);
             List<CompletableFuture<Void>> futures = new ArrayList<>();
@@ -865,8 +875,14 @@ public class SpfDmarcService {
                 }, executor));
             }
 
-            CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
-            executor.shutdown();
+            try {
+                CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).get(120, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (java.util.concurrent.TimeoutException tex) {
+                log.warn("GoDaddy wipe timed out after 120s");
+            } catch (Exception ex) {
+                log.warn("GoDaddy wipe error", ex);
+            }
+            // Don't shutdown — using shared ThreadPoolManager.ioPool()
 
             result.aRecordsDeleted = aDeleted.get();
             result.txtRecordsDeleted = txtDeleted.get();

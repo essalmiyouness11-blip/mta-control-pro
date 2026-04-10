@@ -289,6 +289,17 @@ public class ToastNotification {
         recordNotification(message, type);
         unreadCount.set(unreadCount.get() + 1);
 
+        // Play subtle notification sound (honors user preference)
+        try {
+            com.agency.mtacontrol.service.NotificationSoundService.Variant variant = switch (type) {
+                case SUCCESS -> com.agency.mtacontrol.service.NotificationSoundService.Variant.SUCCESS;
+                case ERROR -> com.agency.mtacontrol.service.NotificationSoundService.Variant.ERROR;
+                case WARNING -> com.agency.mtacontrol.service.NotificationSoundService.Variant.WARNING;
+                case INFO -> com.agency.mtacontrol.service.NotificationSoundService.Variant.INFO;
+            };
+            com.agency.mtacontrol.service.NotificationSoundService.play(variant);
+        } catch (Exception ignored) {}
+
         if (toastContainer == null || toastStack == null) {
             System.err.println("ToastNotification not initialized. Call initialize() first.");
             return;

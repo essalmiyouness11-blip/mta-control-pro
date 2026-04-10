@@ -54,6 +54,7 @@ public class ServerDnsRegistryPane extends VBox {
     private final FilteredList<ServerDnsRecord> filteredList = new FilteredList<>(masterList, r -> true);
     private final TextField searchField;
     private final ComboBox<String> statusFilter;
+    private final MultiSelectChipPicker<String> domainFilter = new MultiSelectChipPicker<>();
     private Label subtitleLabel;
 
     // Stat card labels
@@ -379,7 +380,16 @@ public class ServerDnsRegistryPane extends VBox {
         filteredList.addListener((javafx.collections.ListChangeListener<ServerDnsRecord>) c ->
                 countLabel.setText("Showing " + filteredList.size() + " of " + masterList.size() + " records"));
 
-        HBox bar = new HBox(AppTheme.SPACING_SM, searchIcon, searchField, filterLabel, statusFilter, spacer, countLabel);
+        // Domain chip picker — lets users narrow the table to one or more PTR domains.
+        // Available domains are populated from masterList after each load.
+        domainFilter.setPrefWidth(260);
+        domainFilter.setOnChange(selected -> applyFilters());
+        Label domainLbl = new Label("Domains");
+        domainLbl.getStyleClass().add("label-field");
+
+        HBox bar = new HBox(AppTheme.SPACING_SM,
+                searchIcon, searchField, filterLabel, statusFilter,
+                domainLbl, domainFilter, spacer, countLabel);
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.setPadding(new Insets(AppTheme.SPACING_MD, AppTheme.SPACING_XL, AppTheme.SPACING_MD, AppTheme.SPACING_XL));
         bar.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + "; -fx-border-width: 0 0 1 0;");
@@ -979,6 +989,15 @@ public class ServerDnsRegistryPane extends VBox {
             updateStats(finalRecords);
             updateGroupSummary(finalRecords);
             subtitleLabel.setText("Track DNS records across all servers (" + finalRecords.size() + " total)");
+
+            // Repopulate available domains for the chip picker from the current dataset.
+            List<String> domains = finalRecords.stream()
+                    .map(ServerDnsRecord::getPtrDomain)
+                    .filter(d -> d != null && !d.isBlank())
+                    .distinct()
+                    .sorted()
+                    .toList();
+            domainFilter.setAvailable(domains);
         });
     }
 
@@ -987,6 +1006,7 @@ public class ServerDnsRegistryPane extends VBox {
     private void applyFilters() {
         String query = searchField.getText() != null ? searchField.getText().trim().toLowerCase() : "";
         String statusVal = statusFilter.getValue();
+        java.util.Set<String> selectedDomains = new java.util.HashSet<>(domainFilter.getSelected());
 
         filteredList.setPredicate(record -> {
             if (record == null) return false;
@@ -1000,6 +1020,13 @@ public class ServerDnsRegistryPane extends VBox {
                     default -> null;
                 };
                 if (required != null && record.getStatus() != required) {
+                    return false;
+                }
+            }
+
+            // Domain chip filter (OR across selected domains; empty set = no filter)
+            if (!selectedDomains.isEmpty()) {
+                if (record.getPtrDomain() == null || !selectedDomains.contains(record.getPtrDomain())) {
                     return false;
                 }
             }

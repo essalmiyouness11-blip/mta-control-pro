@@ -24,6 +24,8 @@ public class KeyboardShortcutManager {
     private Scene mainScene;
     private final Map<String, Runnable> actions = new HashMap<>();
     private final Map<String, BooleanSupplier> enabledConditions = new HashMap<>();
+    private final Map<String, KeyCombination> currentBindings = new java.util.LinkedHashMap<>();
+    private final java.util.List<Runnable> bindingListeners = new java.util.ArrayList<>();
 
     // Action keys
     public static final String ACTION_REFRESH = "refresh";
@@ -159,6 +161,7 @@ public class KeyboardShortcutManager {
         if (mainScene == null) {
             return;
         }
+        currentBindings.put(actionKey, keyCombination);
 
         mainScene.getAccelerators().put(keyCombination, () -> {
             // Check if the action should be suppressed (e.g., when typing in a text field)
@@ -316,6 +319,55 @@ public class KeyboardShortcutManager {
 
         actions.put(actionKey, action);
         addShortcut(combination, actionKey);
+    }
+
+    /**
+     * Rebind an action to a new key combination. Removes the old accelerator
+     * (if any) and installs the new one. Returns false if the new combination
+     * is already bound to a different action.
+     */
+    public boolean rebind(String actionKey, KeyCombination newCombo) {
+        if (mainScene == null || actionKey == null || newCombo == null) return false;
+
+        for (Map.Entry<String, KeyCombination> e : currentBindings.entrySet()) {
+            if (!e.getKey().equals(actionKey) && newCombo.equals(e.getValue())) {
+                return false; // conflict
+            }
+        }
+
+        KeyCombination old = currentBindings.get(actionKey);
+        if (old != null) {
+            mainScene.getAccelerators().remove(old);
+        }
+        addShortcut(newCombo, actionKey);
+        bindingListeners.forEach(Runnable::run);
+        return true;
+    }
+
+    /** Snapshot of all currently bound actions -> key combinations. */
+    public Map<String, KeyCombination> getBindings() {
+        return new java.util.LinkedHashMap<>(currentBindings);
+    }
+
+    /** Listener fired whenever bindings change (used by the rebinding UI). */
+    public void addBindingListener(Runnable listener) {
+        if (listener != null) bindingListeners.add(listener);
+    }
+
+    /** Reset all shortcuts to their hardcoded defaults. */
+    public void resetToDefaults() {
+        if (mainScene == null) return;
+        for (KeyCombination k : currentBindings.values()) {
+            mainScene.getAccelerators().remove(k);
+        }
+        currentBindings.clear();
+        setupDefaultShortcuts();
+        bindingListeners.forEach(Runnable::run);
+    }
+
+    /** Returns the current shortcut combination for an action, or null. */
+    public KeyCombination getBinding(String actionKey) {
+        return currentBindings.get(actionKey);
     }
 
     /**

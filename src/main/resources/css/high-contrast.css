@@ -1,0 +1,186 @@
+/*
+ * High-contrast accessibility theme.
+ * Layered on top of the base theme (or dark theme) to boost contrast ratios
+ * for text, borders, and focus indicators. Targets WCAG AAA where possible.
+ *
+ * Activated by adding the ".high-contrast" style class on the scene root.
+ */
+
+.high-contrast {
+    /* Thicker, darker borders everywhere */
+    -fx-border-width: 2px;
+}
+
+/* ===== Text contrast ===== */
+.high-contrast .label,
+.high-contrast .label-body,
+.high-contrast .label-caption,
+.high-contrast .label-helper,
+.high-contrast .label-field {
+    -fx-text-fill: #000000;
+    -fx-font-weight: 600;
+}
+
+.high-contrast.dark-mode .label,
+.high-contrast.dark-mode .label-body,
+.high-contrast.dark-mode .label-caption,
+.high-contrast.dark-mode .label-helper,
+.high-contrast.dark-mode .label-field {
+    -fx-text-fill: #FFFFFF;
+}
+
+.high-contrast .label-title,
+.high-contrast .label-subtitle,
+.high-contrast .label-section-header {
+    -fx-text-fill: #000000;
+    -fx-font-weight: 800;
+}
+
+.high-contrast.dark-mode .label-title,
+.high-contrast.dark-mode .label-subtitle,
+.high-contrast.dark-mode .label-section-header {
+    -fx-text-fill: #FFFFFF;
+}
+
+/* ===== Borders ===== */
+.high-contrast .card,
+.high-contrast .card-flat,
+.high-contrast .styled-input,
+.high-contrast .styled-combo,
+.high-contrast .text-field,
+.high-contrast .text-area,
+.high-contrast .combo-box,
+.high-contrast .table-view,
+.high-contrast .dialog-header,
+.high-contrast .dialog-footer {
+    -fx-border-color: #000000;
+    -fx-border-width: 2px;
+}
+
+.high-contrast.dark-mode .card,
+.high-contrast.dark-mode .card-flat,
+.high-contrast.dark-mode .styled-input,
+.high-contrast.dark-mode .styled-combo,
+.high-contrast.dark-mode .text-field,
+.high-contrast.dark-mode .text-area,
+.high-contrast.dark-mode .combo-box,
+.high-contrast.dark-mode .table-view,
+.high-contrast.dark-mode .dialog-header,
+.high-contrast.dark-mode .dialog-footer {
+    -fx-border-color: #FFFFFF;
+    -fx-border-width: 2px;
+}
+
+/* ===== Focus indicators (thick high-visibility ring) ===== */
+.high-contrast .button:focused,
+.high-contrast .text-field:focused,
+.high-contrast .text-area:focused,
+.high-contrast .combo-box:focused,
+.high-contrast .check-box:focused,
+.high-contrast .radio-button:focused,
+.high-contrast .choice-box:focused,
+.high-contrast .date-picker:focused,
+.high-contrast .table-view:focused {
+    -fx-border-color: #FFBF00;
+    -fx-border-width: 3px;
+    -fx-effect: dropshadow(gaussian, #FFBF00, 8, 0.5, 0, 0);
+}
+
+/* ===== Buttons ===== */
+.high-contrast .button {
+    -fx-border-width: 2px;
+    -fx-font-weight: 700;
+}
+
+.high-contrast .button-primary {
+    -fx-background-color: #0040A0;
+    -fx-text-fill: #FFFFFF;
+    -fx-border-color: #000000;
+}
+
+.high-contrast .button-danger {
+    -fx-background-color: #B00020;
+    -fx-text-fill: #FFFFFF;
+    -fx-border-color: #000000;
+}
+
+.high-contrast .button-success {
+    -fx-background-color: #006400;
+    -fx-text-fill: #FFFFFF;
+    -fx-border-color: #000000;
+}
+
+.high-contrast.dark-mode .button-primary {
+    -fx-background-color: #4DA6FF;
+    -fx-text-fill: #000000;
+    -fx-border-color: #FFFFFF;
+}
+
+.high-contrast.dark-mode .button-danger {
+    -fx-background-color: #FF5252;
+    -fx-text-fill: #000000;
+    -fx-border-color: #FFFFFF;
+}
+
+.high-contrast.dark-mode .button-success {
+    -fx-background-color: #4CAF50;
+    -fx-text-fill: #000000;
+    -fx-border-color: #FFFFFF;
+}
+
+/* ===== Table rows — stronger alternating contrast ===== */
+.high-contrast .table-row-cell:odd {
+    -fx-background-color: #E0E0E0;
+}
+
+.high-contrast .table-row-cell:even {
+    -fx-background-color: #FFFFFF;
+}
+
+.high-contrast.dark-mode .table-row-cell:odd {
+    -fx-background-color: #202020;
+}
+
+.high-contrast.dark-mode .table-row-cell:even {
+    -fx-background-color: #000000;
+}
+
+.high-contrast .table-row-cell:selected {
+    -fx-background-color: #FFBF00;
+    -fx-text-fill: #000000;
+}
+
+.high-contrast .table-row-cell:selected .text {
+    -fx-fill: #000000 !important;
+    -fx-font-weight: 800;
+}
+
+/* ===== Badges & status chips — explicit borders + bold text ===== */
+.high-contrast .status-badge,
+.high-contrast .kbd-badge,
+.high-contrast .pill {
+    -fx-border-color: #000000;
+    -fx-border-width: 2px;
+    -fx-font-weight: 800;
+}
+
+.high-contrast.dark-mode .status-badge,
+.high-contrast.dark-mode .kbd-badge,
+.high-contrast.dark-mode .pill {
+    -fx-border-color: #FFFFFF;
+}
+
+/* ===== Scrollbar — bigger, more visible ===== */
+.high-contrast .scroll-bar {
+    -fx-pref-width: 16px;
+    -fx-pref-height: 16px;
+}
+
+.high-contrast .scroll-bar .thumb {
+    -fx-background-color: #000000;
+    -fx-background-radius: 0;
+}
+
+.high-contrast.dark-mode .scroll-bar .thumb {
+    -fx-background-color: #FFFFFF;
+}

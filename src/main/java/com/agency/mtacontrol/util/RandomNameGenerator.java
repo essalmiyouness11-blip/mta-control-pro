@@ -30,7 +30,7 @@ public class RandomNameGenerator {
     private static final RandomNameGenerator INSTANCE = new RandomNameGenerator();
 
     private final Faker faker;
-    private final Set<String> usedNames = new HashSet<>();
+    private final Set<String> usedNames = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
     private boolean initialized = false;
 
     // Custom word list (user-uploaded)

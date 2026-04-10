@@ -240,32 +240,29 @@ public class SpfRecordsViewerDialog extends Dialog<Void> {
         tableView.getColumns().addAll(nameCol, domainCol, ipsCol, expectedCol, actualCol, matchCol, instancesCol);
 
         // Context menu
-        ContextMenu contextMenu = new ContextMenu();
-        MenuItem copyExpected = new MenuItem("Copy Expected SPF");
-        copyExpected.setOnAction(e -> {
-            SpfGroupRow row = tableView.getSelectionModel().getSelectedItem();
-            if (row != null) {
-                copyToClipboard(row.expectedSpf.get());
-                ToastNotification.success("Expected SPF copied");
-            }
-        });
-        MenuItem copyActual = new MenuItem("Copy Actual SPF");
-        copyActual.setOnAction(e -> {
-            SpfGroupRow row = tableView.getSelectionModel().getSelectedItem();
-            if (row != null) {
-                copyToClipboard(row.actualSpf.get());
-                ToastNotification.success("Actual SPF copied");
-            }
-        });
-        MenuItem copyIps = new MenuItem("Copy IPs");
-        copyIps.setOnAction(e -> {
-            SpfGroupRow row = tableView.getSelectionModel().getSelectedItem();
-            if (row != null) {
-                copyToClipboard(row.configuredIps.get());
-                ToastNotification.success("IPs copied");
-            }
-        });
-        contextMenu.getItems().addAll(copyExpected, copyActual, copyIps);
+        ContextMenu contextMenu = com.agency.mtacontrol.ui.ContextMenuBuilder.create()
+                .item("Copy Expected SPF", org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.COPY, () -> {
+                    SpfGroupRow row = tableView.getSelectionModel().getSelectedItem();
+                    if (row != null) {
+                        copyToClipboard(row.expectedSpf.get());
+                        ToastNotification.success("Expected SPF copied");
+                    }
+                })
+                .item("Copy Actual SPF", org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.COPY, () -> {
+                    SpfGroupRow row = tableView.getSelectionModel().getSelectedItem();
+                    if (row != null) {
+                        copyToClipboard(row.actualSpf.get());
+                        ToastNotification.success("Actual SPF copied");
+                    }
+                })
+                .item("Copy IPs", org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.NETWORK_WIRED, () -> {
+                    SpfGroupRow row = tableView.getSelectionModel().getSelectedItem();
+                    if (row != null) {
+                        copyToClipboard(row.configuredIps.get());
+                        ToastNotification.success("IPs copied");
+                    }
+                })
+                .build();
         tableView.setContextMenu(contextMenu);
 
         // Double-click for details

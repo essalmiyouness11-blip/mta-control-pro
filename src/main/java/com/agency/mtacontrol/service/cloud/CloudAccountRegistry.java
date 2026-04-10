@@ -731,7 +731,7 @@ public class CloudAccountRegistry {
                 dataList.add(CloudAccountData.fromCloudAccount(account));
             }
             vault.setCloudAccounts(dataList);
-            vaultService.saveCurrentVault();
+            vaultService.saveCurrentVaultAsync();
             log.info("Saved {} cloud accounts to vault", dataList.size());
         } catch (Exception e) {
             log.error("Failed to save cloud accounts to vault", e);

@@ -727,6 +727,11 @@ public class OperationManager {
      * Represents a single operation being tracked.
      */
     public static class Operation {
+        private static final int MAX_ERRORS = 500;
+        private static final int MAX_WARNINGS = 500;
+        private static final int MAX_LOGS = 5000;
+        private static final int MAX_RESULTS = 2000;
+
         private final String id;
         private final String name;
         private final OperationType type;
@@ -1000,18 +1005,21 @@ public class OperationManager {
             return cancellable;
         }
 
-        // Error tracking
+        // Error tracking (capped to prevent unbounded growth)
         public void addError(String error) {
             if (error != null && !error.isEmpty()) {
+                if (errors.size() >= MAX_ERRORS) return; // Cap reached
                 Platform.runLater(() -> {
-                    errors.add(error);
-                    errorCount.set(errors.size());
+                    if (errors.size() < MAX_ERRORS) {
+                        errors.add(error);
+                        errorCount.set(errors.size());
+                    }
                 });
             }
         }
 
         public void addWarning(String warning) {
-            if (warning != null && !warning.isEmpty()) {
+            if (warning != null && !warning.isEmpty() && warnings.size() < MAX_WARNINGS) {
                 warnings.add(warning);
             }
         }
@@ -1027,7 +1035,7 @@ public class OperationManager {
         // Structured results (per-IP operation outcomes)
 
         public void addResult(ResultEntry result) {
-            if (result != null) results.add(result);
+            if (result != null && results.size() < MAX_RESULTS) results.add(result);
         }
 
         public List<ResultEntry> getResults() {
@@ -1246,9 +1254,16 @@ public class OperationManager {
         public void addLog(LogLevel level, String message) {
             if (message != null && !message.isEmpty()) {
                 LogEntry entry = new LogEntry(level, message);
+                // Cap structuredLogs to prevent unbounded growth
+                if (structuredLogs.size() >= MAX_LOGS) {
+                    // Remove oldest 10% to avoid frequent single-element removals (O(n) on COW list)
+                    int toRemove = MAX_LOGS / 10;
+                    structuredLogs.subList(0, toRemove).clear();
+                }
                 structuredLogs.add(entry);
-                if (logs.size() > 5000) {
-                    logs.remove(0); // Keep last 5000 entries
+                if (logs.size() >= MAX_LOGS) {
+                    int toRemove = MAX_LOGS / 10;
+                    logs.subList(0, toRemove).clear();
                 }
                 logs.add(entry.getFormattedLine());
             }

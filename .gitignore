@@ -33,3 +33,6 @@ ec2-instances.csv
 
 # Temporary files
 META-INF/
+
+# Bundled TTF fonts are downloaded via scripts/download-fonts.sh, not checked in
+src/main/resources/fonts/*.ttf

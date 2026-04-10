@@ -189,6 +189,15 @@ public class MainController {
 
     // Navigation items - PMTA Management
     private NavigationItem pmtaStatusNav;
+    private NavigationItem realtimeMonitorNav;
+
+    // Universal detach support: each show*() view registers a factory here so
+    // the breadcrumb-level Detach button can pop the current view into a new window.
+    private Button breadcrumbDetachBtn;
+    private MenuButton breadcrumbWindowsMenu;
+    private String currentDetachId;
+    private String currentDetachTitle;
+    private java.util.function.Supplier<javafx.scene.Parent> currentDetachFactory;
     private NavigationItem pmtaConfigNav;
     private NavigationItem pmtaDkimNav;
     private NavigationItem pmtaQueueNav;
@@ -259,6 +268,8 @@ public class MainController {
     private MetricCard queueSizeCard;
     private MetricCard bounceRateCard;
     private MetricCard rblStatusCard;
+    private MetricCard pmtaCard;
+    private MetricCard dnsCard;
     private com.agency.mtacontrol.ui.components.HealthHeatmap<Server> dashboardHeatmap;
 
     // Operation Center Panel
@@ -438,6 +449,18 @@ public class MainController {
         try {
             startSparklinePolling();
         } catch (Exception ignored) {}
+
+        // Start scheduled operations service and register action handlers
+        try {
+            com.agency.mtacontrol.service.ScheduledOperationService sched =
+                    com.agency.mtacontrol.service.ScheduledOperationService.getInstance();
+            sched.registerAction("refresh-health", this::refreshServerHealth);
+            sched.registerAction("refresh-current-view", this::refreshCurrentView);
+            sched.registerAction("refresh-dashboard-heatmap", this::refreshDashboardHeatmap);
+            sched.start();
+        } catch (Exception e) {
+            log.warn("ScheduledOperationService failed to start: {}", e.getMessage());
+        }
 
         // Show welcome tour on first launch (after the dashboard renders)
         try {
@@ -771,8 +794,38 @@ public class MainController {
 
         buildAccountContextBar();
 
+        // Wrap the breadcrumb in a row that also hosts a universal "Detach"
+        // button + the Windows menu, so every navigated view picks up
+        // multi-window support automatically.
+        breadcrumbDetachBtn = new Button("Detach");
+        FontIcon detachIcon = new FontIcon(FontAwesomeSolid.EXTERNAL_LINK_ALT);
+        detachIcon.setIconSize(11);
+        breadcrumbDetachBtn.setGraphic(detachIcon);
+        breadcrumbDetachBtn.getStyleClass().addAll("button", "button-ghost");
+        breadcrumbDetachBtn.setTooltip(new Tooltip("Open this view in a new window"));
+        breadcrumbDetachBtn.setVisible(false);
+        breadcrumbDetachBtn.setManaged(false);
+        breadcrumbDetachBtn.setOnAction(e -> {
+            if (currentDetachId != null && currentDetachFactory != null) {
+                javafx.stage.Window owner = contentArea.getScene() != null
+                        ? contentArea.getScene().getWindow() : null;
+                com.agency.mtacontrol.ui.DetachableView.open(
+                        currentDetachId, currentDetachTitle, currentDetachFactory, owner);
+            }
+        });
+
+        breadcrumbWindowsMenu = buildWindowsMenu();
+
+        Region breadcrumbSpacer = new Region();
+        HBox.setHgrow(breadcrumbSpacer, Priority.ALWAYS);
+
+        HBox breadcrumbRow = new HBox(AppTheme.SPACING_SM,
+                breadcrumbNav, breadcrumbSpacer, breadcrumbWindowsMenu, breadcrumbDetachBtn);
+        breadcrumbRow.setAlignment(Pos.CENTER_LEFT);
+        breadcrumbRow.setPadding(new Insets(0, AppTheme.SPACING_SM, 0, 0));
+
         VBox centerContainer = new VBox(0);
-        centerContainer.getChildren().addAll(breadcrumbNav, accountContextBar, contentArea);
+        centerContainer.getChildren().addAll(breadcrumbRow, accountContextBar, contentArea);
         VBox.setVgrow(contentArea, Priority.ALWAYS);
         root.setCenter(centerContainer);
 
@@ -2224,6 +2277,9 @@ public class MainController {
         serverHealthNav = new NavigationItem("Server Health", FontAwesomeSolid.HEARTBEAT);
         serverHealthNav.setOnAction(e -> { showServerHealthDashboard(); highlightSection(opsSection); });
 
+        realtimeMonitorNav = new NavigationItem("Real-Time Monitor", FontAwesomeSolid.HEARTBEAT);
+        realtimeMonitorNav.setOnAction(e -> { showRealtimeMonitoring(); highlightSection(opsSection); });
+
         sshCredentialsNav = new NavigationItem("SSH Credentials", FontAwesomeSolid.KEY);
         sshCredentialsNav.setOnAction(e -> { showSshCredentialManager(); highlightSection(opsSection); });
 
@@ -2243,6 +2299,7 @@ public class MainController {
         opsSection.addNavItem(dnsRecordsNav);
         opsSection.addNavItem(dmarcNav);
         opsSection.addNavItem(serverHealthNav);
+        opsSection.addNavItem(realtimeMonitorNav);
         opsSection.addNavItem(sshCredentialsNav);
         opsSection.addNavItem(dnsRegistryNav);
         opsSection.addNavItem(bulkOpsNav);
@@ -2422,7 +2479,33 @@ public class MainController {
         }
     }
 
+    /**
+     * Register a factory for the currently displayed view so the universal
+     * Detach button in the breadcrumb can pop it into a new window. Each
+     * show*() method should call this right after setContent() with a stable
+     * id (used for de-duplication) and a fresh-build factory.
+     */
+    private void enableDetach(String id, String title, java.util.function.Supplier<javafx.scene.Parent> factory) {
+        this.currentDetachId = id;
+        this.currentDetachTitle = title;
+        this.currentDetachFactory = factory;
+        if (breadcrumbDetachBtn != null) {
+            boolean show = id != null && factory != null;
+            breadcrumbDetachBtn.setVisible(show);
+            breadcrumbDetachBtn.setManaged(show);
+        }
+    }
+
+    /** Hide the Detach button (for views that don't make sense detached). */
+    private void disableDetach() {
+        enableDetach(null, null, null);
+    }
+
     private void setContent(Pane content) {
+        // Reset detach registration on each navigation — show*() methods opt in
+        // by calling enableDetach(...) immediately after setContent(...).
+        disableDetach();
+
         // Check if there is existing content (ignoring toast overlay)
         Node existingContent = contentArea.getChildren().stream()
                 .filter(node -> !node.getStyleClass().contains("toast-stack"))
@@ -2477,6 +2560,9 @@ public class MainController {
      * Uses a brief pause so the skeleton renders before the view is built on the FX thread.
      */
     private void setContentWithSkeleton(SkeletonType type, java.util.function.Supplier<Pane> contentBuilder) {
+        // Reset detach registration on each navigation — show*() methods opt in
+        // by calling enableDetach(...) after they finish building the view.
+        disableDetach();
         VBox skeleton = switch (type) {
             case TABLE -> SkeletonLoader.tableSkeleton(8, 5);
             case DASHBOARD -> {
@@ -2636,6 +2722,7 @@ public class MainController {
         selectNavItem(dashboardNav);
         breadcrumbNav.setPath("MTA Operations", "Dashboard");
         setContentWithSkeleton(SkeletonType.DASHBOARD, this::buildDashboardView);
+        enableDetach("dashboard", "Dashboard", this::buildDashboardView);
     }
 
     private void showPmtaStatus() {
@@ -2645,6 +2732,8 @@ public class MainController {
             cachedPmtaStatusPane = new PmtaServiceStatusPane(vaultService, getAllCombinedServers());
         }
         setContent(cachedPmtaStatusPane);
+        enableDetach("pmta-status", "PMTA Service Status",
+                () -> new PmtaServiceStatusPane(vaultService, getAllCombinedServers()));
     }
 
     private void showPmtaConfigManager() {
@@ -2654,6 +2743,8 @@ public class MainController {
             cachedPmtaConfigPane = new PmtaConfigManagerPane(vaultService, getAllCombinedServers());
         }
         setContent(cachedPmtaConfigPane);
+        enableDetach("pmta-config", "PMTA Config Manager",
+                () -> new PmtaConfigManagerPane(vaultService, getAllCombinedServers()));
     }
 
     private void showPmtaDkim() {
@@ -2666,6 +2757,8 @@ public class MainController {
             cachedPmtaDkimPane.refreshServers(getAllCombinedServers());
         }
         setContent(cachedPmtaDkimPane);
+        enableDetach("pmta-dkim", "DKIM & Signing",
+                () -> new PmtaDkimPane(vaultService, getAllCombinedServers()));
     }
 
     private void showPmtaQueueViewer() {
@@ -2675,6 +2768,8 @@ public class MainController {
             cachedPmtaQueuePane = new PmtaQueueViewerPane(vaultService, getAllCombinedServers());
         }
         setContent(cachedPmtaQueuePane);
+        enableDetach("pmta-queue", "PMTA Queue Viewer",
+                () -> new PmtaQueueViewerPane(vaultService, getAllCombinedServers()));
     }
 
     private DomainHealthDashboard cachedDomainHealthDashboard;
@@ -2686,18 +2781,21 @@ public class MainController {
             cachedDomainHealthDashboard = new DomainHealthDashboard();
         }
         setContent(cachedDomainHealthDashboard);
+        enableDetach("domain-health", "Domain Health", DomainHealthDashboard::new);
     }
 
     private void showQueueMonitor() {
         selectNavItem(queueMonitorNav);
         breadcrumbNav.setPath("MTA Operations", "Queue Monitor");
         setContent(buildQueueMonitorView());
+        enableDetach("queue-monitor", "Queue Monitor", this::buildQueueMonitorView);
     }
 
     private void showAuditLog() {
         selectNavItem(auditLogNav);
         breadcrumbNav.setPath("Operations", "Audit Log");
         setContent(buildAuditLogView());
+        enableDetach("audit-log", "Activity Log", this::buildAuditLogView);
     }
 
     // ===== AWS View Methods =====
@@ -2717,6 +2815,7 @@ public class MainController {
         } else {
             setContent(cachedAwsInstancesView);
         }
+        enableDetach("aws-ec2", "EC2 Instances", this::buildAwsInstancesView);
     }
 
     private void showAwsElasticIps() {
@@ -2734,6 +2833,7 @@ public class MainController {
         } else {
             setContent(cachedAwsElasticIpsView);
         }
+        enableDetach("aws-eip", "Elastic IPs", this::buildAwsElasticIpsView);
     }
 
     private void showAwsSpotInstances() {
@@ -2746,6 +2846,7 @@ public class MainController {
         selectNavItem(awsSpotInstancesNav);
         breadcrumbNav.setPath("AWS Cloud", "Spot Instances");
         setContentWithSkeleton(SkeletonType.TABLE, this::buildAwsSpotInstancesView);
+        enableDetach("aws-spot", "Spot Instances", this::buildAwsSpotInstancesView);
     }
 
     // ===== Azure View Methods =====
@@ -2754,12 +2855,14 @@ public class MainController {
         selectNavItem(azureVmsNav);
         breadcrumbNav.setPath("Azure Cloud", "Virtual Machines");
         setContentWithSkeleton(SkeletonType.TABLE, this::buildAzureVmsView);
+        enableDetach("azure-vms", "Azure Virtual Machines", this::buildAzureVmsView);
     }
 
     private void showAzurePublicIps() {
         selectNavItem(azurePublicIpsNav);
         breadcrumbNav.setPath("Azure Cloud", "Public IPs");
         setContentWithSkeleton(SkeletonType.TABLE, this::buildAzurePublicIpsView);
+        enableDetach("azure-ips", "Azure Public IPs", this::buildAzurePublicIpsView);
     }
 
     // ===== Manual Servers View Methods =====
@@ -2768,6 +2871,7 @@ public class MainController {
         selectNavItem(manualServersNav);
         breadcrumbNav.setPath("Manual Servers", "VPS List");
         setContentWithSkeleton(SkeletonType.TABLE, this::buildManualServersView);
+        enableDetach("manual-servers", "Manual Servers", this::buildManualServersView);
     }
 
     // ===== Operations View Methods =====
@@ -2776,6 +2880,7 @@ public class MainController {
         selectNavItem(dnsNav);
         breadcrumbNav.setPath("Operations", "DNS & PTR");
         setContent(buildDnsView());
+        enableDetach("dns-mgmt", "DNS & PTR", this::buildDnsView);
     }
 
     private void showDnsRecordsManagement() {
@@ -2785,6 +2890,8 @@ public class MainController {
             cachedDnsRecordsPane = new DnsRecordsManagerPane(vaultService);
         }
         setContent(cachedDnsRecordsPane);
+        enableDetach("dns-records", "DNS Records",
+                () -> new DnsRecordsManagerPane(vaultService));
     }
 
     private void showDmarcManager() {
@@ -2839,12 +2946,31 @@ public class MainController {
         scroll.getStyleClass().add("scroll-transparent");
         StackPane wrapper = new StackPane(scroll);
         setContent(wrapper);
+        // No detach for DMARC manager — it's just an entry point to a modal dialog.
     }
 
     private void showServerHealthDashboard() {
         selectNavItem(serverHealthNav);
         breadcrumbNav.setPath("Operations", "Server Health");
         setContent(new com.agency.mtacontrol.ui.components.ServerHealthDashboard(vaultService, new ArrayList<>(cachedServers)));
+        enableDetach("server-health", "Server Health",
+                () -> new com.agency.mtacontrol.ui.components.ServerHealthDashboard(vaultService, new ArrayList<>(cachedServers)));
+    }
+
+    private void showRealtimeMonitoring() {
+        selectNavItem(realtimeMonitorNav);
+        breadcrumbNav.setPath("Operations", "Real-Time Monitor");
+        com.agency.mtacontrol.ui.components.RealtimeMonitoringPane pane =
+                new com.agency.mtacontrol.ui.components.RealtimeMonitoringPane(() -> cachedServers);
+        setContent(pane);
+        pane.start();
+        enableDetach("rt-monitor", "Real-Time Monitoring",
+                () -> {
+                    com.agency.mtacontrol.ui.components.RealtimeMonitoringPane p =
+                            new com.agency.mtacontrol.ui.components.RealtimeMonitoringPane(() -> cachedServers);
+                    p.start();
+                    return p;
+                });
     }
 
     private com.agency.mtacontrol.ui.components.ServerDnsRegistryPane dnsRegistryPane;
@@ -2861,6 +2987,9 @@ public class MainController {
         }
 
         setContent(new StackPane(dnsRegistryPane));
+        enableDetach("dns-registry", "DNS Registry",
+                () -> new com.agency.mtacontrol.ui.components.ServerDnsRegistryPane(
+                        vaultService, cachedElasticIps, getAllCombinedServers()));
     }
 
     private void showSshCredentialManager() {
@@ -3768,6 +3897,8 @@ public class MainController {
         sshPane.getChildren().addAll(header, statsRow, tabPane);
 
         setContent(new StackPane(sshPane));
+        // SSH manager is built inline from many helper methods; skipping detach
+        // to avoid extracting all of them. Users can still open it normally.
     }
 
     /** Creates a reusable SSH key section with TextArea, Browse button, and passphrase field. */
@@ -4508,6 +4639,7 @@ public class MainController {
         selectNavItem(bulkOpsNav);
         breadcrumbNav.setPath("Operations", "Bulk Operations");
         setContent(buildBulkOpsView());
+        enableDetach("bulk-ops", "Bulk Operations", this::buildBulkOpsView);
     }
 
     private void showAutomation() {
@@ -4515,6 +4647,8 @@ public class MainController {
         breadcrumbNav.setPath("Operations", "Automation");
         AutomationPanel automationPanel = new AutomationPanel(workflowService);
         setContent(automationPanel);
+        enableDetach("automation", "Automation",
+                () -> new AutomationPanel(workflowService));
     }
 
     private void showSettings() {
@@ -4522,6 +4656,7 @@ public class MainController {
         selectNavItem(settingsNav);
         breadcrumbNav.setPath("Admin", "Settings");
         setContent(buildSettingsView());
+        enableDetach("settings", "Settings", this::buildSettingsView);
     }
 
     // ===== AWS Session Helpers (Multi-Account Support) =====
@@ -5337,7 +5472,26 @@ public class MainController {
         Label dashboardRefreshLabel = new Label("Last refreshed: " + java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")));
         dashboardRefreshLabel.getStyleClass().add("label-helper");
 
-        VBox header = new VBox(6, title, subtitle, dashboardRefreshLabel);
+        // Customize button lets users hide/show dashboard sections.
+        Button customizeBtn = new Button("Customize");
+        FontIcon customizeIcon = new FontIcon(FontAwesomeSolid.SLIDERS_H);
+        customizeIcon.setIconSize(12);
+        customizeBtn.setGraphic(customizeIcon);
+        customizeBtn.getStyleClass().addAll("button", "button-ghost");
+        customizeBtn.setOnAction(e -> {
+            com.agency.mtacontrol.ui.components.DashboardCustomizeDialog dlg =
+                    new com.agency.mtacontrol.ui.components.DashboardCustomizeDialog(
+                            contentArea.getScene() != null ? contentArea.getScene().getWindow() : null);
+            dlg.showAndWait();
+        });
+
+        VBox titleBox = new VBox(6, title, subtitle, dashboardRefreshLabel);
+        Region headerSpacer = new Region();
+        HBox.setHgrow(headerSpacer, Priority.ALWAYS);
+        HBox headerRow = new HBox(AppTheme.SPACING_SM, titleBox, headerSpacer, customizeBtn);
+        headerRow.setAlignment(Pos.TOP_LEFT);
+
+        VBox header = new VBox(6, headerRow);
         header.getStyleClass().add("page-header");
         header.setPadding(new Insets(0, 0, 8, 0));
 
@@ -5413,12 +5567,12 @@ public class MainController {
         ipsCard.setCardTooltip("Total Elastic IP addresses in use");
         ipsCard.setOnAction(() -> showAwsElasticIps());
 
-        MetricCard pmtaCard = new MetricCard("PMTA Status", FontAwesomeSolid.ENVELOPE, "\u2014", "All servers");
+        pmtaCard = new MetricCard("PMTA Status", FontAwesomeSolid.ENVELOPE, "\u2014", "All servers");
         pmtaCard.setStatus(MetricCard.Status.NORMAL);
         pmtaCard.setCardTooltip("PowerMTA service status across all servers");
         pmtaCard.setOnAction(() -> showPmtaStatus());
 
-        MetricCard dnsCard = new MetricCard("DNS Status", FontAwesomeSolid.GLOBE, "\u2014", "PTR/SPF/DKIM");
+        dnsCard = new MetricCard("DNS Status", FontAwesomeSolid.GLOBE, "\u2014", "PTR/SPF/DKIM");
         dnsCard.setStatus(MetricCard.Status.NORMAL);
         dnsCard.setCardTooltip("DNS record synchronization status");
         dnsCard.setOnAction(() -> showEmailHealth());
@@ -5613,6 +5767,36 @@ public class MainController {
 
         view.getChildren().addAll(header, emailSectionHeader, emailStatsRow, infraSectionHeader, infraStatsRow, quickActionsCard, bottomRow);
 
+        // Apply user widget-visibility preferences. Tag each section with a
+        // stable key so the Customize dialog can hide/show it without layout
+        // rebuilds, and re-run whenever the user toggles a preference.
+        emailStatsRow.setUserData("widget:email-stats");
+        emailSectionHeader.setUserData("widget:email-stats-header");
+        infraStatsRow.setUserData("widget:infra-stats");
+        infraSectionHeader.setUserData("widget:infra-stats-header");
+        quickActionsCard.setUserData("widget:quick-actions");
+        bottomRow.setUserData("widget:bottom-row");
+
+        Runnable applyWidgetVisibility = () -> {
+            com.agency.mtacontrol.service.UserPreferencesService prefs =
+                    com.agency.mtacontrol.service.UserPreferencesService.getInstance();
+            if (prefs == null) return;
+            boolean showEmail = prefs.isDashboardWidgetVisible("email-stats");
+            boolean showInfra = prefs.isDashboardWidgetVisible("infra-stats");
+            boolean showActions = prefs.isDashboardWidgetVisible("quick-actions");
+            boolean showBottom = prefs.isDashboardWidgetVisible("bottom-row");
+
+            emailSectionHeader.setVisible(showEmail); emailSectionHeader.setManaged(showEmail);
+            emailStatsRow.setVisible(showEmail); emailStatsRow.setManaged(showEmail);
+            infraSectionHeader.setVisible(showInfra); infraSectionHeader.setManaged(showInfra);
+            infraStatsRow.setVisible(showInfra); infraStatsRow.setManaged(showInfra);
+            quickActionsCard.setVisible(showActions); quickActionsCard.setManaged(showActions);
+            bottomRow.setVisible(showBottom); bottomRow.setManaged(showBottom);
+        };
+        applyWidgetVisibility.run();
+        com.agency.mtacontrol.service.UserPreferencesService.getInstance()
+                .addDashboardWidgetListener(applyWidgetVisibility);
+
         // Staggered entrance animation for dashboard sections (Phase 5.1)
         com.agency.mtacontrol.ui.PageTransitions.staggerFadeIn(60,
             header, emailSectionHeader, emailStatsRow, infraSectionHeader, infraStatsRow, quickActionsCard, bottomRow
@@ -5620,7 +5804,7 @@ public class MainController {
 
         ScrollPane scrollPane = new ScrollPane(view);
         scrollPane.setFitToWidth(true);
-        scrollPane.setStyle("-fx-background-color: transparent;");
+        scrollPane.getStyleClass().add("scroll-pane-transparent");
 
         StackPane wrapper = new StackPane(scrollPane);
         return wrapper;
@@ -5752,17 +5936,139 @@ public class MainController {
         javafx.animation.Timeline poll = new javafx.animation.Timeline(
             new javafx.animation.KeyFrame(javafx.util.Duration.seconds(15), e -> {
                 Platform.runLater(() -> {
-                    // Active server count → instancesCard sparkline
+                    // Active server count → instancesCard
                     long running = cachedServers.stream()
                         .filter(s -> s.getInstanceState() == Server.Status.RUNNING)
                         .count();
                     pushSparklineSample(instancesCard, (double) running);
-                    // IP count → ipsCard sparkline
                     pushSparklineSample(ipsCard, (double) cachedElasticIps.size());
+
+                    // PMTA health: % of servers with HEALTHY health status
+                    long total = cachedServers.size();
+                    if (total > 0) {
+                        long healthy = cachedServers.stream()
+                            .filter(s -> s.getHealthStatus() == Server.HealthStatus.HEALTHY)
+                            .count();
+                        double healthPct = 100.0 * healthy / total;
+                        pushSparklineSample(pmtaCard, healthPct);
+                        pushSparklineSample(dnsCard, healthPct);
+                    }
+
+                    // Operation stats → email KPI proxies until real PMTA counters are wired
+                    OperationManager om = OperationManager.getInstance();
+                    if (om != null) {
+                        long completed = om.getCompletedCount();
+                        long failed = om.getFailedCount();
+                        long runningOps = om.getRunningCount();
+                        long totalOps = completed + failed;
+                        ThresholdAlertService alerts = ThresholdAlertService.getInstance();
+                        String aggregateId = "aggregate";
+                        String aggregateName = "Operations";
+                        if (totalOps > 0) {
+                            double deliveryRate = 100.0 * completed / totalOps;
+                            double bounceRate = 100.0 * failed / totalOps;
+                            pushSparklineSample(deliveryRateCard, deliveryRate);
+                            pushSparklineSample(bounceRateCard, bounceRate);
+                            alerts.recordMetric(aggregateId, aggregateName,
+                                    ThresholdAlertService.MetricType.DELIVERY_RATE, deliveryRate);
+                            alerts.recordMetric(aggregateId, aggregateName,
+                                    ThresholdAlertService.MetricType.BOUNCE_RATE, bounceRate);
+                        }
+                        pushSparklineSample(queueSizeCard, (double) runningOps);
+                        pushSparklineSample(rblStatusCard, failed == 0 ? 100.0 : 95.0);
+                        alerts.recordMetric(aggregateId, aggregateName,
+                                ThresholdAlertService.MetricType.QUEUE_SIZE, (double) runningOps);
+                    }
                 });
             }));
         poll.setCycleCount(javafx.animation.Animation.INDEFINITE);
         poll.play();
+    }
+
+    /**
+     * Build the "Windows" menu shown in the dashboard header. Lists every
+     * currently-open detached window with a click-to-focus action, plus a
+     * "Close all windows" entry. Auto-rebuilds when windows open/close.
+     */
+    private MenuButton buildWindowsMenu() {
+        MenuButton menu = new MenuButton();
+        FontIcon icon = new FontIcon(FontAwesomeSolid.WINDOW_RESTORE);
+        icon.setIconSize(12);
+        menu.setGraphic(icon);
+        menu.setText("Windows");
+        menu.getStyleClass().addAll("button", "button-ghost");
+        menu.setTooltip(new Tooltip("Open detached windows"));
+
+        com.agency.mtacontrol.ui.WindowManager wm = com.agency.mtacontrol.ui.WindowManager.getInstance();
+
+        Runnable rebuild = () -> {
+            menu.getItems().clear();
+            if (wm.getOpenWindows().isEmpty()) {
+                MenuItem empty = new MenuItem("No detached windows");
+                empty.setDisable(true);
+                menu.getItems().add(empty);
+                return;
+            }
+            for (com.agency.mtacontrol.ui.WindowManager.DetachedWindow w : wm.getOpenWindows()) {
+                MenuItem item = new MenuItem(w.title);
+                FontIcon i = new FontIcon(FontAwesomeSolid.EXTERNAL_LINK_ALT);
+                i.setIconSize(11);
+                item.setGraphic(i);
+                item.setOnAction(e -> wm.focus(w));
+                menu.getItems().add(item);
+            }
+            menu.getItems().add(new SeparatorMenuItem());
+            MenuItem closeAll = new MenuItem("Close all detached windows");
+            FontIcon closeIcon = new FontIcon(FontAwesomeSolid.TIMES_CIRCLE);
+            closeIcon.setIconSize(11);
+            closeAll.setGraphic(closeIcon);
+            closeAll.setOnAction(e -> wm.closeAll());
+            menu.getItems().add(closeAll);
+        };
+
+        rebuild.run();
+        wm.getOpenWindows().addListener(
+                (javafx.collections.ListChangeListener<com.agency.mtacontrol.ui.WindowManager.DetachedWindow>) c -> rebuild.run());
+        return menu;
+    }
+
+    private void exportInfrastructureReport() {
+        javafx.stage.FileChooser chooser = new javafx.stage.FileChooser();
+        chooser.setTitle("Export Infrastructure Report");
+        chooser.setInitialFileName("mta-infrastructure-" + java.time.LocalDate.now() + ".html");
+        chooser.getExtensionFilters().add(
+                new javafx.stage.FileChooser.ExtensionFilter("HTML Files", "*.html"));
+        java.io.File file = chooser.showSaveDialog(
+                contentArea.getScene() != null ? contentArea.getScene().getWindow() : null);
+        if (file == null) return;
+
+        boolean ok = com.agency.mtacontrol.service.ReportExportService
+                .exportInfrastructureReport(file, cachedServers, cachedElasticIps);
+        if (ok) {
+            ToastNotification.success("Report saved: " + file.getName());
+        } else {
+            ToastNotification.error("Failed to export report");
+        }
+    }
+
+    private void exportAuditReport() {
+        javafx.stage.FileChooser chooser = new javafx.stage.FileChooser();
+        chooser.setTitle("Export Audit Report");
+        chooser.setInitialFileName("mta-audit-" + java.time.LocalDate.now() + ".html");
+        chooser.getExtensionFilters().add(
+                new javafx.stage.FileChooser.ExtensionFilter("HTML Files", "*.html"));
+        java.io.File file = chooser.showSaveDialog(
+                contentArea.getScene() != null ? contentArea.getScene().getWindow() : null);
+        if (file == null) return;
+
+        java.time.LocalDateTime to = java.time.LocalDateTime.now();
+        java.time.LocalDateTime from = to.minusDays(30);
+        boolean ok = com.agency.mtacontrol.service.ReportExportService.exportAuditReport(file, from, to);
+        if (ok) {
+            ToastNotification.success("Audit report saved: " + file.getName());
+        } else {
+            ToastNotification.error("Failed to export audit report");
+        }
     }
 
     /**
@@ -6069,7 +6375,7 @@ public class MainController {
 
         ScrollPane scrollPane = new ScrollPane(view);
         scrollPane.setFitToWidth(true);
-        scrollPane.setStyle("-fx-background-color: transparent;");
+        scrollPane.getStyleClass().add("scroll-pane-transparent");
 
         return new StackPane(scrollPane);
     }
@@ -6175,7 +6481,7 @@ public class MainController {
 
         ScrollPane scrollPane = new ScrollPane(view);
         scrollPane.setFitToWidth(true);
-        scrollPane.setStyle("-fx-background-color: transparent;");
+        scrollPane.getStyleClass().add("scroll-pane-transparent");
 
         return new StackPane(scrollPane);
     }
@@ -6262,7 +6568,7 @@ public class MainController {
         // Status message for when no session
         Label statusLabel = new Label();
         statusLabel.setWrapText(true);
-        statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.WARNING_BG + "; -fx-background-radius: 4;");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.WARNING);
         statusLabel.setVisible(false);
         statusLabel.setManaged(false);
 
@@ -6398,6 +6704,18 @@ public class MainController {
         // Launch Instances button (accent - stands out)
         Button launchBtn = createToolbarButton("Launch Instances", FontAwesomeSolid.ROCKET, "button-accent");
 
+        // Bulk provisioning wizard button — multi-batch launches
+        Button bulkLaunchBtn = createToolbarButton("Bulk Provision", FontAwesomeSolid.LAYER_GROUP, "button-ghost");
+        bulkLaunchBtn.setOnAction(e -> {
+            if (!hasActiveAwsSession()) {
+                showNoSessionWarning("Bulk Provision");
+                return;
+            }
+            com.agency.mtacontrol.ui.components.BulkServerProvisioningWizard wz =
+                    new com.agency.mtacontrol.ui.components.BulkServerProvisioningWizard(this::createActiveClientFactory);
+            wz.showAndWait();
+        });
+
         // Terminate button
         Button terminateBtn = createToolbarButton("Terminate", FontAwesomeSolid.TRASH_ALT, "button-danger");
         terminateBtn.setDisable(true);
@@ -6407,7 +6725,7 @@ public class MainController {
                 startBtn, stopBtn, rebootBtn, tbSep2,
                 showDetailsBtn, tbSep3,
                 ipManagementMenu, dnsEmailMenu, tbSep4, exportBtn, columnsBtn,
-                spacer, terminateBtn, launchBtn);
+                spacer, terminateBtn, bulkLaunchBtn, launchBtn);
 
         // Enable/disable buttons based on selection
         table.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
@@ -7058,7 +7376,7 @@ public class MainController {
                 log.error("Instance discovery failed", ex);
 
                 statusLabel.setText("✗ Discovery failed: " + ex.getMessage());
-                statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.DANGER);
                 statusLabel.setVisible(true);
                 statusLabel.setManaged(true);
 
@@ -7210,7 +7528,7 @@ public class MainController {
             dialog.initOwner(root.getScene().getWindow());
             dialog.showAndWait().ifPresent(config -> {
                 statusLabel.setText("⏳ Launching " + config.getInstanceCount() + " instance(s)...");
-                statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.INFO_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.PRIMARY + ";");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.INFO);
                 statusLabel.setVisible(true);
                 statusLabel.setManaged(true);
 
@@ -7227,13 +7545,13 @@ public class MainController {
                     com.agency.mtacontrol.service.cloud.common.OperationResult result = launchTask.getValue();
                     if (result.isSuccess()) {
                         statusLabel.setText("✓ " + result.getMessage());
-                        statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.SUCCESS_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+                        com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.SUCCESS);
                         ToastNotification.success("Launch completed: " + result.getMessage());
                         Timeline autoRefresh = new Timeline(new KeyFrame(Duration.seconds(3), ev2 -> refreshAction.run()));
                         autoRefresh.play();
                     } else {
                         statusLabel.setText("✗ " + result.getMessage());
-                        statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+                        com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.DANGER);
                         ToastNotification.error("Launch failed: " + result.getMessage());
                     }
                 });
@@ -7241,7 +7559,7 @@ public class MainController {
                 launchTask.setOnFailed(ev -> {
                     Throwable ex = launchTask.getException();
                     statusLabel.setText("✗ Launch failed: " + ex.getMessage());
-                    statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+                    com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.DANGER);
                     ToastNotification.error("Launch failed: " + ex.getMessage());
                     log.error("EC2 launch failed", ex);
                 });
@@ -7463,14 +7781,14 @@ public class MainController {
                                        java.util.function.Function<List<String>, EC2InstanceService.OperationResult> action) {
         if (!hasActiveAwsSession()) {
             statusLabel.setText("⚠ No active AWS session.");
-            statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.WARNING_BG + "; -fx-background-radius: 4;");
+            com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.WARNING);
             statusLabel.setVisible(true);
             statusLabel.setManaged(true);
             return;
         }
 
         statusLabel.setText("⏳ " + actionName + "ing instance(s)...");
-        statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.INFO_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.PRIMARY + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.INFO);
         statusLabel.setVisible(true);
         statusLabel.setManaged(true);
 
@@ -7485,7 +7803,7 @@ public class MainController {
             EC2InstanceService.OperationResult result = task.getValue();
             if (result.isSuccess()) {
                 statusLabel.setText("✓ " + result.getMessage());
-                statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.SUCCESS_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.SUCCESS);
                 log.info("{} action completed: {}", actionName, instanceIds);
 
                 // Show success toast
@@ -7496,7 +7814,7 @@ public class MainController {
                 autoRefresh.play();
             } else {
                 statusLabel.setText("✗ " + result.getMessage());
-                statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.DANGER);
                 log.error("{} action failed: {}", actionName, result.getMessage());
 
                 // Show error toast
@@ -7507,7 +7825,7 @@ public class MainController {
         task.setOnFailed(event -> {
             Throwable ex = task.getException();
             statusLabel.setText("✗ " + actionName + " failed: " + ex.getMessage());
-            statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+            com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.DANGER);
             log.error("{} action failed", actionName, ex);
 
             // Show error toast
@@ -7587,7 +7905,7 @@ public class MainController {
         // Status message for when no session
         Label statusLabel = new Label();
         statusLabel.setWrapText(true);
-        statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.WARNING_BG + "; -fx-background-radius: 4;");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.WARNING);
         statusLabel.setVisible(false);
         statusLabel.setManaged(false);
 
@@ -8129,7 +8447,7 @@ public class MainController {
                 log.error("Elastic IP discovery failed", ex);
 
                 statusLabel.setText("✗ Discovery failed: " + ex.getMessage());
-                statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.DANGER);
                 statusLabel.setVisible(true);
                 statusLabel.setManaged(true);
 
@@ -8618,7 +8936,7 @@ public class MainController {
         // Status message for when no session
         Label statusLabel = new Label();
         statusLabel.setWrapText(true);
-        statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.WARNING_BG + "; -fx-background-radius: 4;");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.WARNING);
         statusLabel.setVisible(false);
         statusLabel.setManaged(false);
 
@@ -9084,7 +9402,7 @@ public class MainController {
         // Status message
         Label statusLabel = new Label();
         statusLabel.setWrapText(true);
-        statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.WARNING_BG + "; -fx-background-radius: 4;");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.WARNING);
         statusLabel.setVisible(false);
         statusLabel.setManaged(false);
 
@@ -9388,7 +9706,7 @@ public class MainController {
             dialog.initOwner(root.getScene().getWindow());
             dialog.showAndWait().ifPresent(config -> {
                 statusLabel.setText("⏳ Creating Azure VM: " + config.getName() + "...");
-                statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.INFO_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.PRIMARY + ";");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.INFO);
                 statusLabel.setVisible(true);
                 statusLabel.setManaged(true);
 
@@ -9413,13 +9731,13 @@ public class MainController {
                     com.agency.mtacontrol.service.cloud.common.OperationResult result = createTask.getValue();
                     if (result.isSuccess()) {
                         statusLabel.setText("✓ " + result.getMessage());
-                        statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.SUCCESS_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+                        com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.SUCCESS);
                         ToastNotification.success("VM created: " + config.getName());
                         Timeline autoRefresh = new Timeline(new KeyFrame(Duration.seconds(3), ev2 -> refreshAction.run()));
                         autoRefresh.play();
                     } else {
                         statusLabel.setText("✗ " + result.getMessage());
-                        statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+                        com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.DANGER);
                         ToastNotification.error("VM creation failed: " + result.getMessage());
                     }
                 });
@@ -9427,7 +9745,7 @@ public class MainController {
                 createTask.setOnFailed(ev -> {
                     Throwable ex = createTask.getException();
                     statusLabel.setText("✗ VM creation failed: " + ex.getMessage());
-                    statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+                    com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.DANGER);
                     ToastNotification.error("VM creation failed: " + ex.getMessage());
                     log.error("Azure VM creation failed", ex);
                 });
@@ -9451,7 +9769,7 @@ public class MainController {
             deleteDialog.showAndWait().ifPresent(confirmed -> {
                 if (confirmed) {
                     statusLabel.setText("⏳ Deleting VM: " + selected.getDisplayName() + "...");
-                    statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.INFO_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.PRIMARY + ";");
+                    com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.INFO);
                     statusLabel.setVisible(true);
                     statusLabel.setManaged(true);
 
@@ -9476,13 +9794,13 @@ public class MainController {
                         com.agency.mtacontrol.service.cloud.common.OperationResult result = deleteTask.getValue();
                         if (result.isSuccess()) {
                             statusLabel.setText("✓ VM deleted: " + selected.getDisplayName());
-                            statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.SUCCESS_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+                            com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.SUCCESS);
                             ToastNotification.success("VM deleted: " + selected.getDisplayName());
                             Timeline autoRefresh = new Timeline(new KeyFrame(Duration.seconds(2), ev2 -> refreshAction.run()));
                             autoRefresh.play();
                         } else {
                             statusLabel.setText("✗ " + result.getMessage());
-                            statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+                            com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.DANGER);
                             ToastNotification.error("Delete failed: " + result.getMessage());
                         }
                     });
@@ -9490,7 +9808,7 @@ public class MainController {
                     deleteTask.setOnFailed(ev -> {
                         Throwable ex = deleteTask.getException();
                         statusLabel.setText("✗ Delete failed: " + ex.getMessage());
-                        statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+                        com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.DANGER);
                         ToastNotification.error("Delete failed: " + ex.getMessage());
                         log.error("Azure VM deletion failed", ex);
                     });
@@ -9512,7 +9830,7 @@ public class MainController {
      */
     private void executeAzureVmAction(String action, Server vm, Label statusLabel, Runnable refreshAction) {
         statusLabel.setText("⏳ " + action + "ing VM: " + vm.getDisplayName() + "...");
-        statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.INFO_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.PRIMARY + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.INFO);
         statusLabel.setVisible(true);
         statusLabel.setManaged(true);
 
@@ -9545,21 +9863,21 @@ public class MainController {
             com.agency.mtacontrol.service.cloud.common.OperationResult result = task.getValue();
             if (result.isSuccess()) {
                 statusLabel.setText("✓ " + action + " successful for: " + vm.getDisplayName());
-                statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.SUCCESS_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.SUCCESS);
                 ToastNotification.success(action + " VM: " + vm.getDisplayName());
                 // Refresh after a delay
                 Timeline refresh = new Timeline(new KeyFrame(Duration.seconds(2), e -> refreshAction.run()));
                 refresh.play();
             } else {
                 statusLabel.setText("✗ " + action + " failed: " + result.getMessage());
-                statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.DANGER);
             }
         });
 
         task.setOnFailed(event -> {
             Throwable ex = task.getException();
             statusLabel.setText("✗ " + action + " failed: " + (ex != null ? ex.getMessage() : "Unknown error"));
-            statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+            com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.DANGER);
             log.error("Azure VM " + action + " failed", ex);
         });
 
@@ -9584,7 +9902,7 @@ public class MainController {
         // Status message
         Label statusLabel = new Label();
         statusLabel.setWrapText(true);
-        statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.WARNING_BG + "; -fx-background-radius: 4;");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.WARNING);
         statusLabel.setVisible(false);
         statusLabel.setManaged(false);
 
@@ -9708,7 +10026,7 @@ public class MainController {
         // Status message
         Label statusLabel = new Label();
         statusLabel.setWrapText(true);
-        statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.WARNING_BG + "; -fx-background-radius: 4;");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.WARNING);
         statusLabel.setVisible(false);
         statusLabel.setManaged(false);
 
@@ -10014,7 +10332,7 @@ public class MainController {
      */
     private void testManualServerConnection(Server server, Label statusLabel) {
         statusLabel.setText("⏳ Testing connection to " + server.getLabel() + "...");
-        statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.INFO_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.PRIMARY + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.INFO);
         statusLabel.setVisible(true);
         statusLabel.setManaged(true);
 
@@ -10055,12 +10373,12 @@ public class MainController {
             if (success) {
                 server.setInstanceState(Server.Status.RUNNING);
                 statusLabel.setText("✓ Connection successful to " + server.getLabel());
-                statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.SUCCESS_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.SUCCESS);
                 ToastNotification.success("Connection successful: " + server.getLabel());
             } else {
                 server.setInstanceState(Server.Status.UNREACHABLE);
                 statusLabel.setText("✗ Connection failed to " + server.getLabel());
-                statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.DANGER);
                 ToastNotification.error("Connection failed: " + server.getLabel());
             }
         });
@@ -10069,7 +10387,7 @@ public class MainController {
             server.setInstanceState(Server.Status.UNREACHABLE);
             Throwable ex = testTask.getException();
             statusLabel.setText("✗ Connection failed: " + (ex != null ? ex.getMessage() : "Unknown error"));
-            statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+            com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.DANGER);
             log.error("SSH connection test failed", ex);
         });
 
@@ -10082,7 +10400,7 @@ public class MainController {
     private void showRenewIpsDialog(List<Server> instances, Label statusLabel, Runnable refreshAction) {
         // Step 1: Analyze instances
         statusLabel.setText("⏳ Analyzing instances...");
-        statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.INFO_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.PRIMARY + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.INFO);
         statusLabel.setVisible(true);
         statusLabel.setManaged(true);
 
@@ -10101,7 +10419,7 @@ public class MainController {
 
             if (analysis.error != null) {
                 statusLabel.setText("✗ Analysis failed: " + analysis.error);
-                statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.DANGER);
                 return;
             }
 
@@ -10300,7 +10618,7 @@ public class MainController {
         analysisTask.setOnFailed(event -> {
             Throwable ex = analysisTask.getException();
             statusLabel.setText("✗ Analysis failed: " + ex.getMessage());
-            statusLabel.setStyle("-fx-padding: 8; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 4; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+            com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.DANGER);
             log.error("Renewal analysis failed", ex);
         });
 
@@ -14476,6 +14794,145 @@ public class MainController {
         });
         densityRow.getChildren().addAll(densityIconBox, densityInfo, densityCombo);
 
+        // High contrast accessibility row
+        HBox contrastRow = new HBox(12);
+        contrastRow.getStyleClass().add("settings-provider-row");
+        contrastRow.setAlignment(Pos.CENTER_LEFT);
+
+        StackPane contrastIconBox = buildSettingsIconBox(FontAwesomeSolid.ADJUST, AppTheme.WARNING);
+        VBox contrastInfo = new VBox(2);
+        Label contrastName = new Label("High Contrast Mode");
+        contrastName.getStyleClass().add("label-section-header");
+        Label contrastDesc = new Label("Boost borders, text weight, and focus indicators for accessibility");
+        contrastDesc.getStyleClass().add("label-caption");
+        contrastInfo.getChildren().addAll(contrastName, contrastDesc);
+        HBox.setHgrow(contrastInfo, Priority.ALWAYS);
+
+        javafx.scene.control.ToggleButton contrastToggle = new javafx.scene.control.ToggleButton();
+        contrastToggle.setSelected(com.agency.mtacontrol.ui.ThemeManager.getInstance().isHighContrast());
+        contrastToggle.setText(contrastToggle.isSelected() ? "ON" : "OFF");
+        contrastToggle.getStyleClass().addAll("button", "toggle-button");
+        contrastToggle.setOnAction(e -> {
+            boolean on = contrastToggle.isSelected();
+            com.agency.mtacontrol.ui.ThemeManager.getInstance().setHighContrast(on);
+            contrastToggle.setText(on ? "ON" : "OFF");
+        });
+        contrastRow.getChildren().addAll(contrastIconBox, contrastInfo, contrastToggle);
+
+        // Notification sounds row
+        HBox soundRow = new HBox(12);
+        soundRow.getStyleClass().add("settings-provider-row");
+        soundRow.setAlignment(Pos.CENTER_LEFT);
+
+        StackPane soundIconBox = buildSettingsIconBox(FontAwesomeSolid.VOLUME_UP, AppTheme.PRIMARY);
+        VBox soundInfo = new VBox(2);
+        Label soundName = new Label("Notification Sounds");
+        soundName.getStyleClass().add("label-section-header");
+        Label soundDesc = new Label("Play a short tone when success, warning, or error toasts appear");
+        soundDesc.getStyleClass().add("label-caption");
+        soundInfo.getChildren().addAll(soundName, soundDesc);
+        HBox.setHgrow(soundInfo, Priority.ALWAYS);
+
+        javafx.scene.control.ToggleButton soundToggle = new javafx.scene.control.ToggleButton();
+        soundToggle.setSelected(com.agency.mtacontrol.service.UserPreferencesService.getInstance().isNotificationSoundsEnabled());
+        soundToggle.setText(soundToggle.isSelected() ? "ON" : "OFF");
+        soundToggle.getStyleClass().addAll("button", "toggle-button");
+        soundToggle.setOnAction(e -> {
+            boolean on = soundToggle.isSelected();
+            com.agency.mtacontrol.service.UserPreferencesService.getInstance().setNotificationSoundsEnabled(on);
+            soundToggle.setText(on ? "ON" : "OFF");
+            if (on) {
+                // Preview the sound so the user can confirm it works.
+                com.agency.mtacontrol.service.NotificationSoundService.play(
+                        com.agency.mtacontrol.service.NotificationSoundService.Variant.SUCCESS);
+            }
+        });
+        soundRow.getChildren().addAll(soundIconBox, soundInfo, soundToggle);
+
+        // Alert rules row
+        HBox alertsRow = new HBox(12);
+        alertsRow.getStyleClass().add("settings-provider-row");
+        alertsRow.setAlignment(Pos.CENTER_LEFT);
+
+        StackPane alertsIconBox = buildSettingsIconBox(FontAwesomeSolid.BELL, AppTheme.DANGER);
+        VBox alertsInfo = new VBox(2);
+        Label alertsName = new Label("Alert Rules");
+        alertsName.getStyleClass().add("label-section-header");
+        Label alertsDesc = new Label("Threshold rules that trigger toast notifications when metrics cross limits");
+        alertsDesc.getStyleClass().add("label-caption");
+        alertsInfo.getChildren().addAll(alertsName, alertsDesc);
+        HBox.setHgrow(alertsInfo, Priority.ALWAYS);
+
+        Button manageAlertsBtn = new Button("Manage");
+        FontIcon manageIcon = new FontIcon(FontAwesomeSolid.COG);
+        manageIcon.setIconSize(12);
+        manageAlertsBtn.setGraphic(manageIcon);
+        manageAlertsBtn.getStyleClass().addAll("button", "button-primary");
+        manageAlertsBtn.setOnAction(e -> {
+            com.agency.mtacontrol.ui.components.AlertRulesDialog dlg =
+                    new com.agency.mtacontrol.ui.components.AlertRulesDialog(
+                            contentArea.getScene() != null ? contentArea.getScene().getWindow() : null);
+            dlg.showAndWait();
+        });
+        alertsRow.getChildren().addAll(alertsIconBox, alertsInfo, manageAlertsBtn);
+
+        // Scheduled operations row
+        HBox schedRow = new HBox(12);
+        schedRow.getStyleClass().add("settings-provider-row");
+        schedRow.setAlignment(Pos.CENTER_LEFT);
+
+        StackPane schedIconBox = buildSettingsIconBox(FontAwesomeSolid.CLOCK, AppTheme.PRIMARY);
+        VBox schedInfo = new VBox(2);
+        Label schedName = new Label("Scheduled Operations");
+        schedName.getStyleClass().add("label-section-header");
+        Label schedDesc = new Label("Recurring tasks that run at fixed intervals or specific times");
+        schedDesc.getStyleClass().add("label-caption");
+        schedInfo.getChildren().addAll(schedName, schedDesc);
+        HBox.setHgrow(schedInfo, Priority.ALWAYS);
+
+        Button manageSchedBtn = new Button("Manage");
+        FontIcon schedManageIcon = new FontIcon(FontAwesomeSolid.COG);
+        schedManageIcon.setIconSize(12);
+        manageSchedBtn.setGraphic(schedManageIcon);
+        manageSchedBtn.getStyleClass().addAll("button", "button-primary");
+        manageSchedBtn.setOnAction(e -> {
+            com.agency.mtacontrol.ui.components.ScheduledOperationsDialog dlg =
+                    new com.agency.mtacontrol.ui.components.ScheduledOperationsDialog(
+                            contentArea.getScene() != null ? contentArea.getScene().getWindow() : null);
+            dlg.showAndWait();
+        });
+        schedRow.getChildren().addAll(schedIconBox, schedInfo, manageSchedBtn);
+
+        // Export reports row
+        HBox reportRow = new HBox(12);
+        reportRow.getStyleClass().add("settings-provider-row");
+        reportRow.setAlignment(Pos.CENTER_LEFT);
+
+        StackPane reportIconBox = buildSettingsIconBox(FontAwesomeSolid.FILE_EXPORT, AppTheme.SUCCESS);
+        VBox reportInfo = new VBox(2);
+        Label reportName = new Label("Export Report");
+        reportName.getStyleClass().add("label-section-header");
+        Label reportDesc = new Label("Generate a shareable HTML report of infrastructure state, IPs and recent operations");
+        reportDesc.getStyleClass().add("label-caption");
+        reportInfo.getChildren().addAll(reportName, reportDesc);
+        HBox.setHgrow(reportInfo, Priority.ALWAYS);
+
+        Button exportInfraBtn = new Button("Infrastructure");
+        FontIcon exportInfraIcon = new FontIcon(FontAwesomeSolid.DOWNLOAD);
+        exportInfraIcon.setIconSize(12);
+        exportInfraBtn.setGraphic(exportInfraIcon);
+        exportInfraBtn.getStyleClass().addAll("button");
+        exportInfraBtn.setOnAction(e -> exportInfrastructureReport());
+
+        Button exportAuditBtn = new Button("Audit");
+        FontIcon exportAuditIcon = new FontIcon(FontAwesomeSolid.DOWNLOAD);
+        exportAuditIcon.setIconSize(12);
+        exportAuditBtn.setGraphic(exportAuditIcon);
+        exportAuditBtn.getStyleClass().addAll("button", "button-primary");
+        exportAuditBtn.setOnAction(e -> exportAuditReport());
+
+        reportRow.getChildren().addAll(reportIconBox, reportInfo, exportInfraBtn, exportAuditBtn);
+
         // Keyboard shortcuts row
         HBox shortcutsRow = new HBox(12);
         shortcutsRow.getStyleClass().add("settings-provider-row");
@@ -14500,7 +14957,20 @@ public class MainController {
                 shortcutLegend.toggle();
             }
         });
-        shortcutsRow.getChildren().addAll(shortcutsIconBox, shortcutsInfo, viewShortcutsBtn);
+
+        Button rebindShortcutsBtn = new Button("Customize");
+        FontIcon rebindIcon = new FontIcon(FontAwesomeSolid.SLIDERS_H);
+        rebindIcon.setIconSize(12);
+        rebindShortcutsBtn.setGraphic(rebindIcon);
+        rebindShortcutsBtn.getStyleClass().addAll("button", "button-primary");
+        rebindShortcutsBtn.setOnAction(e -> {
+            com.agency.mtacontrol.ui.components.KeyboardShortcutsDialog dlg =
+                    new com.agency.mtacontrol.ui.components.KeyboardShortcutsDialog(
+                            contentArea.getScene() != null ? contentArea.getScene().getWindow() : null);
+            dlg.showAndWait();
+        });
+
+        shortcutsRow.getChildren().addAll(shortcutsIconBox, shortcutsInfo, viewShortcutsBtn, rebindShortcutsBtn);
 
         // Welcome tour row — re-runnable
         HBox tourRow = new HBox(12);
@@ -14547,7 +15017,7 @@ public class MainController {
         verInfo.getChildren().addAll(verName, verDesc);
         versionRow.getChildren().addAll(verIconBox, verInfo);
 
-        appRows.getChildren().addAll(themeRow, densityRow, shortcutsRow, tourRow, versionRow);
+        appRows.getChildren().addAll(themeRow, densityRow, contrastRow, soundRow, alertsRow, schedRow, reportRow, shortcutsRow, tourRow, versionRow);
         appCard.getChildren().add(appRows);
 
         // ===== Team Sync Card =====
@@ -15081,6 +15551,7 @@ public class MainController {
         if (!PermissionGuard.executeIfPermitted(Permission.USERS_MANAGE, "access user management", () -> {})) return;
         breadcrumbNav.setPath("Admin", "User Management");
         setContent(buildUserManagementView());
+        enableDetach("user-mgmt", "User Management", this::buildUserManagementView);
     }
 
     private Pane buildUserManagementView() {
@@ -15752,6 +16223,10 @@ public class MainController {
     private void handleSignOut() {
         if (ConfirmationDialog.showWarning("Sign Out",
                 "Are you sure you want to sign out?\n\nYour session will be locked.")) {
+            // Close any detached windows so they don't outlive the user session.
+            try {
+                com.agency.mtacontrol.ui.WindowManager.getInstance().closeAll();
+            } catch (Exception ignored) {}
             sessionManager.endSession();
             UserSession.getInstance().endSession();
             onLogout.run();

@@ -26,6 +26,32 @@ public final class StyleUtils {
         "button-link", "button-icon"
     );
 
+    private static final java.util.List<String> STATUS_LABEL_CLASSES = java.util.List.of(
+        "status-label-info", "status-label-success", "status-label-warning",
+        "status-label-danger", "status-label-neutral"
+    );
+
+    public enum StatusLabelType { INFO, SUCCESS, WARNING, DANGER, NEUTRAL }
+
+    /**
+     * Apply a status-label CSS class to a Label, removing any previously applied
+     * status-label variant. Use this to flip a single status label between
+     * success/error/info states without leaking class names.
+     */
+    public static void applyStatusLabel(Label label, StatusLabelType type) {
+        if (label == null) return;
+        label.setStyle("");
+        label.getStyleClass().removeAll(STATUS_LABEL_CLASSES);
+        String cls = switch (type) {
+            case INFO -> "status-label-info";
+            case SUCCESS -> "status-label-success";
+            case WARNING -> "status-label-warning";
+            case DANGER -> "status-label-danger";
+            case NEUTRAL -> "status-label-neutral";
+        };
+        label.getStyleClass().add(cls);
+    }
+
     private static void applyButtonClass(Button btn, String... variantClasses) {
         btn.setMinHeight(HEIGHT_BUTTON);
         btn.setStyle(""); // Clear any leftover inline styles

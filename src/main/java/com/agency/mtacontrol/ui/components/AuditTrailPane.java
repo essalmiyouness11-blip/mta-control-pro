@@ -48,8 +48,7 @@ public class AuditTrailPane extends VBox {
 
     // --- UI components ---
     private final ComboBox<String> typeFilter;
-    private final DatePicker fromDate;
-    private final DatePicker toDate;
+    private final DateRangePicker dateRange;
     private final TextField searchField;
     private final TableView<AuditEvent> table;
     private final Label subtitleLabel;
@@ -101,13 +100,8 @@ public class AuditTrailPane extends VBox {
         typeFilter.getStyleClass().add("styled-combo");
         typeFilter.setPrefWidth(140);
 
-        fromDate = new DatePicker(LocalDate.now().minusDays(7));
-        fromDate.getStyleClass().add("styled-input");
-        fromDate.setPrefWidth(130);
-
-        toDate = new DatePicker(LocalDate.now());
-        toDate.getStyleClass().add("styled-input");
-        toDate.setPrefWidth(130);
+        dateRange = new DateRangePicker();
+        dateRange.setRange(LocalDate.now().minusDays(7), LocalDate.now());
 
         searchField = new TextField();
         searchField.setPromptText("Search events...");
@@ -131,16 +125,11 @@ public class AuditTrailPane extends VBox {
         exportBtn.setGraphic(exportIcon);
         AppTheme.styleButton(exportBtn, AppTheme.ButtonType.SECONDARY);
 
-        Label fromLabel = new Label("From");
-        fromLabel.getStyleClass().add("label-field");
-        Label toLabel = new Label("To");
-        toLabel.getStyleClass().add("label-field");
-
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         HBox filterBar = new HBox(AppTheme.SPACING_SM,
-                typeFilter, fromLabel, fromDate, toLabel, toDate,
+                typeFilter, dateRange,
                 searchField, spacer, refreshBtn, exportBtn);
         filterBar.setAlignment(Pos.CENTER_LEFT);
         filterBar.setPadding(new Insets(AppTheme.SPACING_MD, AppTheme.SPACING_XL, AppTheme.SPACING_MD, AppTheme.SPACING_XL));
@@ -181,8 +170,7 @@ public class AuditTrailPane extends VBox {
         exportBtn.setOnAction(e -> exportCsv());
         typeFilter.setOnAction(e -> applyFilters());
         searchField.textProperty().addListener((obs, o, n) -> applyFilters());
-        fromDate.valueProperty().addListener((obs, o, n) -> loadData());
-        toDate.valueProperty().addListener((obs, o, n) -> loadData());
+        dateRange.setOnRangeChanged((from, to) -> loadData());
 
         // Initial load
         loadData();
@@ -283,10 +271,10 @@ public class AuditTrailPane extends VBox {
             return;
         }
 
-        LocalDateTime from = fromDate.getValue() != null
-                ? fromDate.getValue().atStartOfDay() : LocalDate.now().minusDays(7).atStartOfDay();
-        LocalDateTime to = toDate.getValue() != null
-                ? toDate.getValue().atTime(LocalTime.MAX) : LocalDate.now().atTime(LocalTime.MAX);
+        LocalDateTime from = dateRange.getFromDate() != null
+                ? dateRange.getFromDate().atStartOfDay() : LocalDate.now().minusDays(7).atStartOfDay();
+        LocalDateTime to = dateRange.getToDate() != null
+                ? dateRange.getToDate().atTime(LocalTime.MAX) : LocalDate.now().atTime(LocalTime.MAX);
 
         CompletableFuture<List<OperationRecord>> opsFuture = CompletableFuture.supplyAsync(
                 () -> db.operations().findByDateRange(from, to));

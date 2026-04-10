@@ -342,7 +342,11 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
         instancesTable.getColumns().addAll(idCol, nameCol, stateCol, typeCol, publicIpCol, privateIpCol);
         instancesTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
-        section.getChildren().addAll(headerBox, instancesTable);
+        com.agency.mtacontrol.ui.TableViewEnhancer<InstanceRow> enhancer =
+                new com.agency.mtacontrol.ui.TableViewEnhancer<>(instancesTable);
+        javafx.scene.layout.HBox tableToolbar = enhancer.buildCompactToolbar();
+
+        section.getChildren().addAll(headerBox, tableToolbar, instancesTable);
         return section;
     }
 

@@ -30,13 +30,20 @@ public final class ThreadPoolManager {
 
         // I/O pool: larger, for network/file/AWS operations
         // Most of the app's async work is I/O-bound (AWS API, SSH, DNS)
+        // IMPORTANT: Use AbortPolicy instead of CallerRunsPolicy.
+        // CallerRunsPolicy can cause UI freezes when the caller is the FX Application Thread,
+        // because it forces the FX thread to execute slow I/O tasks synchronously.
         ioPool = new ThreadPoolExecutor(
             Math.max(4, cpus),                           // corePoolSize
             Math.max(20, cpus * 4),                      // maxPoolSize
             60L, TimeUnit.SECONDS,                       // keepAlive for idle threads
-            new LinkedBlockingQueue<>(1000),              // Bounded queue
+            new LinkedBlockingQueue<>(2000),              // Bounded queue (larger to absorb bursts)
             namedFactory("io-worker"),
-            new ThreadPoolExecutor.CallerRunsPolicy()    // Backpressure: caller executes if full
+            (runnable, executor) -> {
+                // Log rejection instead of blocking the caller (which may be the FX thread)
+                log.warn("[ThreadPoolManager] IO pool rejected task — queue full (active={}, queued={}). Task dropped.",
+                    executor.getActiveCount(), executor.getQueue().size());
+            }
         );
         ioPool.allowCoreThreadTimeOut(true);
 
@@ -72,6 +79,21 @@ public final class ThreadPoolManager {
      * This is the DEFAULT pool for CompletableFuture.runAsync() and .supplyAsync().
      */
     public ExecutorService ioPool() { return ioPool; }
+
+    /**
+     * Virtual thread executor for I/O-bound tasks (Java 21+).
+     * Each task gets its own lightweight virtual thread (~1KB vs ~1MB for platform threads).
+     * Ideal for high-concurrency I/O: DNS lookups, HTTP requests, file operations.
+     * Virtual threads yield automatically when blocked on I/O — no thread waste.
+     *
+     * Usage: try (var exec = ThreadPoolManager.get().virtualIo()) { exec.submit(...); }
+     * Or: CompletableFuture.runAsync(task, ThreadPoolManager.get().virtualIo());
+     *
+     * NOTE: Do NOT use for CPU-bound work or long-running synchronized blocks (causes pinning).
+     */
+    public ExecutorService virtualIo() {
+        return Executors.newVirtualThreadPerTaskExecutor();
+    }
 
     /**
      * CPU-bound pool: use for data processing, encryption, heavy computation.

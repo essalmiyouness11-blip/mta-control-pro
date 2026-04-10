@@ -70,6 +70,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
     private TextArea resultArea;
     private Button executeButton;
     private Label selectionCountLabel;
+    private ProgressDialog activeProgressDialog;
 
     // Filter components
     private TextField searchField;
@@ -547,43 +548,29 @@ public class BulkIPManagementDialog extends Dialog<Void> {
     }
 
     private void setupTableContextMenu() {
-        ContextMenu contextMenu = new ContextMenu();
-
-        MenuItem copyPublicIp = new MenuItem("Copy Public IP(s)");
-        copyPublicIp.setOnAction(e -> copyColumnValues(IPRow::getPublicIp));
-
-        MenuItem copyAllocationId = new MenuItem("Copy Allocation ID(s)");
-        copyAllocationId.setOnAction(e -> copyColumnValues(IPRow::getAllocationId));
-
-        MenuItem copyInstanceId = new MenuItem("Copy Instance ID(s)");
-        copyInstanceId.setOnAction(e -> copyColumnValues(IPRow::getInstanceId));
-
-        MenuItem copyPrivateIp = new MenuItem("Copy Private IP(s)");
-        copyPrivateIp.setOnAction(e -> copyColumnValues(IPRow::getPrivateIp));
-
-        MenuItem copyTags = new MenuItem("Copy Instance Name(s)");
-        copyTags.setOnAction(e -> copyColumnValues(IPRow::getTags));
-
-        MenuItem copyRdns = new MenuItem("Copy RDNS Record(s)");
-        copyRdns.setOnAction(e -> copyColumnValues(IPRow::getReverseDnsRecord));
-
-        SeparatorMenuItem separator = new SeparatorMenuItem();
-
-        MenuItem copyAllSelected = new MenuItem("Copy All Selected Rows");
-        copyAllSelected.setOnAction(e -> copyAllSelectedRows());
-
-        MenuItem selectRow = new MenuItem("Toggle Selection");
-        selectRow.setOnAction(e -> {
-            IPRow row = ipsTable.getSelectionModel().getSelectedItem();
-            if (row != null) {
-                row.setSelected(!row.isSelected());
-            }
-        });
-
-        contextMenu.getItems().addAll(
-                copyPublicIp, copyAllocationId, copyInstanceId, copyPrivateIp, copyTags, copyRdns,
-                separator, copyAllSelected, selectRow
-        );
+        ContextMenu contextMenu = com.agency.mtacontrol.ui.ContextMenuBuilder.create()
+                .item("Copy Public IP(s)", org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.COPY,
+                        () -> copyColumnValues(IPRow::getPublicIp))
+                .item("Copy Allocation ID(s)", org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.HASHTAG,
+                        () -> copyColumnValues(IPRow::getAllocationId))
+                .item("Copy Instance ID(s)", org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.SERVER,
+                        () -> copyColumnValues(IPRow::getInstanceId))
+                .item("Copy Private IP(s)", org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.NETWORK_WIRED,
+                        () -> copyColumnValues(IPRow::getPrivateIp))
+                .item("Copy Instance Name(s)", org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.TAG,
+                        () -> copyColumnValues(IPRow::getTags))
+                .item("Copy RDNS Record(s)", org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.GLOBE,
+                        () -> copyColumnValues(IPRow::getReverseDnsRecord))
+                .separator()
+                .item("Copy All Selected Rows", org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.CLONE,
+                        this::copyAllSelectedRows)
+                .item("Toggle Selection", org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.CHECK_SQUARE, () -> {
+                    IPRow row = ipsTable.getSelectionModel().getSelectedItem();
+                    if (row != null) {
+                        row.setSelected(!row.isSelected());
+                    }
+                })
+                .build();
 
         ipsTable.setContextMenu(contextMenu);
     }
@@ -905,6 +892,14 @@ public class BulkIPManagementDialog extends Dialog<Void> {
         statusLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-font-weight: bold;");
         resultArea.clear();
 
+        // Modal progress dialog with cancel + ETA, shown over the inline bar for visibility.
+        javafx.stage.Stage owner = (javafx.stage.Stage) executeButton.getScene().getWindow();
+        ProgressDialog progressDialog = new ProgressDialog(owner,
+                operation.name().replace('_', ' ') + " — " + selectedIPs.size() + " IP(s)",
+                "Starting...");
+        activeProgressDialog = progressDialog;
+        progressDialog.start();
+
         CompletableFuture.runAsync(() -> {
             try {
                 switch (operation) {
@@ -925,6 +920,10 @@ public class BulkIPManagementDialog extends Dialog<Void> {
                     executeButton.setDisable(false);
                     progressBar.setVisible(false);
                     progressLabel.setVisible(false);
+                    if (activeProgressDialog != null) {
+                        activeProgressDialog.setProgress(1.0);
+                        activeProgressDialog = null;
+                    }
                 });
             }
         });
@@ -1081,6 +1080,12 @@ public class BulkIPManagementDialog extends Dialog<Void> {
             double progress = total > 0 ? (double) current / total : 0;
             progressBar.setProgress(progress);
             progressLabel.setText(message + " (" + current + "/" + total + ")");
+            if (activeProgressDialog != null) {
+                activeProgressDialog.setStatus(message + " (" + current + "/" + total + ")");
+                // Keep modal dialog open until the finally block closes it,
+                // so clamp determinate progress to just under 1.0 here.
+                activeProgressDialog.setProgress(Math.min(progress, 0.99));
+            }
         });
     }
 

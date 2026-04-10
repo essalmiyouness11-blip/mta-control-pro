@@ -389,6 +389,25 @@ public class Server {
     }
 
     /**
+     * Returns all public IPs for this server (primary + all secondaries).
+     * Used for IP-based DNS record lookups in the vault.
+     */
+    public List<String> getAllPublicIps() {
+        List<String> ips = new ArrayList<>();
+        if (primaryPublicIp != null && !primaryPublicIp.isBlank()) {
+            ips.add(primaryPublicIp);
+        }
+        if (secondaryIps != null) {
+            for (IpAllocation alloc : secondaryIps) {
+                if (alloc.getPublicIp() != null && !alloc.getPublicIp().isBlank()) {
+                    ips.add(alloc.getPublicIp());
+                }
+            }
+        }
+        return ips;
+    }
+
+    /**
      * Returns display name (label if set, otherwise ID).
      */
     public String getDisplayName() {

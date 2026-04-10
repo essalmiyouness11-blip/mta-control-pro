@@ -1792,38 +1792,14 @@ public class PmtaConfigManagerPane extends VBox {
                                     result.linesAdded, result.linesRemoved));
                             summary.getStyleClass().add("label-section-header");
 
-                            // Side-by-side layout
-                            HBox sideBySide = new HBox(AppTheme.SPACING_MD);
-                            HBox.setHgrow(sideBySide, Priority.ALWAYS);
+                            // Side-by-side diff viewer (colored per-line add/remove highlights)
+                            DiffViewer sideBySide = new DiffViewer();
+                            sideBySide.setLeftLabel("Server (Current)");
+                            sideBySide.setRightLabel("Local (Proposed)");
+                            sideBySide.setContent(
+                                    result.currentConfig != null ? result.currentConfig : "",
+                                    result.proposedConfig != null ? result.proposedConfig : "");
                             VBox.setVgrow(sideBySide, Priority.ALWAYS);
-
-                            // Server (current) side
-                            VBox serverSide = new VBox(AppTheme.SPACING_XS);
-                            Label serverHeader = new Label("Server (Current)");
-                            serverHeader.getStyleClass().add("label-field");
-                            CodeViewer serverViewer = CodeViewer.of(result.currentConfig != null ? result.currentConfig : "")
-                                .readOnly()
-                                .withLineNumbers()
-                                .language("pmta")
-                                .build();
-                            VBox.setVgrow(serverViewer, Priority.ALWAYS);
-                            HBox.setHgrow(serverSide, Priority.ALWAYS);
-                            serverSide.getChildren().addAll(serverHeader, serverViewer);
-
-                            // Local (proposed) side
-                            VBox localSide = new VBox(AppTheme.SPACING_XS);
-                            Label localHeader = new Label("Local (Proposed)");
-                            localHeader.getStyleClass().add("label-field");
-                            CodeViewer localViewer = CodeViewer.of(result.proposedConfig != null ? result.proposedConfig : "")
-                                .readOnly()
-                                .withLineNumbers()
-                                .language("pmta")
-                                .build();
-                            VBox.setVgrow(localViewer, Priority.ALWAYS);
-                            HBox.setHgrow(localSide, Priority.ALWAYS);
-                            localSide.getChildren().addAll(localHeader, localViewer);
-
-                            sideBySide.getChildren().addAll(serverSide, localSide);
 
                             // Unified diff area below
                             TitledPane unifiedDiff = new TitledPane();

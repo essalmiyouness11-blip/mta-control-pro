@@ -207,6 +207,14 @@ public class InlineEditableLabel extends StackPane {
         return this;
     }
 
+    /**
+     * Expose the underlying view-mode Label so callers can apply custom CSS classes
+     * or adjust font/size without subclassing.
+     */
+    public Label getViewLabel() {
+        return viewLabel;
+    }
+
     public InlineEditableLabel withLabelStyleClass(String cssClass) {
         viewLabel.getStyleClass().clear();
         viewLabel.getStyleClass().add(cssClass);

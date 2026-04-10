@@ -717,7 +717,11 @@ public final class OperationDetailsView {
             if (newScene == null) resultsRefresh.stop();
         });
 
-        section.getChildren().addAll(resultsHeader, resultsTable);
+        com.agency.mtacontrol.ui.TableViewEnhancer<OperationManager.ResultEntry> resultsEnhancer =
+                new com.agency.mtacontrol.ui.TableViewEnhancer<>(resultsTable);
+        javafx.scene.layout.HBox resultsToolbar = resultsEnhancer.buildCompactToolbar();
+
+        section.getChildren().addAll(resultsHeader, resultsToolbar, resultsTable);
         return section;
     }
 }
