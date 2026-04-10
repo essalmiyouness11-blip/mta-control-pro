@@ -433,6 +433,11 @@ public class MainController {
             heatmapPoll.play();
         } catch (Exception ignored) {}
 
+        // Start sparkline polling (15s) — pushes live samples onto dashboard charts
+        try {
+            startSparklinePolling();
+        } catch (Exception ignored) {}
+
         // Show welcome tour on first launch (after the dashboard renders)
         try {
             com.agency.mtacontrol.service.UserPreferencesService prefs =
@@ -5716,11 +5721,47 @@ public class MainController {
      * Attach a small sparkline trend chart to the bottom of a metric card.
      * Used on the dashboard to show 24h trend below the metric value.
      */
+    // Map of card → its sparkline so we can push live data points later
+    private final java.util.Map<MetricCard, SparklineChart> sparklines = new java.util.HashMap<>();
+
     private void attachSparkline(MetricCard card, java.util.List<Double> values, String color) {
         SparklineChart spark = new SparklineChart(160, 28);
         spark.setLineColor(color);
         spark.setData(values);
         card.getChildren().add(spark);
+        sparklines.put(card, spark);
+    }
+
+    /**
+     * Push a live data point onto a card's sparkline. Older points are dropped
+     * to keep the buffer bounded (default 30 points).
+     */
+    private void pushSparklineSample(MetricCard card, double value) {
+        SparklineChart spark = sparklines.get(card);
+        if (spark != null) {
+            spark.addPoint(value);
+        }
+    }
+
+    /**
+     * Periodically samples live metrics from cachedServers/cachedElasticIps and
+     * pushes them onto the dashboard sparklines so they show real trends.
+     */
+    private void startSparklinePolling() {
+        javafx.animation.Timeline poll = new javafx.animation.Timeline(
+            new javafx.animation.KeyFrame(javafx.util.Duration.seconds(15), e -> {
+                Platform.runLater(() -> {
+                    // Active server count → instancesCard sparkline
+                    long running = cachedServers.stream()
+                        .filter(s -> s.getInstanceState() == Server.Status.RUNNING)
+                        .count();
+                    pushSparklineSample(instancesCard, (double) running);
+                    // IP count → ipsCard sparkline
+                    pushSparklineSample(ipsCard, (double) cachedElasticIps.size());
+                });
+            }));
+        poll.setCycleCount(javafx.animation.Animation.INDEFINITE);
+        poll.play();
     }
 
     /**
@@ -6191,6 +6232,28 @@ public class MainController {
 
         Label ec2RefreshLabel = new Label();
         ec2RefreshLabel.getStyleClass().add("label-helper");
+
+        // Inline metric chips for fleet stats (running/stopped/total)
+        MetricChip runningChip = new MetricChip("Running", FontAwesomeSolid.PLAY)
+            .withStatus(MetricChip.Status.SUCCESS);
+        MetricChip stoppedChip = new MetricChip("Stopped", FontAwesomeSolid.STOP)
+            .withStatus(MetricChip.Status.DEFAULT);
+        MetricChip pendingChip = new MetricChip("Pending", FontAwesomeSolid.CLOCK)
+            .withStatus(MetricChip.Status.WARNING);
+        Runnable refreshChips = () -> {
+            long running = cachedServers.stream().filter(s -> s.getInstanceState() == Server.Status.RUNNING).count();
+            long stopped = cachedServers.stream().filter(s -> s.getInstanceState() == Server.Status.STOPPED).count();
+            long pending = cachedServers.stream().filter(s -> s.getInstanceState() == Server.Status.PENDING).count();
+            runningChip.setValue(running);
+            stoppedChip.setValue(stopped);
+            pendingChip.setValue(pending);
+        };
+        refreshChips.run();
+        cachedServers.addListener((javafx.collections.ListChangeListener<Server>) c -> refreshChips.run());
+
+        HBox chipsBar = new HBox(8, runningChip, stoppedChip, pendingChip);
+        chipsBar.setAlignment(Pos.CENTER_LEFT);
+        chipsBar.setPadding(new Insets(0, 0, 4, 0));
 
         HBox titleBox = new HBox(8, title, countLabel, filteredLabel, ec2RefreshLabel);
         titleBox.setAlignment(Pos.CENTER_LEFT);
@@ -7255,7 +7318,7 @@ public class MainController {
         heatmapPane.setExpanded(false);
         heatmapPane.getStyleClass().add("card-flat");
 
-        view.getChildren().addAll(titleBox, searchBar, statusLabel, actionBar, heatmapPane, tableEnhancerBar, table, rowCountLabel);
+        view.getChildren().addAll(titleBox, chipsBar, searchBar, statusLabel, actionBar, heatmapPane, tableEnhancerBar, table, rowCountLabel);
 
         // Staggered entrance
         com.agency.mtacontrol.ui.PageTransitions.staggerFadeIn(50, titleBox, searchBar, actionBar, table).play();
@@ -7494,6 +7557,28 @@ public class MainController {
 
         Label eipRefreshLabel = new Label();
         eipRefreshLabel.getStyleClass().add("label-helper");
+
+        // Inline metric chips for IP fleet stats (associated/unassociated/total)
+        MetricChip associatedChip = new MetricChip("Associated", FontAwesomeSolid.LINK)
+            .withStatus(MetricChip.Status.SUCCESS);
+        MetricChip unassociatedChip = new MetricChip("Free", FontAwesomeSolid.UNLINK)
+            .withStatus(MetricChip.Status.WARNING);
+        MetricChip rblCleanChip = new MetricChip("RBL Clean", FontAwesomeSolid.SHIELD_ALT)
+            .withStatus(MetricChip.Status.SUCCESS);
+        Runnable refreshEipChips = () -> {
+            long associated = cachedElasticIps.stream().filter(ip -> ip.getAssociationId() != null).count();
+            long unassociated = cachedElasticIps.size() - associated;
+            long rblClean = cachedElasticIps.stream().filter(ip -> ip.isRblClean()).count();
+            associatedChip.setValue(associated);
+            unassociatedChip.setValue(unassociated);
+            rblCleanChip.setValue(rblClean);
+        };
+        refreshEipChips.run();
+        cachedElasticIps.addListener((javafx.collections.ListChangeListener<IpAllocation>) c -> refreshEipChips.run());
+
+        HBox eipChipsBar = new HBox(8, associatedChip, unassociatedChip, rblCleanChip);
+        eipChipsBar.setAlignment(Pos.CENTER_LEFT);
+        eipChipsBar.setPadding(new Insets(0, 0, 4, 0));
 
         HBox titleBox = new HBox(8, title, countLabel, filteredLabel, eipRefreshLabel);
         titleBox.setAlignment(Pos.CENTER_LEFT);
@@ -8482,7 +8567,7 @@ public class MainController {
         // Enhanced table toolbar (column toggle + CSV export)
         HBox eipEnhancerBar = new TableViewEnhancer<>(table).buildCompactToolbar();
 
-        view.getChildren().addAll(titleBox, searchBar, statusLabel, selectionBar, actionBar, eipEnhancerBar, table, eipRowCountLabel);
+        view.getChildren().addAll(titleBox, eipChipsBar, searchBar, statusLabel, selectionBar, actionBar, eipEnhancerBar, table, eipRowCountLabel);
 
         // Staggered entrance
         com.agency.mtacontrol.ui.PageTransitions.staggerFadeIn(50, titleBox, searchBar, actionBar, table).play();
