@@ -7224,7 +7224,31 @@ public class MainController {
         // Enhanced table toolbar (column toggle + CSV export)
         HBox tableEnhancerBar = new TableViewEnhancer<>(table).buildCompactToolbar();
 
-        view.getChildren().addAll(titleBox, searchBar, statusLabel, actionBar, tableEnhancerBar, table, rowCountLabel);
+        // Fleet health heatmap above the table — shows colored grid of all instances
+        HealthHeatmap<Server> ec2Heatmap = new HealthHeatmap<>();
+        ec2Heatmap.setTitle("Fleet Health");
+        ec2Heatmap.setOnCellClick(s -> {
+            table.getSelectionModel().select(s);
+            table.scrollTo(s);
+        });
+        Runnable refreshEc2Heatmap = () -> ec2Heatmap.setItems(cachedServers,
+            s -> s.getDisplayName() != null ? s.getDisplayName() : (s.getId() != null ? s.getId() : "server"),
+            s -> {
+                Server.HealthStatus hs = s.getHealthStatus();
+                if (hs == Server.HealthStatus.HEALTHY) return HealthHeatmap.Status.HEALTHY;
+                if (hs == Server.HealthStatus.NEEDS_ATTENTION) return HealthHeatmap.Status.WARNING;
+                if (hs == Server.HealthStatus.CRITICAL) return HealthHeatmap.Status.CRITICAL;
+                return HealthHeatmap.Status.UNKNOWN;
+            });
+        refreshEc2Heatmap.run();
+        // Refresh heatmap whenever cachedServers changes
+        cachedServers.addListener((javafx.collections.ListChangeListener<Server>) c -> refreshEc2Heatmap.run());
+
+        TitledPane heatmapPane = new TitledPane("Fleet Visualization", ec2Heatmap);
+        heatmapPane.setExpanded(false);
+        heatmapPane.getStyleClass().add("card-flat");
+
+        view.getChildren().addAll(titleBox, searchBar, statusLabel, actionBar, heatmapPane, tableEnhancerBar, table, rowCountLabel);
 
         // Staggered entrance
         com.agency.mtacontrol.ui.PageTransitions.staggerFadeIn(50, titleBox, searchBar, actionBar, table).play();
@@ -11872,6 +11896,7 @@ public class MainController {
         VBox.setVgrow(tabPane, Priority.ALWAYS);
 
         view.getChildren().addAll(title, tabPane);
+        com.agency.mtacontrol.ui.PageTransitions.staggerFadeIn(60, title, tabPane).play();
 
         return view;
     }
