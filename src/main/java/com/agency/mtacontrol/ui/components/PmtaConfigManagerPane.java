@@ -1644,13 +1644,16 @@ public class PmtaConfigManagerPane extends VBox {
                                 statusLabel.getStyleClass().add("label-subtitle");
                                 statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
 
-                                TextArea outputArea = new TextArea(result);
-                                outputArea.setEditable(false);
-                                outputArea.setWrapText(true);
-                                outputArea.getStyleClass().addAll("styled-textarea", "mono");
-                                VBox.setVgrow(outputArea, Priority.ALWAYS);
+                                CodeViewer outputViewer = CodeViewer.of(result)
+                                    .readOnly()
+                                    .withLineNumbers()
+                                    .wordWrap()
+                                    .language("text")
+                                    .rows(15)
+                                    .build();
+                                VBox.setVgrow(outputViewer, Priority.ALWAYS);
 
-                                content.getChildren().addAll(statusLabel, outputArea);
+                                content.getChildren().addAll(statusLabel, outputViewer);
                                 validationDialog.getDialogPane().setContent(content);
                                 validationDialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
                                 validationDialog.getDialogPane().getStyleClass().add("bg-surface");
@@ -1681,13 +1684,16 @@ public class PmtaConfigManagerPane extends VBox {
                                 statusLabel.getStyleClass().add("label-subtitle");
                                 statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS + ";");
 
-                                TextArea outputArea = new TextArea(result);
-                                outputArea.setEditable(false);
-                                outputArea.setWrapText(true);
-                                outputArea.getStyleClass().addAll("styled-textarea", "mono");
-                                VBox.setVgrow(outputArea, Priority.ALWAYS);
+                                CodeViewer outputViewer = CodeViewer.of(result)
+                                    .readOnly()
+                                    .withLineNumbers()
+                                    .wordWrap()
+                                    .language("text")
+                                    .rows(15)
+                                    .build();
+                                VBox.setVgrow(outputViewer, Priority.ALWAYS);
 
-                                content.getChildren().addAll(statusLabel, outputArea);
+                                content.getChildren().addAll(statusLabel, outputViewer);
                                 validationDialog.getDialogPane().setContent(content);
                                 validationDialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
                                 validationDialog.getDialogPane().getStyleClass().add("bg-surface");
@@ -1789,25 +1795,27 @@ public class PmtaConfigManagerPane extends VBox {
                             VBox serverSide = new VBox(AppTheme.SPACING_XS);
                             Label serverHeader = new Label("Server (Current)");
                             serverHeader.getStyleClass().add("label-field");
-                            TextArea serverArea = new TextArea(result.currentConfig != null ? result.currentConfig : "");
-                            serverArea.setEditable(false);
-                            serverArea.setWrapText(false);
-                            serverArea.getStyleClass().addAll("styled-textarea", "mono");
-                            VBox.setVgrow(serverArea, Priority.ALWAYS);
+                            CodeViewer serverViewer = CodeViewer.of(result.currentConfig != null ? result.currentConfig : "")
+                                .readOnly()
+                                .withLineNumbers()
+                                .language("pmta")
+                                .build();
+                            VBox.setVgrow(serverViewer, Priority.ALWAYS);
                             HBox.setHgrow(serverSide, Priority.ALWAYS);
-                            serverSide.getChildren().addAll(serverHeader, serverArea);
+                            serverSide.getChildren().addAll(serverHeader, serverViewer);
 
                             // Local (proposed) side
                             VBox localSide = new VBox(AppTheme.SPACING_XS);
                             Label localHeader = new Label("Local (Proposed)");
                             localHeader.getStyleClass().add("label-field");
-                            TextArea localArea = new TextArea(result.proposedConfig != null ? result.proposedConfig : "");
-                            localArea.setEditable(false);
-                            localArea.setWrapText(false);
-                            localArea.getStyleClass().addAll("styled-textarea", "mono");
-                            VBox.setVgrow(localArea, Priority.ALWAYS);
+                            CodeViewer localViewer = CodeViewer.of(result.proposedConfig != null ? result.proposedConfig : "")
+                                .readOnly()
+                                .withLineNumbers()
+                                .language("pmta")
+                                .build();
+                            VBox.setVgrow(localViewer, Priority.ALWAYS);
                             HBox.setHgrow(localSide, Priority.ALWAYS);
-                            localSide.getChildren().addAll(localHeader, localArea);
+                            localSide.getChildren().addAll(localHeader, localViewer);
 
                             sideBySide.getChildren().addAll(serverSide, localSide);
 
@@ -1815,12 +1823,14 @@ public class PmtaConfigManagerPane extends VBox {
                             TitledPane unifiedDiff = new TitledPane();
                             unifiedDiff.setText("Unified Diff");
                             unifiedDiff.setExpanded(false);
-                            TextArea diffArea = new TextArea(result.diff);
-                            diffArea.setEditable(false);
-                            diffArea.setWrapText(false);
-                            diffArea.setPrefHeight(200);
-                            diffArea.getStyleClass().addAll("styled-textarea", "mono");
-                            unifiedDiff.setContent(diffArea);
+                            CodeViewer diffViewer = CodeViewer.of(result.diff)
+                                .readOnly()
+                                .withLineNumbers()
+                                .language("diff")
+                                .rows(12)
+                                .build();
+                            diffViewer.setPrefHeight(250);
+                            unifiedDiff.setContent(diffViewer);
 
                             diffContent.getChildren().addAll(summary, sideBySide, unifiedDiff);
 
@@ -1909,28 +1919,18 @@ public class PmtaConfigManagerPane extends VBox {
                             Label lineCountLabel = new Label("(" + lineCount + " lines)");
                             lineCountLabel.getStyleClass().add("label-caption");
 
-                            Button copyRawBtn = new Button("Copy");
-                            FontIcon copyIcon = new FontIcon(FontAwesomeSolid.COPY);
-                            copyIcon.setIconSize(AppTheme.ICON_SM);
-                            copyRawBtn.setGraphic(copyIcon);
-                            StyleUtils.applySecondaryButton(copyRawBtn);
-                            copyRawBtn.setOnAction(ev -> {
-                                ClipboardContent cc = new ClipboardContent();
-                                cc.putString(rawConfig);
-                                Clipboard.getSystemClipboard().setContent(cc);
-                                ToastNotification.success("Raw config copied to clipboard");
-                            });
-
+                            // CodeViewer has built-in copy button, no need for separate one
                             Region spacer = StyleUtils.createHSpacer();
-                            headerRow.getChildren().addAll(pathLabel, lineCountLabel, spacer, copyRawBtn);
+                            headerRow.getChildren().addAll(pathLabel, lineCountLabel, spacer);
 
-                            TextArea rawArea = new TextArea(rawConfig);
-                            rawArea.setEditable(false);
-                            rawArea.setWrapText(false);
-                            rawArea.getStyleClass().addAll("styled-textarea", "mono");
-                            VBox.setVgrow(rawArea, Priority.ALWAYS);
+                            CodeViewer rawViewer = CodeViewer.of(rawConfig)
+                                .readOnly()
+                                .withLineNumbers()
+                                .language("pmta")
+                                .build();
+                            VBox.setVgrow(rawViewer, Priority.ALWAYS);
 
-                            rawContent.getChildren().addAll(headerRow, rawArea);
+                            rawContent.getChildren().addAll(headerRow, rawViewer);
 
                             rawDialog.getDialogPane().setContent(rawContent);
                             rawDialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);

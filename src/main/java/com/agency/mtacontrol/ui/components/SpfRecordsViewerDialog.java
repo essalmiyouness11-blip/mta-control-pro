@@ -670,22 +670,26 @@ public class SpfRecordsViewerDialog extends Dialog<Void> {
         // Expected vs Actual comparison
         Label expectedLabel = new Label("Expected SPF Record:");
         expectedLabel.getStyleClass().add("label-field");
-        TextArea expectedText = new TextArea(row.expectedSpf.get());
-        expectedText.setEditable(false);
-        expectedText.setWrapText(true);
-        expectedText.setPrefRowCount(3);
-        expectedText.setStyle("-fx-font-family: 'Monospace'; -fx-font-size: 12px; -fx-background-color: " + AppTheme.bgSecondary() + ";");
+        CodeViewer expectedViewer = CodeViewer.of(row.expectedSpf.get())
+            .readOnly()
+            .withoutLineNumbers()
+            .wordWrap()
+            .language("dns")
+            .rows(3)
+            .build();
 
         Label actualLabel = new Label("Actual DNS Record:");
         actualLabel.getStyleClass().add("label-field");
-        TextArea actualText = new TextArea(row.actualSpf.get() != null ? row.actualSpf.get() : "No record found");
-        actualText.setEditable(false);
-        actualText.setWrapText(true);
-        actualText.setPrefRowCount(3);
-        actualText.setStyle("-fx-font-family: 'Monospace'; -fx-font-size: 12px; -fx-background-color: " + AppTheme.bgSecondary() + ";");
+        CodeViewer actualViewer = CodeViewer.of(row.actualSpf.get() != null ? row.actualSpf.get() : "No record found")
+            .readOnly()
+            .withoutLineNumbers()
+            .wordWrap()
+            .language("dns")
+            .rows(3)
+            .build();
 
         content.getChildren().addAll(header, new Separator(), details,
-            expectedLabel, expectedText, actualLabel, actualText);
+            expectedLabel, expectedViewer, actualLabel, actualViewer);
 
         detailDialog.getDialogPane().setContent(content);
         detailDialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
