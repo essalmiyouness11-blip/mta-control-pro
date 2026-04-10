@@ -113,17 +113,26 @@ public class DragReorderSupport {
     }
 
     /**
-     * Enable drag-to-reorder on a ListView.
+     * Enable drag-to-reorder on a ListView. Preserves any existing cell factory
+     * by wrapping it — if the list already has a custom cell factory, drag handlers
+     * are installed on top of each produced cell.
      */
     public static <T> void enableForList(ListView<T> list, Runnable onReorder) {
+        javafx.util.Callback<ListView<T>, javafx.scene.control.ListCell<T>> existingFactory = list.getCellFactory();
+
         list.setCellFactory(lv -> {
-            javafx.scene.control.ListCell<T> cell = new javafx.scene.control.ListCell<>() {
-                @Override
-                protected void updateItem(T item, boolean empty) {
-                    super.updateItem(item, empty);
-                    setText(empty || item == null ? null : item.toString());
-                }
-            };
+            javafx.scene.control.ListCell<T> cell;
+            if (existingFactory != null) {
+                cell = existingFactory.call(lv);
+            } else {
+                cell = new javafx.scene.control.ListCell<>() {
+                    @Override
+                    protected void updateItem(T item, boolean empty) {
+                        super.updateItem(item, empty);
+                        setText(empty || item == null ? null : item.toString());
+                    }
+                };
+            }
 
             cell.setOnDragDetected(event -> {
                 if (cell.isEmpty()) return;

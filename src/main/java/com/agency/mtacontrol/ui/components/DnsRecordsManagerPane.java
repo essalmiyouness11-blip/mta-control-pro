@@ -101,7 +101,7 @@ public class DnsRecordsManagerPane extends VBox {
     public DnsRecordsManagerPane(VaultService vaultService) {
         this.recordService = new DnsRecordService(vaultService, new DnsAuditService());
 
-        setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
+        getStyleClass().add("bg-primary");
         setSpacing(0);
 
         buildUI();

@@ -294,7 +294,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
         operationCombo.setPrefWidth(400);
 
         Label descLabel = new Label();
-        descLabel.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + "; -fx-font-size: 11px;");
+        descLabel.getStyleClass().add("label-helper");
         descLabel.setWrapText(true);
 
         operationCombo.valueProperty().addListener((obs, oldVal, newVal) -> {
@@ -312,7 +312,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
     private VBox buildFilterSection() {
         VBox section = new VBox(10);
         section.setPadding(new Insets(10));
-        section.setStyle("-fx-background-color: #f8f9fa; -fx-background-radius: 4px; -fx-border-color: #dee2e6; -fx-border-radius: 4px;");
+        section.getStyleClass().add("section-box");
 
         Label titleLabel = new Label("Search & Filters");
         titleLabel.getStyleClass().add("label-field");
@@ -702,7 +702,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
     private VBox buildPtrOptionsSection() {
         VBox section = new VBox(12);
         section.setPadding(new Insets(12));
-        section.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-background-radius: 4px;");
+        section.getStyleClass().add("bg-secondary");
 
         Label titleLabel = new Label("PTR Verification Options");
         titleLabel.getStyleClass().add("font-bold");
@@ -765,7 +765,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
         progressBar.setVisible(false);
 
         progressLabel = new Label();
-        progressLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        progressLabel.getStyleClass().add("label-helper");
         progressLabel.setVisible(false);
 
         section.getChildren().addAll(progressBar, progressLabel);

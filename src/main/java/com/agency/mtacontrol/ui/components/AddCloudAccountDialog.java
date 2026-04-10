@@ -229,7 +229,7 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
 
         // Default account checkbox (common)
         defaultCheck = new CheckBox("Set as default account");
-        defaultCheck.setStyle("-fx-font-size: 12px; -fx-text-fill: #333333;");
+        defaultCheck.getStyleClass().addAll("styled-checkbox", "text-sm");
 
         // Test Connection row
         HBox testRow = new HBox(testBtn);
@@ -272,11 +272,11 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
         profileModeRadio = new RadioButton("AWS Profile");
         profileModeRadio.setToggleGroup(credentialModeGroup);
         profileModeRadio.setSelected(true);
-        profileModeRadio.setStyle("-fx-font-size: 12px;");
+        profileModeRadio.getStyleClass().add("text-sm");
 
         vaultModeRadio = new RadioButton("Enter Keys (Encrypted Vault)");
         vaultModeRadio.setToggleGroup(credentialModeGroup);
-        vaultModeRadio.setStyle("-fx-font-size: 12px;");
+        vaultModeRadio.getStyleClass().add("text-sm");
 
         HBox modeRow = new HBox(16, profileModeRadio, vaultModeRadio);
         modeRow.setPadding(new Insets(2, 0, 4, 0));
@@ -312,7 +312,8 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
         styleTextField(secretKeyField);
 
         Label securityLabel = new Label("Keys are encrypted in the vault and used in memory only.");
-        securityLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: #28a745;");
+        securityLabel.getStyleClass().add("label-helper");
+        securityLabel.setStyle("-fx-text-fill: #28a745;");
 
         vaultKeySection.getChildren().addAll(accessKeyField, secretKeyField, securityLabel);
         credSection.getChildren().add(vaultKeySection);
@@ -381,6 +382,9 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
                 }
             }
         });
+
+        // Enable drag-to-reorder (preserves the custom cell factory above)
+        com.agency.mtacontrol.ui.DragReorderSupport.enableForList(rolesListView);
 
         // Role action buttons
         Button addRoleBtn = new Button("Add Role");
@@ -469,9 +473,9 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
 
                     VBox textBox = new VBox(2);
                     Label name = new Label(item.getDisplayName());
-                    name.setStyle("-fx-font-weight: bold; -fx-font-size: 11px;");
+                    name.getStyleClass().addAll("text-xs", "font-bold");
                     Label desc = new Label(item.getDescription());
-                    desc.setStyle("-fx-text-fill: #888888; -fx-font-size: 10px;");
+                    desc.getStyleClass().add("label-helper");
                     textBox.getChildren().addAll(name, desc);
 
                     // MFA badge
@@ -617,10 +621,10 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
         VBox section = new VBox(6);
 
         Label labelNode = new Label(label);
-        labelNode.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        labelNode.getStyleClass().add("label-field");
 
         Label hintNode = new Label(hint);
-        hintNode.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        hintNode.getStyleClass().add("label-helper");
 
         section.getChildren().addAll(labelNode, hintNode);
         return section;
@@ -963,7 +967,7 @@ public class AddCloudAccountDialog extends Dialog<CloudAccount> {
 
                 // Provider name
                 Label label = new Label(provider.getDisplayName());
-                label.setStyle("-fx-font-size: 12px;");
+                label.getStyleClass().add("text-sm");
 
                 box.getChildren().addAll(indicator, label);
                 setGraphic(box);

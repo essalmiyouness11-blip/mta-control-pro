@@ -80,7 +80,7 @@ public class ServerDnsRegistryPane extends VBox {
         this.servers = servers != null ? new ArrayList<>(servers) : new ArrayList<>();
 
         setSpacing(0);
-        setStyle("-fx-background-color: " + AppTheme.bgPrimary() + ";");
+        getStyleClass().add("bg-primary");
 
         // --- Header ---
         HBox header = buildHeader();
@@ -783,7 +783,7 @@ public class ServerDnsRegistryPane extends VBox {
         ScrollPane scroll = new ScrollPane(content);
         scroll.setFitToWidth(true);
         scroll.setPrefHeight(450);
-        scroll.setStyle("-fx-background-color: transparent;");
+        scroll.getStyleClass().add("scroll-transparent");
 
         Alert details = new Alert(Alert.AlertType.INFORMATION);
         details.setTitle("DNS Record Details");

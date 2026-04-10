@@ -5476,6 +5476,11 @@ public class MainController {
 
         view.getChildren().addAll(header, emailSectionHeader, emailStatsRow, infraSectionHeader, infraStatsRow, quickActionsCard, bottomRow);
 
+        // Staggered entrance animation for dashboard sections (Phase 5.1)
+        com.agency.mtacontrol.ui.PageTransitions.staggerFadeIn(60,
+            header, emailSectionHeader, emailStatsRow, infraSectionHeader, infraStatsRow, quickActionsCard, bottomRow
+        ).play();
+
         ScrollPane scrollPane = new ScrollPane(view);
         scrollPane.setFitToWidth(true);
         scrollPane.setStyle("-fx-background-color: transparent;");
