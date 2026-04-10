@@ -62,6 +62,7 @@ import com.agency.mtacontrol.ui.components.ToastNotification;
 import com.agency.mtacontrol.ui.components.WelcomeTourDialog;
 import com.agency.mtacontrol.ui.components.HealthHeatmap;
 import com.agency.mtacontrol.ui.components.SparklineChart;
+import com.agency.mtacontrol.ui.components.TimelineView;
 import javafx.stage.Stage;
 import com.agency.mtacontrol.ui.TableViewEnhancer;
 import com.agency.mtacontrol.ui.TableViewStyler;
