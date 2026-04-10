@@ -5357,6 +5357,12 @@ public class MainController {
 
         emailStatsRow.getChildren().addAll(deliveryRateCard, bounceRateCard, queueSizeCard, rblStatusCard);
 
+        // Add sparklines to email metric cards (sample 24h trend)
+        attachSparkline(deliveryRateCard, java.util.List.of(96.5, 97.1, 97.8, 98.2, 98.5, 98.7, 98.5), AppTheme.SUCCESS);
+        attachSparkline(bounceRateCard, java.util.List.of(2.1, 1.9, 1.7, 1.5, 1.3, 1.4, 1.2), AppTheme.WARNING);
+        attachSparkline(queueSizeCard, java.util.List.of(450.0, 520.0, 480.0, 410.0, 380.0, 320.0, 290.0), AppTheme.PRIMARY);
+        attachSparkline(rblStatusCard, java.util.List.of(100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0), AppTheme.SUCCESS);
+
         // ===== Infrastructure Section =====
         HBox infraSectionHeader = new HBox(8);
         infraSectionHeader.setAlignment(Pos.CENTER_LEFT);
@@ -5479,11 +5485,26 @@ public class MainController {
 
         healthHeader.getChildren().addAll(healthTitle, healthSpacer, refreshHealthBtn);
 
-        VBox healthContent = new VBox(8);
+        VBox healthContent = new VBox(12);
         healthContent.getStyleClass().add("card-content");
+
+        // Health heatmap — visual grid of all servers colored by status
+        HealthHeatmap<Server> heatmap = new HealthHeatmap<>();
+        heatmap.setTitle("Fleet Status");
+        heatmap.setItems(cachedServers,
+            s -> s.getDisplayName() != null ? s.getDisplayName() : (s.getId() != null ? s.getId() : "server"),
+            s -> {
+                Server.HealthStatus hs = s.getHealthStatus();
+                if (hs == Server.HealthStatus.HEALTHY) return HealthHeatmap.Status.HEALTHY;
+                if (hs == Server.HealthStatus.NEEDS_ATTENTION) return HealthHeatmap.Status.WARNING;
+                if (hs == Server.HealthStatus.CRITICAL) return HealthHeatmap.Status.CRITICAL;
+                return HealthHeatmap.Status.UNKNOWN;
+            });
+        heatmap.setOnCellClick(s -> showServerHealthDashboard());
 
         // Sample server health items (will be populated dynamically)
         healthContent.getChildren().addAll(
+                heatmap,
                 buildServerHealthItem("mail-server-01", "Running", 98.5, 1.2, 234),
                 buildServerHealthItem("mail-server-02", "Running", 97.8, 1.5, 456),
                 buildServerHealthItem("mail-server-03", "Running", 99.1, 0.8, 123),
@@ -5681,6 +5702,17 @@ public class MainController {
         item.setGraphic(menuIcon);
         item.setOnAction(handler);
         return item;
+    }
+
+    /**
+     * Attach a small sparkline trend chart to the bottom of a metric card.
+     * Used on the dashboard to show 24h trend below the metric value.
+     */
+    private void attachSparkline(MetricCard card, java.util.List<Double> values, String color) {
+        SparklineChart spark = new SparklineChart(160, 28);
+        spark.setLineColor(color);
+        spark.setData(values);
+        card.getChildren().add(spark);
     }
 
     private HBox buildServerHealthItem(String serverName, String status, double deliveryRate,
