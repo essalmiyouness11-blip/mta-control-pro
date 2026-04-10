@@ -123,13 +123,16 @@ public class PmtaConfigManagerPane extends VBox {
         VBox mainContent = new VBox(AppTheme.SPACING_LG);
         mainContent.setPadding(new Insets(AppTheme.SPACING_XXL));
 
-        mainContent.getChildren().addAll(
-                buildHeader(),
-                buildMetricCardsRow(),
-                buildToolbar(),
-                buildMainContent(),
-                buildConfigPreview()
-        );
+        var header = buildHeader();
+        var metricCardsRow = buildMetricCardsRow();
+        var toolbar = buildToolbar();
+        var main = buildMainContent();
+        var configPreview = buildConfigPreview();
+
+        mainContent.getChildren().addAll(header, metricCardsRow, toolbar, main, configPreview);
+
+        // Staggered fade-in entrance
+        com.agency.mtacontrol.ui.PageTransitions.staggerFadeIn(50, header, metricCardsRow, toolbar, main).play();
 
         ScrollPane scrollPane = new ScrollPane(mainContent);
         scrollPane.setFitToWidth(true);

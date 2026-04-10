@@ -136,6 +136,9 @@ public class DnsRecordsManagerPane extends VBox {
         VBox.setVgrow(splitPane, Priority.ALWAYS);
 
         getChildren().addAll(header, sep, splitPane);
+
+        // Staggered fade-in entrance
+        com.agency.mtacontrol.ui.PageTransitions.staggerFadeIn(60, header, splitPane).play();
     }
 
     private HBox buildPageHeader() {

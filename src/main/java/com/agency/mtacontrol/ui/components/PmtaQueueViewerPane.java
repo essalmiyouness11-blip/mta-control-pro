@@ -157,6 +157,12 @@ public class PmtaQueueViewerPane extends VBox {
         mainStack.getChildren().add(contentContainer);
         outerContent.getChildren().add(mainStack);
 
+        // Staggered fade-in entrance for the outer content children
+        if (outerContent.getChildren().size() >= 2) {
+            javafx.scene.Node[] toAnimate = outerContent.getChildren().toArray(new javafx.scene.Node[0]);
+            com.agency.mtacontrol.ui.PageTransitions.staggerFadeIn(50, toAnimate).play();
+        }
+
         ScrollPane scrollPane = new ScrollPane(outerContent);
         scrollPane.setFitToWidth(true);
         scrollPane.setFitToHeight(true);

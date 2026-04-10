@@ -124,6 +124,9 @@ public class ServerDnsRegistryPane extends VBox {
 
         getChildren().addAll(header, statsPane, filterBar, batchToolbar, tableToolbar, table, groupSection);
 
+        // Staggered fade-in entrance
+        com.agency.mtacontrol.ui.PageTransitions.staggerFadeIn(50, header, statsPane, filterBar, table, groupSection).play();
+
         // --- Listeners ---
         searchField.textProperty().addListener((obs, o, n) -> applyFilters());
         statusFilter.setOnAction(e -> applyFilters());

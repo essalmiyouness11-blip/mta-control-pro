@@ -173,6 +173,9 @@ public class AuditTrailPane extends VBox {
 
         getChildren().addAll(headerBox, filterBar, tableToolbar, table, statusBar);
 
+        // Staggered fade-in entrance
+        com.agency.mtacontrol.ui.PageTransitions.staggerFadeIn(50, headerBox, filterBar, table).play();
+
         // --- Listeners ---
         refreshBtn.setOnAction(e -> loadData());
         exportBtn.setOnAction(e -> exportCsv());
