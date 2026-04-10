@@ -216,20 +216,16 @@ public class InstanceDetailsDialog extends Dialog<Void> {
             headerRow.setStyle("-fx-background-radius: 8 8 0 0;");
             Label hPrivate = new Label("Private IP");
             hPrivate.setMinWidth(130);
-            hPrivate.getStyleClass().add("label-helper");
-            hPrivate.setStyle("-fx-font-weight: 600;");
+            hPrivate.getStyleClass().addAll("label-helper", "font-bold");
             Label hPublic = new Label("Public IP");
             hPublic.setMinWidth(140);
-            hPublic.getStyleClass().add("label-helper");
-            hPublic.setStyle("-fx-font-weight: 600;");
+            hPublic.getStyleClass().addAll("label-helper", "font-bold");
             Label hPtr = new Label("PTR Record");
-            hPtr.getStyleClass().add("label-helper");
-            hPtr.setStyle("-fx-font-weight: 600;");
+            hPtr.getStyleClass().addAll("label-helper", "font-bold");
             HBox.setHgrow(hPtr, Priority.ALWAYS);
             Label hStatus = new Label("Status");
             hStatus.setMinWidth(80);
-            hStatus.getStyleClass().add("label-helper");
-            hStatus.setStyle("-fx-font-weight: 600;");
+            hStatus.getStyleClass().addAll("label-helper", "font-bold");
             headerRow.getChildren().addAll(hPrivate, hPublic, hPtr, hStatus);
             ipsSection.getChildren().add(headerRow);
 
@@ -344,8 +340,7 @@ public class InstanceDetailsDialog extends Dialog<Void> {
                     ipCard.setPadding(new Insets(8, 12, 8, 12));
                     ipCard.getStyleClass().add("section-box");
                     Label ipLabel = new Label(rec.getPublicIp() != null ? rec.getPublicIp() : "N/A");
-                    ipLabel.getStyleClass().addAll("label-form-field", "mono");
-                    ipLabel.setStyle("-fx-font-weight: 700;");
+                    ipLabel.getStyleClass().addAll("label-form-field", "mono", "font-bold");
                     ipCard.getChildren().add(ipLabel);
 
                     if (rec.hasPtr()) {
