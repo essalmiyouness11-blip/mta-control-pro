@@ -423,6 +423,15 @@ public class MainController {
             log.warn("Failed to wire sidebar badge counts: {}", ex.getMessage());
         }
 
+        // Start dashboard heatmap auto-refresh (every 30s)
+        try {
+            javafx.animation.Timeline heatmapPoll = new javafx.animation.Timeline(
+                new javafx.animation.KeyFrame(javafx.util.Duration.seconds(30),
+                    e -> refreshDashboardHeatmap()));
+            heatmapPoll.setCycleCount(javafx.animation.Animation.INDEFINITE);
+            heatmapPoll.play();
+        } catch (Exception ignored) {}
+
         // Show welcome tour on first launch (after the dashboard renders)
         try {
             com.agency.mtacontrol.service.UserPreferencesService prefs =

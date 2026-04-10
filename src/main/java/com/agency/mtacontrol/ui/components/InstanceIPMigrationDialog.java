@@ -363,7 +363,8 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
 
         sourceIpsTable.getColumns().addAll(srcIpCol, srcPrivateCol, srcAllocCol, srcPtrCol);
         sourceIpsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        sourceBox.getChildren().addAll(sourceTitle, sourceStatusLabel, sourceIpsTable);
+        HBox srcTableToolbar = new com.agency.mtacontrol.ui.TableViewEnhancer<>(sourceIpsTable).buildCompactToolbar();
+        sourceBox.getChildren().addAll(sourceTitle, sourceStatusLabel, srcTableToolbar, sourceIpsTable);
 
         // Target instance info
         VBox targetBox = new VBox(8);
@@ -396,7 +397,8 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
 
         targetIpsTable.getColumns().addAll(tgtIpCol, tgtPrivateCol, tgtAllocCol, tgtPtrCol);
         targetIpsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        targetBox.getChildren().addAll(targetTitle, targetStatusLabel, targetIpsTable);
+        HBox tgtTableToolbar = new com.agency.mtacontrol.ui.TableViewEnhancer<>(targetIpsTable).buildCompactToolbar();
+        targetBox.getChildren().addAll(targetTitle, targetStatusLabel, tgtTableToolbar, targetIpsTable);
 
         section.getChildren().addAll(headerBox, sourceBox, targetBox);
         return section;

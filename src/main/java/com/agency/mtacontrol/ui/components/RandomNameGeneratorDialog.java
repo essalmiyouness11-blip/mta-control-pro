@@ -217,7 +217,8 @@ public class RandomNameGeneratorDialog extends BaseDialog<Void> {
 
         updateGeneratorStats();
 
-        root.getChildren().addAll(controlsRow, generatedTable, actionsRow);
+        HBox genTableToolbar = new com.agency.mtacontrol.ui.TableViewEnhancer<>(generatedTable).buildCompactToolbar();
+        root.getChildren().addAll(controlsRow, genTableToolbar, generatedTable, actionsRow);
         return root;
     }
 
@@ -519,7 +520,8 @@ public class RandomNameGeneratorDialog extends BaseDialog<Void> {
         refreshContextFilter();
         updateRegistryStats();
 
-        root.getChildren().addAll(filterRow, usedTable, actionsRow);
+        HBox usedTableToolbar = new com.agency.mtacontrol.ui.TableViewEnhancer<>(usedTable).buildCompactToolbar();
+        root.getChildren().addAll(filterRow, usedTableToolbar, usedTable, actionsRow);
         return root;
     }
 

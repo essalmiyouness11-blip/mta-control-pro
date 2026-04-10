@@ -348,7 +348,10 @@ public class DnsRecordsManagerPane extends VBox {
         // Status bar
         HBox statusBar = buildStatusBar();
 
-        panel.getChildren().addAll(toolbar, filterBar, recordsStack, statusBar);
+        // Enhanced table toolbar (column toggle + CSV export)
+        HBox dnsRecordsTableToolbar = new com.agency.mtacontrol.ui.TableViewEnhancer<>(recordsTable).buildCompactToolbar();
+
+        panel.getChildren().addAll(toolbar, filterBar, dnsRecordsTableToolbar, recordsStack, statusBar);
         VBox.setVgrow(panel, Priority.ALWAYS);
         return panel;
     }
