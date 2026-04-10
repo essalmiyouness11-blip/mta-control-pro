@@ -1744,3 +1744,36 @@
 .dark-mode .network-status-banner.connected    { -fx-background-color: #23863630; }
 .dark-mode .network-status-banner.disconnected { -fx-background-color: #DA363330; }
 .dark-mode .network-status-banner.degraded     { -fx-background-color: #9E6A0330; }
+
+/* ===== Dark Mode - Code Viewer ===== */
+.dark-mode .code-viewer {
+    -fx-border-color: #30363D;
+}
+
+.dark-mode .code-viewer .code-content {
+    -fx-background-color: #0D1117;
+    -fx-text-fill: #C9D1D9;
+}
+
+.dark-mode .code-viewer .code-content .content {
+    -fx-background-color: #0D1117;
+}
+
+.dark-mode .code-viewer .code-readonly {
+    -fx-background-color: #161B22;
+    -fx-text-fill: #C9D1D9;
+}
+
+.dark-mode .code-viewer .code-readonly .content {
+    -fx-background-color: #161B22;
+}
+
+.dark-mode .code-viewer .code-gutter {
+    -fx-background-color: #161B22;
+    -fx-text-fill: #6E7681;
+    -fx-border-color: #30363D;
+}
+
+.dark-mode .code-viewer .code-gutter .content {
+    -fx-background-color: #161B22;
+}

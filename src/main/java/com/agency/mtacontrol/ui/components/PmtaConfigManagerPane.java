@@ -85,7 +85,7 @@ public class PmtaConfigManagerPane extends VBox {
     private final List<ToggleButton> presetToggles = new ArrayList<>();
 
     // Config preview
-    private TextArea configPreview;
+    private CodeViewer configPreview;
     private TitledPane previewPane;
 
     // Tab pane
@@ -596,31 +596,17 @@ public class PmtaConfigManagerPane extends VBox {
         VBox previewContainer = new VBox(AppTheme.SPACING_SM);
         previewContainer.setPadding(new Insets(AppTheme.SPACING_MD));
 
-        HBox previewHeader = new HBox(AppTheme.SPACING_SM);
-        previewHeader.setAlignment(Pos.CENTER_LEFT);
-
-        Button copyBtn = new Button("Copy to Clipboard");
-        FontIcon copyIcon = new FontIcon(FontAwesomeSolid.COPY);
-        copyIcon.setIconSize(AppTheme.ICON_SM);
-        copyBtn.setGraphic(copyIcon);
-        StyleUtils.applySecondaryButton(copyBtn);
-        copyBtn.setOnAction(e -> {
-            ClipboardContent cc = new ClipboardContent();
-            cc.putString(configPreview.getText());
-            Clipboard.getSystemClipboard().setContent(cc);
-            ToastNotification.success("Config copied to clipboard");
-        });
-
-        previewHeader.getChildren().add(copyBtn);
-
-        configPreview = new TextArea();
-        configPreview.setEditable(false);
-        configPreview.setWrapText(false);
-        configPreview.setPrefHeight(250);
-        configPreview.getStyleClass().addAll("styled-textarea", "mono");
+        // CodeViewer has built-in copy/download/wrap/lineNumbers toolbar
+        configPreview = CodeViewer.of("")
+            .readOnly()
+            .withLineNumbers()
+            .language("pmta")
+            .rows(15)
+            .build();
+        configPreview.setPrefHeight(280);
         VBox.setVgrow(configPreview, Priority.ALWAYS);
 
-        previewContainer.getChildren().addAll(previewHeader, configPreview);
+        previewContainer.getChildren().add(configPreview);
 
         previewPane = new TitledPane("Config Preview", previewContainer);
         previewPane.setExpanded(false);
@@ -890,10 +876,10 @@ public class PmtaConfigManagerPane extends VBox {
         syncModelFromTabs();
         try {
             String config = PmtaConfigGenerator.generate(currentModel);
-            configPreview.setText(config);
+            configPreview.setContent(config);
         } catch (Exception e) {
             log.error("Error generating config preview", e);
-            configPreview.setText("# Error generating config: " + e.getMessage());
+            configPreview.setContent("# Error generating config: " + e.getMessage());
         }
     }
 

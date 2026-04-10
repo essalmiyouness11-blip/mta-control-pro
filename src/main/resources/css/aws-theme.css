@@ -3200,3 +3200,61 @@
 .network-status-banner.connected { -fx-background-color: #E3FCEF; }
 .network-status-banner.disconnected { -fx-background-color: #FFEBE6; }
 .network-status-banner.degraded { -fx-background-color: #FFFAE6; }
+
+/* ===== Code Viewer ===== */
+.code-viewer {
+    -fx-border-color: #E2E8F0;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+}
+
+.code-viewer .code-content {
+    -fx-font-family: "SFMono-Regular", "Consolas", "Liberation Mono", "Menlo", monospace;
+    -fx-font-size: 12px;
+    -fx-background-color: #FAFBFC;
+    -fx-border-width: 0;
+    -fx-border-radius: 0;
+    -fx-background-radius: 0;
+    -fx-padding: 8 12;
+    -fx-text-fill: #1F2328;
+}
+
+.code-viewer .code-content:focused {
+    -fx-border-width: 0;
+    -fx-effect: null;
+}
+
+.code-viewer .code-content .content {
+    -fx-background-color: #FAFBFC;
+}
+
+.code-viewer .code-readonly {
+    -fx-background-color: #F6F8FA;
+    -fx-text-fill: #24292F;
+}
+
+.code-viewer .code-readonly .content {
+    -fx-background-color: #F6F8FA;
+}
+
+.code-viewer .code-gutter {
+    -fx-font-family: "SFMono-Regular", "Consolas", "Liberation Mono", "Menlo", monospace;
+    -fx-font-size: 12px;
+    -fx-background-color: #F1F5F9;
+    -fx-text-fill: #94A3B8;
+    -fx-padding: 8 8 8 4;
+    -fx-alignment: top-right;
+    -fx-border-width: 0 1 0 0;
+    -fx-border-color: #E2E8F0;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
+}
+
+.code-viewer .code-gutter .content {
+    -fx-background-color: #F1F5F9;
+}
+
+.code-viewer .code-gutter:focused {
+    -fx-border-width: 0 1 0 0;
+    -fx-effect: null;
+}
