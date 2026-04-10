@@ -10577,34 +10577,31 @@ public class MainController {
             Label count = new Label(events.size() + " events");
             count.getStyleClass().add("label-caption");
 
-            VBox timeline = new VBox(8);
+            // Use TimelineView for chronological display
+            com.agency.mtacontrol.ui.components.TimelineView timeline = new com.agency.mtacontrol.ui.components.TimelineView();
+            timeline.setPrefHeight(360);
+            java.util.List<com.agency.mtacontrol.ui.components.TimelineView.Entry> entries = new java.util.ArrayList<>();
             for (com.agency.mtacontrol.service.db.IpEventRepository.IpEvent event : events) {
-                HBox row = new HBox(12);
-                row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-                row.setPadding(new Insets(6, 12, 6, 12));
-                row.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 8; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 8;");
-
-                Label typeLabel = new Label(event.eventType != null ? event.eventType.replace("_", " ") : "Event");
-                typeLabel.getStyleClass().add("label-field");
-                typeLabel.setMinWidth(100);
-
-                Label detailLabel = new Label(event.details != null ? event.details : "");
-                detailLabel.getStyleClass().add("label-caption");
-                HBox.setHgrow(detailLabel, Priority.ALWAYS);
-
-                Label timeLabel = new Label(event.timestamp != null ? event.timestamp.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM HH:mm")) : "");
-                timeLabel.getStyleClass().add("label-helper");
-
-                row.getChildren().addAll(typeLabel, detailLabel, timeLabel);
-                timeline.getChildren().add(row);
+                String eventType = event.eventType != null ? event.eventType.replace("_", " ") : "Event";
+                String details = event.details != null ? event.details : "";
+                java.time.LocalDateTime ts = event.timestamp != null ? event.timestamp : java.time.LocalDateTime.now();
+                // Choose timeline entry type based on event keywords
+                com.agency.mtacontrol.ui.components.TimelineView.Type type;
+                String upper = eventType.toUpperCase();
+                if (upper.contains("FAIL") || upper.contains("ERROR") || upper.contains("RELEASE")) {
+                    type = com.agency.mtacontrol.ui.components.TimelineView.Type.ERROR;
+                } else if (upper.contains("SUCCESS") || upper.contains("ASSOC") || upper.contains("ALLOCAT")) {
+                    type = com.agency.mtacontrol.ui.components.TimelineView.Type.SUCCESS;
+                } else if (upper.contains("WARN")) {
+                    type = com.agency.mtacontrol.ui.components.TimelineView.Type.WARNING;
+                } else {
+                    type = com.agency.mtacontrol.ui.components.TimelineView.Type.INFO;
+                }
+                entries.add(new com.agency.mtacontrol.ui.components.TimelineView.Entry(eventType, details, ts, type));
             }
+            timeline.setEntries(entries);
 
-            ScrollPane scroll = new ScrollPane(timeline);
-            scroll.setFitToWidth(true);
-            scroll.setPrefHeight(300);
-            scroll.setStyle("-fx-background-color: transparent;");
-
-            content.getChildren().addAll(title, count, scroll);
+            content.getChildren().addAll(title, count, timeline);
         }
 
         dialog.getDialogPane().setContent(content);
