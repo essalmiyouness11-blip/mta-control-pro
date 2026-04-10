@@ -375,7 +375,8 @@ public class PmtaConfigManagerPane extends VBox {
                 "Remove", this::removeSelectedVmta
         );
 
-        container.getChildren().addAll(vmtaTable, actions);
+        HBox vmtaToolbar = new com.agency.mtacontrol.ui.TableViewEnhancer<>(vmtaTable).buildCompactToolbar();
+        container.getChildren().addAll(vmtaToolbar, vmtaTable, actions);
         return container;
     }
 
@@ -424,7 +425,8 @@ public class PmtaConfigManagerPane extends VBox {
                 "Remove", this::removeSelectedPool
         );
 
-        container.getChildren().addAll(poolTable, actions);
+        HBox poolToolbar = new com.agency.mtacontrol.ui.TableViewEnhancer<>(poolTable).buildCompactToolbar();
+        container.getChildren().addAll(poolToolbar, poolTable, actions);
         return container;
     }
 
@@ -475,7 +477,8 @@ public class PmtaConfigManagerPane extends VBox {
                 "Remove", this::removeSelectedDomain
         );
 
-        container.getChildren().addAll(domainTable, actions);
+        HBox domainToolbar = new com.agency.mtacontrol.ui.TableViewEnhancer<>(domainTable).buildCompactToolbar();
+        container.getChildren().addAll(domainToolbar, domainTable, actions);
         return container;
     }
 
