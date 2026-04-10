@@ -6804,12 +6804,8 @@ public class MainController {
 
         SeparatorMenuItem sep3 = new SeparatorMenuItem();
 
-        MenuItem terminateMenuItem = new MenuItem("Terminate Instance");
-        FontIcon terminateMenuIcon = new FontIcon(FontAwesomeSolid.SKULL);
-        terminateMenuIcon.setIconSize(14);
-        terminateMenuIcon.setIconColor(Color.web(AppTheme.DANGER));
-        terminateMenuItem.setGraphic(terminateMenuIcon);
-        terminateMenuItem.setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
+        MenuItem terminateMenuItem = com.agency.mtacontrol.ui.ContextMenuBuilder.makeDangerItem(
+            "Terminate Instance", FontAwesomeSolid.SKULL, null);
 
         SeparatorMenuItem sep4 = new SeparatorMenuItem();
 
@@ -7775,11 +7771,8 @@ public class MainController {
         // Context menu
         ContextMenu contextMenu = new ContextMenu();
 
-        MenuItem releaseMenuItem = new MenuItem("Release Elastic IP");
-        FontIcon releaseMenuIcon = new FontIcon(FontAwesomeSolid.TRASH);
-        releaseMenuIcon.setIconSize(14);
-        releaseMenuIcon.setIconColor(Color.web(AppTheme.DANGER));
-        releaseMenuItem.setGraphic(releaseMenuIcon);
+        MenuItem releaseMenuItem = com.agency.mtacontrol.ui.ContextMenuBuilder.makeDangerItem(
+            "Release Elastic IP", FontAwesomeSolid.TRASH, null);
 
         MenuItem associateMenuItem = new MenuItem("Associate with Instance");
         FontIcon associateMenuIcon = new FontIcon(FontAwesomeSolid.LINK);
@@ -15124,8 +15117,8 @@ public class MainController {
             if (selected != null) generateLicenseForUser(selected);
         });
 
-        MenuItem revokeItem = new MenuItem("Revoke License");
-        revokeItem.setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
+        MenuItem revokeItem = com.agency.mtacontrol.ui.ContextMenuBuilder.makeDangerItem(
+            "Revoke License", FontAwesomeSolid.BAN, null);
         PermissionGuard.guard(revokeItem, Permission.USERS_MANAGE, "revoke licenses", () -> {
             User selected = table.getSelectionModel().getSelectedItem();
             if (selected != null) {
@@ -15152,7 +15145,8 @@ public class MainController {
             }
         });
 
-        MenuItem deleteItem = new MenuItem("Delete User");
+        MenuItem deleteItem = com.agency.mtacontrol.ui.ContextMenuBuilder.makeDangerItem(
+            "Delete User", FontAwesomeSolid.USER_TIMES, null);
         PermissionGuard.guard(deleteItem, Permission.USERS_MANAGE, "manage users", () -> {
             User selected = table.getSelectionModel().getSelectedItem();
             if (selected != null) confirmDeleteUser(selected);
