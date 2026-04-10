@@ -182,7 +182,7 @@ public class SpfRecordsViewerDialog extends Dialog<Void> {
                     groupIcon.setIconSize(12);
                     groupIcon.setIconColor(Color.web(COLOR_PRIMARY));
                     Label label = new Label(item);
-                    label.setStyle("-fx-font-weight: 600;");
+                    label.getStyleClass().add("text-semibold");
                     box.getChildren().addAll(groupIcon, label);
                     setGraphic(box);
                 }

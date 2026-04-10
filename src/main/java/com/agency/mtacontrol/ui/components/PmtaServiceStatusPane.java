@@ -399,7 +399,7 @@ public class PmtaServiceStatusPane extends VBox {
         ));
         queueCol.prefWidthProperty().bind(table.widthProperty().multiply(0.10));
         queueCol.setMinWidth(60);
-        queueCol.setStyle("-fx-alignment: CENTER-RIGHT;");
+        queueCol.getStyleClass().add("align-center-right");
         queueCol.setCellFactory(col -> new TableCell<>() {
             @Override
             protected void updateItem(String item, boolean empty) {
@@ -420,7 +420,7 @@ public class PmtaServiceStatusPane extends VBox {
         ));
         connsCol.prefWidthProperty().bind(table.widthProperty().multiply(0.08));
         connsCol.setMinWidth(50);
-        connsCol.setStyle("-fx-alignment: CENTER-RIGHT;");
+        connsCol.getStyleClass().add("align-center-right");
         connsCol.setCellFactory(col -> new TableCell<>() {
             @Override
             protected void updateItem(String item, boolean empty) {

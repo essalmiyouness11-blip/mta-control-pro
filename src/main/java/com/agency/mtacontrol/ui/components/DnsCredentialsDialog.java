@@ -105,7 +105,7 @@ public class DnsCredentialsDialog extends Dialog<Boolean> {
         dialogPane.setMinHeight(400);
         dialogPane.setPrefHeight(600);
         dialogPane.setMaxHeight(900);
-        dialogPane.setStyle("-fx-padding: 0;");
+        dialogPane.getStyleClass().add("no-padding");
         dialogPane.getStyleClass().add("bg-surface");
 
         VBox container = new VBox(0);

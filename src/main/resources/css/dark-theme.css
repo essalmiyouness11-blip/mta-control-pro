@@ -1841,3 +1841,33 @@
 
 .dark-mode .scroll-pane-transparent { -fx-background-color: transparent; }
 .dark-mode .scroll-pane-transparent .viewport { -fx-background-color: transparent; }
+
+/* ===== Phase 6 helpers — dark mode ===== */
+.dark-mode .text-neutral-dark { -fx-text-fill: #B1BAC4; }
+.dark-mode .text-success-dark { -fx-text-fill: #56D364; }
+.dark-mode .text-warning-dark { -fx-text-fill: #E3B341; }
+.dark-mode .text-danger-dark  { -fx-text-fill: #FF7B72; }
+.dark-mode .text-info         { -fx-text-fill: #79C0FF; }
+
+.dark-mode .card-status {
+    -fx-background-color: #161B22;
+    -fx-border-color: #30363D;
+}
+.dark-mode .cell-empty { -fx-text-fill: #6E7681; }
+.dark-mode .warning-banner {
+    -fx-text-fill: #E3B341;
+    -fx-background-color: rgba(210, 153, 34, 0.18);
+}
+.dark-mode .danger-text-bold  { -fx-text-fill: #FF7B72; }
+.dark-mode .success-text-bold { -fx-text-fill: #56D364; }
+
+/* ===== Phase 6 alignment + warning-bold (dark mode) ===== */
+.dark-mode .warning-text-bold { -fx-text-fill: #D29922; }
+
+/* ===== Alert boxes — dark mode ===== */
+.dark-mode .alert-box-danger  { -fx-background-color: rgba(248, 81, 73, 0.18); }
+.dark-mode .alert-box-warning { -fx-background-color: rgba(210, 153, 34, 0.18); }
+.dark-mode .alert-box-info    { -fx-background-color: rgba(79, 140, 255, 0.18); }
+.dark-mode .alert-box-success { -fx-background-color: rgba(63, 185, 80, 0.18); }
+
+.dark-mode .bg-border-color { -fx-background-color: #30363D; }

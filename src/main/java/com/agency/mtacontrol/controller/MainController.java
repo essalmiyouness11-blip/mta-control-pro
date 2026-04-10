@@ -1526,7 +1526,7 @@ public class MainController {
         awsSessionIndicator.setFill(Color.web(AppTheme.textTertiary()));
 
         awsSessionStatus = new Label("Disconnected");
-        awsSessionStatus.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(awsSessionStatus, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.TERTIARY); awsSessionStatus.getStyleClass().add("label-helper");
 
         statusRow.getChildren().addAll(awsSessionIndicator, awsSessionStatus);
         statusSection.getChildren().addAll(awsLabel, statusRow);
@@ -1585,7 +1585,7 @@ public class MainController {
                     "-fx-background-radius: 4; -fx-cursor: hand;");
 
             awsSessionStatus.setText("Not configured");
-            awsSessionStatus.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
+            com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(awsSessionStatus, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.TERTIARY); awsSessionStatus.getStyleClass().add("label-helper");
 
             if (awsSessionIndicator != null) {
                 awsSessionIndicator.setFill(Color.web(AppTheme.textTertiary()));
@@ -1648,7 +1648,7 @@ public class MainController {
             awsSessionBtn.setGraphicTextGap(6);
 
             awsSessionStatus.setText("Disconnected");
-            awsSessionStatus.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + "; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
+            com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(awsSessionStatus, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.TERTIARY); awsSessionStatus.getStyleClass().add("label-helper");
 
             if (awsSessionIndicator != null) {
                 awsSessionIndicator.setFill(Color.web(AppTheme.textTertiary()));
@@ -3114,7 +3114,7 @@ public class MainController {
         profileCol.setCellFactory(col -> new javafx.scene.control.TableCell<SshServerRow, String>() {
             @Override protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
-                if (empty || item == null || item.isEmpty()) { setText("\u2014"); setStyle("-fx-text-fill: " + AppTheme.textTertiary() + ";"); return; }
+                if (empty || item == null || item.isEmpty()) { setText("\u2014"); getStyleClass().add("text-tertiary"); return; }
                 setText(item);
                 setStyle("-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-font-weight: 600; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
             }
@@ -5848,7 +5848,7 @@ public class MainController {
         sep.setMinWidth(1);
         sep.setPrefWidth(1);
         sep.setMinHeight(24);
-        sep.setStyle("-fx-background-color: " + AppTheme.border() + ";");
+        sep.getStyleClass().add("bg-border-color");
         return sep;
     }
 
@@ -6533,7 +6533,7 @@ public class MainController {
 
         Label filteredLabel = new Label();
         filteredLabel.getStyleClass().add("label-body");
-        filteredLabel.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(filteredLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.TERTIARY);
         filteredLabel.setVisible(false);
         filteredLabel.setManaged(false);
 
@@ -6875,7 +6875,7 @@ public class MainController {
         });
         ipCountCol.setPrefWidth(50);
         ipCountCol.setMinWidth(40);
-        ipCountCol.setStyle("-fx-alignment: CENTER;");
+        ipCountCol.getStyleClass().add("align-center");
         ipCountCol.setCellFactory(col -> new TableCell<>() {
             @Override
             protected void updateItem(String item, boolean empty) {
@@ -6970,7 +6970,7 @@ public class MainController {
             return new javafx.beans.property.SimpleStringProperty("\u2014");
         });
         launchTimeCol.setPrefWidth(55);
-        launchTimeCol.setStyle("-fx-alignment: CENTER;");
+        launchTimeCol.getStyleClass().add("align-center");
         launchTimeCol.setCellFactory(col -> new TableCell<>() {
             @Override
             protected void updateItem(String item, boolean empty) {
@@ -6979,7 +6979,7 @@ public class MainController {
                 if (!empty && item != null && !item.equals("\u2014")) {
                     setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
                 } else {
-                    setStyle("-fx-text-fill: " + AppTheme.textTertiary() + ";");
+                    getStyleClass().add("text-tertiary");
                 }
             }
         });
@@ -6995,14 +6995,14 @@ public class MainController {
             return new javafx.beans.property.SimpleStringProperty("\u2014");
         });
         pmtaCol.setPrefWidth(65);
-        pmtaCol.setStyle("-fx-alignment: CENTER;");
+        pmtaCol.getStyleClass().add("align-center");
         pmtaCol.setCellFactory(col -> new TableCell<>() {
             @Override
             protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
                 setText(empty ? null : item);
                 if (empty || item == null || item.equals("\u2014")) {
-                    setStyle("-fx-text-fill: " + AppTheme.textTertiary() + ";");
+                    getStyleClass().add("text-tertiary");
                 } else {
                     setStyle("-fx-text-fill: " + AppTheme.SUCCESS + "; -fx-font-weight: 600; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
                 }
@@ -7870,7 +7870,7 @@ public class MainController {
 
         Label filteredLabel = new Label();
         filteredLabel.getStyleClass().add("label-body");
-        filteredLabel.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(filteredLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.TERTIARY);
         filteredLabel.setVisible(false);
         filteredLabel.setManaged(false);
 
@@ -8166,7 +8166,7 @@ public class MainController {
                 super.updateItem(item, empty);
                 if (empty || item == null || item.equals("\u2014")) {
                     setText("\u2014");
-                    setStyle("-fx-text-fill: " + AppTheme.textTertiary() + ";");
+                    getStyleClass().add("text-tertiary");
                 } else {
                     setText(item);
                     setStyle("-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-font-weight: 500;");
@@ -8193,7 +8193,7 @@ public class MainController {
                 super.updateItem(item, empty);
                 if (empty || item == null || item.equals("\u2014")) {
                     setText("\u2014");
-                    setStyle("-fx-text-fill: " + AppTheme.textTertiary() + ";");
+                    getStyleClass().add("text-tertiary");
                 } else if (item.equals("Clean")) {
                     setText("Clean");
                     setStyle("-fx-text-fill: " + AppTheme.SUCCESS + "; -fx-font-weight: 600;");
@@ -8220,7 +8220,7 @@ public class MainController {
                 super.updateItem(item, empty);
                 if (empty || item == null || item.equals("\u2014")) {
                     setText("\u2014");
-                    setStyle("-fx-text-fill: " + AppTheme.textTertiary() + ";");
+                    getStyleClass().add("text-tertiary");
                     setGraphic(null);
                 } else {
                     setText(null);
@@ -8534,7 +8534,7 @@ public class MainController {
             dialogPane.setMinHeight(450);
             dialogPane.setPrefWidth(650);
             dialogPane.setPrefHeight(520);
-            dialogPane.setStyle("-fx-padding: 0;");
+            dialogPane.getStyleClass().add("no-padding");
 
             // Main container
             VBox mainContainer = new VBox(0);
@@ -8626,7 +8626,7 @@ public class MainController {
             // Warning box
             HBox warningBox = new HBox(12);
             warningBox.setAlignment(Pos.TOP_LEFT);
-            warningBox.setStyle("-fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 8; -fx-padding: 12;");
+            warningBox.getStyleClass().addAll("alert-box", "alert-box-danger");
 
             FontIcon warnIcon = new FontIcon(FontAwesomeSolid.EXCLAMATION_TRIANGLE);
             warnIcon.setIconSize(18);
@@ -8926,7 +8926,7 @@ public class MainController {
 
         Label filteredLabel = new Label();
         filteredLabel.getStyleClass().add("label-body");
-        filteredLabel.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(filteredLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.TERTIARY);
         filteredLabel.setVisible(false);
         filteredLabel.setManaged(false);
 
@@ -10462,7 +10462,7 @@ public class MainController {
             }
 
             Label instanceListLabel = new Label(instanceList.toString());
-            instanceListLabel.setStyle("-fx-font-family: monospace;");
+            instanceListLabel.getStyleClass().add("mono");
 
             // Current IP count
             Label currentCountLabel = new Label("Total current secondary IPs: " + analysis.totalSecondaryIps);
@@ -10565,18 +10565,18 @@ public class MainController {
             // Warning - update dynamically based on keepPrivateIps checkbox
             Label warningLabel = new Label();
             warningLabel.setWrapText(true);
-            warningLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING_DARK + "; -fx-background-color: " + AppTheme.WARNING_BG + "; -fx-padding: 8; -fx-background-radius: 4;");
+            com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(warningLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.WARNING);
 
             // Update warning message based on checkbox
             Runnable updateWarning = () -> {
                 if (keepPrivateIpsCheckbox.isSelected()) {
                     warningLabel.setText("\u2139 INFO: Only Elastic IPs will be renewed. Secondary private IPs will remain unchanged. " +
                             "DNS records pointing to old public IPs will need to be updated.");
-                    warningLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-background-color: " + AppTheme.INFO_BG + "; -fx-padding: 8; -fx-background-radius: 4;");
+                    com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(warningLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.INFO);
                 } else {
                     warningLabel.setText("\u26A0 WARNING: All existing secondary IPs (both private and public) will be released and replaced with new ones. " +
                             "DNS records and configurations using old IPs will need to be updated.");
-                    warningLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING_DARK + "; -fx-background-color: " + AppTheme.WARNING_BG + "; -fx-padding: 8; -fx-background-radius: 4;");
+                    com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(warningLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.WARNING);
                 }
             };
             updateWarning.run();
@@ -10670,7 +10670,7 @@ public class MainController {
         VBox.setVgrow(detailsArea, Priority.ALWAYS);
 
         Label statsLabel = new Label("Released: 0 | Allocated: 0 | Failed: 0");
-        statsLabel.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        statsLabel.getStyleClass().add("text-neutral-dark");
         statsLabel.setWrapText(true);
         statsLabel.setMaxWidth(Double.MAX_VALUE);
 
@@ -11182,7 +11182,7 @@ public class MainController {
             }
         });
         Label ipCountUnit = new Label("IP(s)");
-        ipCountUnit.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        ipCountUnit.getStyleClass().add("text-neutral-dark");
         Label ipCountHelp = new Label("(Number of Elastic IPs to add to DeSec domain before setting PTR)");
         ipCountHelp.getStyleClass().add("label-helper");
         ipCountHelp.setWrapText(true);
@@ -11204,7 +11204,7 @@ public class MainController {
             }
         });
         Label propagationUnit = new Label("seconds");
-        propagationUnit.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        propagationUnit.getStyleClass().add("text-neutral-dark");
         Label propagationHelp = new Label("(AWS requires A record to propagate before setting PTR)");
         propagationHelp.getStyleClass().add("label-helper");
         propagationBox.getChildren().addAll(propagationLabel, propagationSpinner, propagationUnit);
@@ -12455,7 +12455,7 @@ public class MainController {
                 } else {
                     setText(item);
                     if ("Listed".equals(item)) {
-                        setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: bold;");
+                        getStyleClass().add("danger-text-bold");
                     } else if ("Clean".equals(item)) {
                         setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-weight: bold;");
                     } else {
@@ -12683,12 +12683,12 @@ public class MainController {
         pane.setPadding(new Insets(16));
 
         Label desc = new Label("Manage Cloudflare accounts for DNS management. Add your API tokens to manage zones.");
-        desc.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(desc, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.NEUTRAL_DARK);
         desc.setWrapText(true);
 
         // Account status card
         VBox statusCard = new VBox(0);
-        statusCard.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 4; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4;");
+        statusCard.getStyleClass().add("card-status");
 
         HBox statusHeader = new HBox();
         statusHeader.setPadding(new Insets(12));
@@ -12700,7 +12700,7 @@ public class MainController {
         VBox statusContent = new VBox(8);
         statusContent.setPadding(new Insets(12));
         Label statusLabel = new Label("No Cloudflare account configured");
-        statusLabel.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.NEUTRAL_DARK);
         statusContent.getChildren().add(statusLabel);
         statusCard.getChildren().addAll(statusHeader, statusContent);
 
@@ -13005,12 +13005,12 @@ public class MainController {
         pane.setPadding(new Insets(16));
 
         Label desc = new Label("Manage Namecheap accounts for DNS management. Requires API access to be enabled in your Namecheap account.");
-        desc.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(desc, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.NEUTRAL_DARK);
         desc.setWrapText(true);
 
         // Account status card
         VBox statusCard = new VBox(0);
-        statusCard.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 4; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4;");
+        statusCard.getStyleClass().add("card-status");
 
         HBox statusHeader = new HBox();
         statusHeader.setPadding(new Insets(12));
@@ -13022,7 +13022,7 @@ public class MainController {
         VBox statusContent = new VBox(8);
         statusContent.setPadding(new Insets(12));
         Label statusLabel = new Label("No Namecheap account configured");
-        statusLabel.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.NEUTRAL_DARK);
         statusContent.getChildren().add(statusLabel);
         statusCard.getChildren().addAll(statusHeader, statusContent);
 
@@ -13348,12 +13348,12 @@ public class MainController {
         pane.setPadding(new Insets(16));
 
         Label desc = new Label("Manage GoDaddy accounts for DNS management. Create API keys from your GoDaddy developer portal.");
-        desc.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(desc, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.NEUTRAL_DARK);
         desc.setWrapText(true);
 
         // Account status card
         VBox statusCard = new VBox(0);
-        statusCard.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 4; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4;");
+        statusCard.getStyleClass().add("card-status");
 
         HBox statusHeader = new HBox();
         statusHeader.setPadding(new Insets(12));
@@ -13365,7 +13365,7 @@ public class MainController {
         VBox statusContent = new VBox(8);
         statusContent.setPadding(new Insets(12));
         Label statusLabel = new Label("No GoDaddy account configured");
-        statusLabel.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.NEUTRAL_DARK);
         statusContent.getChildren().add(statusLabel);
         statusCard.getChildren().addAll(statusHeader, statusContent);
 
@@ -13697,11 +13697,11 @@ public class MainController {
                 } else {
                     setText(item);
                     if ("Configured".equals(item) || "Active".equals(item)) {
-                        setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+                        getStyleClass().add("text-success-dark");
                     } else if ("Error".equals(item)) {
-                        setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
+                        getStyleClass().add("text-danger");
                     } else {
-                        setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+                        getStyleClass().add("text-neutral-dark");
                     }
                 }
             }
@@ -13776,13 +13776,13 @@ public class MainController {
         pane.setPadding(new Insets(16));
 
         Label desc = new Label("Manage DeSec accounts for reverse DNS (PTR records). Free accounts allow 1 domain.");
-        desc.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(desc, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.NEUTRAL_DARK);
         desc.setWrapText(true);
 
         // Account status card
         VBox statusCard = new VBox(0);
         statusCard.getStyleClass().add("card");
-        statusCard.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-background-radius: 4; -fx-border-color: " + AppTheme.border() + "; -fx-border-radius: 4;");
+        statusCard.getStyleClass().add("card-status");
 
         HBox statusHeader = new HBox();
         statusHeader.setPadding(new Insets(12));
@@ -13795,10 +13795,10 @@ public class MainController {
         statusContent.setPadding(new Insets(12));
 
         Label statusLabel = new Label("No DeSec account configured");
-        statusLabel.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.NEUTRAL_DARK);
 
         Label domainLabel = new Label("");
-        domainLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-font-weight: bold;");
+        domainLabel.getStyleClass().addAll("text-primary-color","text-bold");
 
         statusContent.getChildren().addAll(statusLabel, domainLabel);
         statusCard.getChildren().addAll(statusHeader, statusContent);
@@ -13869,11 +13869,11 @@ public class MainController {
                 } else {
                     setText(item);
                     if ("Active".equals(item)) {
-                        setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+                        getStyleClass().add("text-success-dark");
                     } else if ("Error".equals(item)) {
-                        setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
+                        getStyleClass().add("text-danger");
                     } else {
-                        setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+                        getStyleClass().add("text-neutral-dark");
                     }
                 }
             }
@@ -14104,7 +14104,7 @@ public class MainController {
             String token = tokenField.getText().trim();
             if (token.isEmpty()) {
                 validationLabel.setText("Please enter an API token");
-                validationLabel.setStyle("-fx-padding: 8; -fx-background-radius: 4; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-text-fill: " + AppTheme.DANGER + ";");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(validationLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.DANGER);
                 validationLabel.setVisible(true);
                 validationLabel.setManaged(true);
                 return;
@@ -14133,7 +14133,7 @@ public class MainController {
 
                     if (validationResult[0].valid) {
                         validationLabel.setText("✓ " + validationResult[0].message);
-                        validationLabel.setStyle("-fx-padding: 8; -fx-background-radius: 4; -fx-background-color: " + AppTheme.SUCCESS_BG + "; -fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+                        com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(validationLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.SUCCESS);
                         addButton.setDisable(false);
 
                         // Auto-fill name if empty
@@ -14148,7 +14148,7 @@ public class MainController {
                         }
                     } else {
                         validationLabel.setText("✗ " + validationResult[0].message);
-                        validationLabel.setStyle("-fx-padding: 8; -fx-background-radius: 4; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-text-fill: " + AppTheme.DANGER + ";");
+                        com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(validationLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.DANGER);
                         addButton.setDisable(true);
                     }
                 });
@@ -14159,7 +14159,7 @@ public class MainController {
                     validateBtn.setDisable(false);
                     validateBtn.setText("Validate Token");
                     validationLabel.setText("✗ Validation failed: " + task.getException().getMessage());
-                    validationLabel.setStyle("-fx-padding: 8; -fx-background-radius: 4; -fx-background-color: " + AppTheme.DANGER_BG + "; -fx-text-fill: " + AppTheme.DANGER + ";");
+                    com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(validationLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.DANGER);
                     validationLabel.setVisible(true);
                     validationLabel.setManaged(true);
                 });
@@ -14251,7 +14251,7 @@ public class MainController {
 
                 if (result.success) {
                     statusLabel.setText("✓ " + result.message);
-                    statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+                    com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.SUCCESS_DARK);
 
                     // Update credentials with domain
                     String finalDomain = result.newDomain != null ? result.newDomain.name : domain;
@@ -14259,7 +14259,7 @@ public class MainController {
                     saveDesecCredentials(creds, onComplete);
                 } else {
                     statusLabel.setText("✗ " + result.error);
-                    statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
+                    com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.DANGER);
                 }
             });
         });
@@ -14268,7 +14268,7 @@ public class MainController {
             Platform.runLater(() -> {
                 progressDialog.getDialogPane().lookupButton(closeBtn).setDisable(false);
                 statusLabel.setText("✗ Error: " + task.getException().getMessage());
-                statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.DANGER);
             });
         });
 
@@ -14311,7 +14311,7 @@ public class MainController {
 
         Label currentLabel = new Label("Current domain: " +
                 (credentials.getDomain() != null ? credentials.getDomain() + ".dedyn.io" : "None"));
-        currentLabel.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        currentLabel.getStyleClass().add("text-neutral-dark");
 
         HBox domainBox = new HBox(12);
         domainBox.setAlignment(Pos.CENTER_LEFT);
@@ -14628,7 +14628,7 @@ public class MainController {
         ScrollPane scrollPane = new ScrollPane();
         scrollPane.setFitToWidth(true);
         scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        scrollPane.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+        scrollPane.getStyleClass().add("scroll-pane-transparent");
 
         VBox view = new VBox(20);
         view.setPadding(new Insets(0, 0, 20, 0));
@@ -15702,7 +15702,7 @@ public class MainController {
                     if ("Active".equals(item)) {
                         setStyle("-fx-text-fill: " + AppTheme.SUCCESS + "; -fx-font-weight: bold;");
                     } else {
-                        setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: bold;");
+                        getStyleClass().add("danger-text-bold");
                     }
                 }
             }
@@ -16209,14 +16209,14 @@ public class MainController {
         if (cloudAccountRegistry.hasConfiguredAccounts() || awsSessionManager.isConfigured()) {
             if (hasActiveAwsSession()) {
                 label.setText("✓ Configured (Session Active)");
-                label.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-weight: bold;");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(label, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
             } else {
                 label.setText("✓ Configured (No Active Session)");
-                label.setStyle("-fx-text-fill: " + AppTheme.WARNING + "; -fx-font-weight: bold;");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(label, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.WARNING);
             }
         } else {
             label.setText("○ Not configured");
-            label.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + ";");
+            com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(label, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.TERTIARY);
         }
     }
 
@@ -16284,7 +16284,7 @@ public class MainController {
                 } else {
                     textLabel.setText(item);
                     if (item.equals("-")) {
-                        textLabel.setStyle("-fx-text-fill: " + AppTheme.textTertiary() + ";");
+                        textLabel.getStyleClass().add("text-tertiary");
                         container.setOnMouseClicked(null);
                     } else {
                         textLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-cursor: hand;");

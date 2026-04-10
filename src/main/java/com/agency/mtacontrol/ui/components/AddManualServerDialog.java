@@ -229,7 +229,7 @@ public class AddManualServerDialog extends Dialog<Server> {
         privateKeyArea.setPromptText("-----BEGIN OPENSSH PRIVATE KEY-----\n...\n-----END OPENSSH PRIVATE KEY-----");
         privateKeyArea.setPrefRowCount(6);
         privateKeyArea.setWrapText(true);
-        privateKeyArea.setStyle("-fx-font-family: monospace; -fx-font-size: 11px;");
+        privateKeyArea.getStyleClass().add("mono-xs");
 
         browseKeyBtn = new Button("Browse...");
         browseKeyBtn.setOnAction(e -> browsePrivateKey());
@@ -489,13 +489,13 @@ public class AddManualServerDialog extends Dialog<Server> {
         // Validate required fields first
         if (hostField.getText().isBlank() || usernameField.getText().isBlank()) {
             statusLabel.setText("Please fill in host and username");
-            statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
+            com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.DANGER);
             return;
         }
 
         testConnectionBtn.setDisable(true);
         statusLabel.setText("Testing connection...");
-        statusLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.PRIMARY);
 
         // Create credentials for test
         Credentials.SshCredentials testCreds = new Credentials.SshCredentials();
@@ -532,7 +532,7 @@ public class AddManualServerDialog extends Dialog<Server> {
                 statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS + "; -fx-font-weight: bold;");
             } else {
                 statusLabel.setText("✗ Failed: " + (result.error != null ? result.error : "Unknown error"));
-                statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.DANGER);
             }
         });
 
@@ -540,7 +540,7 @@ public class AddManualServerDialog extends Dialog<Server> {
             testConnectionBtn.setDisable(false);
             Throwable ex = testTask.getException();
             statusLabel.setText("✗ Error: " + (ex != null ? ex.getMessage() : "Unknown error"));
-            statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
+            com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.DANGER);
         });
 
         new Thread(testTask).start();

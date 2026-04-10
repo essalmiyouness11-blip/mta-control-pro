@@ -31,6 +31,73 @@ public final class StyleUtils {
         "status-label-danger", "status-label-neutral"
     );
 
+    private static final java.util.List<String> TEXT_COLOR_CLASSES = java.util.List.of(
+        "text-tertiary", "text-neutral", "text-neutral-dark",
+        "text-primary-color", "text-success", "text-success-dark",
+        "text-warning", "text-warning-dark",
+        "text-danger", "text-danger-dark",
+        "text-info"
+    );
+
+    public enum TextColor {
+        TERTIARY("text-tertiary"),
+        NEUTRAL("text-neutral"),
+        NEUTRAL_DARK("text-neutral-dark"),
+        PRIMARY("text-primary-color"),
+        SUCCESS("text-success"),
+        SUCCESS_DARK("text-success-dark"),
+        WARNING("text-warning"),
+        WARNING_DARK("text-warning-dark"),
+        DANGER("text-danger"),
+        DANGER_DARK("text-danger-dark"),
+        INFO("text-info");
+
+        public final String cssClass;
+        TextColor(String cssClass) { this.cssClass = cssClass; }
+    }
+
+    private static final java.util.List<String> ALL_STATE_TEXT_CLASSES;
+    static {
+        java.util.List<String> all = new java.util.ArrayList<>(TEXT_COLOR_CLASSES);
+        all.addAll(java.util.List.of("success-text-bold", "danger-text-bold", "warning-text-bold"));
+        ALL_STATE_TEXT_CLASSES = java.util.Collections.unmodifiableList(all);
+    }
+
+    /**
+     * Apply a text-color CSS class to a Labeled, removing any previously applied
+     * text-color helper. Use this when a label flips between e.g. SUCCESS and
+     * DANGER states without leaking class names.
+     *
+     * Also strips the *-text-bold variants so callers can flip between bold and
+     * regular text colors without leaking either.
+     */
+    public static void applyTextColor(javafx.scene.control.Labeled node, TextColor color) {
+        if (node == null) return;
+        node.setStyle("");
+        node.getStyleClass().removeAll(ALL_STATE_TEXT_CLASSES);
+        if (color != null) node.getStyleClass().add(color.cssClass);
+    }
+
+    /**
+     * Apply one of the *-text-bold helper classes (success/danger/warning),
+     * removing any previously applied text-color helper. Use for state-flipping
+     * status labels that show colored bold feedback.
+     */
+    public enum BoldStatus { SUCCESS, DANGER, WARNING }
+
+    public static void applyBoldStatus(javafx.scene.control.Labeled node, BoldStatus status) {
+        if (node == null) return;
+        node.setStyle("");
+        node.getStyleClass().removeAll(ALL_STATE_TEXT_CLASSES);
+        if (status == null) return;
+        String cls = switch (status) {
+            case SUCCESS -> "success-text-bold";
+            case DANGER -> "danger-text-bold";
+            case WARNING -> "warning-text-bold";
+        };
+        node.getStyleClass().add(cls);
+    }
+
     public enum StatusLabelType { INFO, SUCCESS, WARNING, DANGER, NEUTRAL }
 
     /**

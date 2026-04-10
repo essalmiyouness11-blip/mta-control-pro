@@ -482,7 +482,7 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
         spotTitle.getStyleClass().add("label-caption");
         spotPriceLabel = new Label("~$0.0035/hour");
         spotPriceLabel.getStyleClass().add("label-subtitle");
-        spotPriceLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS + ";");
+        spotPriceLabel.getStyleClass().add("text-success");
         spotBox.getChildren().addAll(spotTitle, spotPriceLabel);
 
         VBox savingsBox = new VBox(AppTheme.SPACING_XS);
@@ -490,7 +490,7 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
         savingsTitle.getStyleClass().add("label-caption");
         savingsLabel = new Label("~70%");
         savingsLabel.getStyleClass().add("label-subtitle");
-        savingsLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS + ";");
+        savingsLabel.getStyleClass().add("text-success");
         savingsBox.getChildren().addAll(savingsTitle, savingsLabel);
 
         pricingBox.getChildren().addAll(onDemandBox, spotBox, savingsBox);
@@ -718,7 +718,7 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
                 return;
             }
             manualAmiInfoLabel.setText("Validating...");
-            manualAmiInfoLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+            manualAmiInfoLabel.getStyleClass().addAll("font-sm","text-neutral-dark");
             validateBtn.setDisable(true);
 
             javafx.concurrent.Task<Image> valTask = new javafx.concurrent.Task<>() {

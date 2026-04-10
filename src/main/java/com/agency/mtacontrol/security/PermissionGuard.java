@@ -162,7 +162,7 @@ public final class PermissionGuard {
         Tooltip tooltip = new Tooltip();
         tooltip.setText("Requires: " + permission.getDisplayName() + "\n" +
                 permission.getDescription());
-        tooltip.setStyle("-fx-font-size: 11px;");
+        tooltip.getStyleClass().add("font-xs");
         return tooltip;
     }
 

@@ -323,7 +323,7 @@ public class SshCredentialManagerDialog extends BaseDialog<Void> {
         ScrollPane scroll = new ScrollPane(tab);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        scroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+        scroll.getStyleClass().add("scroll-pane-transparent");
         return scroll;
     }
 
@@ -649,7 +649,7 @@ public class SshCredentialManagerDialog extends BaseDialog<Void> {
 
     private VBox buildServerDetailPanel() {
         detailResolutionLabel = new Label();
-        detailResolutionLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        detailResolutionLabel.getStyleClass().addAll("font-sm","text-neutral-dark");
 
         detailHostField = createStyledTextField("Host or IP");
         detailUsernameField = createStyledTextField("Username");
@@ -878,7 +878,7 @@ public class SshCredentialManagerDialog extends BaseDialog<Void> {
 
         Label desc = new Label("Select servers and provide SSH credentials to assign to all selected servers.");
         desc.setWrapText(true);
-        desc.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        desc.getStyleClass().addAll("font-sm","text-neutral-dark");
 
         // Server checklist
         ListView<Server> serverListView = new ListView<>(FXCollections.observableArrayList(allServers));
@@ -913,7 +913,7 @@ public class SshCredentialManagerDialog extends BaseDialog<Void> {
         TextArea bulkKeyArea = new TextArea();
         bulkKeyArea.setPromptText("Paste private key content");
         bulkKeyArea.setPrefRowCount(4);
-        bulkKeyArea.setStyle("-fx-font-family: monospace;");
+        bulkKeyArea.getStyleClass().add("mono");
 
         Button bulkBrowseBtn = createIconButton(FontAwesomeSolid.FOLDER_OPEN, "Browse for key file");
         bulkBrowseBtn.setOnAction(e -> browsePrivateKey(bulkKeyArea));

@@ -196,7 +196,7 @@ public class TimelineView extends VBox {
             line.setMaxWidth(2);
             line.setMinHeight(40);
             VBox.setVgrow(line, Priority.ALWAYS);
-            line.setStyle("-fx-background-color: " + AppTheme.border() + ";");
+            line.getStyleClass().add("bg-border-color");
             rail.getChildren().add(line);
         }
 

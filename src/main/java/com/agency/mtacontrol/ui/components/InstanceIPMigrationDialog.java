@@ -484,7 +484,7 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
 
         analyzeButton.setDisable(true);
         statusLabel.setText("Analyzing...");
-        statusLabel.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.NEUTRAL_DARK);
         resultArea.clear();
         sourceIpsData.clear();
         targetIpsData.clear();
@@ -496,12 +496,12 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
 
                     if (analysis.error != null) {
                         statusLabel.setText("✗ Analysis Failed");
-                        statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: bold;");
+                        com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
                         resultArea.setText("Error: " + analysis.error);
 
                     } else if (!analysis.canMigrate) {
                         statusLabel.setText("✗ Migration Not Feasible");
-                        statusLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING + "; -fx-font-weight: bold;");
+                        com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.WARNING);
                         resultArea.setText("Validation Error: " + analysis.validationError);
 
                         // Still show instance info
@@ -509,7 +509,7 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
 
                     } else {
                         statusLabel.setText("✓ Migration Feasible");
-                        statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-weight: bold;");
+                        com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
                         resultArea.setText("Migration is feasible. Ready to proceed.");
 
                         populateInstanceInfo(analysis);
@@ -577,7 +577,7 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
         progressBar.getParent().setVisible(true);
         progressBar.getParent().setManaged(true);
         statusLabel.setText("Migrating...");
-        statusLabel.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.NEUTRAL_DARK);
         resultArea.clear();
 
         CompletableFuture.runAsync(() -> {
@@ -590,7 +590,7 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
             } catch (Exception ex) {
                 Platform.runLater(() -> {
                     statusLabel.setText("✗ Error");
-                    statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: bold;");
+                    com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
                     resultArea.setText("Error: " + ex.getMessage());
                     migrateButton.setDisable(false);
                     analyzeButton.setDisable(false);
@@ -630,10 +630,10 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
     private void displayMigrationResult(InstanceIPMigrationWorkflow.MigrationResult result) {
         if (result.success) {
             statusLabel.setText("✓ Migration Complete");
-            statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-weight: bold;");
+            com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
         } else {
             statusLabel.setText("✗ Migration Failed");
-            statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: bold;");
+            com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
         }
 
         StringBuilder details = new StringBuilder();
@@ -674,7 +674,7 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
 
     private void showError(String message) {
         statusLabel.setText("✗ Error");
-        statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: bold;");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
         resultArea.setText("Error: " + message);
     }
 

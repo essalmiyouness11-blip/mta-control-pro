@@ -1648,7 +1648,7 @@ public class PmtaConfigManagerPane extends VBox {
 
                                 Label statusLabel = new Label("VALIDATION FAILED");
                                 statusLabel.getStyleClass().add("label-subtitle");
-                                statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
+                                com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.DANGER);
 
                                 CodeViewer outputViewer = CodeViewer.of(result)
                                     .readOnly()
@@ -1688,7 +1688,7 @@ public class PmtaConfigManagerPane extends VBox {
 
                                 Label statusLabel = new Label("VALIDATION PASSED");
                                 statusLabel.getStyleClass().add("label-subtitle");
-                                statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS + ";");
+                                com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.SUCCESS);
 
                                 CodeViewer outputViewer = CodeViewer.of(result)
                                     .readOnly()

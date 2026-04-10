@@ -350,13 +350,13 @@ public class SetupWizardDialog extends Dialog<SetupWizardDialog.SetupResult> {
             int strength = calculatePasswordStrength(val);
             if (strength < 2) {
                 strengthValue.setText("Weak");
-                strengthValue.setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(strengthValue, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.DANGER);
             } else if (strength < 4) {
                 strengthValue.setText("Medium");
                 strengthValue.setStyle("-fx-text-fill: #ffc107;");
             } else {
                 strengthValue.setText("Strong");
-                strengthValue.setStyle("-fx-text-fill: " + AppTheme.SUCCESS + ";");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(strengthValue, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.SUCCESS);
             }
         });
 
@@ -574,7 +574,7 @@ public class SetupWizardDialog extends Dialog<SetupWizardDialog.SetupResult> {
         Label info1 = new Label("Your admin license has been created at:");
         TextField pathField = new TextField(licensePath.toString());
         pathField.setEditable(false);
-        pathField.setStyle("-fx-font-family: monospace; -fx-font-size: 11px;");
+        pathField.getStyleClass().add("mono-xs");
 
         Label info2 = new Label("\nPublic key for client machines:");
         TextArea keyArea = new TextArea(publicKey);

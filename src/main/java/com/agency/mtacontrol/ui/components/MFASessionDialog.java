@@ -97,7 +97,7 @@ public class MFASessionDialog extends Dialog<SessionResult> {
         dialogPane.getButtonTypes().add(ButtonType.CLOSE);
         dialogPane.setPrefWidth(420);
         dialogPane.getStyleClass().add("bg-surface");
-        dialogPane.setStyle("-fx-padding: 0;");
+        dialogPane.getStyleClass().add("no-padding");
 
         // Hide default close button
         Button closeBtn = (Button) dialogPane.lookupButton(ButtonType.CLOSE);
@@ -197,7 +197,7 @@ public class MFASessionDialog extends Dialog<SessionResult> {
 
             sessionTimerLabel = new Label(formatRemainingTime() + " remaining");
             sessionTimerLabel.getStyleClass().add("label-field");
-            sessionTimerLabel.setStyle("-fx-text-fill: " + COLOR_SUCCESS + ";");
+            sessionTimerLabel.getStyleClass().add("text-success");
 
             timerSection.getChildren().addAll(statusDot, sessionTimerLabel);
             header.getChildren().addAll(topSection, timerSection);
@@ -362,14 +362,14 @@ public class MFASessionDialog extends Dialog<SessionResult> {
 
         Label statusText = new Label("Connected & Authenticated");
         statusText.getStyleClass().add("label-form-field");
-        statusText.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+        statusText.getStyleClass().add("text-success-dark");
 
         statusRow.getChildren().addAll(statusDot, statusText);
 
         java.time.Duration remaining = sessionManager.getRemainingSessionTime();
         Label expiryLabel = new Label("Session expires in " + formatDuration(remaining));
         expiryLabel.getStyleClass().add("label-helper");
-        expiryLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+        expiryLabel.getStyleClass().add("text-success-dark");
 
         sessionCard.getChildren().addAll(statusRow, expiryLabel);
 

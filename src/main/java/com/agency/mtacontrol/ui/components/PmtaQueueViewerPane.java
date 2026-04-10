@@ -339,14 +339,14 @@ public class PmtaQueueViewerPane extends VBox {
         TableColumn<QueueRecord, String> activeCol = new TableColumn<>("Active");
         activeCol.setCellValueFactory(data -> new SimpleStringProperty(NUMBER_FORMAT.format(data.getValue().active)));
         activeCol.prefWidthProperty().bind(queueTable.widthProperty().multiply(0.08));
-        activeCol.setStyle("-fx-alignment: CENTER-RIGHT;");
+        activeCol.getStyleClass().add("align-center-right");
         activeCol.setComparator(Comparator.comparingInt(s -> parseFormattedInt(s)));
 
         // Deferred column
         TableColumn<QueueRecord, String> deferredCol = new TableColumn<>("Deferred");
         deferredCol.setCellValueFactory(data -> new SimpleStringProperty(NUMBER_FORMAT.format(data.getValue().deferred)));
         deferredCol.prefWidthProperty().bind(queueTable.widthProperty().multiply(0.09));
-        deferredCol.setStyle("-fx-alignment: CENTER-RIGHT;");
+        deferredCol.getStyleClass().add("align-center-right");
         deferredCol.setComparator(Comparator.comparingInt(s -> parseFormattedInt(s)));
 
         // Rate/hr column
@@ -354,7 +354,7 @@ public class PmtaQueueViewerPane extends VBox {
         rateCol.setCellValueFactory(data -> new SimpleStringProperty(
                 data.getValue().ratePerHour != null ? data.getValue().ratePerHour : "-"));
         rateCol.prefWidthProperty().bind(queueTable.widthProperty().multiply(0.08));
-        rateCol.setStyle("-fx-alignment: CENTER-RIGHT;");
+        rateCol.getStyleClass().add("align-center-right");
 
         // Status column with StatusBadge
         TableColumn<QueueRecord, String> statusCol = new TableColumn<>("Status");

@@ -141,7 +141,7 @@ public class AzureConnectionDialog extends Dialog<ConnectionTestResult> {
         scrollPane.setFitToWidth(true);
         scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scrollPane.getStyleClass().add("bg-surface");
-        scrollPane.setStyle("-fx-padding: 0;");
+        scrollPane.getStyleClass().add("no-padding");
         VBox.setVgrow(scrollPane, Priority.ALWAYS);
 
         container.getChildren().add(scrollPane);

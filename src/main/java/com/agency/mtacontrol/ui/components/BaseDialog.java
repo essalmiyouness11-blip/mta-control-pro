@@ -318,7 +318,7 @@ public abstract class BaseDialog<R> extends Dialog<R> {
         });
 
         // Style matching other combo boxes
-        combo.setStyle("-fx-font-size: 13px;");
+        combo.getStyleClass().add("font-base");
         return combo;
     }
 

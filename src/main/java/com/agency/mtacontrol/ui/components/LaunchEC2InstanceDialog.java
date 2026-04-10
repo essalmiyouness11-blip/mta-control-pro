@@ -66,7 +66,7 @@ public class LaunchEC2InstanceDialog extends BaseDialog<ServerCreationConfig> {
     private void buildContent() {
         ScrollPane scrollPane = new ScrollPane();
         scrollPane.setFitToWidth(true);
-        scrollPane.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+        scrollPane.getStyleClass().add("scroll-pane-transparent");
 
         VBox form = new VBox(16);
         form.setPadding(new Insets(4));
@@ -95,7 +95,7 @@ public class LaunchEC2InstanceDialog extends BaseDialog<ServerCreationConfig> {
         countSpinner = new Spinner<>(1, 20, 1);
         countSpinner.setEditable(true);
         countSpinner.setPrefWidth(100);
-        countSpinner.setStyle("-fx-font-size: 13px;");
+        countSpinner.getStyleClass().add("font-base");
         card.getChildren().add(createFormRow("Instance Count", countSpinner));
 
         // Purchase type radios
@@ -195,7 +195,7 @@ public class LaunchEC2InstanceDialog extends BaseDialog<ServerCreationConfig> {
         volumeSizeSpinner = new Spinner<>(8, 16384, 30, 10);
         volumeSizeSpinner.setEditable(true);
         volumeSizeSpinner.setPrefWidth(120);
-        volumeSizeSpinner.setStyle("-fx-font-size: 13px;");
+        volumeSizeSpinner.getStyleClass().add("font-base");
 
         HBox sizeBox = new HBox(8, volumeSizeSpinner, new Label("GB"));
         sizeBox.setAlignment(Pos.CENTER_LEFT);

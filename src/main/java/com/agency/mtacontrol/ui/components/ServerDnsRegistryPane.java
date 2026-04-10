@@ -97,7 +97,7 @@ public class ServerDnsRegistryPane extends VBox {
         // --- Table ---
         table = new TableView<>(filteredList);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
-        table.setStyle("-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + AppTheme.border() + ";");
+        table.getStyleClass().add("card-flat");
         table.setFixedCellSize(AppTheme.HEIGHT_TABLE_ROW_COMPACT);
         table.setPlaceholder(buildEmptyPlaceholder());
         buildColumns();
@@ -518,7 +518,7 @@ public class ServerDnsRegistryPane extends VBox {
                 super.updateItem(item, empty);
                 if (empty || item == null || !item.hasDkim()) {
                     setGraphic(null); setText("--");
-                    setStyle("-fx-text-fill: " + AppTheme.textTertiary() + ";");
+                    getStyleClass().add("text-tertiary");
                     return;
                 }
                 String text = item.getDkimSelector();

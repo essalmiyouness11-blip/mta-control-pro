@@ -254,7 +254,7 @@ public class MetricCard extends VBox {
      */
     public void setCardTooltip(String text) {
         Tooltip tooltip = new Tooltip(text);
-        tooltip.setStyle("-fx-font-size: 12px;");
+        tooltip.getStyleClass().add("font-sm");
         Tooltip.install(this, tooltip);
     }
 

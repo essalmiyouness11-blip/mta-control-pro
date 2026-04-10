@@ -231,7 +231,7 @@ public class CollapsibleNavSection extends VBox {
 
             // Add tooltip showing section name
             collapsedTooltip = new javafx.scene.control.Tooltip(title);
-            collapsedTooltip.setStyle("-fx-font-size: 12px;");
+            collapsedTooltip.getStyleClass().add("font-sm");
             javafx.scene.control.Tooltip.install(this, collapsedTooltip);
 
             // Add thin separator at bottom

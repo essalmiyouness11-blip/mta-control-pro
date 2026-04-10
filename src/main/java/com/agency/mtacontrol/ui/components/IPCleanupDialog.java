@@ -416,7 +416,7 @@ public class IPCleanupDialog extends Dialog<Void> {
     private void scanOrphanedIps() {
         scanButton.setDisable(true);
         statusLabel.setText("Scanning...");
-        statusLabel.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.NEUTRAL_DARK);
         orphanedIpsData.clear();
         resultArea.clear();
 
@@ -424,11 +424,11 @@ public class IPCleanupDialog extends Dialog<Void> {
                 .thenAccept(analysis -> Platform.runLater(() -> {
                     if (analysis.error != null) {
                         statusLabel.setText("✗ Scan Failed");
-                        statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: bold;");
+                        com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
                         resultArea.setText("Error: " + analysis.error);
                     } else {
                         statusLabel.setText("✓ Scan Complete");
-                        statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-weight: bold;");
+                        com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
                         resultArea.setText(analysis.getSummary());
 
                         // Populate table
@@ -457,7 +457,7 @@ public class IPCleanupDialog extends Dialog<Void> {
         progressBar.getParent().setVisible(true);
         progressBar.getParent().setManaged(true);
         statusLabel.setText("Executing...");
-        statusLabel.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.NEUTRAL_DARK);
         resultArea.clear();
 
         CompletableFuture.runAsync(() -> {
@@ -470,7 +470,7 @@ public class IPCleanupDialog extends Dialog<Void> {
             } catch (Exception ex) {
                 Platform.runLater(() -> {
                     statusLabel.setText("✗ Error");
-                    statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: bold;");
+                    com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
                     resultArea.setText("Error: " + ex.getMessage());
                     cleanupButton.setDisable(false);
                 });
@@ -491,7 +491,7 @@ public class IPCleanupDialog extends Dialog<Void> {
         Platform.runLater(() -> {
             if (result.dryRun) {
                 statusLabel.setText("ℹ Dry Run Complete");
-                statusLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-font-weight: bold;");
+                statusLabel.getStyleClass().addAll("text-primary-color","text-bold");
 
                 StringBuilder sb = new StringBuilder();
                 sb.append(result.getSummary()).append("\n\n");
@@ -504,7 +504,7 @@ public class IPCleanupDialog extends Dialog<Void> {
 
             } else if (result.success) {
                 statusLabel.setText("✓ Success");
-                statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-weight: bold;");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
                 resultArea.setText(result.getSummary() + "\n\n" + result.message);
 
                 // Refresh table
@@ -512,7 +512,7 @@ public class IPCleanupDialog extends Dialog<Void> {
 
             } else {
                 statusLabel.setText("✗ Failed");
-                statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: bold;");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
                 resultArea.setText(result.getSummary() + "\n\n" +
                         (result.error != null ? result.error : result.message));
             }
@@ -537,13 +537,13 @@ public class IPCleanupDialog extends Dialog<Void> {
         Platform.runLater(() -> {
             if (result.dryRun) {
                 statusLabel.setText("ℹ Dry Run Complete");
-                statusLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-font-weight: bold;");
+                statusLabel.getStyleClass().addAll("text-primary-color","text-bold");
             } else if (result.success) {
                 statusLabel.setText("✓ Success");
-                statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-weight: bold;");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
             } else {
                 statusLabel.setText("✗ Failed");
-                statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: bold;");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
             }
 
             resultArea.setText(result.message + "\n\nDetails:\n" +
@@ -563,7 +563,7 @@ public class IPCleanupDialog extends Dialog<Void> {
     private void showError(String message) {
         Platform.runLater(() -> {
             statusLabel.setText("✗ Error");
-            statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: bold;");
+            com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
             resultArea.setText("Error: " + message);
             cleanupButton.setDisable(false);
         });

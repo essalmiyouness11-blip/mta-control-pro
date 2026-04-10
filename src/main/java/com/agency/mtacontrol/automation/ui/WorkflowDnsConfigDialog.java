@@ -444,7 +444,7 @@ public class WorkflowDnsConfigDialog extends Stage {
 
         Label infoLabel = new Label("Create groups of instances that will share the same SPF record. Each group gets its own SPF subdomain.");
         infoLabel.getStyleClass().add("label-helper");
-        infoLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + ";");
+        infoLabel.getStyleClass().add("text-primary-color");
         infoLabel.setWrapText(true);
 
         infoBox.getChildren().addAll(infoIcon, infoLabel);

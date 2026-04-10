@@ -893,22 +893,22 @@ public class SpfDmarcDialog extends Dialog<Void> {
             case "success" -> {
                 icon.setIconCode(FontAwesomeSolid.CHECK_CIRCLE);
                 icon.setIconColor(Color.web(COLOR_SUCCESS));
-                connectionStatusText.setStyle("-fx-text-fill: " + COLOR_SUCCESS + ";");
+                connectionStatusText.getStyleClass().add("text-success");
             }
             case "error" -> {
                 icon.setIconCode(FontAwesomeSolid.TIMES_CIRCLE);
                 icon.setIconColor(Color.web(COLOR_DANGER));
-                connectionStatusText.setStyle("-fx-text-fill: " + COLOR_DANGER + ";");
+                connectionStatusText.getStyleClass().add("text-danger");
             }
             case "warning" -> {
                 icon.setIconCode(FontAwesomeSolid.EXCLAMATION_TRIANGLE);
                 icon.setIconColor(Color.web(COLOR_WARNING));
-                connectionStatusText.setStyle("-fx-text-fill: " + COLOR_WARNING + ";");
+                connectionStatusText.getStyleClass().add("text-warning");
             }
             case "loading" -> {
                 icon.setIconCode(FontAwesomeSolid.SPINNER);
                 icon.setIconColor(Color.web(COLOR_PRIMARY));
-                connectionStatusText.setStyle("-fx-text-fill: " + COLOR_PRIMARY + ";");
+                connectionStatusText.getStyleClass().add("text-primary-color");
             }
             default -> {
                 icon.setIconCode(FontAwesomeSolid.INFO_CIRCLE);
@@ -1751,7 +1751,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
         checkIcon.setIconSize(18);
         checkIcon.setIconColor(Color.web(AppTheme.SUCCESS_DARK));
         Label successTitle = new Label("Records Applied Successfully");
-        successTitle.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+        successTitle.getStyleClass().add("text-success-dark");
         successTitle.getStyleClass().add("label-section-header");
         titleRow.getChildren().addAll(checkIcon, successTitle);
 
@@ -2077,7 +2077,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
 
         VBox spfBox = new VBox(4);
         Label spfLabel = new Label("SPF Policy");
-        spfLabel.setStyle("-fx-text-fill: " + COLOR_PRIMARY + ";");
+        spfLabel.getStyleClass().add("text-primary-color");
         spfLabel.getStyleClass().add("label-field");
         ComboBox<String> spfCombo = new ComboBox<>();
         spfCombo.getItems().addAll("~all (SoftFail)", "-all (Fail)", "?all (Neutral)");
@@ -2090,7 +2090,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
 
         VBox dmarcBox = new VBox(4);
         Label dmarcLabel = new Label("DMARC Policy");
-        dmarcLabel.setStyle("-fx-text-fill: " + COLOR_PRIMARY + ";");
+        dmarcLabel.getStyleClass().add("text-primary-color");
         dmarcLabel.getStyleClass().add("label-field");
         ComboBox<String> dmarcCombo = new ComboBox<>();
         dmarcCombo.getItems().addAll("none", "quarantine", "reject");

@@ -83,7 +83,7 @@ public class TeamJoinDialog extends BaseDialog<TeamSyncConfig> {
         // Status
         statusLabel = new Label();
         statusLabel.setWrapText(true);
-        statusLabel.setStyle("-fx-font-size: 12px;");
+        statusLabel.getStyleClass().add("font-sm");
         statusLabel.setVisible(false);
 
         progressIndicator = new ProgressIndicator();

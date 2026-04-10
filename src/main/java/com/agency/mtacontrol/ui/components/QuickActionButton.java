@@ -133,7 +133,7 @@ public class QuickActionButton extends VBox {
      */
     public void setTooltipText(String text) {
         Tooltip tooltip = new Tooltip(text);
-        tooltip.setStyle("-fx-font-size: 12px;");
+        tooltip.getStyleClass().add("font-sm");
         Tooltip.install(this, tooltip);
     }
 

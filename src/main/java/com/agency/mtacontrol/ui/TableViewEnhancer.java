@@ -424,7 +424,7 @@ public class TableViewEnhancer<T> {
     public static <T> ContextMenuItemBuilder<T> dangerMenuItem(String text, Ikon icon, java.util.function.Consumer<T> action) {
         return item -> {
             MenuItem mi = new MenuItem(text);
-            mi.setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
+            mi.getStyleClass().add("text-danger");
             if (icon != null) {
                 FontIcon fi = new FontIcon(icon);
                 fi.setIconSize(14);

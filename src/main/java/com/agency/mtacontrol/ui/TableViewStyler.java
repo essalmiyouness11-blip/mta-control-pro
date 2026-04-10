@@ -116,7 +116,7 @@ public class TableViewStyler {
         column.setMaxWidth(48);
         column.setSortable(false);
         column.setResizable(false);
-        column.setStyle("-fx-alignment: CENTER;");
+        column.getStyleClass().add("align-center");
     }
 
     /**
@@ -310,7 +310,7 @@ public class TableViewStyler {
                 dot.setMaxSize(8, 8);
                 dot.setMinSize(8, 8);
                 dot.setStyle("-fx-background-radius: 4;");
-                label.setStyle("-fx-font-size: 13px;");
+                label.getStyleClass().add("font-base");
                 container.getChildren().addAll(dot, label);
             }
 
@@ -417,7 +417,7 @@ public class TableViewStyler {
                 container.setAlignment(Pos.CENTER_LEFT);
                 checkIcon.setIconSize(14);
                 checkIcon.setIconColor(Color.web(COLOR_SUCCESS));
-                label.setStyle("-fx-font-size: 13px;");
+                label.getStyleClass().add("font-base");
                 container.getChildren().addAll(checkIcon, label);
             }
 

@@ -375,7 +375,7 @@ public class GlobalStatusBar extends HBox {
     public void showMessage(String message) {
         Platform.runLater(() -> {
             lastActionLabel.setText(message);
-            lastActionLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+            lastActionLabel.getStyleClass().addAll("font-xs","text-neutral-dark");
         });
     }
 

@@ -72,7 +72,7 @@ public class ExecutionStatsBar extends VBox {
         progressBar.setMaxHeight(6);
 
         percentLabel.getStyleClass().add("label-helper");
-        percentLabel.setStyle("-fx-font-weight: 600;");
+        percentLabel.getStyleClass().add("text-semibold");
 
         HBox progressRow = new HBox(8, progressBar, percentLabel);
         progressRow.setAlignment(Pos.CENTER_LEFT);

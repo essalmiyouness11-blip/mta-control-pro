@@ -362,7 +362,7 @@ public class WizardDialog {
         Label titleLabel = new Label(step.getTitle());
         titleLabel.getStyleClass().add("label-form-field");
         if (isCurrent) {
-            titleLabel.setStyle("-fx-font-weight: bold;");
+            titleLabel.getStyleClass().add("text-bold");
         } else if (isFuture) {
             titleLabel.getStyleClass().add("label-caption");
         }

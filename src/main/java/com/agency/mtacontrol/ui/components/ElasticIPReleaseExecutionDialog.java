@@ -253,14 +253,14 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
     private TableView<IpQueueEntry> buildIpTable() {
         TableView<IpQueueEntry> table = new TableView<>(ipQueue);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        table.setStyle("-fx-font-size: 12px;");
+        table.getStyleClass().add("font-sm");
 
         // # column
         TableColumn<IpQueueEntry, Number> numCol = new TableColumn<>("#");
         numCol.setCellValueFactory(cd -> new SimpleIntegerProperty(ipQueue.indexOf(cd.getValue()) + 1));
         numCol.setPrefWidth(40);
         numCol.setMaxWidth(50);
-        numCol.setStyle("-fx-alignment: CENTER;");
+        numCol.getStyleClass().add("align-center");
 
         // IP Address column
         TableColumn<IpQueueEntry, String> ipCol = new TableColumn<>("IP Address");
@@ -272,10 +272,10 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
                 super.updateItem(item, empty);
                 if (empty || item == null) {
                     setText(null);
-                    setStyle("");
+                    getStyleClass().remove("mono-sm");
                 } else {
                     setText(item);
-                    setStyle("-fx-font-family: monospace; -fx-font-size: 12px;");
+                    if (!getStyleClass().contains("mono-sm")) getStyleClass().add("mono-sm");
                 }
             }
         });
@@ -1131,7 +1131,7 @@ public class ElasticIPReleaseExecutionDialog extends Stage {
                 "Total: %d | Released: %d | Failed: %d | Disassociated: %d | PTR Cleared: %d | Duration: %s",
                 total, completed, failed, disassociatedCount.get(),
                 ptrClearedCount.get(), formatDuration(elapsed)));
-        statsLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        statsLabel.getStyleClass().addAll("font-sm","text-neutral-dark");
 
         completionSummary.getChildren().addAll(summaryHeader, statsLabel);
         completionSummary.setPadding(new Insets(8, 16, 0, 16));

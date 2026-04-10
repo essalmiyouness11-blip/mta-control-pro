@@ -76,7 +76,7 @@ public class DiffViewer extends VBox {
 
         Region headerSep = new Region();
         headerSep.setMinWidth(1);
-        headerSep.setStyle("-fx-background-color: " + AppTheme.border() + ";");
+        headerSep.getStyleClass().add("bg-border-color");
 
         rightHeaderLabel = new Label("Modified");
         rightHeaderLabel.getStyleClass().add("label-field");
@@ -94,7 +94,7 @@ public class DiffViewer extends VBox {
 
         Region paneSep = new Region();
         paneSep.setMinWidth(1);
-        paneSep.setStyle("-fx-background-color: " + AppTheme.border() + ";");
+        paneSep.getStyleClass().add("bg-border-color");
 
         contentRow = new HBox(0);
         HBox.setHgrow(leftPane, Priority.ALWAYS);

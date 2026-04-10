@@ -378,7 +378,7 @@ public class DnsRecordsManagerPane extends VBox {
         toolSep.setMinWidth(1);
         toolSep.setMaxWidth(1);
         toolSep.setMinHeight(24);
-        toolSep.setStyle("-fx-background-color: " + AppTheme.border() + ";");
+        toolSep.getStyleClass().add("bg-border-color");
 
         deleteSelectedBtn = createToolbarButton("Delete Selected", FontAwesomeSolid.TRASH_ALT, false);
         deleteSelectedBtn.setDisable(true);
@@ -480,7 +480,7 @@ public class DnsRecordsManagerPane extends VBox {
 
         // Select All checkbox in header
         CheckBox selectAll = new CheckBox();
-        selectAll.setStyle("-fx-padding: 0;");
+        selectAll.getStyleClass().add("no-padding");
         checkCol.setGraphic(selectAll);
 
         checkCol.setCellValueFactory(p -> new SimpleBooleanProperty(selectedRecords.contains(p.getValue())));
@@ -561,7 +561,7 @@ public class DnsRecordsManagerPane extends VBox {
                 }
                 setText(item);
                 setTooltip(new Tooltip(item));
-                setStyle("-fx-font-family: monospace; -fx-font-size: 12px;");
+                getStyleClass().add("mono-sm");
             }
         });
 
@@ -581,7 +581,7 @@ public class DnsRecordsManagerPane extends VBox {
                 }
                 setText(item.length() > 80 ? item.substring(0, 77) + "..." : item);
                 setTooltip(new Tooltip(item));
-                setStyle("-fx-font-family: monospace; -fx-font-size: 12px;");
+                getStyleClass().add("mono-sm");
             }
         });
 
@@ -591,7 +591,7 @@ public class DnsRecordsManagerPane extends VBox {
         ttlCol.setMinWidth(60);
         ttlCol.setMaxWidth(90);
         ttlCol.setCellValueFactory(p -> new SimpleStringProperty(p.getValue().getDisplayTtl()));
-        ttlCol.setStyle("-fx-alignment: CENTER;");
+        ttlCol.getStyleClass().add("align-center");
 
         // Actions column
         TableColumn<UnifiedDnsRecord, UnifiedDnsRecord> actionsCol = new TableColumn<>("Actions");
@@ -671,7 +671,7 @@ public class DnsRecordsManagerPane extends VBox {
         statusBar.setStyle("-fx-border-color: " + AppTheme.border() + "; -fx-border-width: 1 0 0 0; -fx-background-color: " + AppTheme.bgSecondary() + ";");
 
         statusLabel = new Label("Select a domain to view DNS records");
-        statusLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        statusLabel.getStyleClass().addAll("font-sm","text-neutral-dark");
 
         statusBar.getChildren().add(statusLabel);
         return statusBar;

@@ -588,7 +588,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
 
         copyToClipboard(values);
         statusLabel.setText("✓ Copied " + selectedRows.size() + " value(s) to clipboard");
-        statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-weight: bold;");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
     }
 
     private void copyAllSelectedRows() {
@@ -610,7 +610,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
 
         copyToClipboard(sb.toString());
         statusLabel.setText("✓ Copied " + selectedRows.size() + " row(s) to clipboard");
-        statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-weight: bold;");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
     }
 
     private List<IPRow> getSelectedIPsForCopy() {
@@ -822,7 +822,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
     private void loadElasticIPs() {
         loadIpsButton.setDisable(true);
         statusLabel.setText("Loading Elastic IPs...");
-        statusLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-font-weight: bold;");
+        statusLabel.getStyleClass().addAll("text-primary-color","text-bold");
         resultArea.clear();
 
         CompletableFuture.runAsync(() -> {
@@ -833,7 +833,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
                 ips.forEach(ip -> ipsData.add(new IPRow(ip)));
 
                 statusLabel.setText("✓ Loaded " + ips.size() + " Elastic IP(s)");
-                statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-weight: bold;");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
                 resultArea.setText(String.format("Loaded %d Elastic IP(s)\nSelect IPs and choose an operation.", ips.size()));
                 loadIpsButton.setDisable(false);
                 updateSelectionCount();
@@ -841,7 +841,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
         }).exceptionally(ex -> {
             Platform.runLater(() -> {
                 statusLabel.setText("✗ Failed to load IPs");
-                statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: bold;");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
                 resultArea.setText("Error loading IPs: " + ex.getMessage());
                 loadIpsButton.setDisable(false);
             });
@@ -889,7 +889,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
         progressLabel.setVisible(true);
         progressBar.setProgress(0);
         statusLabel.setText("⚙ Processing...");
-        statusLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-font-weight: bold;");
+        statusLabel.getStyleClass().addAll("text-primary-color","text-bold");
         resultArea.clear();
 
         // Modal progress dialog with cancel + ETA, shown over the inline bar for visibility.
@@ -912,7 +912,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
             } catch (Exception ex) {
                 Platform.runLater(() -> {
                     statusLabel.setText("✗ Error");
-                    statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: bold;");
+                    com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
                     resultArea.setText("Error: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(ex));
                 });
             } finally {
@@ -945,10 +945,10 @@ public class BulkIPManagementDialog extends Dialog<Void> {
         Platform.runLater(() -> {
             if (result.isFullySuccessful()) {
                 statusLabel.setText("✓ PTR Reset Complete");
-                statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-weight: bold;");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
             } else {
                 statusLabel.setText("⚠ PTR Reset — " + result.resetCount + " reset, " + (result.totalIps - result.resetCount) + " failed");
-                statusLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING + "; -fx-font-weight: bold;");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.WARNING);
             }
 
             resultArea.setText(result.getSummary() + "\n\n" + result.resetMessage);
@@ -964,7 +964,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
         if (associationIds.isEmpty()) {
             Platform.runLater(() -> {
                 statusLabel.setText("⚠ No Associated IPs");
-                statusLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING + "; -fx-font-weight: bold;");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.WARNING);
                 resultArea.setText("None of the selected IPs are currently associated with instances.");
             });
             return;
@@ -977,10 +977,10 @@ public class BulkIPManagementDialog extends Dialog<Void> {
         Platform.runLater(() -> {
             if (result.success) {
                 statusLabel.setText("✓ Disassociation Complete");
-                statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-weight: bold;");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
             } else {
                 statusLabel.setText("⚠ Disassociation — " + result.disassociatedCount + " done, " + (result.totalIps - result.disassociatedCount) + " failed");
-                statusLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING + "; -fx-font-weight: bold;");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.WARNING);
             }
 
             resultArea.setText(result.getSummary() + "\n\n" + result.message);
@@ -1007,10 +1007,10 @@ public class BulkIPManagementDialog extends Dialog<Void> {
         Platform.runLater(() -> {
             if (result.success) {
                 statusLabel.setText("✓ Release Complete");
-                statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-weight: bold;");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
             } else {
                 statusLabel.setText("⚠ Release — " + result.releasedCount + " released, " + (result.totalIps - result.releasedCount) + " failed");
-                statusLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING + "; -fx-font-weight: bold;");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.WARNING);
             }
 
             resultArea.setText(result.getSummary() + "\n\n" + result.message);
@@ -1033,10 +1033,10 @@ public class BulkIPManagementDialog extends Dialog<Void> {
         Platform.runLater(() -> {
             if (result.success) {
                 statusLabel.setText("✓ Release Complete");
-                statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-weight: bold;");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
             } else {
                 statusLabel.setText("⚠ Release — " + result.releasedCount + " released, " + (result.totalIps - result.releasedCount) + " failed");
-                statusLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING + "; -fx-font-weight: bold;");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.WARNING);
             }
 
             resultArea.setText(result.getSummary() + "\n\n" + result.message);
@@ -1055,7 +1055,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
 
         Platform.runLater(() -> {
             statusLabel.setText("✓ Analysis Complete");
-            statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-weight: bold;");
+            com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
 
             StringBuilder sb = new StringBuilder();
             sb.append(result.getSummary()).append("\n\n");

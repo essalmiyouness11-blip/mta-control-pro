@@ -606,7 +606,7 @@ public class PTRManagementDialog extends Dialog<Void> {
         progressBar.getParent().setVisible(true);
         progressBar.getParent().setManaged(true);
         statusLabel.setText("Executing...");
-        statusLabel.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.NEUTRAL_DARK);
         resultArea.clear();
 
         CompletableFuture.runAsync(() -> {
@@ -625,7 +625,7 @@ public class PTRManagementDialog extends Dialog<Void> {
                         // Already handled by generate button
                         Platform.runLater(() -> {
                             statusLabel.setText("ℹ Use Generate Button");
-                            statusLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + ";");
+                            com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.PRIMARY);
                             resultArea.setText("Use the 'Generate PTR Hostnames' button above");
                             executeButton.setDisable(false);
                         });
@@ -640,7 +640,7 @@ public class PTRManagementDialog extends Dialog<Void> {
             } catch (Exception ex) {
                 Platform.runLater(() -> {
                     statusLabel.setText("✗ Error");
-                    statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: bold;");
+                    com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
                     resultArea.setText("Error: " + ex.getMessage());
                     executeButton.setDisable(false);
                 });
@@ -659,7 +659,7 @@ public class PTRManagementDialog extends Dialog<Void> {
 
         Platform.runLater(() -> {
             statusLabel.setText("✓ Analysis Complete");
-            statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-weight: bold;");
+            com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
 
             StringBuilder sb = new StringBuilder();
             sb.append(analysis.getSummary()).append("\n\n");
@@ -701,10 +701,10 @@ public class PTRManagementDialog extends Dialog<Void> {
         Platform.runLater(() -> {
             if (result.success) {
                 statusLabel.setText("✓ Success");
-                statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-weight: bold;");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
             } else {
                 statusLabel.setText("✗ Failed");
-                statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: bold;");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
             }
 
             resultArea.setText(result.getSummary() + "\n\n" + result.message);
@@ -730,10 +730,10 @@ public class PTRManagementDialog extends Dialog<Void> {
         Platform.runLater(() -> {
             if (result.success) {
                 statusLabel.setText("✓ Success");
-                statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-weight: bold;");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
             } else {
                 statusLabel.setText("✗ Failed");
-                statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: bold;");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
             }
 
             resultArea.setText(result.getSummary() + "\n\n" + result.message);
@@ -763,10 +763,10 @@ public class PTRManagementDialog extends Dialog<Void> {
             boolean allValid = (result.mismatchedCount == 0 && result.missingCount == 0 && result.errorCount == 0);
             if (allValid) {
                 statusLabel.setText("✓ All Valid");
-                statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-weight: bold;");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
             } else {
                 statusLabel.setText("⚠ Validation Issues");
-                statusLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING + "; -fx-font-weight: bold;");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.WARNING);
             }
 
             StringBuilder sb = new StringBuilder();
@@ -799,7 +799,7 @@ public class PTRManagementDialog extends Dialog<Void> {
 
         Platform.runLater(() -> {
             statusLabel.setText("✓ Export Complete");
-            statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-weight: bold;");
+            com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
 
             StringBuilder sb = new StringBuilder();
             sb.append("Exported ").append(config.size()).append(" PTR record(s):\n\n");
@@ -822,7 +822,7 @@ public class PTRManagementDialog extends Dialog<Void> {
     private void showError(String message) {
         Platform.runLater(() -> {
             statusLabel.setText("✗ Error");
-            statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: bold;");
+            com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
             resultArea.setText("Error: " + message);
             executeButton.setDisable(false);
         });

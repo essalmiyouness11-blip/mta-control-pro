@@ -381,14 +381,14 @@ public class SetPtrExecutionDialog extends Stage {
     private TableView<GroupQueueEntry> buildGroupTable() {
         TableView<GroupQueueEntry> table = new TableView<>(groupQueue);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        table.setStyle("-fx-font-size: 12px;");
+        table.getStyleClass().add("font-sm");
 
         // # column
         TableColumn<GroupQueueEntry, Number> numCol = new TableColumn<>("#");
         numCol.setCellValueFactory(cd -> new SimpleIntegerProperty(groupQueue.indexOf(cd.getValue()) + 1));
         numCol.setPrefWidth(40);
         numCol.setMaxWidth(50);
-        numCol.setStyle("-fx-alignment: CENTER;");
+        numCol.getStyleClass().add("align-center");
 
         // Group column (name + domain)
         TableColumn<GroupQueueEntry, String> nameCol = new TableColumn<>("Group");
@@ -403,7 +403,7 @@ public class SetPtrExecutionDialog extends Stage {
                 } else {
                     GroupQueueEntry entry = getTableView().getItems().get(getIndex());
                     Label name = new Label(item);
-                    name.setStyle("-fx-font-weight: bold; -fx-font-size: 12px;");
+                    name.getStyleClass().addAll("text-bold","font-sm");
                     Label domain = new Label(entry.getDomain());
                     domain.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
                     VBox box = new VBox(1, name, domain);
@@ -492,7 +492,7 @@ public class SetPtrExecutionDialog extends Stage {
             );
         });
         ipsCol.setPrefWidth(70);
-        ipsCol.setStyle("-fx-alignment: CENTER;");
+        ipsCol.getStyleClass().add("align-center");
 
         // Errors column
         TableColumn<GroupQueueEntry, Number> errCol = new TableColumn<>("Errors");
@@ -522,7 +522,7 @@ public class SetPtrExecutionDialog extends Stage {
     private TableView<IpResult> buildIpDetailTable() {
         TableView<IpResult> table = new TableView<>();
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        table.setStyle("-fx-font-size: 11px;");
+        table.getStyleClass().add("font-xs");
         table.setPlaceholder(new Label("Select a group to see per-IP details"));
 
         // IP Address column
@@ -1703,7 +1703,7 @@ public class SetPtrExecutionDialog extends Stage {
         Label statsLabel = new Label(String.format(
                 "Total IPs: %d | Success: %d | Failed: %d | Duration: %s",
                 total, completed - failed, failed, formatDuration(elapsed)));
-        statsLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        statsLabel.getStyleClass().addAll("font-base","text-neutral-dark");
 
         summaryCard.getChildren().addAll(titleRow, statsLabel);
 

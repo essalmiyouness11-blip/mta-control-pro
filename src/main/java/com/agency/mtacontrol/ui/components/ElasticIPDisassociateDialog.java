@@ -181,7 +181,7 @@ public class ElasticIPDisassociateDialog extends Dialog<Void> {
 
         Label warnLabel = new Label("Instance may lose public connectivity after disassociation");
         warnLabel.getStyleClass().add("label-caption");
-        warnLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING_DARK + ";");
+        warnLabel.getStyleClass().add("text-warning-dark");
         warnLabel.setWrapText(true);
         HBox.setHgrow(warnLabel, Priority.ALWAYS);
 

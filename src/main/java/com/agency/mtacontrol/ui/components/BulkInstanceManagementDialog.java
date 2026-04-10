@@ -192,7 +192,7 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
         VBox textBox = new VBox(4);
         Label titleLabel = new Label("Bulk Instance Operations");
         titleLabel.getStyleClass().add("font-bold");
-        titleLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(titleLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.PRIMARY);
 
         Label descLabel = new Label(
                 "Manage multiple EC2 instances simultaneously. Operations are processed in parallel for performance."
@@ -275,10 +275,10 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
 
         Label titleLabel = new Label("Stop Options");
         titleLabel.getStyleClass().add("font-bold");
-        titleLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING_DARK + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(titleLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.WARNING_DARK);
 
         forceStopCheckBox = new CheckBox("Force Stop (No Graceful Shutdown)");
-        forceStopCheckBox.setStyle("-fx-text-fill: " + AppTheme.WARNING_DARK + ";");
+        forceStopCheckBox.getStyleClass().add("text-warning-dark");
 
         Label hintLabel = new Label(
                 "Force stop immediately terminates the instance without graceful shutdown. " +
@@ -286,7 +286,7 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
         );
         hintLabel.setWrapText(true);
         hintLabel.getStyleClass().add("label-helper");
-        hintLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING_DARK + ";");
+        hintLabel.getStyleClass().add("text-warning-dark");
 
         section.getChildren().addAll(titleLabel, forceStopCheckBox, hintLabel);
         return section;
@@ -434,7 +434,7 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
 
         analyzeButton.setDisable(true);
         statusLabel.setText("Analyzing...");
-        statusLabel.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.NEUTRAL_DARK);
         instancesData.clear();
         resultArea.clear();
 
@@ -442,11 +442,11 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
                 .thenAccept(analysis -> Platform.runLater(() -> {
                     if (analysis.error != null) {
                         statusLabel.setText("✗ Analysis Failed");
-                        statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: bold;");
+                        com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
                         resultArea.setText("Error: " + analysis.error);
                     } else {
                         statusLabel.setText("✓ Analysis Complete");
-                        statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-weight: bold;");
+                        com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
                         resultArea.setText(analysis.getSummary());
 
                         // Populate table
@@ -501,7 +501,7 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
         progressBar.getParent().setVisible(true);
         progressBar.getParent().setManaged(true);
         statusLabel.setText("Executing...");
-        statusLabel.setStyle("-fx-text-fill: " + AppTheme.NEUTRAL_DARK + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.NEUTRAL_DARK);
         resultArea.clear();
 
         CompletableFuture.runAsync(() -> {
@@ -510,7 +510,7 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
                     case ANALYZE:
                         Platform.runLater(() -> {
                             statusLabel.setText("ℹ Use Analyze Button");
-                            statusLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + ";");
+                            com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.PRIMARY);
                             resultArea.setText("Use the 'Analyze Instances' button above");
                             executeButton.setDisable(false);
                         });
@@ -531,7 +531,7 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
             } catch (Exception ex) {
                 Platform.runLater(() -> {
                     statusLabel.setText("✗ Error");
-                    statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: bold;");
+                    com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
                     resultArea.setText("Error: " + ex.getMessage());
                     executeButton.setDisable(false);
                 });
@@ -572,10 +572,10 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
         Platform.runLater(() -> {
             if (result.success) {
                 statusLabel.setText("✓ Success");
-                statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + "; -fx-font-weight: bold;");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
             } else {
                 statusLabel.setText("✗ Failed");
-                statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: bold;");
+                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
             }
 
             resultArea.setText(result.getSummary() + "\n\n" + result.message +
@@ -600,7 +600,7 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
 
     private void showError(String message) {
         statusLabel.setText("✗ Error");
-        statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: bold;");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
         resultArea.setText("Error: " + message);
     }
 

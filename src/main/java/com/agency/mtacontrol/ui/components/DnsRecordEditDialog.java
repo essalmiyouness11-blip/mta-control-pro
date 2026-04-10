@@ -133,7 +133,7 @@ public class DnsRecordEditDialog extends BaseDialog<UnifiedDnsRecord> {
         ttlSpinner = new Spinner<>(1, 86400, 3600);
         ttlSpinner.setEditable(true);
         ttlSpinner.setPrefWidth(120);
-        ttlSpinner.setStyle("-fx-font-size: 13px;");
+        ttlSpinner.getStyleClass().add("font-base");
 
         Label ttlSuffix = new Label("seconds");
         ttlSuffix.setStyle("-fx-font-size: 13px; -fx-text-fill: " + COLOR_TEXT_SUBTLE + ";");
@@ -148,7 +148,7 @@ public class DnsRecordEditDialog extends BaseDialog<UnifiedDnsRecord> {
         prioritySpinner = new Spinner<>(0, 65535, 10);
         prioritySpinner.setEditable(true);
         prioritySpinner.setPrefWidth(120);
-        prioritySpinner.setStyle("-fx-font-size: 13px;");
+        prioritySpinner.getStyleClass().add("font-base");
         priorityBox = new VBox(createFormRow("Priority", prioritySpinner));
         priorityBox.setVisible(false);
         priorityBox.setManaged(false);
@@ -158,7 +158,7 @@ public class DnsRecordEditDialog extends BaseDialog<UnifiedDnsRecord> {
         weightSpinner = new Spinner<>(0, 65535, 0);
         weightSpinner.setEditable(true);
         weightSpinner.setPrefWidth(120);
-        weightSpinner.setStyle("-fx-font-size: 13px;");
+        weightSpinner.getStyleClass().add("font-base");
         weightBox = new VBox(createFormRow("Weight", weightSpinner));
         weightBox.setVisible(false);
         weightBox.setManaged(false);
@@ -168,7 +168,7 @@ public class DnsRecordEditDialog extends BaseDialog<UnifiedDnsRecord> {
         portSpinner = new Spinner<>(0, 65535, 443);
         portSpinner.setEditable(true);
         portSpinner.setPrefWidth(120);
-        portSpinner.setStyle("-fx-font-size: 13px;");
+        portSpinner.getStyleClass().add("font-base");
         portBox = new VBox(createFormRow("Port", portSpinner));
         portBox.setVisible(false);
         portBox.setManaged(false);

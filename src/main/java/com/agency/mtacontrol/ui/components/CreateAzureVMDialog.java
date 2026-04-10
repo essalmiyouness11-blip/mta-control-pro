@@ -47,7 +47,7 @@ public class CreateAzureVMDialog extends BaseDialog<ServerCreationConfig> {
     private void buildContent() {
         ScrollPane scrollPane = new ScrollPane();
         scrollPane.setFitToWidth(true);
-        scrollPane.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+        scrollPane.getStyleClass().add("scroll-pane-transparent");
 
         VBox form = new VBox(16);
         form.setPadding(new Insets(4));

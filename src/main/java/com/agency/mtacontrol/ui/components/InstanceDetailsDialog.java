@@ -682,7 +682,7 @@ public class InstanceDetailsDialog extends Dialog<Void> {
 
                         Label note = new Label("Note: This record was applied via the app. Check DNS to verify propagation.");
                         note.getStyleClass().add("label-helper");
-                        note.setStyle("-fx-font-style: italic;");
+                        note.getStyleClass().add("text-italic");
                         note.setWrapText(true);
                         spfSection.getChildren().add(note);
                     } else {

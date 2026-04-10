@@ -277,14 +277,14 @@ public class IPOperationDialog extends Stage {
     private TableView<InstanceQueueEntry> buildInstanceTable() {
         TableView<InstanceQueueEntry> table = new TableView<>(instanceQueue);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        table.setStyle("-fx-font-size: 12px;");
+        table.getStyleClass().add("font-sm");
 
         // # column
         TableColumn<InstanceQueueEntry, Number> numCol = new TableColumn<>("#");
         numCol.setCellValueFactory(cd -> new SimpleIntegerProperty(instanceQueue.indexOf(cd.getValue()) + 1));
         numCol.setPrefWidth(40);
         numCol.setMaxWidth(50);
-        numCol.setStyle("-fx-alignment: CENTER;");
+        numCol.getStyleClass().add("align-center");
 
         // Instance column
         TableColumn<InstanceQueueEntry, String> nameCol = new TableColumn<>("Instance");
@@ -299,7 +299,7 @@ public class IPOperationDialog extends Stage {
                 } else {
                     InstanceQueueEntry entry = getTableView().getItems().get(getIndex());
                     Label name = new Label(item);
-                    name.setStyle("-fx-font-weight: bold; -fx-font-size: 12px;");
+                    name.getStyleClass().addAll("text-bold","font-sm");
                     Label id = new Label(entry.getInstanceId());
                     id.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
                     VBox box = new VBox(1, name, id);
@@ -388,7 +388,7 @@ public class IPOperationDialog extends Stage {
             );
         });
         ipsCol.setPrefWidth(60);
-        ipsCol.setStyle("-fx-alignment: CENTER;");
+        ipsCol.getStyleClass().add("align-center");
 
         // Errors column
         TableColumn<InstanceQueueEntry, Number> errCol = new TableColumn<>("Errors");
@@ -1024,7 +1024,7 @@ public class IPOperationDialog extends Stage {
         Label statsLabel = new Label(String.format(
                 "Total IPs: %d | Success: %d | Failed: %d | Duration: %s",
                 total, completed, failed, formatDuration(elapsed)));
-        statsLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        statsLabel.getStyleClass().addAll("font-base","text-neutral-dark");
 
         summaryCard.getChildren().addAll(titleRow, statsLabel);
 

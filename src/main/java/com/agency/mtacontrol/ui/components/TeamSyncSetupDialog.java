@@ -108,7 +108,7 @@ public class TeamSyncSetupDialog extends BaseDialog<TeamSyncConfig> {
         // Status and progress
         statusLabel = new Label();
         statusLabel.setWrapText(true);
-        statusLabel.setStyle("-fx-font-size: 12px;");
+        statusLabel.getStyleClass().add("font-sm");
         statusLabel.setVisible(false);
 
         progressIndicator = new ProgressIndicator();

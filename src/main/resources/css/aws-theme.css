@@ -3358,3 +3358,89 @@
 /* ===== Scroll pane with transparent background ===== */
 .scroll-pane-transparent { -fx-background-color: transparent; }
 .scroll-pane-transparent .viewport { -fx-background-color: transparent; }
+
+/* ===== Additional text-color & utility helpers (Phase 6) ===== */
+/* Text colors mapping to AppTheme tokens — usable on Label, Text, etc. */
+.text-neutral-dark { -fx-text-fill: #344563; }
+.text-success-dark { -fx-text-fill: #006644; }
+.text-warning-dark { -fx-text-fill: #974F0C; }
+.text-danger-dark  { -fx-text-fill: #BF2600; }
+.text-info         { -fx-text-fill: #0969DA; }
+
+/* Bold variants */
+.text-bold         { -fx-font-weight: 700; }
+.text-semibold     { -fx-font-weight: 600; }
+
+/* Monospace utility (for IPs, IDs, code snippets) */
+.mono-xs           { -fx-font-family: "JetBrains Mono", "SFMono-Regular", "Consolas", monospace; -fx-font-size: 11px; }
+.mono-sm           { -fx-font-family: "JetBrains Mono", "SFMono-Regular", "Consolas", monospace; -fx-font-size: 12px; }
+.mono              { -fx-font-family: "JetBrains Mono", "SFMono-Regular", "Consolas", monospace; }
+
+/* Reusable card-style container */
+.card-status {
+    -fx-background-color: white;
+    -fx-background-radius: 4;
+    -fx-border-color: #DFE1E6;
+    -fx-border-radius: 4;
+}
+
+/* "—" placeholder cells */
+.cell-empty {
+    -fx-text-fill: #97A0AF;
+    -fx-font-size: 10px;
+}
+
+/* Page-section warning highlight */
+.warning-banner {
+    -fx-text-fill: #974F0C;
+    -fx-background-color: #FFFAE6;
+    -fx-padding: 8;
+    -fx-background-radius: 4;
+}
+.danger-text-bold {
+    -fx-text-fill: #DE350B;
+    -fx-font-weight: 700;
+}
+.success-text-bold {
+    -fx-text-fill: #006644;
+    -fx-font-weight: 700;
+}
+
+/* ===== Alignment helpers ===== */
+.align-center        { -fx-alignment: CENTER; }
+.align-center-right  { -fx-alignment: CENTER-RIGHT; }
+.align-center-left   { -fx-alignment: CENTER-LEFT; }
+.align-top-center    { -fx-alignment: TOP-CENTER; }
+.align-baseline-left { -fx-alignment: BASELINE-LEFT; }
+
+/* ===== Warning text bold (mirrors success/danger versions above) ===== */
+.warning-text-bold {
+    -fx-text-fill: #FFAB00;
+    -fx-font-weight: 700;
+}
+
+/* ===== Common font sizes ===== */
+.font-xs   { -fx-font-size: 11px; }
+.font-sm   { -fx-font-size: 12px; }
+.font-base { -fx-font-size: 13px; }
+.font-md   { -fx-font-size: 14px; }
+.font-lg   { -fx-font-size: 16px; }
+
+/* ===== No padding helper ===== */
+.no-padding { -fx-padding: 0; }
+
+/* ===== Alert boxes (themed banners with rounded corners + padding) ===== */
+.alert-box {
+    -fx-background-radius: 8;
+    -fx-padding: 12;
+}
+.alert-box-danger  { -fx-background-color: #FFEBE6; }
+.alert-box-warning { -fx-background-color: #FFFAE6; }
+.alert-box-info    { -fx-background-color: #DEEBFF; }
+.alert-box-success { -fx-background-color: #E3FCEF; }
+
+/* ===== Font style helpers ===== */
+.text-italic { -fx-font-style: italic; }
+
+/* ===== Background helpers ===== */
+.bg-border-color { -fx-background-color: #DFE1E6; }

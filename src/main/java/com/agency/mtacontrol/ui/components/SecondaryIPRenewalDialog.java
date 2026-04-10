@@ -267,7 +267,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         TableColumn<InstanceRowData, Number> ipCountCol = new TableColumn<>("Secondary IPs");
         ipCountCol.setCellValueFactory(cellData -> cellData.getValue().ipCountProperty());
         ipCountCol.setPrefWidth(100);
-        ipCountCol.setStyle("-fx-alignment: CENTER;");
+        ipCountCol.getStyleClass().add("align-center");
 
         TableColumn<InstanceRowData, String> ipsPreviewCol = new TableColumn<>("Public IPs");
         ipsPreviewCol.setCellValueFactory(cellData -> cellData.getValue().ipsPreviewProperty());
@@ -276,7 +276,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         TableColumn<InstanceRowData, Number> rdnsCountCol = new TableColumn<>("With RDNS");
         rdnsCountCol.setCellValueFactory(cellData -> cellData.getValue().rdnsCountProperty());
         rdnsCountCol.setPrefWidth(80);
-        rdnsCountCol.setStyle("-fx-alignment: CENTER;");
+        rdnsCountCol.getStyleClass().add("align-center");
 
         instancesTable.getColumns().addAll(selectCol, instanceNameCol, instanceIdCol, ipCountCol, ipsPreviewCol, rdnsCountCol);
 
@@ -458,7 +458,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         if (resilienceController != null) resilienceController.gracefulStop();
         renewalService.requestStop();
         statusLabel.setText("⏹️ Stopping...");
-        statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.DANGER);
         appendLog("⏹️ STOP REQUESTED - Operation will stop at next safe point...");
     }
 
@@ -466,7 +466,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         if (resilienceController != null) resilienceController.pause();
         renewalService.requestPause();
         statusLabel.setText("⏸️ Pausing...");
-        statusLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.WARNING);
         pauseBtn.setDisable(true);
         resumeBtn.setDisable(false);
         resumeBtn.setVisible(true);
@@ -477,7 +477,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         if (resilienceController != null) resilienceController.resume();
         renewalService.requestResume();
         statusLabel.setText("▶️ Resuming...");
-        statusLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.PRIMARY);
         pauseBtn.setDisable(false);
         resumeBtn.setDisable(true);
         resumeBtn.setVisible(false);
@@ -1279,7 +1279,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
             if (val == null) return;
             domainCombo.getItems().clear();
             statusLabel.setText("Loading domains...");
-            statusLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + ";"); // dynamic color
+            com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.PRIMARY); // dynamic color
 
             CompletableFuture.runAsync(() -> {
                 try {
@@ -1294,17 +1294,17 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
                             if (!domains.isEmpty()) {
                                 domainCombo.getSelectionModel().selectFirst();
                                 statusLabel.setText("Found " + domains.size() + " domain(s)");
-                                statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+                                com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.SUCCESS_DARK);
                             } else {
                                 statusLabel.setText("No domains found");
-                                statusLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING + ";");
+                                com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.WARNING);
                             }
                         });
                     }
                 } catch (Exception ex) {
                     Platform.runLater(() -> {
                         statusLabel.setText("Error: " + ex.getMessage());
-                        statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
+                        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.DANGER);
                     });
                 }
             });
@@ -2586,7 +2586,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
 
     private void autoLoadInstances() {
         statusLabel.setText("Loading instances...");
-        statusLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.PRIMARY);
         resultArea.clear();
 
         CompletableFuture.runAsync(() -> {
@@ -2615,13 +2615,13 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
 
                     if (totalInstances == 0) {
                         statusLabel.setText("No instances with secondary IPs found");
-                        statusLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING + ";");
+                        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.WARNING);
                         resultArea.setText("No running instances with secondary public IPs found.\n\n" +
                                 "Note: Only secondary private IPs with attached Elastic IPs are shown.\n" +
                                 "Primary IPs are excluded from renewal.");
                     } else {
                         statusLabel.setText(String.format("Found %d instance(s) with %d secondary IP(s)", totalInstances, totalIPs));
-                        statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+                        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.SUCCESS_DARK);
                         resultArea.setText(String.format("Loaded %d instance(s) with %d secondary IP(s).\n\n" +
                                 "1. Configure RDNS Settings (pattern for new PTR records)\n" +
                                 "2. Configure DNS Provider (for forward A records)\n" +
@@ -2636,7 +2636,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
             } catch (Exception e) {
                 Platform.runLater(() -> {
                     statusLabel.setText("Load failed");
-                    statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
+                    com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.DANGER);
                     resultArea.setText("Error loading instances: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e));
                 });
             }
@@ -2801,7 +2801,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         }));
         resilienceController.start();
         statusLabel.setText("🚀 Renewing IPs...");
-        statusLabel.setStyle("-fx-text-fill: " + AppTheme.PRIMARY + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.PRIMARY);
 
         // Create operation for tracking (don't use submit() as we manage execution separately)
         String operationName = "IP Renewal: " + selectedInstances.size() + " instance(s), " + ipsToRenew.size() + " IP(s)";
@@ -2893,12 +2893,12 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
                     String stopMsg = !com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()
                             ? "Operation stopped: Network connection lost" : "Operation stopped by user";
                     statusLabel.setText("⏹️ " + stopMsg);
-                    statusLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + ";");
+                    com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.DANGER);
                     appendLog("⏹️ " + stopMsg.toUpperCase());
                     appendLog("   Phase: " + result.currentPhase);
                 } else if (result.success) {
                     statusLabel.setText("✅ Renewal completed successfully!");
-                    statusLabel.setStyle("-fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+                    com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.SUCCESS_DARK);
                     appendLog("✅ RENEWAL COMPLETED SUCCESSFULLY");
 
                     // Auto-create SPF records if enabled
@@ -2911,7 +2911,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
                     }
                 } else {
                     statusLabel.setText("⚠️ Renewal completed with errors");
-                    statusLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING + ";");
+                    com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.WARNING);
                     appendLog("⚠️ RENEWAL COMPLETED WITH ERRORS");
                 }
 

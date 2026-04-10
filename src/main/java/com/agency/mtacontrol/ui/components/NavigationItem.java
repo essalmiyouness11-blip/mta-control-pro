@@ -46,7 +46,7 @@ public class NavigationItem extends HBox {
         label.setStyle("-fx-font-weight: 500;");
 
         Tooltip tooltip = new Tooltip(text);
-        tooltip.setStyle("-fx-font-size: 12px;");
+        tooltip.getStyleClass().add("font-sm");
         Tooltip.install(this, tooltip);
 
         badgeLabel = new Label();

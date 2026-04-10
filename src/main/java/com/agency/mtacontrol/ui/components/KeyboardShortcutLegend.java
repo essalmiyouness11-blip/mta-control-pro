@@ -134,7 +134,7 @@ public class KeyboardShortcutLegend extends StackPane {
         }
 
         Label descLabel = new Label(description);
-        descLabel.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        descLabel.getStyleClass().addAll("font-base","text-neutral-dark");
 
         row.getChildren().addAll(keyBox, descLabel);
         return row;

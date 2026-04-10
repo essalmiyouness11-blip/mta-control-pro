@@ -208,7 +208,7 @@ public class SetPtrDialog extends Dialog<Void> {
         root.setBottom(actionSection);
 
         dialogPane.setContent(root);
-        dialogPane.setStyle("-fx-padding: 0;");
+        dialogPane.getStyleClass().add("no-padding");
     }
 
     private VBox createHeader() {
@@ -1782,7 +1782,7 @@ public class SetPtrDialog extends Dialog<Void> {
             // Preview label
             Label rdnsPreviewLabel = new Label("Preview: mail-123.example.com");
             rdnsPreviewLabel.getStyleClass().add("label-caption");
-            rdnsPreviewLabel.setStyle("-fx-font-style: italic;");
+            rdnsPreviewLabel.getStyleClass().add("text-italic");
 
             // Update preview when pattern/domain changes
             Runnable updatePreview = () -> {

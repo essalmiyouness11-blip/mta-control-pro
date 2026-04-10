@@ -291,7 +291,8 @@ public class IPRenewalWizard extends WizardDialog {
 
         selectionSummaryLabel = new Label("Loading instances...");
         selectionSummaryLabel.getStyleClass().add("label-field");
-        selectionSummaryLabel.setStyle("-fx-text-fill: " + COLOR_PRIMARY + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(
+                selectionSummaryLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.PRIMARY);
 
         controls.getChildren().addAll(selectAllBtn, deselectAllBtn, refreshBtn, historyBtn, copyIpsRdnsBtn, selectionSummaryLabel);
         content.getChildren().add(controls);
@@ -323,7 +324,7 @@ public class IPRenewalWizard extends WizardDialog {
         TableColumn<InstanceRowData, Number> ipCountCol = new TableColumn<>("Secondary IPs");
         ipCountCol.setCellValueFactory(cd -> cd.getValue().ipCountProperty());
         ipCountCol.prefWidthProperty().bind(instancesTable.widthProperty().multiply(0.10));
-        ipCountCol.setStyle("-fx-alignment: CENTER;");
+        ipCountCol.getStyleClass().add("align-center");
 
         // Public IPs column - show with color coding
         TableColumn<InstanceRowData, String> publicIpsCol = new TableColumn<>("Public IP Status");
@@ -353,7 +354,7 @@ public class IPRenewalWizard extends WizardDialog {
         TableColumn<InstanceRowData, Number> rdnsCol = new TableColumn<>("With RDNS");
         rdnsCol.setCellValueFactory(cd -> cd.getValue().rdnsCountProperty());
         rdnsCol.prefWidthProperty().bind(instancesTable.widthProperty().multiply(0.10));
-        rdnsCol.setStyle("-fx-alignment: CENTER;");
+        rdnsCol.getStyleClass().add("align-center");
 
         instancesTable.getColumns().addAll(selectCol, nameCol, idCol, ipCountCol, publicIpsCol, rdnsCol);
         instancesTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
@@ -367,7 +368,7 @@ public class IPRenewalWizard extends WizardDialog {
         // Tip
         Label tip = new Label("Tip: Double-click an instance to view its secondary IP details");
         tip.getStyleClass().add("label-helper");
-        tip.setStyle("-fx-font-style: italic;");
+        tip.getStyleClass().add("text-italic");
         content.getChildren().add(tip);
 
         return content;
@@ -405,7 +406,8 @@ public class IPRenewalWizard extends WizardDialog {
                 Platform.runLater(() -> {
                     selectionSummaryLabel.setText("Error loading instances: " + e.getMessage());
                     selectionSummaryLabel.getStyleClass().setAll("label-field");
-                    selectionSummaryLabel.setStyle("-fx-text-fill: " + COLOR_DANGER + ";");
+                    com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(
+                            selectionSummaryLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.DANGER);
                 });
             }
         }).start();
@@ -426,7 +428,10 @@ public class IPRenewalWizard extends WizardDialog {
         selectionSummaryLabel.setText(String.format("Selected: %d instance(s) with %d secondary IP(s)%s",
                 selectedInstances, totalIps, filterInfo));
         selectionSummaryLabel.getStyleClass().setAll("label-field");
-        selectionSummaryLabel.setStyle("-fx-text-fill: " + (selectedInstances > 0 ? COLOR_SUCCESS : COLOR_TEXT_SUBTLE) + ";");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(selectionSummaryLabel,
+                selectedInstances > 0
+                        ? com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.SUCCESS
+                        : com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.TERTIARY);
     }
 
     private boolean validateStep1() {
@@ -842,7 +847,7 @@ public class IPRenewalWizard extends WizardDialog {
         // Global wipe old records checkbox
         spfWipeRecordsCheck = new CheckBox("Delete ALL existing records on selected domains before creating new ones");
         spfWipeRecordsCheck.getStyleClass().add("label-body");
-        spfWipeRecordsCheck.setStyle("-fx-text-fill: " + COLOR_DANGER + ";");
+        spfWipeRecordsCheck.getStyleClass().add("text-danger");
         spfWipeRecordsCheck.setTooltip(new Tooltip("Delete ALL existing A, AAAA, and TXT records on the entire domain before adding new SPF/DMARC/A records. Cleans the domain completely for a fresh start."));
         spfSettings.getChildren().add(spfWipeRecordsCheck);
 
@@ -1457,7 +1462,7 @@ public class IPRenewalWizard extends WizardDialog {
         estLabel.setStyle("-fx-font-weight: bold; -fx-letter-spacing: 0.5;");
         estimatedTimeLabel = new Label("Calculating...");
         estimatedTimeLabel.getStyleClass().add("label-subtitle");
-        estimatedTimeLabel.setStyle("-fx-text-fill: " + COLOR_PRIMARY + ";");
+        estimatedTimeLabel.getStyleClass().add("text-primary-color");
         estimatedBox.getChildren().addAll(estLabel, estimatedTimeLabel);
 
         timeRow.getChildren().add(estimatedBox);
@@ -5324,7 +5329,7 @@ public class IPRenewalWizard extends WizardDialog {
 
             rdnsPreviewLabel = new Label("Preview: mail-123.example.dedyn.io");
             rdnsPreviewLabel.getStyleClass().add("label-caption");
-            rdnsPreviewLabel.setStyle("-fx-font-style: italic;");
+            rdnsPreviewLabel.getStyleClass().add("text-italic");
 
             hostnameValidationLabel = new Label();
             hostnameValidationLabel.setVisible(false);
@@ -5455,7 +5460,7 @@ public class IPRenewalWizard extends WizardDialog {
             if (!hasPlaceholder) {
                 hostnameValidationLabel.setText("Tip: Add {ip_last}, {index}, or {random} to make hostnames unique.");
                 hostnameValidationLabel.getStyleClass().setAll("label-helper");
-                hostnameValidationLabel.setStyle("-fx-text-fill: " + AppTheme.WARNING + ";");
+                hostnameValidationLabel.getStyleClass().add("text-warning");
                 hostnameValidationLabel.setVisible(true);
                 hostnameValidationLabel.setManaged(true);
                 return;
@@ -5844,7 +5849,7 @@ public class IPRenewalWizard extends WizardDialog {
 
             Label dnsHeader = new Label("DNS Provider (for SPF/DMARC TXT records)");
             dnsHeader.getStyleClass().add("form-section-title");
-            dnsHeader.setStyle("-fx-text-fill: " + COLOR_PRIMARY + ";");
+            dnsHeader.getStyleClass().add("text-primary-color");
 
             HBox dnsRow = new HBox(8);
             dnsRow.setAlignment(Pos.CENTER_LEFT);
@@ -5894,7 +5899,7 @@ public class IPRenewalWizard extends WizardDialog {
 
             Label spfHeader = new Label("SPF Policy");
             spfHeader.getStyleClass().add("form-section-title");
-            spfHeader.setStyle("-fx-text-fill: " + COLOR_PRIMARY + ";");
+            spfHeader.getStyleClass().add("text-primary-color");
 
             spfPolicyCombo = new ComboBox<>();
             spfPolicyCombo.getItems().addAll("-all (Strict - Reject)", "~all (SoftFail - Flag)", "?all (Neutral - Allow)");
@@ -5914,7 +5919,7 @@ public class IPRenewalWizard extends WizardDialog {
 
             Label dmarcHeader = new Label("DMARC Policy");
             dmarcHeader.getStyleClass().add("form-section-title");
-            dmarcHeader.setStyle("-fx-text-fill: " + COLOR_SUCCESS + ";");
+            dmarcHeader.getStyleClass().add("text-success");
 
             HBox dmarcRow = new HBox(12);
             dmarcRow.setAlignment(Pos.CENTER_LEFT);

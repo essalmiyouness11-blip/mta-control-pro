@@ -464,7 +464,7 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
             if (hasInRole) {
                 cb.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.PRIMARY + ";");
             } else {
-                cb.setStyle("-fx-font-size: 11px;");
+                cb.getStyleClass().add("font-xs");
             }
         }
     }

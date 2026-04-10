@@ -72,7 +72,7 @@ public class ErrorSummaryPanel extends VBox {
 
         headerLabel = new Label("Errors");
         headerLabel.getStyleClass().add("label-field");
-        headerLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER_DARK + ";");
+        headerLabel.getStyleClass().add("text-danger-dark");
 
         errorCountBadge = new Label("0");
         errorCountBadge.setStyle(

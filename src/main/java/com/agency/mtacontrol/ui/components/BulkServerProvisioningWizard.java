@@ -314,7 +314,7 @@ public class BulkServerProvisioningWizard {
         Label warning = new Label("⚠ This will create real cloud resources and may incur charges. "
                 + "Verify each batch carefully before clicking Launch.");
         warning.setWrapText(true);
-        warning.setStyle("-fx-text-fill: " + AppTheme.WARNING_DARK + ";");
+        warning.getStyleClass().add("text-warning-dark");
 
         VBox list = new VBox(AppTheme.SPACING_SM);
 
