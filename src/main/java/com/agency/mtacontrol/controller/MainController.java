@@ -6100,6 +6100,9 @@ public class MainController {
         VBox.setVgrow(table, Priority.ALWAYS);
         view.getChildren().addAll(header, statsRow, actionBar, table);
 
+        // Staggered fade-in for sections
+        com.agency.mtacontrol.ui.PageTransitions.staggerFadeIn(60, header, statsRow, actionBar, table).play();
+
         ScrollPane scrollPane = new ScrollPane(view);
         scrollPane.setFitToWidth(true);
         scrollPane.setStyle("-fx-background-color: transparent;");
@@ -7199,6 +7202,9 @@ public class MainController {
         HBox tableEnhancerBar = new TableViewEnhancer<>(table).buildCompactToolbar();
 
         view.getChildren().addAll(titleBox, searchBar, statusLabel, actionBar, tableEnhancerBar, table, rowCountLabel);
+
+        // Staggered entrance
+        com.agency.mtacontrol.ui.PageTransitions.staggerFadeIn(50, titleBox, searchBar, actionBar, table).play();
 
         return view;
     }
@@ -8423,6 +8429,9 @@ public class MainController {
         HBox eipEnhancerBar = new TableViewEnhancer<>(table).buildCompactToolbar();
 
         view.getChildren().addAll(titleBox, searchBar, statusLabel, selectionBar, actionBar, eipEnhancerBar, table, eipRowCountLabel);
+
+        // Staggered entrance
+        com.agency.mtacontrol.ui.PageTransitions.staggerFadeIn(50, titleBox, searchBar, actionBar, table).play();
 
         return view;
     }
