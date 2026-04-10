@@ -2410,11 +2410,11 @@
 /* === Metric Card === */
 .metric-card {
     -fx-background-color: white;
-    -fx-background-radius: 8;
-    -fx-border-radius: 8;
-    -fx-border-width: 0 0 0 4;
-    -fx-padding: 16;
-    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.06), 4, 0, 0, 1);
+    -fx-background-radius: 10;
+    -fx-border-radius: 10;
+    -fx-border-width: 3 0 0 0;
+    -fx-padding: 18 18 16 18;
+    -fx-effect: dropshadow(gaussian, rgba(15,23,42,0.08), 8, 0, 0, 2);
 }
 .metric-card:hover {
     -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.12), 8, 0, 0, 2);
@@ -2892,10 +2892,12 @@
     -fx-alignment: center;
 }
 
-.metric-icon-circle.success { -fx-background-color: #E3FCEF; }
-.metric-icon-circle.warning { -fx-background-color: #FFFAE6; }
-.metric-icon-circle.danger  { -fx-background-color: #FFEBE6; }
-.metric-icon-circle.primary { -fx-background-color: #EFF6FF; }
+.metric-icon-circle.success { -fx-background-color: #DCFCE7; }
+.metric-icon-circle.warning { -fx-background-color: #FEF3C7; }
+.metric-icon-circle.danger  { -fx-background-color: #FEE2E2; }
+.metric-icon-circle.primary { -fx-background-color: #DBEAFE; }
+.metric-icon-circle.info    { -fx-background-color: #E0F2FE; }
+.metric-icon-circle.neutral { -fx-background-color: #F1F5F9; }
 
 .metric-trend {
     -fx-font-size: 11px;
@@ -3444,3 +3446,65 @@
 
 /* ===== Background helpers ===== */
 .bg-border-color { -fx-background-color: #DFE1E6; }
+
+/* ===== Phase 7: Gradient utilities (IT-app style) ===== */
+.gradient-primary {
+    -fx-background-color: linear-gradient(to right, #3B82F6, #6366F1);
+    -fx-text-fill: white;
+    -fx-background-radius: 8;
+}
+.gradient-accent {
+    -fx-background-color: linear-gradient(to right, #8B5CF6, #A855F7);
+    -fx-text-fill: white;
+    -fx-background-radius: 8;
+}
+.gradient-success {
+    -fx-background-color: linear-gradient(to right, #22C55E, #16A34A);
+    -fx-text-fill: white;
+    -fx-background-radius: 8;
+}
+.gradient-danger {
+    -fx-background-color: linear-gradient(to right, #EF4444, #DC2626);
+    -fx-text-fill: white;
+    -fx-background-radius: 8;
+}
+.gradient-warning {
+    -fx-background-color: linear-gradient(to right, #F59E0B, #EA580C);
+    -fx-text-fill: white;
+    -fx-background-radius: 8;
+}
+.gradient-sunset {
+    -fx-background-color: linear-gradient(to right, #F59E0B, #EC4899);
+    -fx-text-fill: white;
+    -fx-background-radius: 8;
+}
+.gradient-ocean {
+    -fx-background-color: linear-gradient(to right, #0EA5E9, #22D3EE);
+    -fx-text-fill: white;
+    -fx-background-radius: 8;
+}
+
+/* Subtle vertical page-hero gradient background (for dashboards) */
+.hero-gradient {
+    -fx-background-color: linear-gradient(to bottom, #EFF6FF 0%, #F8FAFC 60%, #FFFFFF 100%);
+}
+.hero-gradient-dark {
+    -fx-background-color: linear-gradient(to bottom, #161B22 0%, #0D1117 60%, #0D1117 100%);
+}
+
+/* Category colored chips (badges used in tables/timelines) */
+.chip-mta    { -fx-background-color: #EFF6FF; -fx-text-fill: #3B82F6; -fx-background-radius: 12; -fx-padding: 2 10; -fx-font-size: 11px; -fx-font-weight: 600; }
+.chip-pmta   { -fx-background-color: #F3EFFF; -fx-text-fill: #8B5CF6; -fx-background-radius: 12; -fx-padding: 2 10; -fx-font-size: 11px; -fx-font-weight: 600; }
+.chip-aws    { -fx-background-color: #FEF3C7; -fx-text-fill: #B45309; -fx-background-radius: 12; -fx-padding: 2 10; -fx-font-size: 11px; -fx-font-weight: 600; }
+.chip-azure  { -fx-background-color: #E0F2FE; -fx-text-fill: #0369A1; -fx-background-radius: 12; -fx-padding: 2 10; -fx-font-size: 11px; -fx-font-weight: 600; }
+.chip-manual { -fx-background-color: #CCFBF1; -fx-text-fill: #0F766E; -fx-background-radius: 12; -fx-padding: 2 10; -fx-font-size: 11px; -fx-font-weight: 600; }
+.chip-ops    { -fx-background-color: #DCFCE7; -fx-text-fill: #15803D; -fx-background-radius: 12; -fx-padding: 2 10; -fx-font-size: 11px; -fx-font-weight: 600; }
+.chip-admin  { -fx-background-color: #FEE2E2; -fx-text-fill: #B91C1C; -fx-background-radius: 12; -fx-padding: 2 10; -fx-font-size: 11px; -fx-font-weight: 600; }
+
+/* Top bar accent strip — 3px color ribbon across the header */
+.top-bar-accent {
+    -fx-background-color: linear-gradient(to right, #3B82F6 0%, #8B5CF6 33%, #EC4899 66%, #F59E0B 100%);
+    -fx-min-height: 3;
+    -fx-max-height: 3;
+    -fx-pref-height: 3;
+}

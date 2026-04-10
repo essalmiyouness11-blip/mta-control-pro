@@ -504,39 +504,52 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
         com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.NEUTRAL_DARK);
         resultArea.clear();
 
-        CompletableFuture.runAsync(() -> {
-            try {
-                switch (operation) {
-                    case ANALYZE:
-                        Platform.runLater(() -> {
-                            statusLabel.setText("ℹ Use Analyze Button");
-                            com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.PRIMARY);
-                            resultArea.setText("Use the 'Analyze Instances' button above");
-                            executeButton.setDisable(false);
-                        });
-                        break;
-                    case START:
-                        executeStart(instanceIds);
-                        break;
-                    case STOP:
-                        executeStop(instanceIds);
-                        break;
-                    case REBOOT:
-                        executeReboot(instanceIds);
-                        break;
-                    case TERMINATE:
-                        executeTerminate(instanceIds);
-                        break;
-                }
-            } catch (Exception ex) {
-                Platform.runLater(() -> {
-                    statusLabel.setText("✗ Error");
-                    com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
-                    resultArea.setText("Error: " + ex.getMessage());
-                    executeButton.setDisable(false);
-                });
-            }
-        });
+        // Run through BackgroundJobManager — visible in Operation Center + tray,
+        // survives dialog close, persists for crash recovery.
+        com.agency.mtacontrol.service.job.BackgroundJobManager.getInstance().submit(
+                com.agency.mtacontrol.service.job.JobSpec.of(
+                        "Bulk Instance " + operation.name() + " — " + instanceIds.size() + " instance(s)")
+                    .category("aws")
+                    .type(com.agency.mtacontrol.service.OperationManager.OperationType.OTHER)
+                    .persistent(true)
+                    .timeout(java.time.Duration.ofMinutes(15))
+                    .work(ctx -> {
+                        try {
+                            ctx.setPhase(operation.name());
+                            switch (operation) {
+                                case ANALYZE:
+                                    Platform.runLater(() -> {
+                                        statusLabel.setText("ℹ Use Analyze Button");
+                                        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.PRIMARY);
+                                        resultArea.setText("Use the 'Analyze Instances' button above");
+                                        executeButton.setDisable(false);
+                                    });
+                                    break;
+                                case START:
+                                    executeStart(instanceIds);
+                                    break;
+                                case STOP:
+                                    executeStop(instanceIds);
+                                    break;
+                                case REBOOT:
+                                    executeReboot(instanceIds);
+                                    break;
+                                case TERMINATE:
+                                    executeTerminate(instanceIds);
+                                    break;
+                            }
+                            return com.agency.mtacontrol.service.job.JobResult.success(operation.name() + " complete");
+                        } catch (Exception ex) {
+                            Platform.runLater(() -> {
+                                statusLabel.setText("✗ Error");
+                                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
+                                resultArea.setText("Error: " + ex.getMessage());
+                                executeButton.setDisable(false);
+                            });
+                            return com.agency.mtacontrol.service.job.JobResult.failure(ex.getMessage(), ex);
+                        }
+                    })
+        );
     }
 
     private void executeStart(List<String> instanceIds) {

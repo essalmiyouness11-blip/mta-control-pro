@@ -282,8 +282,24 @@ public class MetricCard extends VBox {
     }
 
     private void applyBaseStyle() {
-        // Only set the dynamic accent border color via inline style; everything else via CSS (.metric-card)
+        // Top accent border in the status color.
         setStyle("-fx-border-color: " + accentColor + ";");
+
+        // Also apply a tinted icon-circle background class so the icon is
+        // visually anchored in the same status hue. Guarded because
+        // applyBaseStyle() is called from the constructor *before* iconCircle
+        // has been initialized — the initial tint is applied automatically
+        // when setStatus() fires later.
+        if (iconCircle == null) return;
+        String[] variants = {"success", "warning", "danger", "primary", "info", "neutral"};
+        for (String v : variants) iconCircle.getStyleClass().remove(v);
+        iconCircle.getStyleClass().add(switch (currentStatus) {
+            case NORMAL -> "success";
+            case WARNING -> "warning";
+            case CRITICAL -> "danger";
+            case INFO -> "info";
+            case NEUTRAL -> "primary";
+        });
     }
 
     private String getStatusColor(Status status) {

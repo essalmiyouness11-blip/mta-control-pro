@@ -2826,6 +2826,9 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         final OperationManager.Operation trackedOperation = currentOperation;
         final int totalIpCount = ipsToRenew.size();
 
+        // Run on BackgroundJobManager's bounded daemon pool instead of the
+        // common ForkJoinPool. The Operation is already being tracked manually
+        // above, so we don't need the full JobSpec path — just the pool.
         CompletableFuture.runAsync(() -> {
             // Pre-flight network check
             if (!com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()) {
@@ -2983,7 +2986,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
                 // Refresh the instance list
                 autoLoadInstances();
             });
-        });
+        }, com.agency.mtacontrol.service.job.BackgroundJobManager.getInstance().getExecutor());
     }
 
     // ==================== SPF Record Creation ====================

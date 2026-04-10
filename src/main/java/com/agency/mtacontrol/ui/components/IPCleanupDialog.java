@@ -460,22 +460,36 @@ public class IPCleanupDialog extends Dialog<Void> {
         com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.NEUTRAL_DARK);
         resultArea.clear();
 
-        CompletableFuture.runAsync(() -> {
-            try {
-                if (type == CleanupType.ORPHANED) {
-                    executeOrphanedCleanup();
-                } else {
-                    executePtrPatternCleanup();
-                }
-            } catch (Exception ex) {
-                Platform.runLater(() -> {
-                    statusLabel.setText("✗ Error");
-                    com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
-                    resultArea.setText("Error: " + ex.getMessage());
-                    cleanupButton.setDisable(false);
-                });
-            }
-        });
+        // Run through BackgroundJobManager so the operation appears in the
+        // Operation Center + task tray, survives dialog close, and is
+        // persisted for crash recovery.
+        com.agency.mtacontrol.service.job.BackgroundJobManager.getInstance().submit(
+                com.agency.mtacontrol.service.job.JobSpec.of(
+                        "IP Cleanup — " + (type == CleanupType.ORPHANED ? "Orphaned IPs" : "PTR Pattern"))
+                    .category("aws")
+                    .type(com.agency.mtacontrol.service.OperationManager.OperationType.OTHER)
+                    .persistent(true)
+                    .timeout(java.time.Duration.ofMinutes(20))
+                    .work(ctx -> {
+                        try {
+                            ctx.setPhase("Running cleanup");
+                            if (type == CleanupType.ORPHANED) {
+                                executeOrphanedCleanup();
+                            } else {
+                                executePtrPatternCleanup();
+                            }
+                            return com.agency.mtacontrol.service.job.JobResult.success("Cleanup complete");
+                        } catch (Exception ex) {
+                            Platform.runLater(() -> {
+                                statusLabel.setText("✗ Error");
+                                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
+                                resultArea.setText("Error: " + ex.getMessage());
+                                cleanupButton.setDisable(false);
+                            });
+                            return com.agency.mtacontrol.service.job.JobResult.failure(ex.getMessage(), ex);
+                        }
+                    })
+        );
     }
 
     private void executeOrphanedCleanup() {

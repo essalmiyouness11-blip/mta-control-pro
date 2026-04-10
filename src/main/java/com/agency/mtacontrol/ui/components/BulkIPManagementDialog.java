@@ -900,33 +900,48 @@ public class BulkIPManagementDialog extends Dialog<Void> {
         activeProgressDialog = progressDialog;
         progressDialog.start();
 
-        CompletableFuture.runAsync(() -> {
-            try {
-                switch (operation) {
-                    case RESET_PTR -> executeResetPTR(selectedIPs);
-                    case DISASSOCIATE -> executeDisassociate(selectedIPs);
-                    case RELEASE_WITH_RDNS -> executeReleaseWithRDNS(selectedIPs);
-                    case RELEASE_NO_RDNS -> executeReleaseNoRDNS(selectedIPs);
-                    case FILTER_BY_PTR -> executeFilterByPTR(selectedIPs);
-                }
-            } catch (Exception ex) {
-                Platform.runLater(() -> {
-                    statusLabel.setText("✗ Error");
-                    com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
-                    resultArea.setText("Error: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(ex));
-                });
-            } finally {
-                Platform.runLater(() -> {
-                    executeButton.setDisable(false);
-                    progressBar.setVisible(false);
-                    progressLabel.setVisible(false);
-                    if (activeProgressDialog != null) {
-                        activeProgressDialog.setProgress(1.0);
-                        activeProgressDialog = null;
-                    }
-                });
-            }
-        });
+        // Submit via BackgroundJobManager — the job is now visible in the
+        // Operation Center, the task tray, and the recovery dialog on restart.
+        // Even if the user closes this dialog, the work keeps running.
+        com.agency.mtacontrol.service.job.BackgroundJobManager.getInstance().submit(
+                com.agency.mtacontrol.service.job.JobSpec.of(
+                        operation.name().replace('_', ' ') + " — " + selectedIPs.size() + " IP(s)")
+                    .category("aws")
+                    .type(com.agency.mtacontrol.service.OperationManager.OperationType.OTHER)
+                    .persistent(true)
+                    .timeout(java.time.Duration.ofMinutes(30))
+                    .retryOnTransient(0)  // PTR/release ops are not retry-safe in aggregate
+                    .work(ctx -> {
+                        try {
+                            ctx.setPhase(operation.name());
+                            switch (operation) {
+                                case RESET_PTR -> executeResetPTR(selectedIPs);
+                                case DISASSOCIATE -> executeDisassociate(selectedIPs);
+                                case RELEASE_WITH_RDNS -> executeReleaseWithRDNS(selectedIPs);
+                                case RELEASE_NO_RDNS -> executeReleaseNoRDNS(selectedIPs);
+                                case FILTER_BY_PTR -> executeFilterByPTR(selectedIPs);
+                            }
+                            return com.agency.mtacontrol.service.job.JobResult.success(operation.name() + " complete");
+                        } catch (Exception ex) {
+                            Platform.runLater(() -> {
+                                statusLabel.setText("✗ Error");
+                                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
+                                resultArea.setText("Error: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(ex));
+                            });
+                            return com.agency.mtacontrol.service.job.JobResult.failure(ex.getMessage(), ex);
+                        } finally {
+                            Platform.runLater(() -> {
+                                executeButton.setDisable(false);
+                                progressBar.setVisible(false);
+                                progressLabel.setVisible(false);
+                                if (activeProgressDialog != null) {
+                                    activeProgressDialog.setProgress(1.0);
+                                    activeProgressDialog = null;
+                                }
+                            });
+                        }
+                    })
+        );
     }
 
     private void executeResetPTR(List<IPRow> selectedIPs) {

@@ -26,6 +26,28 @@ public final class AppTheme {
     public static final String TEAL = "#00B8D9";
     public static final String TEAL_LIGHT = "#E6FCFF";
 
+    // ==================== Category Colors ====================
+    // Distinct accent colors for the main sidebar sections. Gives each major
+    // area of the app its own visual identity — inspired by Grafana/Datadog
+    // category theming. Used by CollapsibleNavSection icons and the selected
+    // NavigationItem accent bar.
+    public static final String CAT_MTA        = "#3B82F6"; // MTA Operations     → blue
+    public static final String CAT_PMTA       = "#8B5CF6"; // PMTA Management    → purple
+    public static final String CAT_AWS        = "#F59E0B"; // AWS Cloud          → amber
+    public static final String CAT_AZURE      = "#0EA5E9"; // Azure Cloud        → sky blue
+    public static final String CAT_MANUAL     = "#14B8A6"; // Manual Servers     → teal
+    public static final String CAT_OPS        = "#22C55E"; // Operations         → green
+    public static final String CAT_ADMIN      = "#EF4444"; // Admin              → red
+
+    /** Lighter tint variants (for backgrounds and hover states). */
+    public static final String CAT_MTA_BG     = "#EFF6FF";
+    public static final String CAT_PMTA_BG    = "#F3EFFF";
+    public static final String CAT_AWS_BG     = "#FEF3C7";
+    public static final String CAT_AZURE_BG   = "#E0F2FE";
+    public static final String CAT_MANUAL_BG  = "#CCFBF1";
+    public static final String CAT_OPS_BG     = "#DCFCE7";
+    public static final String CAT_ADMIN_BG   = "#FEE2E2";
+
     // ==================== Status Colors ====================
     public static final String SUCCESS = "#22C55E";
     public static final String SUCCESS_HOVER = "#57D9A3";

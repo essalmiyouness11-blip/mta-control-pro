@@ -41,14 +41,29 @@ public class CollapsibleNavSection extends VBox {
     private static final String COLOR_TEXT = AppTheme.textTertiary();
     private static final String COLOR_BADGE = AppTheme.PRIMARY;
 
+    /** Optional per-section category accent color (e.g. AppTheme.CAT_AWS).
+     *  When set, the section icon and a leading accent bar use this color,
+     *  and all child NavigationItems inherit it via {@link #getCategoryColor()}.
+     */
+    private String categoryColor;
+
     public CollapsibleNavSection(String title, Ikon icon) {
-        this(title, icon, true);
+        this(title, icon, true, null);
     }
 
     public CollapsibleNavSection(String title, Ikon icon, boolean collapsible) {
+        this(title, icon, collapsible, null);
+    }
+
+    public CollapsibleNavSection(String title, Ikon icon, String categoryColor) {
+        this(title, icon, true, categoryColor);
+    }
+
+    public CollapsibleNavSection(String title, Ikon icon, boolean collapsible, String categoryColor) {
         super(0);
         this.collapsible = collapsible;
         this.title = title;
+        this.categoryColor = categoryColor;
         setFillWidth(true);
 
         // Header
@@ -61,10 +76,21 @@ public class CollapsibleNavSection extends VBox {
             header.setCursor(Cursor.HAND);
         }
 
-        // Section icon
+        // Leading category accent bar (4px colored stripe on the left edge)
+        if (categoryColor != null) {
+            Region accentBar = new Region();
+            accentBar.setMinWidth(3);
+            accentBar.setPrefWidth(3);
+            accentBar.setMaxWidth(3);
+            accentBar.setMinHeight(18);
+            accentBar.setStyle("-fx-background-color: " + categoryColor + "; -fx-background-radius: 2;");
+            header.getChildren().add(accentBar);
+        }
+
+        // Section icon — colored if a category accent is set
         sectionIcon = new FontIcon(icon);
         sectionIcon.setIconSize(14);
-        sectionIcon.setIconColor(Color.web(COLOR_ICON));
+        sectionIcon.setIconColor(Color.web(categoryColor != null ? categoryColor : COLOR_ICON));
 
         // Title — uppercase with letter-spacing for modern look
         titleLabel = new Label(title.toUpperCase());
@@ -102,10 +128,19 @@ public class CollapsibleNavSection extends VBox {
         }
     }
 
+    /** Returns this section's category accent color (or null if not themed). */
+    public String getCategoryColor() {
+        return categoryColor;
+    }
+
     /**
-     * Add a navigation item to the section.
+     * Add a navigation item to the section. If the section has a category
+     * color, the item inherits it so its active-state accent bar matches.
      */
     public void addNavItem(NavigationItem item) {
+        if (categoryColor != null) {
+            item.setCategoryColor(categoryColor);
+        }
         content.getChildren().add(item);
     }
 

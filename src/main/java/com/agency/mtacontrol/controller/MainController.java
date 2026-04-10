@@ -195,6 +195,8 @@ public class MainController {
     // the breadcrumb-level Detach button can pop the current view into a new window.
     private Button breadcrumbDetachBtn;
     private MenuButton breadcrumbWindowsMenu;
+    /** Small colored dot next to the breadcrumb that matches the active sidebar section's category color. */
+    private Region breadcrumbSectionDot;
     private String currentDetachId;
     private String currentDetachTitle;
     private java.util.function.Supplier<javafx.scene.Parent> currentDetachFactory;
@@ -460,6 +462,39 @@ public class MainController {
             sched.start();
         } catch (Exception e) {
             log.warn("ScheduledOperationService failed to start: {}", e.getMessage());
+        }
+
+        // Wire the task-tray service to the OperationManager so every running
+        // operation auto-appears as a pill alongside minimized dialogs.
+        try {
+            com.agency.mtacontrol.service.TaskTrayService.getInstance().attachToOperationManager();
+        } catch (Exception e) {
+            log.warn("TaskTrayService failed to attach: {}", e.getMessage());
+        }
+
+        // Boot the BackgroundJobManager (bounded worker pool + heartbeat +
+        // shutdown hook) and check for jobs that were interrupted by a crash
+        // on the previous launch. If any are found, show the recovery dialog
+        // once the main window is visible.
+        try {
+            com.agency.mtacontrol.service.job.BackgroundJobManager jobManager =
+                    com.agency.mtacontrol.service.job.BackgroundJobManager.getInstance();
+            java.util.List<com.agency.mtacontrol.service.db.OperationRepository.OperationRecord> interrupted =
+                    jobManager.findInterruptedFromLastSession();
+            if (!interrupted.isEmpty()) {
+                Platform.runLater(() -> {
+                    try {
+                        javafx.stage.Window owner = contentArea.getScene() != null
+                                ? contentArea.getScene().getWindow() : null;
+                        new com.agency.mtacontrol.ui.components.InterruptedJobsDialog(owner, interrupted)
+                                .showAndWait();
+                    } catch (Exception ex) {
+                        log.warn("InterruptedJobsDialog failed: {}", ex.getMessage());
+                    }
+                });
+            }
+        } catch (Exception e) {
+            log.warn("BackgroundJobManager bootstrap failed: {}", e.getMessage());
         }
 
         // Show welcome tour on first launch (after the dashboard renders)
@@ -768,10 +803,13 @@ public class MainController {
     private void buildUI() {
         root = new BorderPane();
 
-        // Top section: Global Progress Bar + Top Navigation
+        // Top section: accent ribbon + Global Progress Bar + Top Navigation
         VBox topSection = new VBox(0);
         GlobalProgressBar progressBar = GlobalProgressBar.getInstance();
-        topSection.getChildren().addAll(progressBar, buildTopNav());
+        // Slim multi-stop gradient accent at the very top (blue → purple → pink → amber)
+        Region topAccent = new Region();
+        topAccent.getStyleClass().add("top-bar-accent");
+        topSection.getChildren().addAll(topAccent, progressBar, buildTopNav());
         root.setTop(topSection);
 
         // Left sidebar - wrapped in ScrollPane to handle overflow
@@ -816,11 +854,24 @@ public class MainController {
 
         breadcrumbWindowsMenu = buildWindowsMenu();
 
+        // Colored dot that mirrors the active section's category color.
+        breadcrumbSectionDot = new Region();
+        breadcrumbSectionDot.setMinSize(10, 10);
+        breadcrumbSectionDot.setMaxSize(10, 10);
+        breadcrumbSectionDot.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-background-radius: 5;");
+        HBox.setMargin(breadcrumbSectionDot, new Insets(0, 0, 0, AppTheme.SPACING_SM));
+
+        // Task tray — live pill rack showing minimized dialogs and running
+        // operations. Auto-hides when empty so it never steals space.
+        com.agency.mtacontrol.ui.components.TaskTrayBar taskTrayBar =
+                new com.agency.mtacontrol.ui.components.TaskTrayBar();
+
         Region breadcrumbSpacer = new Region();
         HBox.setHgrow(breadcrumbSpacer, Priority.ALWAYS);
 
         HBox breadcrumbRow = new HBox(AppTheme.SPACING_SM,
-                breadcrumbNav, breadcrumbSpacer, breadcrumbWindowsMenu, breadcrumbDetachBtn);
+                breadcrumbSectionDot, breadcrumbNav, breadcrumbSpacer,
+                taskTrayBar, breadcrumbWindowsMenu, breadcrumbDetachBtn);
         breadcrumbRow.setAlignment(Pos.CENTER_LEFT);
         breadcrumbRow.setPadding(new Insets(0, AppTheme.SPACING_SM, 0, 0));
 
@@ -2191,7 +2242,7 @@ public class MainController {
         boolean isAdmin = currentUser != null && currentUser.hasPermission(User.Permission.CONFIGURE_AWS);
 
         // ===== MTA Operations Section (Primary Workflow) =====
-        mtaOpsSection = new CollapsibleNavSection("MTA Operations", FontAwesomeSolid.ENVELOPE_OPEN_TEXT);
+        mtaOpsSection = new CollapsibleNavSection("MTA Operations", FontAwesomeSolid.ENVELOPE_OPEN_TEXT, AppTheme.CAT_MTA);
 
         dashboardNav = new NavigationItem("Dashboard", FontAwesomeSolid.TACHOMETER_ALT);
         dashboardNav.setOnAction(e -> { showDashboard(); highlightSection(mtaOpsSection); });
@@ -2207,7 +2258,7 @@ public class MainController {
         mtaOpsSection.addNavItem(queueMonitorNav);
 
         // ===== PMTA Management Section =====
-        pmtaSection = new CollapsibleNavSection("PMTA Management", FontAwesomeSolid.ENVELOPE);
+        pmtaSection = new CollapsibleNavSection("PMTA Management", FontAwesomeSolid.ENVELOPE, AppTheme.CAT_PMTA);
 
         pmtaStatusNav = new NavigationItem("Service Status", FontAwesomeSolid.HEARTBEAT);
         pmtaStatusNav.setOnAction(e -> { showPmtaStatus(); highlightSection(pmtaSection); });
@@ -2227,7 +2278,7 @@ public class MainController {
         pmtaSection.addNavItem(pmtaQueueNav);
 
         // ===== AWS Cloud Section =====
-        awsSection = new CollapsibleNavSection("AWS Cloud", FontAwesomeSolid.CLOUD);
+        awsSection = new CollapsibleNavSection("AWS Cloud", FontAwesomeSolid.CLOUD, AppTheme.CAT_AWS);
 
         awsInstancesNav = new NavigationItem("EC2 Instances", FontAwesomeSolid.SERVER);
         awsInstancesNav.setOnAction(e -> { showAwsInstances(); highlightSection(awsSection); });
@@ -2243,7 +2294,7 @@ public class MainController {
         awsSection.addNavItem(awsSpotInstancesNav);
 
         // ===== Azure Cloud Section =====
-        azureSection = new CollapsibleNavSection("Azure Cloud", FontAwesomeSolid.CLOUD);
+        azureSection = new CollapsibleNavSection("Azure Cloud", FontAwesomeSolid.CLOUD, AppTheme.CAT_AZURE);
 
         azureVmsNav = new NavigationItem("Virtual Machines", FontAwesomeSolid.SERVER);
         azureVmsNav.setOnAction(e -> { showAzureVms(); highlightSection(azureSection); });
@@ -2255,7 +2306,7 @@ public class MainController {
         azureSection.addNavItem(azurePublicIpsNav);
 
         // ===== Manual Servers Section =====
-        manualServersSection = new CollapsibleNavSection("Manual Servers", FontAwesomeSolid.HDD);
+        manualServersSection = new CollapsibleNavSection("Manual Servers", FontAwesomeSolid.HDD, AppTheme.CAT_MANUAL);
 
         manualServersNav = new NavigationItem("VPS List", FontAwesomeSolid.LIST);
         manualServersNav.setOnAction(e -> { showManualServers(); highlightSection(manualServersSection); });
@@ -2263,7 +2314,7 @@ public class MainController {
         manualServersSection.addNavItem(manualServersNav);
 
         // ===== Operations Section (DNS moved here) =====
-        opsSection = new CollapsibleNavSection("Operations", FontAwesomeSolid.COGS);
+        opsSection = new CollapsibleNavSection("Operations", FontAwesomeSolid.COGS, AppTheme.CAT_OPS);
 
         dnsNav = new NavigationItem("DNS & PTR", FontAwesomeSolid.GLOBE);
         dnsNav.setOnAction(e -> { showDnsManagement(); highlightSection(opsSection); });
@@ -2309,7 +2360,7 @@ public class MainController {
         sideNav.getChildren().addAll(mtaOpsSection, pmtaSection, awsSection, azureSection, manualServersSection, opsSection);
 
         // ===== Admin Section - Permission Gated =====
-        adminSection = new CollapsibleNavSection("Admin", FontAwesomeSolid.USER_SHIELD);
+        adminSection = new CollapsibleNavSection("Admin", FontAwesomeSolid.USER_SHIELD, AppTheme.CAT_ADMIN);
 
         settingsNav = new NavigationItem("Settings", FontAwesomeSolid.COG);
         settingsNav.setOnAction(e -> { showSettings(); highlightSection(adminSection); });
@@ -2376,6 +2427,16 @@ public class MainController {
         // Auto-expand the active section if collapsed
         if (activeSection != null && !activeSection.isExpanded()) {
             activeSection.setExpanded(true);
+        }
+
+        // Paint the breadcrumb section-indicator dot to match the active category color
+        if (breadcrumbSectionDot != null && activeSection != null) {
+            String color = activeSection.getCategoryColor();
+            if (color != null) {
+                breadcrumbSectionDot.setStyle("-fx-background-color: " + color + "; -fx-background-radius: 5;");
+                breadcrumbSectionDot.setVisible(true);
+                breadcrumbSectionDot.setManaged(true);
+            }
         }
     }
 
@@ -5794,8 +5855,13 @@ public class MainController {
             bottomRow.setVisible(showBottom); bottomRow.setManaged(showBottom);
         };
         applyWidgetVisibility.run();
-        com.agency.mtacontrol.service.UserPreferencesService.getInstance()
-                .addDashboardWidgetListener(applyWidgetVisibility);
+        // UserPreferencesService may not yet be initialized on very first launch
+        // before login completes — guard so the dashboard still renders cleanly.
+        com.agency.mtacontrol.service.UserPreferencesService prefsSvc =
+                com.agency.mtacontrol.service.UserPreferencesService.getInstance();
+        if (prefsSvc != null) {
+            prefsSvc.addDashboardWidgetListener(applyWidgetVisibility);
+        }
 
         // Staggered entrance animation for dashboard sections (Phase 5.1)
         com.agency.mtacontrol.ui.PageTransitions.staggerFadeIn(60,

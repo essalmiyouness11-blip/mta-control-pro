@@ -118,7 +118,21 @@ public class WizardDialog {
 
         Label wizardTitle = new Label(title);
         wizardTitle.getStyleClass().add("label-subtitle");
-        sidebarHeader.getChildren().add(wizardTitle);
+
+        // Minimize-to-tray button — parks this wizard in the task tray so the
+        // user can continue working elsewhere. Click the tray pill to restore.
+        HBox titleRow = new HBox(AppTheme.SPACING_SM, wizardTitle);
+        titleRow.setAlignment(Pos.CENTER_LEFT);
+        Region titleSpacer = new Region();
+        HBox.setHgrow(titleSpacer, Priority.ALWAYS);
+        titleRow.getChildren().add(titleSpacer);
+        titleRow.getChildren().add(
+                com.agency.mtacontrol.ui.MinimizeSupport.buildMinimizeButton(
+                        stage,
+                        new com.agency.mtacontrol.ui.MinimizeSupport.Meta(title)
+                                .id("wizard:" + title)
+                                .icon(FontAwesomeSolid.MAGIC)));
+        sidebarHeader.getChildren().add(titleRow);
 
         // Step indicators
         stepIndicatorContainer = new VBox(0);

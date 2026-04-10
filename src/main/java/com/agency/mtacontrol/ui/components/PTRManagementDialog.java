@@ -609,43 +609,54 @@ public class PTRManagementDialog extends Dialog<Void> {
         com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.NEUTRAL_DARK);
         resultArea.clear();
 
-        CompletableFuture.runAsync(() -> {
-            try {
-                switch (operation) {
-                    case ANALYZE:
-                        executeAnalyze();
-                        break;
-                    case SET:
-                        executeSet();
-                        break;
-                    case RESET:
-                        executeReset();
-                        break;
-                    case GENERATE:
-                        // Already handled by generate button
-                        Platform.runLater(() -> {
-                            statusLabel.setText("ℹ Use Generate Button");
-                            com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.PRIMARY);
-                            resultArea.setText("Use the 'Generate PTR Hostnames' button above");
-                            executeButton.setDisable(false);
-                        });
-                        break;
-                    case VALIDATE:
-                        executeValidate();
-                        break;
-                    case EXPORT:
-                        executeExport();
-                        break;
-                }
-            } catch (Exception ex) {
-                Platform.runLater(() -> {
-                    statusLabel.setText("✗ Error");
-                    com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
-                    resultArea.setText("Error: " + ex.getMessage());
-                    executeButton.setDisable(false);
-                });
-            }
-        });
+        com.agency.mtacontrol.service.job.BackgroundJobManager.getInstance().submit(
+                com.agency.mtacontrol.service.job.JobSpec.of(
+                        "PTR " + operation.name() + " — " + ptrMappingsData.size() + " record(s)")
+                    .category("dns")
+                    .type(com.agency.mtacontrol.service.OperationManager.OperationType.OTHER)
+                    .persistent(true)
+                    .timeout(java.time.Duration.ofMinutes(15))
+                    .work(ctx -> {
+                        try {
+                            ctx.setPhase(operation.name());
+                            switch (operation) {
+                                case ANALYZE:
+                                    executeAnalyze();
+                                    break;
+                                case SET:
+                                    executeSet();
+                                    break;
+                                case RESET:
+                                    executeReset();
+                                    break;
+                                case GENERATE:
+                                    // Already handled by generate button
+                                    Platform.runLater(() -> {
+                                        statusLabel.setText("ℹ Use Generate Button");
+                                        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.PRIMARY);
+                                        resultArea.setText("Use the 'Generate PTR Hostnames' button above");
+                                        executeButton.setDisable(false);
+                                    });
+                                    break;
+                                case VALIDATE:
+                                    executeValidate();
+                                    break;
+                                case EXPORT:
+                                    executeExport();
+                                    break;
+                            }
+                            return com.agency.mtacontrol.service.job.JobResult.success(operation.name() + " complete");
+                        } catch (Exception ex) {
+                            Platform.runLater(() -> {
+                                statusLabel.setText("✗ Error");
+                                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
+                                resultArea.setText("Error: " + ex.getMessage());
+                                executeButton.setDisable(false);
+                            });
+                            return com.agency.mtacontrol.service.job.JobResult.failure(ex.getMessage(), ex);
+                        }
+                    })
+        );
     }
 
     private void executeAnalyze() {

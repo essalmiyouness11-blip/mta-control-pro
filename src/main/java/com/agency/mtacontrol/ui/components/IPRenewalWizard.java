@@ -2053,8 +2053,10 @@ public class IPRenewalWizard extends WizardDialog {
         List<SecondaryIPRenewalService.SpfGroupConfiguration> serviceSpfGroups =
                 (spfEnabled && !spfGroups.isEmpty()) ? buildSpfGroupConfigs(spfGroups) : Collections.emptyList();
 
-        // Start execution in background thread
-        Thread bgThread = new Thread(() -> {
+        // Start execution on BackgroundJobManager's bounded daemon pool —
+        // gives us bounded concurrency, named threads, cooperative cancel
+        // via Future.cancel(true), and clean shutdown on JVM exit.
+        Runnable bgWork = () -> {
             try {
                 operation.setMessage("Discovering secondary IPs...");
 
@@ -2162,18 +2164,18 @@ public class IPRenewalWizard extends WizardDialog {
                 operation.addLog("Error: " + bgFriendlyMsg);
                 Platform.runLater(() -> ToastNotification.error("IP renewal error: " + bgFriendlyMsg));
             }
-        });
-        bgThread.setDaemon(true);
-        bgThread.setName("ip-renewal-background");
-        executionThread = bgThread;
+        };
 
-        // Set cancel action so the Operation Center cancel button stops the service and interrupts the thread
+        java.util.concurrent.Future<?> bgFuture =
+                com.agency.mtacontrol.service.job.BackgroundJobManager.getInstance()
+                        .getExecutor().submit(bgWork);
+
+        // Set cancel action so the Operation Center cancel button stops the
+        // service and interrupts the worker via Future.cancel(true).
         operation.setOnCancel(() -> {
             renewalService.requestStop();
-            bgThread.interrupt();
+            bgFuture.cancel(true);
         });
-
-        bgThread.start();
     }
 
     private void handleOperationCancelled(Operation operation) {

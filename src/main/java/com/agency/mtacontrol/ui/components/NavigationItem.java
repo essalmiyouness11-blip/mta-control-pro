@@ -24,18 +24,34 @@ public class NavigationItem extends HBox {
     private final FontIcon icon;
     private final Label badgeLabel;
     private final Region spacer;
+    private final Region accentBar;
     private boolean selected = false;
     private EventHandler<ActionEvent> onAction;
+
+    /** Optional category accent color inherited from the parent section.
+     *  When set, the icon (when selected) and the leading accent bar use it. */
+    private String categoryColor;
 
     // Jira/Atlassian color palette (from AppTheme)
     private static final String COLOR_ICON_DEFAULT = AppTheme.NEUTRAL;
     private static final String COLOR_ICON_SELECTED = AppTheme.PRIMARY;
 
     public NavigationItem(String text, Ikon iconType) {
-        super(12);
+        super(10);
         setAlignment(Pos.CENTER_LEFT);
         getStyleClass().add("nav-item");
         setCursor(Cursor.HAND);
+
+        // Leading accent bar — invisible until the item is selected, then it
+        // shows the parent section's category color.
+        accentBar = new Region();
+        accentBar.setMinWidth(3);
+        accentBar.setPrefWidth(3);
+        accentBar.setMaxWidth(3);
+        accentBar.setMinHeight(18);
+        accentBar.setVisible(false);
+        accentBar.setManaged(true);
+        accentBar.setStyle("-fx-background-color: transparent; -fx-background-radius: 2;");
 
         icon = new FontIcon(iconType);
         icon.setIconSize(18);
@@ -58,7 +74,7 @@ public class NavigationItem extends HBox {
         spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        getChildren().addAll(icon, label, spacer, badgeLabel);
+        getChildren().addAll(accentBar, icon, label, spacer, badgeLabel);
 
         // Click handler — hover effects handled by CSS (.side-nav .nav-item:hover)
         setOnMouseClicked(e -> {
@@ -79,15 +95,31 @@ public class NavigationItem extends HBox {
 
     public void setSelected(boolean selected) {
         this.selected = selected;
+        String accent = categoryColor != null ? categoryColor : COLOR_ICON_SELECTED;
         if (selected) {
             if (!getStyleClass().contains("selected")) {
                 getStyleClass().add("selected");
             }
-            icon.setIconColor(Color.web(COLOR_ICON_SELECTED));
+            icon.setIconColor(Color.web(accent));
+            accentBar.setStyle("-fx-background-color: " + accent + "; -fx-background-radius: 2;");
+            accentBar.setVisible(true);
         } else {
             getStyleClass().remove("selected");
             icon.setIconColor(Color.web(COLOR_ICON_DEFAULT));
+            accentBar.setVisible(false);
         }
+    }
+
+    /** Set the category accent color inherited from the parent CollapsibleNavSection. */
+    public void setCategoryColor(String hex) {
+        this.categoryColor = hex;
+        // If already selected, re-apply styling so the new color takes effect.
+        if (selected) setSelected(true);
+    }
+
+    /** Returns this item's category accent color (or null). */
+    public String getCategoryColor() {
+        return categoryColor;
     }
 
     public boolean isSelected() {

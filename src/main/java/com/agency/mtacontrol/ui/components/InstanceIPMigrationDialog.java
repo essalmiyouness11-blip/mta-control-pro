@@ -580,23 +580,34 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
         com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.NEUTRAL_DARK);
         resultArea.clear();
 
-        CompletableFuture.runAsync(() -> {
-            try {
-                if (type == MigrationType.ALL_SECONDARY) {
-                    executeMigrateAllSecondary();
-                } else {
-                    executeMigrateSpecificIps();
-                }
-            } catch (Exception ex) {
-                Platform.runLater(() -> {
-                    statusLabel.setText("✗ Error");
-                    com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
-                    resultArea.setText("Error: " + ex.getMessage());
-                    migrateButton.setDisable(false);
-                    analyzeButton.setDisable(false);
-                });
-            }
-        });
+        com.agency.mtacontrol.service.job.BackgroundJobManager.getInstance().submit(
+                com.agency.mtacontrol.service.job.JobSpec.of(
+                        "Instance IP Migration — " + type.name())
+                    .category("aws")
+                    .type(com.agency.mtacontrol.service.OperationManager.OperationType.OTHER)
+                    .persistent(true)
+                    .timeout(java.time.Duration.ofMinutes(20))
+                    .work(ctx -> {
+                        try {
+                            ctx.setPhase("Migrating IPs");
+                            if (type == MigrationType.ALL_SECONDARY) {
+                                executeMigrateAllSecondary();
+                            } else {
+                                executeMigrateSpecificIps();
+                            }
+                            return com.agency.mtacontrol.service.job.JobResult.success("Migration complete");
+                        } catch (Exception ex) {
+                            Platform.runLater(() -> {
+                                statusLabel.setText("✗ Error");
+                                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
+                                resultArea.setText("Error: " + ex.getMessage());
+                                migrateButton.setDisable(false);
+                                analyzeButton.setDisable(false);
+                            });
+                            return com.agency.mtacontrol.service.job.JobResult.failure(ex.getMessage(), ex);
+                        }
+                    })
+        );
     }
 
     private void executeMigrateAllSecondary() {
