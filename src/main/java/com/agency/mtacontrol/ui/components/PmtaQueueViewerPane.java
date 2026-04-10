@@ -426,7 +426,9 @@ public class PmtaQueueViewerPane extends VBox {
                 new SeparatorMenuItem(), copyDomainItem);
         queueTable.setContextMenu(contextMenu);
 
-        contentContainer.getChildren().add(queueTable);
+        // Enhanced table toolbar (column toggle + CSV export)
+        HBox tableToolbar = new com.agency.mtacontrol.ui.TableViewEnhancer<>(queueTable).buildCompactToolbar();
+        contentContainer.getChildren().addAll(tableToolbar, queueTable);
     }
 
     private void buildStatusBar() {

@@ -485,7 +485,10 @@ public class UserManagementPanel extends Dialog<Void> {
         auditTable.getColumns().add(userCol);
         auditTable.getColumns().add(actionCol);
         auditTable.getColumns().add(detailsCol);
-        content.getChildren().add(auditTable);
+
+        // Enhanced table toolbar (column toggle + CSV export)
+        HBox auditToolbar = new com.agency.mtacontrol.ui.TableViewEnhancer<>(auditTable).buildCompactToolbar();
+        content.getChildren().addAll(auditToolbar, auditTable);
 
         // Load today's log
         loadAuditLog(LocalDateTime.now());

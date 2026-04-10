@@ -628,7 +628,10 @@ public class DnsHealthDashboard extends VBox {
 
         auditTable.getColumns().addAll(timeCol, domainCol, typeCol, opCol, statusCol);
 
-        section.getChildren().addAll(header, auditTable);
+        // Enhanced table toolbar (column toggle + CSV export)
+        HBox tableToolbar = new com.agency.mtacontrol.ui.TableViewEnhancer<>(auditTable).buildCompactToolbar();
+
+        section.getChildren().addAll(header, tableToolbar, auditTable);
         return section;
     }
 
