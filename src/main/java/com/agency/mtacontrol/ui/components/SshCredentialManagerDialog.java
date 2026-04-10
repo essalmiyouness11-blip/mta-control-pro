@@ -642,7 +642,8 @@ public class SshCredentialManagerDialog extends BaseDialog<Void> {
             }
         });
 
-        tab.getChildren().addAll(toolbar, serverTable, serverDetailPanel);
+        HBox sshTableToolbar = new com.agency.mtacontrol.ui.TableViewEnhancer<>(serverTable).buildCompactToolbar();
+        tab.getChildren().addAll(toolbar, sshTableToolbar, serverTable, serverDetailPanel);
         return tab;
     }
 

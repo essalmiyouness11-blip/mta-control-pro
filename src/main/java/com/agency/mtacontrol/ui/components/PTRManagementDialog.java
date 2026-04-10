@@ -328,7 +328,8 @@ public class PTRManagementDialog extends Dialog<Void> {
 
         buttonBox.getChildren().add(analyzeButton);
 
-        section.getChildren().addAll(sectionLabel, ptrMappingsTable, buttonBox);
+        HBox ptrTableToolbar = new com.agency.mtacontrol.ui.TableViewEnhancer<>(ptrMappingsTable).buildCompactToolbar();
+        section.getChildren().addAll(sectionLabel, ptrTableToolbar, ptrMappingsTable, buttonBox);
         return section;
     }
 

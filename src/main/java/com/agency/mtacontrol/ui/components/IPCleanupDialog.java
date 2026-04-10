@@ -287,7 +287,8 @@ public class IPCleanupDialog extends Dialog<Void> {
         orphanedIpsTable.getColumns().addAll(ipCol, allocCol, ptrCol, tagsCol);
         orphanedIpsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
-        section.getChildren().addAll(headerBox, orphanedIpsTable);
+        HBox orphanTableToolbar = new com.agency.mtacontrol.ui.TableViewEnhancer<>(orphanedIpsTable).buildCompactToolbar();
+        section.getChildren().addAll(headerBox, orphanTableToolbar, orphanedIpsTable);
         return section;
     }
 
