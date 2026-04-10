@@ -1347,15 +1347,15 @@
 .context-menu {
     -fx-background-color: #FFFFFF;
     -fx-border-color: #E2E8F0;
-    -fx-border-radius: 6px;
-    -fx-background-radius: 6px;
-    -fx-padding: 4px;
-    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.10), 12, 0, 0, 4);
+    -fx-border-radius: 8px;
+    -fx-background-radius: 8px;
+    -fx-padding: 6px;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.15), 20, 0, 0, 6);
 }
 
 .menu-item {
-    -fx-padding: 8px 12px;
-    -fx-background-radius: 4px;
+    -fx-padding: 8px 14px 8px 10px;
+    -fx-background-radius: 5px;
 }
 
 .menu-item:hover {
@@ -1363,7 +1363,7 @@
 }
 
 .menu-item:focused {
-    -fx-background-color: #E9F2FF;
+    -fx-background-color: #EFF6FF;
 }
 
 .menu-item .label {
@@ -1371,10 +1371,58 @@
     -fx-font-size: 13px;
 }
 
+.menu-item .graphic-container {
+    -fx-padding: 0 8 0 0;
+}
+
+.menu-item.menu-item-danger .label {
+    -fx-text-fill: #BF2600;
+}
+
+.menu-item.menu-item-danger:hover {
+    -fx-background-color: #FFEBE6;
+}
+
+.menu-item.menu-item-danger:hover .label {
+    -fx-text-fill: #BF2600;
+    -fx-font-weight: 600;
+}
+
+.menu-item.menu-item-success .label {
+    -fx-text-fill: #006644;
+}
+
+.menu-item.menu-item-success:hover {
+    -fx-background-color: #E3FCEF;
+}
+
+.menu-item.menu-item-warning .label {
+    -fx-text-fill: #FF8B00;
+}
+
+.menu-item.menu-item-warning:hover {
+    -fx-background-color: #FFFAE6;
+}
+
+.menu-item:disabled {
+    -fx-opacity: 0.5;
+}
+
+.menu-item:disabled:hover {
+    -fx-background-color: transparent;
+}
+
 .context-menu .separator .line {
     -fx-border-color: #EBECF0;
     -fx-border-width: 1px 0 0 0;
     -fx-padding: 4px 0 4px 0;
+}
+
+/* Menu item with accelerator hint text on the right */
+.menu-item .accelerator-text {
+    -fx-text-fill: #94A3B8;
+    -fx-font-size: 11px;
+    -fx-padding: 0 0 0 24;
 }
 
 /* MenuButton fallback (prefer Button+ContextMenu pattern) */

@@ -797,6 +797,38 @@
     -fx-text-fill: #C9D1D9;
 }
 
+.dark-mode .menu-item.menu-item-danger .label {
+    -fx-text-fill: #F85149;
+}
+
+.dark-mode .menu-item.menu-item-danger:hover {
+    -fx-background-color: #DA363330;
+}
+
+.dark-mode .menu-item.menu-item-danger:hover .label {
+    -fx-text-fill: #FF7B72;
+}
+
+.dark-mode .menu-item.menu-item-success .label {
+    -fx-text-fill: #3FB950;
+}
+
+.dark-mode .menu-item.menu-item-success:hover {
+    -fx-background-color: #23863630;
+}
+
+.dark-mode .menu-item.menu-item-warning .label {
+    -fx-text-fill: #D29922;
+}
+
+.dark-mode .menu-item.menu-item-warning:hover {
+    -fx-background-color: #9E6A0330;
+}
+
+.dark-mode .menu-item .accelerator-text {
+    -fx-text-fill: #6E7681;
+}
+
 .dark-mode .context-menu .separator .line {
     -fx-border-color: #30363D;
 }
