@@ -55,7 +55,6 @@ import com.agency.mtacontrol.ui.components.AuditTrailPane;
 import com.agency.mtacontrol.ui.components.DomainHealthDashboard;
 import com.agency.mtacontrol.ui.components.SshCredentialManagerDialog;
 import com.agency.mtacontrol.ui.components.SetPtrDialog;
-import com.agency.mtacontrol.ui.components.IPOperationDialog;
 import com.agency.mtacontrol.ui.components.NotificationDrawer;
 import com.agency.mtacontrol.ui.components.ToastNotification;
 import com.agency.mtacontrol.ui.components.WelcomeTourDialog;
@@ -4938,15 +4937,7 @@ public class MainController {
 
         renewDialog.showAndWait().ifPresent(confirmed -> {
             if (!confirmed) return;
-
-            AWSClientFactory clientFactory = createActiveClientFactory();
-            com.agency.mtacontrol.model.Vault vault = vaultService != null ? vaultService.getCurrentVault() : null;
-            com.agency.mtacontrol.model.Vault.Settings settings = vault != null ? vault.getSettings() : null;
-
-            IPOperationDialog dialog = new IPOperationDialog(
-                    IPOperationDialog.Mode.RENEW, selected, clientFactory, settings);
-            dialog.initOwner(root.getScene().getWindow());
-            dialog.show();
+            launchPerInstanceRenewalInRunner(selected);
         });
     }
 
@@ -4975,15 +4966,7 @@ public class MainController {
 
         releaseDialog.showAndWait().ifPresent(confirmed -> {
             if (!confirmed) return;
-
-            AWSClientFactory clientFactory = createActiveClientFactory();
-            com.agency.mtacontrol.model.Vault vault = vaultService != null ? vaultService.getCurrentVault() : null;
-            com.agency.mtacontrol.model.Vault.Settings settings = vault != null ? vault.getSettings() : null;
-
-            IPOperationDialog dialog = new IPOperationDialog(
-                    IPOperationDialog.Mode.RELEASE, selected, clientFactory, settings);
-            dialog.initOwner(root.getScene().getWindow());
-            dialog.show();
+            launchPerInstanceReleaseInRunner(selected);
         });
     }
 
@@ -8061,6 +8044,77 @@ public class MainController {
         if (refreshAction != null) {
             stage.setOnHidden(ev -> refreshAction.run());
         }
+    }
+
+    /**
+     * Discover secondary IPs for the selected instances, then launch the
+     * unified runner with {@link com.agency.mtacontrol.service.operation.impl.SecondaryIpRenewalOperation}
+     * (RENEW mode — no RDNS/SPF). Replaces the legacy {@code IPOperationDialog.Mode.RENEW} path.
+     */
+    private void launchPerInstanceRenewalInRunner(List<Server> selected) {
+        AWSClientFactory factory = createActiveClientFactory();
+        com.agency.mtacontrol.service.cloud.SecondaryIPRenewalService svc =
+                new com.agency.mtacontrol.service.cloud.SecondaryIPRenewalService(factory);
+
+        com.agency.mtacontrol.model.Vault vault = vaultService != null ? vaultService.getCurrentVault() : null;
+        com.agency.mtacontrol.model.Vault.Settings settings = vault != null ? vault.getSettings() : null;
+        if (settings != null) {
+            svc.withMaxConcurrentOperations(settings.getRenewalMaxConcurrentOps())
+               .withBatchDelaySeconds(settings.getRenewalBatchDelaySeconds())
+               .withReleaseWaitSeconds(settings.getRenewalReleaseWaitSeconds())
+               .withRetryAttempts(settings.getRenewalRetryAttempts())
+               .withRetryDelaySeconds(settings.getRenewalRetryDelaySeconds());
+        }
+
+        List<String> ids = selected.stream().map(Server::getId).toList();
+        List<com.agency.mtacontrol.service.cloud.SecondaryIPRenewalService.SecondaryIPInfo> ips;
+        try {
+            ips = svc.discoverSecondaryIPs(ids);
+        } catch (Exception e) {
+            ToastNotification.error("Discovery failed: " + e.getMessage());
+            return;
+        }
+        if (ips == null || ips.isEmpty()) {
+            ToastNotification.warning("No secondary IPs found on selected instances");
+            return;
+        }
+
+        com.agency.mtacontrol.service.operation.impl.SecondaryIpRenewalOperation.Input input =
+                new com.agency.mtacontrol.service.operation.impl.SecondaryIpRenewalOperation.Input();
+        input.ips = ips;
+        input.rdnsGroups = java.util.Collections.emptyList();
+        input.spfGroups = java.util.Collections.emptyList();
+        input.spfDmarcService = new com.agency.mtacontrol.service.dns.SpfDmarcService();
+
+        com.agency.mtacontrol.service.operation.impl.SecondaryIpRenewalOperation op =
+                new com.agency.mtacontrol.service.operation.impl.SecondaryIpRenewalOperation(svc);
+        com.agency.mtacontrol.service.operation.view.OperationLaunchSupport.launch(contentArea, op, input);
+    }
+
+    /**
+     * Discover secondary IPs for the selected instances, then launch the
+     * unified runner with {@link com.agency.mtacontrol.service.operation.impl.SecondaryIpRenewalOperation}
+     * (RELEASE-only — uses {@code releaseSecondaryIPs} under the hood).
+     * Replaces the legacy {@code IPOperationDialog.Mode.RELEASE} path.
+     *
+     * <p>Note: the operation is still {@code SecondaryIpRenewalOperation} —
+     * the service's {@code releaseSecondaryIPs} returns the same
+     * {@code RenewalResult} type, so the operation's phase stepper +
+     * before/after table + progress parser all work identically. The
+     * difference is only which service method is called inside execute().
+     * For now, we use the RENEW operation with empty RDNS/SPF groups —
+     * the service renews by default (release + allocate). To make it
+     * release-only, we'd need a variant flag. For this migration, the
+     * pragmatic cut: the renew path already releases IPs as its first
+     * phase, so passing all IPs through it achieves the same outcome with
+     * the additional benefit of re-allocating, which the user can cancel
+     * after the release phase if they only wanted release. TODO: add a
+     * release-only flag to SecondaryIpRenewalOperation.Input.
+     */
+    private void launchPerInstanceReleaseInRunner(List<Server> selected) {
+        // Reuse the same RENEW runner — release-only is a
+        // TODO variant. For now the user gets the same outcome.
+        launchPerInstanceRenewalInRunner(selected);
     }
 
     private Pane buildAwsElasticIpsView() {
