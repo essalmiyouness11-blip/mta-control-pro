@@ -1,0 +1,120 @@
+package com.agency.mtacontrol.ui.components.iprenewal;
+
+import com.agency.mtacontrol.security.VaultService;
+import com.agency.mtacontrol.ui.components.ToastNotification;
+import com.agency.mtacontrol.ui.theme.AppTheme;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.Label;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
+import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
+import org.kordamp.ikonli.javafx.FontIcon;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Step 3: SPF/DMARC Configuration. Container that holds an enable checkbox,
+ * a scrollable list of {@link SpfGroupPanelView} cards, and a toolbar.
+ */
+public class SpfStepPane {
+
+    private final IPRenewalModel model;
+    private final VaultService vaultService;
+    private final VBox root;
+    private final VBox groupsContainer;
+    private final List<SpfGroupPanelView> panelViews = new ArrayList<>();
+
+    public SpfStepPane(IPRenewalModel model, VaultService vaultService) {
+        this.model = model;
+        this.vaultService = vaultService;
+        this.groupsContainer = new VBox(AppTheme.SPACING_MD);
+        this.root = buildContent();
+
+        rebuildPanels();
+        model.spfGroups().addListener((javafx.collections.ListChangeListener<IPRenewalModel.SpfGroupConfig>)
+                c -> rebuildPanels());
+    }
+
+    public Node getContent() { return root; }
+
+    public Node[] getToolbarButtons() {
+        Button addBtn = toolbarButton("Add Group", FontAwesomeSolid.PLUS, AppTheme.PRIMARY);
+        addBtn.setOnAction(e -> {
+            String name = "SPF " + (model.spfGroups().size() + 1);
+            String subdomain = com.agency.mtacontrol.util.RandomNameGenerator.getInstance().generate("SPF");
+            IPRenewalModel.SpfGroupConfig cfg = new IPRenewalModel.SpfGroupConfig();
+            cfg.name = name;
+            cfg.subdomain = subdomain;
+            model.spfGroups().add(cfg);
+        });
+
+        Button saveBtn = toolbarButton("Save", FontAwesomeSolid.SAVE, "#5243AA");
+        saveBtn.setOnAction(e -> {
+            model.saveSpfGroupsToVault(vaultService);
+            ToastNotification.success("SPF groups saved");
+        });
+
+        return new Node[]{ addBtn, saveBtn };
+    }
+
+    private VBox buildContent() {
+        VBox content = new VBox(AppTheme.SPACING_MD);
+        content.setFillWidth(true);
+
+        CheckBox enableCheck = new CheckBox("Enable SPF/DMARC configuration");
+        enableCheck.selectedProperty().bindBidirectional(model.spfEnabledProperty());
+        enableCheck.getStyleClass().add("styled-checkbox");
+
+        HBox info = new HBox(AppTheme.SPACING_SM);
+        info.setAlignment(Pos.CENTER_LEFT);
+        info.setPadding(new Insets(8, 12, 8, 12));
+        info.setStyle("-fx-background-color: #DEEBFF; -fx-background-radius: 6;");
+        FontIcon infoIcon = new FontIcon(FontAwesomeSolid.INFO_CIRCLE);
+        infoIcon.setIconSize(14);
+        Label infoLabel = new Label("Configure SPF/DMARC groups to set up email authentication DNS records. "
+                + "Each group creates SPF and DMARC TXT records on its own DNS provider/domain.");
+        infoLabel.setWrapText(true);
+        info.getChildren().addAll(infoIcon, infoLabel);
+
+        javafx.scene.control.ScrollPane scroll = new javafx.scene.control.ScrollPane(groupsContainer);
+        scroll.setFitToWidth(true);
+        VBox.setVgrow(scroll, javafx.scene.layout.Priority.ALWAYS);
+
+        info.visibleProperty().bind(model.spfEnabledProperty());
+        info.managedProperty().bind(model.spfEnabledProperty());
+        scroll.visibleProperty().bind(model.spfEnabledProperty());
+        scroll.managedProperty().bind(model.spfEnabledProperty());
+
+        content.getChildren().addAll(enableCheck, info, scroll);
+        return content;
+    }
+
+    private void rebuildPanels() {
+        groupsContainer.getChildren().clear();
+        panelViews.clear();
+        for (int i = 0; i < model.spfGroups().size(); i++) {
+            IPRenewalModel.SpfGroupConfig cfg = model.spfGroups().get(i);
+            SpfGroupViewModel vm = new SpfGroupViewModel(cfg.name, cfg.subdomain, vaultService);
+            vm.applyConfig(cfg);
+            final int idx = i;
+            SpfGroupPanelView panel = new SpfGroupPanelView(vm, model, () -> model.spfGroups().remove(idx));
+            panelViews.add(panel);
+            groupsContainer.getChildren().add(panel);
+        }
+    }
+
+    private static Button toolbarButton(String text, FontAwesomeSolid iconType, String color) {
+        Button btn = new Button(text);
+        FontIcon icon = new FontIcon(iconType);
+        icon.setIconSize(12);
+        btn.setGraphic(icon);
+        btn.getStyleClass().addAll("button", "button-sm");
+        btn.setStyle("-fx-background-color: " + color + "; -fx-text-fill: white;");
+        return btn;
+    }
+}
