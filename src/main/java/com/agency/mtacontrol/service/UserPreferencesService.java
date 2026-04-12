@@ -141,6 +141,43 @@ public class UserPreferencesService {
         dashboardWidgetListeners.add(listener);
     }
 
+    // ==================== Activity Center (Pattern 3) ====================
+
+    public String getActivityCenterDock() {
+        return preferences.activityCenterDock != null ? preferences.activityCenterDock : "BOTTOM";
+    }
+
+    public void setActivityCenterDock(String dock) {
+        if (dock == null) dock = "BOTTOM";
+        if (!dock.equals(preferences.activityCenterDock)) {
+            preferences.activityCenterDock = dock;
+            savePreferences();
+        }
+    }
+
+    public boolean isActivityCenterCollapsed() {
+        return preferences.activityCenterCollapsed;
+    }
+
+    public void setActivityCenterCollapsed(boolean collapsed) {
+        if (preferences.activityCenterCollapsed != collapsed) {
+            preferences.activityCenterCollapsed = collapsed;
+            savePreferences();
+        }
+    }
+
+    public String getActivityCenterActiveTab() {
+        return preferences.activityCenterActiveTab != null ? preferences.activityCenterActiveTab : "active";
+    }
+
+    public void setActivityCenterActiveTab(String tab) {
+        if (tab == null) tab = "active";
+        if (!tab.equals(preferences.activityCenterActiveTab)) {
+            preferences.activityCenterActiveTab = tab;
+            savePreferences();
+        }
+    }
+
     private final List<Runnable> densityModeListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     public void addDensityModeListener(Runnable listener) {
@@ -369,6 +406,9 @@ public class UserPreferencesService {
         boolean highContrastEnabled = false;
         boolean notificationSoundsEnabled = true;
         java.util.Map<String, Boolean> dashboardWidgets = new java.util.HashMap<>();
+        String activityCenterDock = "BOTTOM"; // BOTTOM | RIGHT | FLOATING | HIDDEN
+        boolean activityCenterCollapsed = false;
+        String activityCenterActiveTab = "active"; // active | history | alerts
         Map<String, List<String>> tableColumnOrder = new HashMap<>();
         Map<String, Set<String>> tableColumnVisibility = new HashMap<>();
         Map<String, Map<String, Double>> tableColumnWidths = new HashMap<>();

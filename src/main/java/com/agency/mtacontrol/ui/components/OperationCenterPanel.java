@@ -36,6 +36,7 @@ public class OperationCenterPanel extends VBox {
     private final ScrollPane scrollPane;
     private final Label headerLabel;
     private final Button toggleBtn;
+    private HBox internalHeader;
     private final Map<String, OperationRow> operationRows = new LinkedHashMap<>();
     private final Timeline refreshTimeline;
 
@@ -48,8 +49,10 @@ public class OperationCenterPanel extends VBox {
         setFillWidth(true);
         getStyleClass().add("op-center-panel");
 
-        // Header
+        // Header (hideable via setEmbedded() when this panel is wrapped
+        // inside ActivityCenterPanel so we don't show two headers).
         HBox header = new HBox(10);
+        internalHeader = header;
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(10, 16, 10, 16));
         header.getStyleClass().add("op-center-header");
@@ -316,7 +319,41 @@ public class OperationCenterPanel extends VBox {
         return false;
     }
 
+    /**
+     * Switch the panel to "embedded" mode, hiding its own header bar and
+     * shrinking padding so it fits cleanly inside a parent container (e.g.
+     * the ActivityCenterPanel's Active tab). The panel's content rendering
+     * (operations list, progress, per-row actions) is unchanged.
+     */
+    public void setEmbedded(boolean embedded) {
+        if (internalHeader != null) {
+            internalHeader.setVisible(!embedded);
+            internalHeader.setManaged(!embedded);
+        }
+        if (embedded) {
+            // When embedded, always show the content area — the outer
+            // panel owns expand/collapse semantics.
+            scrollPane.setVisible(true);
+            scrollPane.setManaged(true);
+            scrollPane.setMaxHeight(Double.MAX_VALUE);
+            scrollPane.setMinHeight(0);
+            setMaxHeight(Double.MAX_VALUE);
+            setPrefHeight(javafx.scene.layout.Region.USE_COMPUTED_SIZE);
+            expanded = true;
+            minimized = false;
+        }
+    }
+
     public static void expandPanel() {
+        // Legacy entry point — now routes through ActivityCenterPanel so all
+        // existing callers (IPRenewalWizard, ElasticIP dialogs, GlobalStatusBar,
+        // etc.) open the unified dock on the Active tab automatically.
+        try {
+            ActivityCenterPanel.show("active");
+        } catch (Exception ignored) {}
+
+        // Also keep the legacy internal expand/minimize working in case the
+        // panel is embedded somewhere outside the Activity Center.
         if (instance == null) return;
         Platform.runLater(() -> {
             if (instance.minimized) instance.toggleMinimized();
