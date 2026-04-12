@@ -48,19 +48,10 @@ public class ElasticIPAssociateDialog extends Dialog<Void> {
     private final Supplier<AWSClientFactory> clientFactorySupplier;
     private final Runnable onSuccess;
 
-    // UI Components
+    // UI components — pure config surface; execution lives in the runner.
     private ComboBox<Server> instanceComboBox;
     private VBox selectionContent;
-    private VBox executionContent;
-    private ProgressBar progressBar;
-    private Label statusLabel;
-    private Label detailsLabel;
     private Button associateBtn;
-    private Button moveToBackgroundBtn;
-    private Button closeBtn;
-
-    // Execution state
-    private Operation currentOperation;
 
     public ElasticIPAssociateDialog(Window owner, IpAllocation elasticIp, List<Server> instances,
                                     Supplier<AWSClientFactory> clientFactorySupplier, Runnable onSuccess) {
@@ -89,15 +80,10 @@ public class ElasticIPAssociateDialog extends Dialog<Void> {
         // Clean header
         HBox header = buildHeader();
 
-        // Selection content (shown initially)
+        // Selection content (the only content — execution moves to the runner)
         selectionContent = buildSelectionContent();
 
-        // Execution content (hidden initially)
-        executionContent = buildExecutionContent();
-        executionContent.setVisible(false);
-        executionContent.setManaged(false);
-
-        mainContent.getChildren().addAll(header, selectionContent, executionContent);
+        mainContent.getChildren().addAll(header, selectionContent);
 
         dialogPane.setContent(mainContent);
         dialogPane.getButtonTypes().add(ButtonType.CLOSE);
@@ -290,207 +276,36 @@ public class ElasticIPAssociateDialog extends Dialog<Void> {
         associateBtn.setGraphic(linkIcon);
         associateBtn.getStyleClass().addAll("button", "button-success");
         associateBtn.setDisable(true);
-        associateBtn.setOnAction(e -> startExecution());
+        associateBtn.setOnAction(e -> openInRunner());
 
-        // Enable button when instance selected
-        instanceComboBox.valueProperty().addListener((obs, oldVal, newVal) -> {
-            associateBtn.setDisable(newVal == null);
-        });
+        instanceComboBox.valueProperty().addListener((obs, oldVal, newVal) ->
+                associateBtn.setDisable(newVal == null));
 
         actionRow.getChildren().addAll(spacer, cancelBtn, associateBtn);
         return actionRow;
     }
 
-    private VBox buildExecutionContent() {
-        VBox content = new VBox(0);
-        VBox.setVgrow(content, Priority.ALWAYS);
-
-        // Progress section
-        VBox progressSection = new VBox(20);
-        progressSection.setPadding(new Insets(50, 24, 50, 24));
-        progressSection.setAlignment(Pos.CENTER);
-        progressSection.getStyleClass().add("bg-surface");
-        VBox.setVgrow(progressSection, Priority.ALWAYS);
-
-        // Status icon
-        FontIcon spinnerIcon = new FontIcon(FontAwesomeSolid.CIRCLE_NOTCH);
-        spinnerIcon.setIconSize(36);
-        spinnerIcon.setIconColor(Color.web(COLOR_PRIMARY));
-
-        // Status label
-        statusLabel = new Label("Associating...");
-        statusLabel.getStyleClass().add("label-subtitle");
-
-        // Progress bar
-        progressBar = new ProgressBar(0);
-        progressBar.setPrefWidth(320);
-        progressBar.setPrefHeight(6);
-
-        // Details label
-        detailsLabel = new Label("");
-        detailsLabel.getStyleClass().addAll("label-caption", "mono");
-
-        progressSection.getChildren().addAll(spinnerIcon, statusLabel, progressBar, detailsLabel);
-
-        // Execution action row
-        HBox actionRow = new HBox(10);
-        actionRow.setPadding(new Insets(16, 24, 16, 24));
-        actionRow.setAlignment(Pos.CENTER_RIGHT);
-        actionRow.getStyleClass().add("dialog-footer");
-
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-
-        moveToBackgroundBtn = new Button("Move to Background");
-        FontIcon bgIcon = new FontIcon(FontAwesomeSolid.WINDOW_MINIMIZE);
-        bgIcon.setIconSize(11);
-        bgIcon.setIconColor(Color.WHITE);
-        moveToBackgroundBtn.setGraphic(bgIcon);
-        moveToBackgroundBtn.getStyleClass().addAll("button", "button-ghost");
-        moveToBackgroundBtn.setOnAction(e -> moveToBackground());
-
-        closeBtn = new Button("Done");
-        closeBtn.getStyleClass().addAll("button", "button-success");
-        closeBtn.setOnAction(e -> close());
-        closeBtn.setVisible(false);
-        closeBtn.setManaged(false);
-
-        actionRow.getChildren().addAll(spacer, moveToBackgroundBtn, closeBtn);
-
-        content.getChildren().addAll(progressSection, actionRow);
-        return content;
-    }
-
-    private void startExecution() {
+    /** Launches the associate operation inside the new OperationRunnerView. */
+    private void openInRunner() {
         Server selectedInstance = instanceComboBox.getValue();
         if (selectedInstance == null) return;
 
-        String instanceId = selectedInstance.getId();
-        String instanceName = selectedInstance.getLabel() != null ? selectedInstance.getLabel() : instanceId;
+        ElasticIPService service = new ElasticIPService(clientFactorySupplier.get());
+        com.agency.mtacontrol.service.operation.impl.ElasticIpAssociateOperation op =
+                new com.agency.mtacontrol.service.operation.impl.ElasticIpAssociateOperation(service);
+        com.agency.mtacontrol.service.operation.impl.ElasticIpAssociateOperation.Input input =
+                new com.agency.mtacontrol.service.operation.impl.ElasticIpAssociateOperation.Input();
+        input.allocationId = elasticIp.getAllocationId();
+        input.publicIp = elasticIp.getPublicIp();
+        input.instanceId = selectedInstance.getId();
+        input.instanceLabel = selectedInstance.getLabel() != null ? selectedInstance.getLabel() : selectedInstance.getId();
 
-        boolean confirmed = DialogUtils.showConfirmation(
-                "Confirm Association",
-                "Associate Elastic IP?",
-                "This will associate " + elasticIp.getPublicIp() + " to " + instanceName +
-                        ". Any existing Elastic IP on the instance may be replaced.");
-        if (!confirmed) return;
-
-        // Switch to execution view
-        selectionContent.setVisible(false);
-        selectionContent.setManaged(false);
-        executionContent.setVisible(true);
-        executionContent.setManaged(true);
-
-        detailsLabel.setText(elasticIp.getPublicIp() + " \u2192 " + instanceName);
-
-        // Create operation for tracking
-        currentOperation = new Operation(
-                "Associate: " + elasticIp.getPublicIp() + " \u2192 " + instanceName,
-                OperationType.IP_ASSOCIATION
-        );
-        currentOperation.setStatus(OperationStatus.RUNNING);
-        currentOperation.setMessage("Starting association...");
-        currentOperation.setProgress(0);
-        OperationManager.getInstance().addOperation(currentOperation);
-
-        // Execute in background thread
-        Thread thread = new Thread(() -> {
-            try {
-                currentOperation.logInfo("Associating " + elasticIp.getPublicIp() + " with " + instanceName);
-                updateProgress(30, "Connecting to AWS...");
-
-                AWSClientFactory factory = clientFactorySupplier.get();
-                ElasticIPService service = new ElasticIPService(factory);
-
-                updateProgress(60, "Sending request...");
-
-                ElasticIPService.AssociationResult result = com.agency.mtacontrol.service.resilience.ResilientOperationController.withNetworkCheck(() -> service.associateAddress(
-                        elasticIp.getAllocationId(), instanceId));
-
-                updateProgress(100, null);
-                currentOperation.setEndTime(java.time.LocalDateTime.now());
-
-                if (result.isSuccess()) {
-                    currentOperation.setStatus(OperationStatus.COMPLETED);
-                    currentOperation.setMessage("Associated successfully");
-                    currentOperation.logSuccess("Association completed");
-                    Platform.runLater(() -> {
-                        onExecutionComplete(true, "Associated successfully");
-                        ToastNotification.success("Associated " + elasticIp.getPublicIp() + " with " + instanceName);
-                        if (onSuccess != null) onSuccess.run();
-                    });
-                } else {
-                    currentOperation.setStatus(OperationStatus.FAILED);
-                    currentOperation.setMessage(result.getMessage());
-                    currentOperation.logError("Failed: " + result.getMessage());
-                    currentOperation.addError(result.getMessage());
-                    Platform.runLater(() -> {
-                        onExecutionComplete(false, result.getMessage());
-                        ToastNotification.error("Association failed");
-                    });
-                }
-            } catch (Exception e) {
-                log.error("Association failed", e);
-                updateProgress(100, null);
-                currentOperation.setEndTime(java.time.LocalDateTime.now());
-                currentOperation.setStatus(OperationStatus.FAILED);
-                String friendlyMsg = com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e);
-                currentOperation.setMessage("Error: " + friendlyMsg);
-                currentOperation.logError("Exception: " + e.getMessage());
-                currentOperation.addError(friendlyMsg);
-                Platform.runLater(() -> {
-                    onExecutionComplete(false, friendlyMsg);
-                    ToastNotification.error("Association failed");
-                });
-            }
-        });
-        thread.setDaemon(true);
-        thread.setName("associate-ip-" + elasticIp.getPublicIp());
-        thread.start();
-    }
-
-    private void updateProgress(int percent, String message) {
-        Platform.runLater(() -> {
-            progressBar.setProgress(percent / 100.0);
-            if (message != null) {
-                statusLabel.setText(message);
-            }
-            if (currentOperation != null) {
-                currentOperation.setProgress(percent);
-                if (message != null) {
-                    currentOperation.setMessage(message);
-                }
-            }
-        });
-    }
-
-    private void onExecutionComplete(boolean success, String message) {
-        statusLabel.setText(success ? "Associated Successfully" : "Association Failed");
-        statusLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: " +
-                (success ? COLOR_SUCCESS : COLOR_DANGER) + ";");
-
-        if (!success) {
-            detailsLabel.setText(message);
+        javafx.stage.Stage stage = com.agency.mtacontrol.service.operation.view.OperationLaunchSupport
+                .launch(associateBtn, op, input);
+        if (onSuccess != null) {
+            stage.setOnHidden(ev -> onSuccess.run());
         }
-
-        moveToBackgroundBtn.setVisible(false);
-        moveToBackgroundBtn.setManaged(false);
-        closeBtn.setVisible(true);
-        closeBtn.setManaged(true);
-
-        if (!success) {
-            closeBtn.getStyleClass().removeIf(s -> s.startsWith("button-"));
-            closeBtn.getStyleClass().add("button-danger");
-            closeBtn.setText("Close");
-        }
-    }
-
-    private void moveToBackground() {
-        if (currentOperation != null) {
-            currentOperation.setMessage("Running in background...");
-            ToastNotification.info("Moved to background", 3000);
-        }
-        OperationCenterPanel.expandPanel();
         close();
     }
+
 }

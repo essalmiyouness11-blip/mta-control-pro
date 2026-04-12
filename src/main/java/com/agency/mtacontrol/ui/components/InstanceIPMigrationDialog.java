@@ -46,8 +46,6 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
     private ObservableList<IPInfoRow> sourceIpsData;
     private TableView<IPInfoRow> targetIpsTable;
     private ObservableList<IPInfoRow> targetIpsData;
-    private ProgressBar progressBar;
-    private Label progressLabel;
     private Label statusLabel;
     private TextArea resultArea;
 
@@ -152,10 +150,7 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
         // Action section
         HBox actionSection = buildActionSection();
 
-        // Progress section
-        VBox progressSection = buildProgressSection();
-
-        // Result section
+        // Result section (migration analysis output; execution surface lives in the runner)
         VBox resultSection = buildResultSection();
 
         ScrollPane scrollPane = new ScrollPane(content);
@@ -174,7 +169,6 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
                 analysisSection,
                 new Separator(),
                 actionSection,
-                progressSection,
                 resultSection
         );
 
@@ -417,26 +411,61 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
         migrateIcon.setIconColor(Color.WHITE);
         migrateButton.setGraphic(migrateIcon);
 
+        Button runnerButton = new Button("Run in Advanced View");
+        runnerButton.setGraphic(new FontIcon(FontAwesomeSolid.ROCKET));
+        runnerButton.getStyleClass().addAll("button", "button-secondary");
+        runnerButton.setTooltip(new Tooltip(
+                "Open the unified operation runner with plan preview, per-IP live status, phase stepper and streaming logs."));
+        runnerButton.setOnAction(e -> openInRunner());
+
         statusLabel = new Label();
 
-        section.getChildren().addAll(migrateButton, statusLabel);
+        section.getChildren().addAll(migrateButton, runnerButton, statusLabel);
         return section;
     }
 
-    private VBox buildProgressSection() {
-        VBox section = new VBox(8);
-        section.setVisible(false);
-        section.setManaged(false);
+    /**
+     * Launches the selected migration inside the new
+     * {@link com.agency.mtacontrol.service.operation.view.OperationRunnerView}.
+     */
+    private void openInRunner() {
+        String sourceId = sourceInstanceField.getText().trim();
+        String targetId = targetInstanceField.getText().trim();
+        if (sourceId.isEmpty() || targetId.isEmpty()) {
+            new Alert(Alert.AlertType.WARNING, "Provide both source and target instance IDs.").showAndWait();
+            return;
+        }
+        MigrationType type = migrationTypeCombo.getValue();
+        if (type == null) {
+            new Alert(Alert.AlertType.WARNING, "Select a migration type.").showAndWait();
+            return;
+        }
 
-        progressBar = new ProgressBar(0);
-        progressBar.setPrefWidth(500);
+        com.agency.mtacontrol.service.operation.impl.InstanceIpMigrationOperation.Variant variant =
+                type == MigrationType.SPECIFIC_IPS
+                        ? com.agency.mtacontrol.service.operation.impl.InstanceIpMigrationOperation.Variant.SPECIFIC_IPS
+                        : com.agency.mtacontrol.service.operation.impl.InstanceIpMigrationOperation.Variant.ALL_SECONDARIES;
 
-        progressLabel = new Label();
-        progressLabel.getStyleClass().add("label-caption");
+        com.agency.mtacontrol.service.operation.impl.InstanceIpMigrationOperation.Input input =
+                new com.agency.mtacontrol.service.operation.impl.InstanceIpMigrationOperation.Input();
+        input.sourceInstanceId = sourceId;
+        input.targetInstanceId = targetId;
+        input.preservePtrRecords = preservePtrCheckBox.isSelected();
 
-        section.getChildren().addAll(progressBar, progressLabel);
-        return section;
+        if (variant == com.agency.mtacontrol.service.operation.impl.InstanceIpMigrationOperation.Variant.SPECIFIC_IPS) {
+            List<String> allocationIds = parseIds(allocationIdsArea.getText());
+            if (allocationIds.isEmpty()) {
+                new Alert(Alert.AlertType.WARNING, "Provide at least one allocation ID to migrate.").showAndWait();
+                return;
+            }
+            input.allocationIds = allocationIds;
+        }
+
+        com.agency.mtacontrol.service.operation.impl.InstanceIpMigrationOperation op =
+                new com.agency.mtacontrol.service.operation.impl.InstanceIpMigrationOperation(workflow, variant);
+        com.agency.mtacontrol.service.operation.view.OperationLaunchSupport.launch(migrateButton, op, input);
     }
+
 
     private VBox buildResultSection() {
         VBox section = new VBox(8);
@@ -470,7 +499,7 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
         analyzeButton.setOnAction(e -> analyzeMigration());
 
         // Migrate button action
-        migrateButton.setOnAction(e -> executeMigration());
+        migrateButton.setOnAction(e -> openInRunner());
     }
 
     private void analyzeMigration() {
@@ -554,133 +583,6 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
                 ));
             }
         }
-    }
-
-    private void executeMigration() {
-        if (currentAnalysis == null || !currentAnalysis.canMigrate) {
-            showError("Please analyze migration feasibility first");
-            return;
-        }
-
-        MigrationType type = migrationTypeCombo.getValue();
-
-        boolean confirmed = DialogUtils.showConfirmation(
-                "Confirm IP Migration",
-                "Migrate IPs Between Instances?",
-                "This will migrate " + (type == MigrationType.ALL_SECONDARY ? "all secondary" : "selected") +
-                        " IPs from source to target instance. IPs will be temporarily disassociated during migration.",
-                "Migrate", "Cancel");
-        if (!confirmed) return;
-
-        migrateButton.setDisable(true);
-        analyzeButton.setDisable(true);
-        progressBar.getParent().setVisible(true);
-        progressBar.getParent().setManaged(true);
-        statusLabel.setText("Migrating...");
-        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.NEUTRAL_DARK);
-        resultArea.clear();
-
-        com.agency.mtacontrol.service.job.BackgroundJobManager.getInstance().submit(
-                com.agency.mtacontrol.service.job.JobSpec.of(
-                        "Instance IP Migration — " + type.name())
-                    .category("aws")
-                    .type(com.agency.mtacontrol.service.OperationManager.OperationType.OTHER)
-                    .persistent(true)
-                    .timeout(java.time.Duration.ofMinutes(20))
-                    .work(ctx -> {
-                        try {
-                            ctx.setPhase("Migrating IPs");
-                            if (type == MigrationType.ALL_SECONDARY) {
-                                executeMigrateAllSecondary();
-                            } else {
-                                executeMigrateSpecificIps();
-                            }
-                            return com.agency.mtacontrol.service.job.JobResult.success("Migration complete");
-                        } catch (Exception ex) {
-                            Platform.runLater(() -> {
-                                statusLabel.setText("✗ Error");
-                                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
-                                resultArea.setText("Error: " + ex.getMessage());
-                                migrateButton.setDisable(false);
-                                analyzeButton.setDisable(false);
-                            });
-                            return com.agency.mtacontrol.service.job.JobResult.failure(ex.getMessage(), ex);
-                        }
-                    })
-        );
-    }
-
-    private void executeMigrateAllSecondary() {
-        InstanceIPMigrationWorkflow.MigrationResult result = workflow.migrateSecondaryIps(
-                currentAnalysis.sourceInstanceId,
-                currentAnalysis.targetInstanceId,
-                preservePtrCheckBox.isSelected(),
-                this::updateProgress
-        );
-
-        Platform.runLater(() -> displayMigrationResult(result));
-    }
-
-    private void executeMigrateSpecificIps() {
-        List<String> allocationIds = parseIds(allocationIdsArea.getText());
-        if (allocationIds.isEmpty()) {
-            showError("Please provide allocation IDs to migrate");
-            return;
-        }
-
-        InstanceIPMigrationWorkflow.MigrationResult result = workflow.migrateSpecificIps(
-                allocationIds,
-                currentAnalysis.targetInstanceId,
-                preservePtrCheckBox.isSelected(),
-                this::updateProgress
-        );
-
-        Platform.runLater(() -> displayMigrationResult(result));
-    }
-
-    private void displayMigrationResult(InstanceIPMigrationWorkflow.MigrationResult result) {
-        if (result.success) {
-            statusLabel.setText("✓ Migration Complete");
-            com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
-        } else {
-            statusLabel.setText("✗ Migration Failed");
-            com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
-        }
-
-        StringBuilder details = new StringBuilder();
-        details.append(result.getSummary()).append("\n\n").append(result.message);
-
-        if (!result.migratedIps.isEmpty()) {
-            details.append("\n\nMigrated IPs:\n");
-            result.migratedIps.forEach(ip -> details.append("  - ").append(ip).append("\n"));
-        }
-
-        if (!result.failedIps.isEmpty()) {
-            details.append("\nFailed IPs:\n");
-            result.failedIps.forEach(ip -> details.append("  - ").append(ip).append("\n"));
-        }
-
-        if (result.error != null) {
-            details.append("\n\nError: ").append(result.error);
-        }
-
-        resultArea.setText(details.toString());
-
-        migrateButton.setDisable(false);
-        analyzeButton.setDisable(false);
-
-        // Suggest re-analysis
-        if (result.success) {
-            resultArea.appendText("\n\nTip: Run 'Analyze Feasibility' again to see updated state.");
-        }
-    }
-
-    private void updateProgress(String message, int current, int total) {
-        Platform.runLater(() -> {
-            double progress = total > 0 ? (double) current / total : 0;
-            progressBar.setProgress(progress);
-            progressLabel.setText(message + " (" + current + "/" + total + ")");
-        });
     }
 
     private void showError(String message) {

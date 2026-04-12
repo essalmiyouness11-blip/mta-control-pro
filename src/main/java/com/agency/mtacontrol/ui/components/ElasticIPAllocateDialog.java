@@ -1,16 +1,8 @@
 package com.agency.mtacontrol.ui.components;
 
-import com.agency.mtacontrol.service.ErrorSuggestionEngine;
-import com.agency.mtacontrol.service.OperationManager;
-import com.agency.mtacontrol.service.OperationManager.Operation;
-import com.agency.mtacontrol.service.OperationManager.OperationType;
-import com.agency.mtacontrol.service.OperationManager.OperationStatus;
 import com.agency.mtacontrol.service.cloud.AWSClientFactory;
 import com.agency.mtacontrol.service.cloud.ElasticIPService;
 import com.agency.mtacontrol.ui.theme.AppTheme;
-import javafx.animation.KeyFrame;
-import javafx.animation.Timeline;
-import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
@@ -18,54 +10,29 @@ import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 import javafx.stage.Modality;
 import javafx.stage.Window;
-import javafx.util.Duration;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
-import java.time.LocalDateTime;
 import java.util.function.Supplier;
 
 /**
- * Professional dialog for allocating new Elastic IP addresses.
- * Clean, minimal design with dark theme and background operation support.
+ * Thin configuration dialog for allocating new Elastic IP addresses. Collects
+ * the count, then hands off to {@link com.agency.mtacontrol.service.operation.impl.ElasticIpAllocateOperation}
+ * via the unified {@code OperationRunnerView}. All execution / progress UI
+ * lives in the runner — this dialog owns only the input form.
  */
 public class ElasticIPAllocateDialog extends Dialog<Void> {
-    private static final Logger log = LoggerFactory.getLogger(ElasticIPAllocateDialog.class);
 
-    // Theme colors — delegated to AppTheme for consistency
-    private static final String COLOR_PRIMARY = AppTheme.PRIMARY;
-    private static final String COLOR_SUCCESS = AppTheme.SUCCESS;
-    private static final String COLOR_DANGER = AppTheme.DANGER;
-    private static final String COLOR_BG_DARK = AppTheme.bgPrimary();
-    private static final String COLOR_BG_CARD = AppTheme.surface();
-    private static final String COLOR_BORDER = AppTheme.border();
-    private static final String COLOR_TEXT = AppTheme.textPrimary();
-    private static final String COLOR_TEXT_MUTED = AppTheme.textSecondary();
     private static final String COLOR_ACCENT = AppTheme.PRIMARY_LIGHT;
 
     private final Supplier<AWSClientFactory> clientFactorySupplier;
     private final Runnable onSuccess;
 
-    // UI components
+    // UI components — the dialog is now purely a config surface; execution
+    // surface lives in OperationRunnerView (via openInRunner → ElasticIpAllocateOperation).
     private VBox configContent;
-    private VBox executionContent;
     private Spinner<Integer> countSpinner;
-    private ProgressBar progressBar;
-    private Label statusLabel;
-    private Label resultLabel;
     private Button allocateBtn;
-    private Button moveToBackgroundBtn;
-    private Button retryBtn;
-    private Button closeBtn;
-    private Label elapsedLabel;
-
-    // Execution state
-    private Operation currentOperation;
-    private int allocateCount;
-    private Timeline elapsedTimer;
-    private LocalDateTime executionStartTime;
 
     public ElasticIPAllocateDialog(Window owner, Supplier<AWSClientFactory> clientFactorySupplier, Runnable onSuccess) {
         this.clientFactorySupplier = clientFactorySupplier;
@@ -91,15 +58,10 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
         // Clean header
         HBox header = buildHeader();
 
-        // Config content (shown initially)
+        // Config content (the only content — execution moves to the runner)
         configContent = buildConfigContent();
 
-        // Execution content (hidden initially)
-        executionContent = buildExecutionContent();
-        executionContent.setVisible(false);
-        executionContent.setManaged(false);
-
-        mainContent.getChildren().addAll(header, configContent, executionContent);
+        mainContent.getChildren().addAll(header, configContent);
 
         dialogPane.setContent(mainContent);
         dialogPane.getButtonTypes().add(ButtonType.CLOSE);
@@ -214,300 +176,31 @@ public class ElasticIPAllocateDialog extends Dialog<Void> {
         plusIcon.setIconColor(Color.WHITE);
         allocateBtn.setGraphic(plusIcon);
         allocateBtn.getStyleClass().addAll("button", "button-primary");
-        allocateBtn.setOnAction(e -> startExecution());
+        allocateBtn.setOnAction(e -> openInRunner());
 
         actionRow.getChildren().addAll(spacer, cancelBtn, allocateBtn);
         return actionRow;
     }
 
-    private VBox buildExecutionContent() {
-        VBox content = new VBox(0);
-        VBox.setVgrow(content, Priority.ALWAYS);
+    /**
+     * Launches the allocation inside the new
+     * {@link com.agency.mtacontrol.service.operation.view.OperationRunnerView}.
+     * Closes this dialog so the runner takes over — allocate is a one-shot
+     * operation, no reason to keep both windows.
+     */
+    private void openInRunner() {
+        ElasticIPService service = new ElasticIPService(clientFactorySupplier.get());
+        com.agency.mtacontrol.service.operation.impl.ElasticIpAllocateOperation op =
+                new com.agency.mtacontrol.service.operation.impl.ElasticIpAllocateOperation(service);
+        com.agency.mtacontrol.service.operation.impl.ElasticIpAllocateOperation.Input input =
+                new com.agency.mtacontrol.service.operation.impl.ElasticIpAllocateOperation.Input();
+        input.count = countSpinner.getValue();
 
-        // Progress section
-        VBox progressSection = new VBox(20);
-        progressSection.setPadding(new Insets(50, 24, 50, 24));
-        progressSection.setAlignment(Pos.CENTER);
-        progressSection.getStyleClass().add("bg-surface");
-        VBox.setVgrow(progressSection, Priority.ALWAYS);
-
-        // Status icon
-        FontIcon spinnerIcon = new FontIcon(FontAwesomeSolid.CIRCLE_NOTCH);
-        spinnerIcon.setIconSize(36);
-        spinnerIcon.setIconColor(Color.web(COLOR_PRIMARY));
-
-        // Status label
-        statusLabel = new Label("Allocating...");
-        statusLabel.getStyleClass().add("label-subtitle");
-
-        // Progress bar
-        progressBar = new ProgressBar(0);
-        progressBar.setPrefWidth(300);
-        progressBar.setPrefHeight(6);
-
-        // Result label (shows allocated IPs)
-        resultLabel = new Label("");
-        resultLabel.getStyleClass().addAll("label-caption", "mono");
-        resultLabel.setWrapText(true);
-        resultLabel.setAlignment(Pos.CENTER);
-
-        // Elapsed time label
-        elapsedLabel = new Label("Elapsed: 0s");
-        elapsedLabel.getStyleClass().add("label-caption");
-
-        progressSection.getChildren().addAll(spinnerIcon, statusLabel, progressBar, elapsedLabel, resultLabel);
-
-        // Execution action row
-        HBox actionRow = new HBox(10);
-        actionRow.setPadding(new Insets(16, 24, 16, 24));
-        actionRow.setAlignment(Pos.CENTER_RIGHT);
-        actionRow.getStyleClass().add("dialog-footer");
-
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-
-        moveToBackgroundBtn = new Button("Move to Background");
-        FontIcon bgIcon = new FontIcon(FontAwesomeSolid.WINDOW_MINIMIZE);
-        bgIcon.setIconSize(11);
-        bgIcon.setIconColor(Color.WHITE);
-        moveToBackgroundBtn.setGraphic(bgIcon);
-        moveToBackgroundBtn.getStyleClass().addAll("button", "button-ghost");
-        moveToBackgroundBtn.setOnAction(e -> moveToBackground());
-
-        retryBtn = new Button("Retry");
-        FontIcon retryIcon = new FontIcon(FontAwesomeSolid.REDO);
-        retryIcon.setIconSize(11);
-        retryIcon.setIconColor(Color.WHITE);
-        retryBtn.setGraphic(retryIcon);
-        retryBtn.getStyleClass().addAll("button", "button-warning");
-        retryBtn.setOnAction(e -> retryExecution());
-        retryBtn.setVisible(false);
-        retryBtn.setManaged(false);
-
-        closeBtn = new Button("Done");
-        closeBtn.getStyleClass().addAll("button", "button-success");
-        closeBtn.setOnAction(e -> close());
-        closeBtn.setVisible(false);
-        closeBtn.setManaged(false);
-
-        actionRow.getChildren().addAll(spacer, moveToBackgroundBtn, retryBtn, closeBtn);
-
-        content.getChildren().addAll(progressSection, actionRow);
-        return content;
-    }
-
-    private void retryExecution() {
-        // Reset UI for a fresh execution attempt
-        statusLabel.setText("Allocating...");
-        statusLabel.setStyle("");
-        statusLabel.getStyleClass().removeIf(s -> s.startsWith("label-"));
-        statusLabel.getStyleClass().add("label-subtitle");
-        resultLabel.setText("");
-        resultLabel.setStyle("");
-        progressBar.setProgress(0);
-        elapsedLabel.setText("Elapsed: 0s");
-
-        retryBtn.setVisible(false);
-        retryBtn.setManaged(false);
-        closeBtn.setVisible(false);
-        closeBtn.setManaged(false);
-        moveToBackgroundBtn.setVisible(true);
-        moveToBackgroundBtn.setManaged(true);
-
-        runAllocation();
-    }
-
-    private void startExecution() {
-        allocateCount = countSpinner.getValue();
-
-        boolean confirmed = DialogUtils.showDangerConfirmation(
-            "Confirm Allocation",
-            "Allocate " + allocateCount + " Elastic IP(s)?",
-            "This will allocate new Elastic IPs from the AWS pool. Each IP counts toward your account limit.",
-            "Allocate"
-        );
-        if (!confirmed) return;
-
-        // Switch to execution view
-        configContent.setVisible(false);
-        configContent.setManaged(false);
-        executionContent.setVisible(true);
-        executionContent.setManaged(true);
-
-        runAllocation();
-    }
-
-    private void runAllocation() {
-        // Start elapsed timer
-        executionStartTime = LocalDateTime.now();
-        elapsedLabel.setText("Elapsed: 0s");
-        if (elapsedTimer != null) {
-            elapsedTimer.stop();
+        javafx.stage.Stage stage = com.agency.mtacontrol.service.operation.view.OperationLaunchSupport
+                .launch(allocateBtn, op, input);
+        if (onSuccess != null) {
+            stage.setOnHidden(ev -> onSuccess.run());
         }
-        elapsedTimer = new Timeline(new KeyFrame(Duration.seconds(1), e -> {
-            long seconds = java.time.Duration.between(executionStartTime, LocalDateTime.now()).getSeconds();
-            elapsedLabel.setText("Elapsed: " + seconds + "s");
-        }));
-        elapsedTimer.setCycleCount(Timeline.INDEFINITE);
-        elapsedTimer.play();
-
-        // Create operation for tracking
-        currentOperation = new Operation(
-                "Allocate " + allocateCount + " Elastic IP" + (allocateCount > 1 ? "s" : ""),
-                OperationType.IP_ASSOCIATION
-        );
-        currentOperation.setStatus(OperationStatus.RUNNING);
-        currentOperation.setMessage("Starting allocation...");
-        currentOperation.setProgress(0);
-        OperationManager.getInstance().addOperation(currentOperation);
-
-        // Execute in background thread
-        Thread thread = new Thread(() -> {
-            try {
-                AWSClientFactory factory = clientFactorySupplier.get();
-                ElasticIPService service = new ElasticIPService(factory);
-
-                int successCount = 0;
-                int failedCount = 0;
-                StringBuilder allocatedIps = new StringBuilder();
-
-                for (int i = 0; i < allocateCount; i++) {
-                    if (Thread.currentThread().isInterrupted()) {
-                        currentOperation.logWarn("Cancelled by user");
-                        break;
-                    }
-
-                    int current = i + 1;
-                    updateProgress((int) ((current - 0.5) / allocateCount * 100),
-                            "Allocating " + current + " of " + allocateCount + "...");
-                    currentOperation.logInfo("Allocating IP " + current + "/" + allocateCount);
-
-                    ElasticIPService.AllocationResult result = com.agency.mtacontrol.service.resilience.ResilientOperationController.withNetworkCheck(() -> service.allocateAddress());
-
-                    if (result.isSuccess()) {
-                        successCount++;
-                        String ip = result.getAllocation().getPublicIp();
-                        if (!allocatedIps.isEmpty()) allocatedIps.append("\n");
-                        allocatedIps.append(ip);
-                        currentOperation.logSuccess("Allocated: " + ip);
-
-                        final String currentIps = allocatedIps.toString();
-                        Platform.runLater(() -> resultLabel.setText(currentIps));
-                    } else {
-                        failedCount++;
-                        currentOperation.logError("Failed: " + result.getMessage());
-                        currentOperation.addError(result.getMessage());
-                    }
-
-                    updateProgress((int) ((double) current / allocateCount * 100), null);
-
-                    if (i < allocateCount - 1) {
-                        Thread.sleep(300);
-                    }
-                }
-
-                currentOperation.setProgress(100);
-                currentOperation.setEndTime(java.time.LocalDateTime.now());
-                final int finalSuccess = successCount;
-                final int finalFailed = failedCount;
-
-                if (failedCount == 0 && successCount > 0) {
-                    currentOperation.setStatus(OperationStatus.COMPLETED);
-                    currentOperation.setMessage("Allocated " + successCount + " IP(s)");
-                    Platform.runLater(() -> {
-                        onExecutionComplete(true, "Allocated " + finalSuccess + " IP" + (finalSuccess > 1 ? "s" : ""));
-                        ToastNotification.success("Allocated " + finalSuccess + " Elastic IP" + (finalSuccess > 1 ? "s" : ""));
-                        if (onSuccess != null) onSuccess.run();
-                    });
-                } else if (successCount > 0) {
-                    currentOperation.setStatus(OperationStatus.COMPLETED);
-                    currentOperation.setMessage("Allocated " + successCount + "/" + allocateCount);
-                    Platform.runLater(() -> {
-                        onExecutionComplete(true, finalSuccess + " allocated, " + finalFailed + " failed");
-                        ToastNotification.warning(finalSuccess + " allocated, " + finalFailed + " failed");
-                        if (onSuccess != null) onSuccess.run();
-                    });
-                } else {
-                    currentOperation.setStatus(OperationStatus.FAILED);
-                    currentOperation.setMessage("All allocations failed");
-                    Platform.runLater(() -> {
-                        onExecutionComplete(false, "Allocation failed");
-                        ToastNotification.error("Failed to allocate Elastic IPs");
-                    });
-                }
-
-            } catch (Exception e) {
-                log.error("Allocation failed", e);
-                String friendlyMsg = ErrorSuggestionEngine.friendly(e);
-                currentOperation.setProgress(100);
-                currentOperation.setEndTime(java.time.LocalDateTime.now());
-                currentOperation.setStatus(OperationStatus.FAILED);
-                currentOperation.setMessage("Error: " + friendlyMsg);
-                currentOperation.logError("Exception: " + friendlyMsg);
-                currentOperation.addError(friendlyMsg);
-                Platform.runLater(() -> {
-                    onExecutionComplete(false, friendlyMsg);
-                    ToastNotification.error("Allocation failed");
-                });
-            }
-        });
-        thread.setDaemon(true);
-        thread.setName("allocate-elastic-ips");
-        thread.start();
-    }
-
-    private void updateProgress(int percent, String message) {
-        Platform.runLater(() -> {
-            progressBar.setProgress(percent / 100.0);
-            if (message != null) {
-                statusLabel.setText(message);
-            }
-            if (currentOperation != null) {
-                currentOperation.setProgress(percent);
-                if (message != null) {
-                    currentOperation.setMessage(message);
-                }
-            }
-        });
-    }
-
-    private void onExecutionComplete(boolean success, String message) {
-        // Stop elapsed timer
-        if (elapsedTimer != null) {
-            elapsedTimer.stop();
-        }
-
-        statusLabel.setText(success ? "Allocation Complete" : "Allocation Failed");
-        statusLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: " +
-                (success ? COLOR_SUCCESS : COLOR_DANGER) + ";");
-
-        if (!success) {
-            resultLabel.setText(message);
-            resultLabel.getStyleClass().add("label-caption");
-        }
-
-        moveToBackgroundBtn.setVisible(false);
-        moveToBackgroundBtn.setManaged(false);
-        closeBtn.setVisible(true);
-        closeBtn.setManaged(true);
-
-        if (!success) {
-            closeBtn.getStyleClass().removeIf(s -> s.startsWith("button-"));
-            closeBtn.getStyleClass().add("button-danger");
-            closeBtn.setText("Close");
-
-            // Show retry button on failure
-            retryBtn.setVisible(true);
-            retryBtn.setManaged(true);
-        }
-    }
-
-    private void moveToBackground() {
-        if (currentOperation != null) {
-            currentOperation.setMessage("Running in background...");
-            ToastNotification.info("Moved to background", 3000);
-        }
-        OperationCenterPanel.expandPanel();
         close();
     }
 }

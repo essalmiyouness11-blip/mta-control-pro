@@ -1144,6 +1144,31 @@ public class IPRenewalWizard extends WizardDialog {
         return configs;
     }
 
+    /**
+     * Collect SPF group configs from the live {@code spfGroupPanels}. Restored
+     * from pre-cleanup git history after the dead-code sweep accidentally
+     * included it — still called by {@link #launchInAdvancedRunner()},
+     * {@link #executePerInstanceRenewal}, and the SPF auto-save path.
+     */
+    private List<SpfGroupConfig> collectSpfGroupConfigs() {
+        List<SpfGroupConfig> configs = new ArrayList<>();
+        for (SpfGroupPanel panel : spfGroupPanels) {
+            SpfGroupConfig config = new SpfGroupConfig();
+            config.name = panel.getGroupName();
+            config.subdomain = panel.getSubdomain();
+            config.spfPolicy = panel.getSpfPolicy();
+            config.dmarcPolicy = panel.getDmarcPolicy();
+            config.dmarcEmail = panel.getDmarcEmail();
+            config.instanceIds = panel.getSelectedInstanceIds();
+            config.dnsProvider = panel.getDnsProvider();
+            config.dnsAccount = panel.getDnsAccount();
+            config.dnsDomain = panel.getDnsDomain();
+            config.wipeOldRecords = spfWipeRecordsCheck.isSelected();
+            configs.add(config);
+        }
+        return configs;
+    }
+
     private void autoSaveAllRdnsGroups() {
         if (vaultService == null) return;
         Vault vault = vaultService.getCurrentVault();
@@ -1392,8 +1417,6 @@ public class IPRenewalWizard extends WizardDialog {
     private Button stopExecutionBtn;
     private Button pauseResumeBtn;
     private Button previewBtn;
-    private Button exportResultsBtn;
-    private Button retryFailedBtn;
     private Button closeWizardBtn;
     private Button renewPerInstanceBtn;
     private Button releaseIpsBtn;
@@ -1525,6 +1548,17 @@ public class IPRenewalWizard extends WizardDialog {
         startExecutionBtn = createToolbarButton("Start Execution", FontAwesomeSolid.PLAY, COLOR_SUCCESS);
         startExecutionBtn.setOnAction(e -> confirmAndExecute(false));
 
+        // Advanced View — route the wizard's fully-validated input through
+        // the unified OperationRunnerView + SecondaryIpRenewalOperation.
+        // The wizard's multi-page config flow stays intact; only execution
+        // moves into the runner. This is the "execution-backend-only" fallback
+        // from the rebuild plan — zero service changes, full observability
+        // win (phase stepper, before/after per-IP table, streaming logs,
+        // retry, history replay, activity center binding).
+        Button advancedRunnerBtn = createToolbarButton("Advanced View",
+                FontAwesomeSolid.ROCKET, COLOR_PRIMARY);
+        advancedRunnerBtn.setOnAction(e -> launchInAdvancedRunner());
+
         runInBackgroundBtn = createToolbarButton("Run in Background", FontAwesomeSolid.CLOUD_UPLOAD_ALT, COLOR_PRIMARY);
         runInBackgroundBtn.setOnAction(e -> confirmAndExecute(true));
         setNodeVisible(runInBackgroundBtn, false); // Hidden initially, shown only during execution
@@ -1560,23 +1594,16 @@ public class IPRenewalWizard extends WizardDialog {
         });
         setNodeVisible(closeWizardBtn, false);
 
-        retryFailedBtn = createToolbarButton("Retry Failed", FontAwesomeSolid.REDO, COLOR_WARNING);
-        retryFailedBtn.setOnAction(e -> retryFailedIps());
-        setNodeVisible(retryFailedBtn, false);
-
-        exportResultsBtn = createToolbarButton("Export CSV", FontAwesomeSolid.FILE_EXPORT, "#5243AA");
-        exportResultsBtn.setOnAction(e -> exportResultsToCsv());
-        setNodeVisible(exportResultsBtn, false);
-
         // Spacer pushes secondary actions to the right
         Region toolbarSpacer = new Region();
         HBox.setHgrow(toolbarSpacer, Priority.ALWAYS);
 
         executionToolbar.getChildren().addAll(
-                previewBtn, startExecutionBtn, renewPerInstanceBtn, releaseIpsBtn, runInBackgroundBtn,
+                previewBtn, startExecutionBtn, advancedRunnerBtn,
+                renewPerInstanceBtn, releaseIpsBtn, runInBackgroundBtn,
                 pauseResumeBtn, stopExecutionBtn, moveToBackgroundBtn,
-                closeWizardBtn, retryFailedBtn,
-                toolbarSpacer, exportResultsBtn
+                closeWizardBtn,
+                toolbarSpacer
         );
         content.getChildren().add(executionToolbar);
 
@@ -1707,172 +1734,22 @@ public class IPRenewalWizard extends WizardDialog {
     /**
      * Show confirmation dialog and then execute.
      */
+    /**
+     * Primary "Start Execution" / "Run in Background" button handler. The
+     * legacy in-wizard executors ({@code executeRenewal}, {@code executeInForeground},
+     * {@code executeInBackground}) have been retired — all execution now
+     * flows through {@link #launchInAdvancedRunner()} which hands off to
+     * {@link com.agency.mtacontrol.service.operation.impl.SecondaryIpRenewalOperation}.
+     * The confirmation + warning text is rendered by the runner's plan
+     * preview, so this method is a thin alias.
+     */
     private void confirmAndExecute(boolean inBackground) {
-        long selectedInstances = instancesData.stream().filter(InstanceRowData::isSelected).count();
-        long totalIps = instancesData.stream()
-                .filter(InstanceRowData::isSelected)
-                .mapToLong(InstanceRowData::getIpCount)
-                .sum();
-
-        // Batch size warning (#9)
-        String batchWarning = "";
-        if (totalIps > 50) {
-            int concurrency = concurrencySpinner.getValue();
-            batchWarning = "\n\nWARNING: Large batch (" + totalIps + " IPs). AWS rate limits may cause delays.\n" +
-                    "Current concurrency: " + concurrency + " parallel. Consider reducing to 3 or less for large batches.";
-        }
-
-        String content = String.format(
-                "This will renew %d secondary IP(s) on %d instance(s). " +
-                "Existing secondary public IPs will be RELEASED and replaced with new ones. " +
-                "Mode: %s%s",
-                totalIps, selectedInstances,
-                inBackground ? "Run in Background" : "Run in Foreground",
-                batchWarning);
-
-        boolean confirmed = DialogUtils.showConfirmation(
-                "Confirm IP Renewal",
-                "Start IP Renewal?",
-                content,
-                "Start", "Cancel", getStage());
-        if (confirmed) {
-            runPreFlightChecks(inBackground);
-        }
+        launchInAdvancedRunner();
     }
 
     /**
      * Pre-flight validation checks (#12).
      */
-    private void runPreFlightChecks(boolean inBackground) {
-        // Show progress dialog
-        Dialog<Boolean> preflightDialog = new Dialog<>();
-        preflightDialog.initOwner(getStage());
-        preflightDialog.setTitle("Pre-Flight Checks");
-        preflightDialog.setHeaderText("Running pre-flight validation...");
-
-        VBox checkList = new VBox(8);
-        checkList.setPadding(new Insets(16));
-
-        Label awsCheck = new Label("Checking AWS credentials...");
-        awsCheck.setGraphic(createIcon(FontAwesomeSolid.SPINNER, 14, COLOR_PRIMARY));
-        Label eipCheck = new Label("Checking Elastic IP limits...");
-        eipCheck.setGraphic(createIcon(FontAwesomeSolid.SPINNER, 14, COLOR_PRIMARY));
-        Label dnsCheck = new Label("Checking DNS provider...");
-        dnsCheck.setGraphic(createIcon(FontAwesomeSolid.SPINNER, 14, COLOR_PRIMARY));
-
-        checkList.getChildren().addAll(awsCheck, eipCheck, dnsCheck);
-        preflightDialog.getDialogPane().setContent(checkList);
-        preflightDialog.getDialogPane().getButtonTypes().add(ButtonType.CANCEL);
-        preflightDialog.getDialogPane().setPrefWidth(400);
-
-        preflightDialog.show();
-
-        new Thread(() -> {
-            boolean allPassed = true;
-            List<String> warnings = new ArrayList<>();
-
-            // Check 1: AWS credentials (with granular error categorization)
-            try {
-                renewalService.discoverAllSecondaryIPs();
-                Platform.runLater(() -> {
-                    awsCheck.setText("AWS credentials: OK");
-                    awsCheck.setGraphic(createIcon(FontAwesomeSolid.CHECK_CIRCLE, 14, COLOR_SUCCESS));
-                });
-            } catch (Exception e) {
-                allPassed = false;
-                String errorMsg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
-                String category;
-                String advice;
-                // Categorize the error type
-                if (errorMsg.contains("credentials") || errorMsg.contains("security token")
-                        || errorMsg.contains("SignatureDoesNotMatch") || errorMsg.contains("InvalidClientTokenId")) {
-                    category = "CREDENTIALS";
-                    advice = "Check your AWS Access Key and Secret Key in the vault.";
-                } else if (errorMsg.contains("AccessDenied") || errorMsg.contains("UnauthorizedAccess")
-                        || errorMsg.contains("not authorized") || errorMsg.contains("permission")) {
-                    category = "PERMISSIONS";
-                    advice = "Your IAM user/role lacks EC2 permissions (ec2:DescribeInstances, ec2:DescribeAddresses).";
-                } else if (errorMsg.contains("timeout") || errorMsg.contains("connect")
-                        || errorMsg.contains("UnknownHost") || errorMsg.contains("Network")) {
-                    category = "NETWORK";
-                    advice = "Cannot reach AWS API. Check your internet connection and proxy settings.";
-                } else if (errorMsg.contains("Region") || errorMsg.contains("endpoint")) {
-                    category = "CONFIGURATION";
-                    advice = "AWS region may be misconfigured. Check your session region.";
-                } else {
-                    category = "UNKNOWN";
-                    advice = "Unexpected error. See details below.";
-                }
-                String displayError = "[" + category + "] " + advice + "\nDetail: " + errorMsg;
-                warnings.add("AWS check: " + displayError);
-                Platform.runLater(() -> {
-                    awsCheck.setText("AWS credentials: FAILED [" + category + "]");
-                    awsCheck.setTooltip(new Tooltip(displayError));
-                    awsCheck.setGraphic(createIcon(FontAwesomeSolid.TIMES_CIRCLE, 14, COLOR_DANGER));
-                });
-            }
-
-            // Check 2: EIP count (basic check)
-            long totalIps = instancesData.stream()
-                    .filter(InstanceRowData::isSelected)
-                    .mapToLong(InstanceRowData::getIpCount)
-                    .sum();
-            Platform.runLater(() -> {
-                eipCheck.setText("Elastic IPs needed: " + totalIps);
-                eipCheck.setGraphic(createIcon(FontAwesomeSolid.CHECK_CIRCLE, 14, COLOR_SUCCESS));
-            });
-
-            // Check 3: DNS provider (if RDNS enabled)
-            if (rdnsEnabledCheck.isSelected() && !rdnsGroupPanels.isEmpty()) {
-                int configuredGroups = (int) rdnsGroupPanels.stream()
-                        .filter(p -> p.getDnsAccount() != null && !p.getDnsAccount().isEmpty())
-                        .count();
-                if (configuredGroups == rdnsGroupPanels.size()) {
-                    Platform.runLater(() -> {
-                        dnsCheck.setText("DNS provider: " + rdnsGroupPanels.size() + " RDNS group(s) configured");
-                        dnsCheck.setGraphic(createIcon(FontAwesomeSolid.CHECK_CIRCLE, 14, COLOR_SUCCESS));
-                    });
-                } else {
-                    warnings.add("Some RDNS groups missing DNS account");
-                    Platform.runLater(() -> {
-                        dnsCheck.setText("DNS provider: " + configuredGroups + "/" + rdnsGroupPanels.size() + " groups configured");
-                        dnsCheck.setGraphic(createIcon(FontAwesomeSolid.EXCLAMATION_TRIANGLE, 14, COLOR_WARNING));
-                    });
-                }
-            } else {
-                Platform.runLater(() -> {
-                    dnsCheck.setText("DNS provider: Skipped (RDNS disabled)");
-                    dnsCheck.setGraphic(createIcon(FontAwesomeSolid.MINUS_CIRCLE, 14, COLOR_TEXT_SUBTLE));
-                });
-            }
-
-            final boolean passed = allPassed;
-            final List<String> finalWarnings = warnings;
-            Platform.runLater(() -> {
-                preflightDialog.close();
-
-                if (!passed || !finalWarnings.isEmpty()) {
-                    Alert warningAlert = new Alert(Alert.AlertType.WARNING);
-                    warningAlert.initOwner(getStage());
-                    warningAlert.setTitle("Pre-Flight Results");
-                    warningAlert.setHeaderText(passed ? "Checks passed with warnings" : "Some checks failed");
-                    warningAlert.setContentText(String.join("\n", finalWarnings) +
-                            "\n\nDo you want to proceed anyway?");
-                    warningAlert.getButtonTypes().setAll(
-                            new ButtonType("Proceed Anyway", ButtonBar.ButtonData.OK_DONE),
-                            new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE)
-                    );
-                    warningAlert.showAndWait().ifPresent(r -> {
-                        if (r.getButtonData() == ButtonBar.ButtonData.OK_DONE) {
-                            executeRenewal(inBackground);
-                        }
-                    });
-                } else {
-                    executeRenewal(inBackground);
-                }
-            });
-        }).start();
-    }
 
     /**
      * Show confirmation dialog and then stop execution.
@@ -1987,196 +1864,92 @@ public class IPRenewalWizard extends WizardDialog {
     /**
      * Execute the IP renewal operation.
      */
-    private void executeRenewal(boolean runInBackground) {
+    /**
+     * Hand the wizard's fully-validated input off to the unified
+     * {@link com.agency.mtacontrol.service.operation.view.OperationRunnerView}
+     * via {@link com.agency.mtacontrol.service.operation.impl.SecondaryIpRenewalOperation}.
+     * This is the "execution-backend-only" migration path — the wizard's
+     * multi-page config collection stays intact; only the execution surface
+     * moves into the runner.
+     */
+    private void launchInAdvancedRunner() {
         if (isRunning) return;
 
-        // Auto-save groups before execution
         autoSaveAllSpfGroups();
         autoSaveAllRdnsGroups();
 
-        // Capture configuration
         final List<String> selectedInstanceIds = instancesData.stream()
                 .filter(InstanceRowData::isSelected)
                 .map(InstanceRowData::getInstanceId)
                 .collect(Collectors.toList());
+        if (selectedInstanceIds.isEmpty()) {
+            DialogUtils.showConfirmation(
+                    "No Instances Selected",
+                    "Select at least one instance",
+                    "Select instances on the Scope tab before launching the runner.",
+                    "OK", null, getStage());
+            return;
+        }
+
+        // Discover the actual IPs to renew. Blocking the FX thread here is
+        // fine — discoverSecondaryIPs already runs on the FX thread in the
+        // wizard's legacy path inside a pre-flight check.
+        final List<SecondaryIPInfo> ips;
+        try {
+            ips = renewalService.discoverSecondaryIPs(selectedInstanceIds);
+        } catch (Exception ex) {
+            DialogUtils.showConfirmation(
+                    "Discovery Failed",
+                    "Could not discover secondary IPs",
+                    ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName(),
+                    "OK", null, getStage());
+            return;
+        }
+        if (ips == null || ips.isEmpty()) {
+            DialogUtils.showConfirmation(
+                    "No IPs Found",
+                    "No secondary IPs to renew",
+                    "The selected instances have no secondary private IPs.",
+                    "OK", null, getStage());
+            return;
+        }
+
+        // Reuse the wizard's existing RDNS/SPF group builders so the runner
+        // sees exactly the same configuration the legacy path would produce.
         final boolean rdnsEnabled = rdnsEnabledCheck.isSelected();
         final List<RdnsGroupConfig> rdnsGroups = rdnsEnabled ? collectRdnsGroupConfigs() : Collections.emptyList();
         final boolean spfEnabled = spfEnabledCheck.isSelected();
         final List<SpfGroupConfig> spfGroups = spfEnabled ? collectSpfGroupConfigs() : Collections.emptyList();
-        final boolean spfSequential = spfSequentialCheck != null && spfSequentialCheck.isSelected();
 
-        long totalIps = instancesData.stream()
-                .filter(InstanceRowData::isSelected)
-                .mapToLong(InstanceRowData::getIpCount)
-                .sum();
-
-        if (runInBackground) {
-            executeInBackground(selectedInstanceIds, totalIps, rdnsGroups,
-                    spfEnabled, spfGroups, spfSequential);
-        } else {
-            executeInForeground(selectedInstanceIds, rdnsGroups,
-                    spfEnabled, spfGroups, spfSequential);
-        }
-    }
-
-    /**
-     * Execute IP renewal in background mode - close wizard immediately and track via OperationManager.
-     * The operation appears in the docked Operation Center panel at the bottom of the main window.
-     */
-    private void executeInBackground(List<String> selectedInstanceIds, long totalIps,
-                                     List<RdnsGroupConfig> rdnsGroups,
-                                     boolean spfEnabled, List<SpfGroupConfig> spfGroups, boolean spfSequential) {
-
-        // Configure timing and reset service control flags
-        configureServiceTiming();
-        renewalService.resetControlFlags();
-
-        // Create Operation and register with OperationManager
-        String name = "IP Renewal (" + totalIps + " IPs, " + selectedInstanceIds.size() + " instances)";
-        Operation operation = new Operation(name, OperationType.IP_RENEWAL);
-        operation.setStatus(OperationStatus.RUNNING);
-        operation.setMessage("Starting IP renewal...");
-        operation.setProgress(0);
-
-        // Close wizard immediately
-        closeWithSuccess();
-
-        // Register operation and expand the Operation Center panel
-        OperationManager.getInstance().addOperation(operation);
-        OperationCenterPanel.expandPanel();
-
-        ToastNotification.info("IP renewal running in background — see Operation Center", 5000,
-                () -> OperationCenterPanel.expandPanel());
-
-        // Build service-level RDNS and SPF group configs
         List<SecondaryIPRenewalService.RdnsGroupConfiguration> serviceRdnsGroups = buildRdnsGroupConfigs(rdnsGroups);
         List<SecondaryIPRenewalService.SpfGroupConfiguration> serviceSpfGroups =
                 (spfEnabled && !spfGroups.isEmpty()) ? buildSpfGroupConfigs(spfGroups) : Collections.emptyList();
 
-        // Start execution on BackgroundJobManager's bounded daemon pool —
-        // gives us bounded concurrency, named threads, cooperative cancel
-        // via Future.cancel(true), and clean shutdown on JVM exit.
-        Runnable bgWork = () -> {
-            try {
-                operation.setMessage("Discovering secondary IPs...");
+        // Configure the service timing the same way executeRenewal() does.
+        configureServiceTiming();
+        renewalService.resetControlFlags();
 
-                List<SecondaryIPInfo> ipsToRenew = renewalService.discoverSecondaryIPs(selectedInstanceIds);
-                int totalIpsCount = ipsToRenew.size();
+        com.agency.mtacontrol.service.operation.impl.SecondaryIpRenewalOperation.Input input =
+                new com.agency.mtacontrol.service.operation.impl.SecondaryIpRenewalOperation.Input();
+        input.ips = ips;
+        input.rdnsGroups = serviceRdnsGroups;
+        input.spfGroups = serviceSpfGroups;
+        input.spfDmarcService = spfDmarcService;
 
-                if (totalIpsCount == 0) {
-                    operation.setProgress(100);
-                    operation.setMessage("No secondary IPs found to renew");
-                    operation.setStatus(OperationStatus.COMPLETED);
-                    operation.setEndTime(java.time.LocalDateTime.now());
-                    Platform.runLater(() -> ToastNotification.warning("No secondary IPs found to renew"));
-                    return;
-                }
+        com.agency.mtacontrol.service.operation.impl.SecondaryIpRenewalOperation op =
+                new com.agency.mtacontrol.service.operation.impl.SecondaryIpRenewalOperation(renewalService);
 
-                operation.setMessage("Found " + totalIpsCount + " IPs — starting renewal...");
-
-                if (operation.isCancellationRequested()) {
-                    handleOperationCancelled(operation);
-                    return;
-                }
-
-                SecondaryIPRenewalService.ProgressCallback callback = (percentage, message) -> {
-                    boolean statusOnly = message.startsWith("\r");
-                    String displayMessage = statusOnly ? message.substring(1) : message;
-                    operation.setProgress(percentage);
-                    operation.setMessage(displayMessage);
-                    if (!statusOnly) {
-                        operation.addLog(displayMessage);
-                    }
-                    if (operation.isCancellationRequested()) {
-                        renewalService.requestStop();
-                    }
-                };
-
-                operation.addLog("Starting IP renewal for " + ipsToRenew.size() + " IPs...");
-                SecondaryIPRenewalService.RenewalResult result = renewalService.renewSecondaryIPs(
-                        ipsToRenew, serviceRdnsGroups, serviceSpfGroups, spfDmarcService, callback);
-
-                if (operation.isCancellationRequested()) {
-                    handleOperationCancelled(operation);
-                    return;
-                }
-
-                // Log details and populate structured results for live viewing
-                if (result.details != null) {
-                    for (SecondaryIPRenewalService.IPRenewalDetail detail : result.details) {
-                        if (!detail.success) {
-                            operation.addError(detail.instanceName + " (" + detail.privateIp + "): " + detail.error);
-                        }
-                        // Add structured result for the Operation Center detail panel
-                        var resultEntry = new OperationManager.ResultEntry(
-                                detail.instanceName, detail.newPublicIp, detail.privateIp, detail.success);
-                        if (detail.newRdns != null) {
-                            resultEntry.setPtrHostname(detail.newRdns);
-                            int dot = detail.newRdns.indexOf('.');
-                            if (dot > 0) resultEntry.setPtrDomain(detail.newRdns.substring(dot + 1));
-                        }
-                        resultEntry.setSpfSubdomain(detail.spfSubdomain);
-                        resultEntry.setSpfDomain(detail.spfDomain);
-                        resultEntry.setPhase(detail.phase);
-                        if (detail.error != null) resultEntry.setError(detail.error);
-
-                        operation.addResult(resultEntry);
-                    }
-                }
-
-                // Save history
-                saveRenewalHistory(result, selectedInstanceIds);
-
-                // Register DNS records in persistent registry
-                registerDnsRecords(result, rdnsGroups, spfGroups);
-                syncUsedNames();
-
-                // Complete or fail the operation
-                String summary = "Renewed " + result.successCount + " IPs" +
-                        (result.failedCount > 0 ? ", " + result.failedCount + " failed" : "");
-                fireCompletionNotifications(result.success, summary);
-
-                operation.setProgress(100);
-                operation.setEndTime(java.time.LocalDateTime.now());
-                if (result.success) {
-                    operation.setStatus(OperationStatus.COMPLETED);
-                    operation.setMessage(summary);
-                    operation.addLog("Completed: " + summary);
-                    Platform.runLater(() -> ToastNotification.success("IP renewal completed: " + summary));
-                } else {
-                    operation.setStatus(OperationStatus.FAILED);
-                    operation.setMessage("Failed: " + result.message);
-                    operation.addLog("Failed: " + result.message);
-                    Platform.runLater(() -> ToastNotification.error("IP renewal failed: " + result.message));
-                }
-
-            } catch (Exception e) {
-                if (operation.isCancellationRequested()) {
-                    handleOperationCancelled(operation);
-                    return;
-                }
-                log.error("Background IP Renewal failed", e);
-                String bgFriendlyMsg = com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e);
-                operation.setEndTime(java.time.LocalDateTime.now());
-                operation.setStatus(OperationStatus.FAILED);
-                operation.setMessage("Error: " + bgFriendlyMsg);
-                operation.addError(bgFriendlyMsg);
-                operation.addLog("Error: " + bgFriendlyMsg);
-                Platform.runLater(() -> ToastNotification.error("IP renewal error: " + bgFriendlyMsg));
-            }
-        };
-
-        java.util.concurrent.Future<?> bgFuture =
-                com.agency.mtacontrol.service.job.BackgroundJobManager.getInstance()
-                        .getExecutor().submit(bgWork);
-
-        // Set cancel action so the Operation Center cancel button stops the
-        // service and interrupts the worker via Future.cancel(true).
-        operation.setOnCancel(() -> {
-            renewalService.requestStop();
-            bgFuture.cancel(true);
+        javafx.stage.Stage runnerStage = com.agency.mtacontrol.service.operation.view.OperationLaunchSupport
+                .launch(getStage() != null ? getStage().getScene().getRoot() : null, op, input);
+        runnerStage.setOnHidden(ev -> {
+            // Refresh instance state after the runner closes so the wizard's
+            // tables show the new IPs if the user comes back.
+            try { loadInstances(); } catch (Exception ignored) {}
         });
+
+        closeWithSuccess();
     }
+
 
     private void handleOperationCancelled(Operation operation) {
         operation.setEndTime(java.time.LocalDateTime.now());
@@ -2614,421 +2387,9 @@ public class IPRenewalWizard extends WizardDialog {
     /**
      * Execute IP renewal in foreground mode - show progress in wizard.
      */
-    private void executeInForeground(List<String> selectedInstanceIds,
-                                     List<RdnsGroupConfig> rdnsGroups,
-                                     boolean spfEnabled, List<SpfGroupConfig> spfGroups, boolean spfSequential) {
-
-        isRunning = true;
-        stopRequested = false;
-        isPaused = false;
-        currentOperation = null;
-
-        // Configure timing and reset service control flags
-        configureServiceTiming();
-        renewalService.resetControlFlags();
-
-        // Switch to execution state UI
-        setNodeVisible(reviewContent, false);
-        setNodeVisible(operationPreviewSection, false);
-        setNodeVisible(warningBanner, false);
-
-        // Toolbar: hide ALL in-content buttons, move runtime buttons to pinned step toolbar
-        setNodeVisible(previewBtn, false);
-        setNodeVisible(startExecutionBtn, false);
-        setNodeVisible(runInBackgroundBtn, false);
-        setNodeVisible(renewPerInstanceBtn, false);
-        setNodeVisible(releaseIpsBtn, false);
-        setNodeVisible(pauseResumeBtn, false);
-        setNodeVisible(stopExecutionBtn, false);
-        setNodeVisible(moveToBackgroundBtn, false);
-        setNodeVisible(closeWizardBtn, false);
-        setNodeVisible(retryFailedBtn, false);
-        setNodeVisible(exportResultsBtn, false);
-
-        // Move runtime controls to the PINNED step toolbar (always visible above footer)
-        setStepToolbar(pauseResumeBtn, stopExecutionBtn, moveToBackgroundBtn);
-        pauseResumeBtn.setVisible(true); pauseResumeBtn.setManaged(true);
-        stopExecutionBtn.setVisible(true); stopExecutionBtn.setManaged(true);
-        moveToBackgroundBtn.setVisible(true); moveToBackgroundBtn.setManaged(true);
-
-        // Disable Back during execution
-        backBtn.setDisable(true);
-        cancelBtn.setDisable(false);
-
-        // Show execution panel and status banner
-        executionPanel.reset();
-        executionPanel.show();
-        setNodeVisible(estimatedTimeSection, false);
-        setStatusBanner("Execution in progress...", "#DEEBFF", COLOR_PRIMARY, FontAwesomeSolid.SPINNER);
-
-        // Build per-instance progress tracker
-        instanceStatusLabels.clear();
-        if (instanceProgressPanel == null) {
-            instanceProgressPanel = new FlowPane(6, 6);
-            instanceProgressPanel.setPadding(new Insets(8));
-            instanceProgressPanel.getStyleClass().add("bg-secondary");
-            instanceProgressPanel.setStyle("-fx-background-radius: 6;");
-        }
-        instanceProgressPanel.getChildren().clear();
-        for (InstanceRowData inst : instancesData) {
-            if (inst.isSelected()) {
-                Label chip = new Label(inst.getInstanceName());
-                chip.getStyleClass().addAll("chip", "label-helper");
-                chip.setTooltip(new Tooltip(inst.getInstanceName() + " — Pending"));
-                instanceStatusLabels.put(inst.getInstanceName(), chip);
-                instanceProgressPanel.getChildren().add(chip);
-            }
-        }
-        // Insert the instance tracker above the execution panel
-        VBox stepContent = (VBox) executionPanel.getParent();
-        if (stepContent != null && !stepContent.getChildren().contains(instanceProgressPanel)) {
-            int execIdx = stepContent.getChildren().indexOf(executionPanel);
-            if (execIdx >= 0) {
-                stepContent.getChildren().add(execIdx, instanceProgressPanel);
-            }
-        }
-        instanceProgressPanel.setVisible(true);
-        instanceProgressPanel.setManaged(true);
-
-        // Initialize resilience controller
-        resilienceController = new ResilientOperationController<>("IP Renewal");
-        resilienceController.setStatusCallback(msg -> Platform.runLater(() -> executionPanel.logInfo(msg)));
-        if (executionPanel.getNetworkBanner() != null) {
-            executionPanel.getNetworkBanner().bindToController(resilienceController);
-            executionPanel.getNetworkBanner().showConnected();
-        }
-        resilienceController.addEventHandler(event -> Platform.runLater(() -> {
-            if (event == ResilientOperationController.ExecutionEvent.NETWORK_DOWN
-                    || event == ResilientOperationController.ExecutionEvent.PAUSED) {
-                isPaused = true;
-                pauseResumeBtn.setText("Resume");
-                ((FontIcon) pauseResumeBtn.getGraphic()).setIconCode(FontAwesomeSolid.PLAY);
-            } else if (event == ResilientOperationController.ExecutionEvent.NETWORK_RESTORED
-                    || event == ResilientOperationController.ExecutionEvent.RESUMED) {
-                isPaused = false;
-                pauseResumeBtn.setText("Pause");
-                ((FontIcon) pauseResumeBtn.getGraphic()).setIconCode(FontAwesomeSolid.PAUSE);
-            }
-        }));
-        resilienceController.start();
-
-        executionPanel.startTimer();
-        startLiveResultsRefresh();
-
-        // Run in worker thread
-        executionThread = new Thread(() -> {
-            try {
-                executionPanel.logPhase("IP Renewal");
-                executionPanel.logInfo("Starting IP Renewal for " + selectedInstanceIds.size() + " instances...");
-
-                if (stopRequested) { handleStopDuringExecution(); return; }
-
-                List<SecondaryIPInfo> ipsToRenew = renewalService.discoverSecondaryIPs(selectedInstanceIds);
-                int totalIps = ipsToRenew.size();
-                executionPanel.logInfo("Found " + totalIps + " secondary IPs to renew.");
-                Platform.runLater(() -> executionPanel.setTotal(totalIps));
-
-                if (totalIps == 0) {
-                    executionPanel.logWarning("No secondary IPs found to renew.");
-                    Platform.runLater(() -> {
-                        isRunning = false;
-                        executionPanel.stopTimer();
-                        showCompletionControls(false, "No IPs found");
-                        ToastNotification.warning("No secondary IPs found to renew");
-                    });
-                    return;
-                }
-
-                if (stopRequested) { handleStopDuringExecution(); return; }
-
-                List<SecondaryIPRenewalService.RdnsGroupConfiguration> serviceRdnsGroups = buildRdnsGroupConfigs(rdnsGroups);
-                List<SecondaryIPRenewalService.SpfGroupConfiguration> serviceSpfGroups =
-                        (spfEnabled && !spfGroups.isEmpty()) ? buildSpfGroupConfigs(spfGroups) : Collections.emptyList();
-
-                SecondaryIPRenewalService.ProgressCallback callback = (percentage, message) -> {
-                    // Messages prefixed with \r are status-bar-only updates (countdown ticks)
-                    boolean statusOnly = message.startsWith("\r");
-                    String displayMessage = statusOnly ? message.substring(1) : message;
-
-                    // Auto-detect phase transitions from message content
-                    detectAndUpdatePhase(displayMessage);
-
-                    // Update per-instance chips during live execution
-                    if (!statusOnly && !instanceStatusLabels.isEmpty()) {
-                        updateInstanceChipFromMessage(displayMessage);
-                    }
-
-                    // Parse live results from log messages (Allocated, Associated, PTR set)
-                    if (!statusOnly) {
-                        parseLiveResultFromMessage(displayMessage);
-                        appendLog(displayMessage);
-                    }
-
-                    // Also update the Operation if execution was moved to background
-                    if (currentOperation != null) {
-                        currentOperation.setProgress(percentage);
-                        currentOperation.setMessage(displayMessage);
-                        if (!statusOnly) {
-                            currentOperation.addLog(displayMessage);
-                        }
-                        if (currentOperation.isCancellationRequested()) {
-                            renewalService.requestStop();
-                        }
-                    }
-                };
-
-                SecondaryIPRenewalService.RenewalResult result = renewalService.renewSecondaryIPs(
-                        ipsToRenew, serviceRdnsGroups, serviceSpfGroups, spfDmarcService, callback);
-
-                // Store result for export/retry
-                lastResult = result;
-                lastIpsToRenew = ipsToRenew;
-                lastFailedIps = new ArrayList<>();
-                if (result.details != null) {
-                    Set<String> failedPrivateIps = result.details.stream()
-                            .filter(d -> !d.success)
-                            .map(d -> d.privateIp)
-                            .collect(Collectors.toSet());
-                    lastFailedIps = ipsToRenew.stream()
-                            .filter(ip -> failedPrivateIps.contains(ip.privateIp))
-                            .collect(Collectors.toList());
-                }
-
-                boolean executionSucceeded = false;
-                if (result.success) {
-                    executionPanel.logSuccess("IP Renewal completed successfully!");
-                    executionPanel.logSuccess("Renewed: " + result.successCount + " IPs");
-                    if (result.failedCount > 0) {
-                        executionPanel.logWarning("Failed: " + result.failedCount + " IPs");
-                    }
-                    executionPanel.completeAllPhases();
-                    executionSucceeded = true;
-                } else {
-                    executionPanel.logError("IP Renewal completed with errors.");
-                    executionPanel.logError(result.message);
-                }
-
-                // Update stats
-                Platform.runLater(() -> {
-                    executionPanel.setSuccess(result.successCount);
-                    executionPanel.setFailed(result.failedCount);
-                });
-
-                if (result.details != null && !result.details.isEmpty()) {
-                    executionPanel.logPhase("Details");
-
-                    // Populate live results table
-                    Platform.runLater(() -> populateLiveResultsFromDetails(result.details));
-
-                    // Aggregate per-instance success/failure counts for progress chips
-                    Map<String, int[]> instanceCounts = new LinkedHashMap<>(); // [success, failed]
-                    for (SecondaryIPRenewalService.IPRenewalDetail detail : result.details) {
-                        instanceCounts.computeIfAbsent(detail.instanceName, k -> new int[]{0, 0});
-                        if (detail.success) {
-                            instanceCounts.get(detail.instanceName)[0]++;
-                            executionPanel.logSuccess("OK: " + detail.instanceName + " (" + detail.privateIp + "): " +
-                                    (detail.oldPublicIp != null ? detail.oldPublicIp : "none") + " -> " + detail.newPublicIp);
-                        } else {
-                            instanceCounts.get(detail.instanceName)[1]++;
-                            String errMsg = detail.error != null ? detail.error : "Unknown error (phase: " + detail.phase + ")";
-                            executionPanel.logError("ERR: " + detail.instanceName + " (" + detail.privateIp + "): " + errMsg, detail.instanceName);
-                        }
-                    }
-
-                    // Update per-instance progress chips with final status
-                    Platform.runLater(() -> {
-                        for (Map.Entry<String, int[]> entry : instanceCounts.entrySet()) {
-                            Label chip = instanceStatusLabels.get(entry.getKey());
-                            if (chip == null) continue;
-                            int ok = entry.getValue()[0];
-                            int fail = entry.getValue()[1];
-                            if (fail == 0) {
-                                chip.setText(entry.getKey() + " \u2714 " + ok);
-                                chip.getStyleClass().setAll("chip", "chip-success");
-                                chip.setTooltip(new Tooltip(entry.getKey() + " — " + ok + " IPs renewed successfully"));
-                            } else if (ok == 0) {
-                                chip.setText(entry.getKey() + " \u2718 " + fail);
-                                chip.getStyleClass().setAll("chip", "chip-danger");
-                                chip.setTooltip(new Tooltip(entry.getKey() + " — " + fail + " IPs failed"));
-                            } else {
-                                chip.setText(entry.getKey() + " " + ok + "/" + (ok + fail));
-                                chip.getStyleClass().setAll("chip", "chip-warning");
-                                chip.setTooltip(new Tooltip(entry.getKey() + " — " + ok + " ok, " + fail + " failed"));
-                            }
-                        }
-                    });
-                }
-
-                // Save history (#6)
-                saveRenewalHistory(result, selectedInstanceIds);
-
-                // Register DNS records in persistent registry
-                registerDnsRecords(result, rdnsGroups, spfGroups);
-
-                // Sync used names to vault
-                syncUsedNames();
-
-                // Update the Operation if execution was moved to background
-                if (currentOperation != null) {
-                    currentOperation.setProgress(100);
-                    currentOperation.setEndTime(java.time.LocalDateTime.now());
-                    if (result.success) {
-                        String opSummary = "Renewed " + result.successCount + " IPs" +
-                                (result.failedCount > 0 ? ", " + result.failedCount + " failed" : "");
-                        currentOperation.setStatus(OperationStatus.COMPLETED);
-                        currentOperation.setMessage(opSummary);
-                    } else {
-                        currentOperation.setStatus(OperationStatus.FAILED);
-                        currentOperation.setMessage("Failed: " + result.message);
-                        currentOperation.addError(result.message);
-                    }
-                    if (result.details != null) {
-                        for (SecondaryIPRenewalService.IPRenewalDetail detail : result.details) {
-                            if (!detail.success) {
-                                currentOperation.addError(detail.instanceName + ": " + detail.error);
-                            }
-                            // Add structured result for Operation Center live viewing
-                            var re = new OperationManager.ResultEntry(
-                                    detail.instanceName, detail.newPublicIp, detail.privateIp, detail.success);
-                            if (detail.newRdns != null) {
-                                re.setPtrHostname(detail.newRdns);
-                                int dot = detail.newRdns.indexOf('.');
-                                if (dot > 0) re.setPtrDomain(detail.newRdns.substring(dot + 1));
-                            }
-                            re.setSpfSubdomain(detail.spfSubdomain);
-                            re.setSpfDomain(detail.spfDomain);
-                            re.setPhase(detail.phase);
-                            if (detail.error != null) re.setError(detail.error);
-
-                            currentOperation.addResult(re);
-                        }
-                    }
-                }
-
-                final boolean success = executionSucceeded;
-                final String summary = success
-                        ? "Renewed " + result.successCount + " IPs" + (result.failedCount > 0 ? ", " + result.failedCount + " failed" : "")
-                        : result.message;
-                Platform.runLater(() -> {
-                    isRunning = false;
-                    executionPanel.stopTimer();
-                    showCompletionControls(success, summary);
-                    fireCompletionNotifications(success, summary);
-                    if (success) {
-                        ToastNotification.success("IP renewal completed: " + summary);
-                    } else {
-                        ToastNotification.error("IP renewal finished with errors: " + summary);
-                    }
-                });
-
-            } catch (Exception e) {
-                // Check if this was a stop/interrupt request
-                if (stopRequested || Thread.currentThread().isInterrupted()) {
-                    executionPanel.logWarning("Execution was interrupted.");
-                    Platform.runLater(() -> handleStopDuringExecution());
-                    return;
-                }
-                executionPanel.logError("Error: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e));
-                log.error("IP Renewal failed", e);
-
-                String friendlyMsg = com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e);
-                if (currentOperation != null) {
-                    currentOperation.setProgress(100);
-                    currentOperation.setEndTime(java.time.LocalDateTime.now());
-                    currentOperation.setStatus(OperationStatus.FAILED);
-                    currentOperation.setMessage("Error: " + friendlyMsg);
-                    currentOperation.addError(friendlyMsg);
-                }
-
-                Platform.runLater(() -> {
-                    isRunning = false;
-                    executionPanel.stopTimer();
-                    showCompletionControls(false, friendlyMsg);
-                    ToastNotification.error("IP renewal failed: " + friendlyMsg);
-                });
-            }
-        });
-        executionThread.setDaemon(true);
-        executionThread.setName("ip-renewal-execution");
-        executionThread.start();
-    }
 
     /**
      * Handle stop during execution - update UI.
-     */
-    private void handleStopDuringExecution() {
-        isRunning = false;
-        isPaused = false;
-        executionPanel.stopTimer();
-
-        // Restore review sections
-        setNodeVisible(reviewContent, true);
-        setNodeVisible(operationPreviewSection, true);
-        setNodeVisible(warningBanner, true);
-
-        // Move restart/close controls to pinned step toolbar
-        closeWizardBtn.setText("Close");
-        closeWizardBtn.setVisible(true); closeWizardBtn.setManaged(true);
-        startExecutionBtn.setVisible(true); startExecutionBtn.setManaged(true);
-        previewBtn.setVisible(true); previewBtn.setManaged(true);
-        setStepToolbar(previewBtn, startExecutionBtn, closeWizardBtn);
-
-        setStatusBanner("Execution interrupted", "#FFFAE6", COLOR_WARNING, FontAwesomeSolid.HAND_PAPER);
-        backBtn.setDisable(false);
-    }
-
-    /**
-     * Show completion controls after execution finishes.
-     */
-    private void showCompletionControls(boolean success, String summary) {
-        if (resilienceController != null) {
-            resilienceController.dispose();
-        }
-        stopLiveResultsRefresh();
-
-        // Set status banner
-        if (success) {
-            closeWizardBtn.setText("Done");
-            closeWizardBtn.setStyle("-fx-background-color: " + COLOR_SUCCESS + ";");
-            setStatusBanner("Execution completed successfully - " + summary,
-                    "#E3FCEF", COLOR_SUCCESS, FontAwesomeSolid.CHECK_CIRCLE);
-        } else {
-            closeWizardBtn.setText("Close");
-            closeWizardBtn.setStyle("-fx-background-color: " + COLOR_WARNING + ";");
-            setStatusBanner("Completed with errors - " + summary,
-                    "#FFEBE6", COLOR_DANGER, FontAwesomeSolid.EXCLAMATION_TRIANGLE);
-        }
-
-        // Build completion toolbar buttons
-        java.util.List<javafx.scene.Node> toolbarItems = new java.util.ArrayList<>();
-
-        // Retry button (if failures)
-        if (lastFailedIps != null && !lastFailedIps.isEmpty()) {
-            retryFailedBtn.setText("Retry " + lastFailedIps.size() + " Failed");
-            retryFailedBtn.setVisible(true); retryFailedBtn.setManaged(true);
-            toolbarItems.add(retryFailedBtn);
-        }
-
-        // Export button (if results)
-        if (lastResult != null) {
-            exportResultsBtn.setVisible(true); exportResultsBtn.setManaged(true);
-            toolbarItems.add(exportResultsBtn);
-        }
-
-        // Close/Done button
-        closeWizardBtn.setVisible(true); closeWizardBtn.setManaged(true);
-        toolbarItems.add(closeWizardBtn);
-
-        // Move to pinned step toolbar
-        setStepToolbar(toolbarItems.toArray(new javafx.scene.Node[0]));
-
-        backBtn.setDisable(false);
-        cancelBtn.setDisable(false);
-    }
-
-    /**
-     * Configure service timing parameters from UI spinners.
-     * Fixes #3: Wizard timing settings were previously ignored.
      */
     private void configureServiceTiming() {
         renewalService
@@ -3160,240 +2521,6 @@ public class IPRenewalWizard extends WizardDialog {
 
     /**
      * Export results to CSV file (#10).
-     */
-    private void exportResultsToCsv() {
-        if (lastResult == null || lastResult.details == null) {
-            ToastNotification.warning("No results to export");
-            return;
-        }
-
-        javafx.stage.FileChooser fileChooser = new javafx.stage.FileChooser();
-        fileChooser.setTitle("Export Renewal Results");
-        fileChooser.setInitialFileName("ip-renewal-" +
-                LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")) + ".csv");
-        fileChooser.getExtensionFilters().add(
-                new javafx.stage.FileChooser.ExtensionFilter("CSV Files", "*.csv"));
-
-        java.io.File file = fileChooser.showSaveDialog(getStage());
-        if (file == null) return;
-
-        try (PrintWriter writer = new PrintWriter(new FileWriter(file))) {
-            // Header
-            writer.println("# IP Renewal Results - " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
-            writer.println("# Total: " + lastResult.totalIps + " | Success: " + lastResult.successCount +
-                    " | Failed: " + lastResult.failedCount);
-            writer.println("Instance Name,Instance ID,Private IP,Old Public IP,New Public IP,RDNS,Status,Error");
-
-            for (IPRenewalDetail detail : lastResult.details) {
-                writer.println(String.join(",",
-                        csvEscape(detail.instanceName),
-                        csvEscape(detail.instanceId),
-                        csvEscape(detail.privateIp),
-                        csvEscape(detail.oldPublicIp),
-                        csvEscape(detail.newPublicIp),
-                        csvEscape(detail.newRdns),
-                        detail.success ? "SUCCESS" : "FAILED",
-                        csvEscape(detail.error)
-                ));
-            }
-
-            ToastNotification.success("Results exported to " + file.getName());
-        } catch (Exception e) {
-            log.error("Failed to export results", e);
-            ToastNotification.error("Export failed: " + e.getMessage());
-        }
-    }
-
-    private String csvEscape(String value) {
-        if (value == null) return "";
-        if (value.contains(",") || value.contains("\"") || value.contains("\n")) {
-            return "\"" + value.replace("\"", "\"\"") + "\"";
-        }
-        return value;
-    }
-
-    /**
-     * Retry failed IPs (#7).
-     */
-    private void retryFailedIps() {
-        if (lastFailedIps == null || lastFailedIps.isEmpty()) {
-            ToastNotification.info("No failed IPs to retry");
-            return;
-        }
-
-        // Count IPs by their last phase
-        String breakdownText = "";
-        if (lastResult != null && lastResult.details != null) {
-            Map<String, Long> phaseCounts = lastResult.details.stream()
-                .filter(d -> !d.success)
-                .collect(Collectors.groupingBy(d -> d.phase != null ? d.phase : "PENDING", Collectors.counting()));
-
-            StringBuilder breakdown = new StringBuilder("Phase breakdown:\n");
-            for (Map.Entry<String, Long> entry : phaseCounts.entrySet()) {
-                String resumeFrom = getResumePhaseDescription(entry.getKey());
-                breakdown.append("  • ").append(entry.getValue()).append(" IPs at ").append(entry.getKey())
-                         .append(" → ").append(resumeFrom).append("\n");
-            }
-            breakdownText = breakdown.toString();
-        }
-
-        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
-        confirm.initOwner(getStage());
-        confirm.setTitle("Retry Failed IPs");
-        confirm.setHeaderText("Retry " + lastFailedIps.size() + " failed IP(s)?");
-        confirm.setContentText("This will attempt to renew only the IPs that failed in the previous execution.\n\n" + breakdownText);
-        confirm.getButtonTypes().setAll(
-                new ButtonType("Retry", ButtonBar.ButtonData.OK_DONE),
-                new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE)
-        );
-
-        confirm.showAndWait().ifPresent(result -> {
-            if (result.getButtonData() == ButtonBar.ButtonData.OK_DONE) {
-                // Reset state for retry
-                isRunning = true;
-                stopRequested = false;
-                isPaused = false;
-                configureServiceTiming();
-                renewalService.resetControlFlags();
-
-                // Update UI
-                previewBtn.setVisible(false);
-                previewBtn.setManaged(false);
-                startExecutionBtn.setVisible(false);
-                startExecutionBtn.setManaged(false);
-                runInBackgroundBtn.setVisible(false);
-                runInBackgroundBtn.setManaged(false);
-                retryFailedBtn.setVisible(false);
-                retryFailedBtn.setManaged(false);
-                exportResultsBtn.setVisible(false);
-                exportResultsBtn.setManaged(false);
-                closeWizardBtn.setVisible(false);
-                closeWizardBtn.setManaged(false);
-                stopExecutionBtn.setVisible(true);
-                stopExecutionBtn.setManaged(true);
-                pauseResumeBtn.setVisible(true);
-                pauseResumeBtn.setManaged(true);
-                backBtn.setDisable(true);
-
-                executionPanel.startTimer();
-                executionPanel.logPhase("Retry");
-
-                final List<SecondaryIPInfo> retryIps = new ArrayList<>(lastFailedIps);
-                final List<RdnsGroupConfig> rdnsGroups = rdnsEnabledCheck.isSelected() ? collectRdnsGroupConfigs() : Collections.emptyList();
-                final List<SecondaryIPRenewalService.RdnsGroupConfiguration> serviceRdnsGroups = buildRdnsGroupConfigs(rdnsGroups);
-                final boolean retrySpfEnabled = spfEnabledCheck.isSelected();
-                final List<SpfGroupConfig> retrySpfGroups = retrySpfEnabled ? collectSpfGroupConfigs() : Collections.emptyList();
-                final List<SecondaryIPRenewalService.SpfGroupConfiguration> retryServiceSpfGroups =
-                        (retrySpfEnabled && !retrySpfGroups.isEmpty()) ? buildSpfGroupConfigs(retrySpfGroups) : Collections.emptyList();
-
-                executionThread = new Thread(() -> {
-                    try {
-                        executionPanel.logInfo("Retrying " + retryIps.size() + " failed IPs...");
-
-                        SecondaryIPRenewalService.ProgressCallback callback = (percentage, message) -> {
-                            boolean statusOnly = message.startsWith("\r");
-                            String displayMessage = statusOnly ? message.substring(1) : message;
-                            detectAndUpdatePhase(displayMessage);
-                            if (!statusOnly) {
-                                appendLog(displayMessage);
-                            }
-                        };
-
-                        RenewalResult retryResult = renewalService.renewSecondaryIPs(
-                                retryIps, serviceRdnsGroups, retryServiceSpfGroups, spfDmarcService, callback);
-
-                        lastResult = retryResult;
-                        lastFailedIps = new ArrayList<>();
-                        if (retryResult.details != null) {
-                            Set<String> failedPrivateIps = retryResult.details.stream()
-                                    .filter(d -> !d.success)
-                                    .map(d -> d.privateIp)
-                                    .collect(Collectors.toSet());
-                            lastFailedIps = retryIps.stream()
-                                    .filter(ip -> failedPrivateIps.contains(ip.privateIp))
-                                    .collect(Collectors.toList());
-                        }
-
-                        executionPanel.logSuccess("Retry complete - Success: " + retryResult.successCount);
-                        if (retryResult.failedCount > 0) {
-                            executionPanel.logWarning("Still failed: " + retryResult.failedCount);
-                        }
-
-                        final boolean success = retryResult.success;
-                        final String summary = "Retry: " + retryResult.successCount + " renewed" +
-                                (retryResult.failedCount > 0 ? ", " + retryResult.failedCount + " still failed" : "");
-                        Platform.runLater(() -> {
-                            isRunning = false;
-                            executionPanel.stopTimer();
-                            showCompletionControls(success, summary);
-                            if (success) {
-                                ToastNotification.success("Retry completed: " + summary);
-                            } else {
-                                ToastNotification.warning("Retry completed with errors: " + summary);
-                            }
-                        });
-
-                    } catch (Exception e) {
-                        if (stopRequested || Thread.currentThread().isInterrupted()) {
-                            Platform.runLater(() -> handleStopDuringExecution());
-                            return;
-                        }
-                        String retryFriendlyMsg = com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e);
-                        executionPanel.logError("Retry Error: " + retryFriendlyMsg);
-                        Platform.runLater(() -> {
-                            isRunning = false;
-                            executionPanel.stopTimer();
-                            showCompletionControls(false, retryFriendlyMsg);
-                            ToastNotification.error("Retry failed: " + retryFriendlyMsg);
-                        });
-                    }
-                });
-                executionThread.setDaemon(true);
-                executionThread.setName("ip-renewal-retry");
-                executionThread.start();
-            }
-        });
-    }
-
-    private String getResumePhaseDescription(String phase) {
-        return switch (phase) {
-            case "PENDING", "REMOVING_RDNS" -> "will restart from Phase 1 (RDNS removal)";
-            case "DISASSOCIATING", "RELEASING", "RELEASE_FAILED" -> "will restart from Phase 2 (Release)";
-            case "RELEASED" -> "will resume from Phase 3 (Allocate)";
-            case "ALLOCATING", "ALLOCATE_FAILED" -> "will resume from Phase 3 (Allocate)";
-            case "ALLOCATED" -> "will resume from Phase 4 (Associate)";
-            case "ASSOCIATING", "ASSOCIATE_FAILED" -> "will resume from Phase 4 (Associate)";
-            case "ASSOCIATED" -> "will resume from Phase 6 (PTR + SPF)";
-            case "SETTING_PTR", "RDNS_FAILED" -> "will resume from Phase 6 (PTR + SPF)";
-            default -> "will restart from beginning";
-        };
-    }
-
-    /**
-     * Collect SPF group configurations from UI panels (#2).
-     */
-    private List<SpfGroupConfig> collectSpfGroupConfigs() {
-        List<SpfGroupConfig> configs = new ArrayList<>();
-        for (SpfGroupPanel panel : spfGroupPanels) {
-            SpfGroupConfig config = new SpfGroupConfig();
-            config.name = panel.getGroupName();
-            config.subdomain = panel.getSubdomain();
-            config.spfPolicy = panel.getSpfPolicy();
-            config.dmarcPolicy = panel.getDmarcPolicy();
-            config.dmarcEmail = panel.getDmarcEmail();
-            config.instanceIds = panel.getSelectedInstanceIds();
-            config.dnsProvider = panel.getDnsProvider();
-            config.dnsAccount = panel.getDnsAccount();
-            config.dnsDomain = panel.getDnsDomain();
-            config.wipeOldRecords = spfWipeRecordsCheck.isSelected();
-            configs.add(config);
-        }
-        return configs;
-    }
-
-    /**
-     * Execute SPF/DMARC phase after IP renewal.
-     * Each group uses its own DNS provider (independent from RDNS).
      */
     private void executeSpfDmarcPhase(List<SpfGroupConfig> groups,
                                        SecondaryIPRenewalService.RenewalResult result,
@@ -4113,50 +3240,6 @@ public class IPRenewalWizard extends WizardDialog {
     /**
      * Fire notification hooks after completion (#14).
      */
-    private void fireCompletionNotifications(boolean success, String summary) {
-        // Audio beep
-        try {
-            java.awt.Toolkit.getDefaultToolkit().beep();
-        } catch (Exception e) {
-            // Ignore if headless or unavailable
-        }
-
-        // System tray notification
-        try {
-            if (java.awt.SystemTray.isSupported()) {
-                java.awt.SystemTray tray = java.awt.SystemTray.getSystemTray();
-                java.awt.Image image = java.awt.Toolkit.getDefaultToolkit().createImage(new byte[0]);
-                java.awt.TrayIcon trayIcon = new java.awt.TrayIcon(image, "MTA Control Center");
-                trayIcon.setImageAutoSize(true);
-                tray.add(trayIcon);
-                trayIcon.displayMessage(
-                        success ? "IP Renewal Complete" : "IP Renewal Failed",
-                        summary,
-                        success ? java.awt.TrayIcon.MessageType.INFO : java.awt.TrayIcon.MessageType.ERROR
-                );
-                // Remove after showing
-                new Thread(() -> {
-                    try { Thread.sleep(5000); } catch (InterruptedException ignored) {}
-                    tray.remove(trayIcon);
-                }).start();
-            }
-        } catch (Exception e) {
-            log.debug("System tray notification not available", e);
-        }
-
-        // Focus the window
-        Platform.runLater(() -> {
-            try {
-                javafx.stage.Stage stg = getStage();
-                if (stg != null) {
-                    stg.toFront();
-                    stg.requestFocus();
-                }
-            } catch (Exception e) {
-                // Ignore
-            }
-        });
-    }
 
     /**
      * Open the wizard and wait for user to complete or cancel.

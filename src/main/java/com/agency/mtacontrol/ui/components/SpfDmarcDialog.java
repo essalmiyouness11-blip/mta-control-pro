@@ -9,10 +9,6 @@ import com.agency.mtacontrol.service.GroupingUtils;
 import com.agency.mtacontrol.service.dns.CloudflareDnsService;
 import com.agency.mtacontrol.service.dns.DnsProvider;
 import com.agency.mtacontrol.service.dns.SpfDmarcService;
-import com.agency.mtacontrol.service.OperationManager;
-import com.agency.mtacontrol.service.OperationManager.OperationType;
-import com.agency.mtacontrol.service.OperationManager.OperationResult;
-import com.agency.mtacontrol.service.OperationManager.OperationStatus;
 import com.agency.mtacontrol.util.RandomNameGenerator;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -28,7 +24,6 @@ import javafx.stage.Modality;
 import javafx.util.Duration;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
-import com.agency.mtacontrol.ui.components.execution.ExecutionPanel;
 import com.agency.mtacontrol.ui.theme.AppTheme;
 import com.agency.mtacontrol.ui.theme.StyleUtils;
 import org.slf4j.Logger;
@@ -93,15 +88,10 @@ public class SpfDmarcDialog extends Dialog<Void> {
 
     // Action buttons and progress
     private Button applyButton;
-    private Button backgroundButton;
     private Button copyRecordsButton;
-    private ExecutionPanel executionPanel;
-    private VBox progressSection;
     private VBox scrollContent;
 
     // Operation tracking
-    private OperationManager.Operation currentOperation;
-    private boolean isRunning = false;
 
     // Group mode
     private List<IpAllocation> ipAllocations;
@@ -224,12 +214,6 @@ public class SpfDmarcDialog extends Dialog<Void> {
         });
 
         scrollContent.getChildren().addAll(toolbar, singleModeContainer, groupsContainer);
-
-        // Progress Section (inside scroll -- grows with log output)
-        progressSection = buildProgressSection();
-        progressSection.setVisible(false);
-        progressSection.setManaged(false);
-        scrollContent.getChildren().add(progressSection);
 
         scrollPane.setContent(scrollContent);
         root.setCenter(scrollPane);
@@ -770,37 +754,116 @@ public class SpfDmarcDialog extends Dialog<Void> {
         StyleUtils.applySecondaryButton(copyRecordsButton);
         copyRecordsButton.setOnAction(e -> copyRecordsToClipboard());
 
-        // Background button
-        backgroundButton = new Button("Background");
-        FontIcon bgIcon = new FontIcon(FontAwesomeSolid.WINDOW_MINIMIZE);
-        bgIcon.setIconSize(13);
-        backgroundButton.setGraphic(bgIcon);
-        StyleUtils.applySecondaryButton(backgroundButton);
-        backgroundButton.setDisable(true);
-        backgroundButton.setOnAction(e -> handleRunInBackground());
-        backgroundButton.setTooltip(new Tooltip("Minimize dialog and continue operation in background"));
-
-        // Apply button
+        // Apply button — routes straight through the unified runner. The
+        // legacy in-dialog execution panel + background/pause controls have
+        // been retired; the runner owns pause/stop/retry for every operation.
         applyButton = new Button("Apply Records");
         FontIcon applyIcon = new FontIcon(FontAwesomeSolid.CHECK);
         applyIcon.setIconSize(13);
         applyButton.setGraphic(applyIcon);
         StyleUtils.applyPrimaryButton(applyButton);
-        applyButton.setOnAction(e -> applyRecordsAsync());
+        applyButton.setOnAction(e -> launchInAdvancedRunner());
 
-        actionBar.getChildren().addAll(regenAllBtn, spacer, copyRecordsButton, backgroundButton, applyButton);
+        actionBar.getChildren().addAll(regenAllBtn, spacer, copyRecordsButton, applyButton);
         return actionBar;
     }
 
-    private VBox buildProgressSection() {
-        VBox section = new VBox(AppTheme.SPACING_MD);
-        section.setPadding(new Insets(AppTheme.SPACING_LG, 0, 0, 0));
+    /**
+     * Build a {@link SpfDmarcOperation.Input} from the current form state
+     * (supports both single mode and group mode) and launch the unified
+     * {@link com.agency.mtacontrol.service.operation.view.OperationRunnerView}.
+     * Closes this dialog once the runner takes over.
+     */
+    private void launchInAdvancedRunner() {
+        boolean isGroupMode = groupModeCheck != null && groupModeCheck.isSelected();
+        List<com.agency.mtacontrol.service.operation.impl.SpfDmarcOperation.GroupRequest> groups = new ArrayList<>();
 
-        executionPanel = new ExecutionPanel("Wipe", "A Records", "SPF TXT", "DMARC TXT");
-        VBox.setVgrow(executionPanel, Priority.ALWAYS);
+        if (isGroupMode) {
+            List<SpfGroupData> validGroups = groupConfigModels.stream()
+                    .filter(g -> g.provider != null && g.account != null && g.domain != null)
+                    .toList();
+            if (validGroups.isEmpty()) {
+                ToastNotification.warning("No valid group configurations found.");
+                return;
+            }
+            for (SpfGroupData gc : validGroups) {
+                Credentials creds = getCredentials(gc.provider, gc.account);
+                if (creds == null) continue;
+                com.agency.mtacontrol.service.operation.impl.SpfDmarcOperation.GroupRequest r =
+                        new com.agency.mtacontrol.service.operation.impl.SpfDmarcOperation.GroupRequest();
+                r.name = gc.name != null ? gc.name : "Group";
+                r.provider = gc.provider;
+                r.credentials = creds;
+                r.domain = gc.domain;
+                r.subdomain = gc.subdomain != null && !gc.subdomain.isBlank()
+                        ? gc.subdomain : r.name.toLowerCase();
+                r.ips = gc.ips != null && !gc.ips.isEmpty() ? new ArrayList<>(gc.ips) : new ArrayList<>(publicIps);
+                r.addARecords = gc.addARecords;
+                r.aRecordLimit = gc.addARecords && !gc.allIpsForARecords ? gc.aRecordCount : Integer.MAX_VALUE;
+                r.wipeExisting = gc.wipeExisting;
+                fillSharedOptions(r);
+                groups.add(r);
+            }
+        } else {
+            String provider = providerCombo.getValue();
+            String accountLabel = accountCombo.getValue();
+            String domain = domainCombo.getValue();
+            if (provider == null || accountLabel == null || domain == null) {
+                ToastNotification.warning("Please select a provider, account, and domain");
+                return;
+            }
+            Credentials creds = getCredentials(provider, accountLabel);
+            if (creds == null) {
+                ToastNotification.warning("Could not find credentials for " + accountLabel);
+                return;
+            }
+            com.agency.mtacontrol.service.operation.impl.SpfDmarcOperation.GroupRequest r =
+                    new com.agency.mtacontrol.service.operation.impl.SpfDmarcOperation.GroupRequest();
+            r.name = domain;
+            r.provider = provider;
+            r.credentials = creds;
+            r.domain = domain;
+            r.subdomain = getSpfHostname();
+            r.ips = new ArrayList<>(publicIps);
+            r.addARecords = addARecordsCheckbox.isSelected();
+            r.wipeExisting = wipeExistingRecordsCheckbox.isSelected();
+            fillSharedOptions(r);
+            groups.add(r);
+        }
 
-        section.getChildren().add(executionPanel);
-        return section;
+        if (groups.isEmpty()) {
+            ToastNotification.warning("No groups with valid credentials to apply");
+            return;
+        }
+
+        com.agency.mtacontrol.service.operation.impl.SpfDmarcOperation.Input input =
+                new com.agency.mtacontrol.service.operation.impl.SpfDmarcOperation.Input();
+        input.groups = groups;
+
+        com.agency.mtacontrol.service.operation.impl.SpfDmarcOperation op =
+                new com.agency.mtacontrol.service.operation.impl.SpfDmarcOperation(
+                        spfDmarcService,
+                        (provider, creds) -> createDnsProvider(provider, creds,
+                                groups.stream().filter(g -> g.provider.equals(provider))
+                                        .findFirst().map(g -> g.domain).orElse("")));
+
+        javafx.scene.Node owner = getDialogPane();
+        com.agency.mtacontrol.service.operation.view.OperationLaunchSupport.launch(owner, op, input);
+        close();
+    }
+
+    /** Copy the global SPF/DMARC form options into a group request. */
+    private void fillSharedOptions(com.agency.mtacontrol.service.operation.impl.SpfDmarcOperation.GroupRequest r) {
+        r.enableSpf = enableSpfCheckbox.isSelected();
+        r.enableDmarc = enableDmarcCheckbox.isSelected();
+        r.includeA = includeACheckbox.isSelected();
+        r.includeMx = includeMxCheckbox.isSelected();
+        r.spfPolicy = getSpfPolicyValue();
+        r.dmarcPolicy = getDmarcPolicyValue();
+        r.ruaEmail = ruaEmailField.getText().trim().isEmpty() ? null : ruaEmailField.getText().trim();
+        r.rufEmail = rufEmailField.getText().trim().isEmpty() ? null : rufEmailField.getText().trim();
+        r.dmarcPct = dmarcPctSpinner.getValue();
+        r.subdomainPolicy = getSubdomainPolicyValue();
     }
 
     // =========================================================================
@@ -1030,23 +1093,6 @@ public class SpfDmarcDialog extends Dialog<Void> {
         return spfHostnameField.getText().trim();
     }
 
-    private void setControlsRunning(boolean running) {
-        isRunning = running;
-        applyButton.setDisable(running);
-        backgroundButton.setDisable(!running);
-        providerCombo.setDisable(running);
-        accountCombo.setDisable(running);
-        domainCombo.setDisable(running);
-    }
-
-    private void handleRunInBackground() {
-        if (!isRunning || currentOperation == null) return;
-
-        ToastNotification.info("SPF/DMARC configuration running in background");
-        appendLog("Running in background - Dialog will close, operation continues...");
-        hide();
-    }
-
     /**
      * Regenerate ALL SPF name fields -- single-mode hostname + all group subdomains.
      */
@@ -1102,562 +1148,6 @@ public class SpfDmarcDialog extends Dialog<Void> {
             int count = 1 + groupNames.size();
             ToastNotification.success("Regenerated " + count + " SPF names");
         }, Platform::runLater);
-    }
-
-    private void applyRecordsAsync() {
-        // [AGENT-FIX] In group mode, skip single-mode validation -- each group validates independently
-        boolean isGroupMode = groupModeCheck != null && groupModeCheck.isSelected();
-
-        String provider = providerCombo.getValue();
-        String accountLabel = accountCombo.getValue();
-        String domain = domainCombo.getValue();
-
-        if (!isGroupMode && (provider == null || accountLabel == null || domain == null)) {
-            ToastNotification.warning("Please select a provider, account, and domain");
-            return;
-        }
-
-        boolean confirmed = DialogUtils.showDangerConfirmation(
-            "Confirm DNS Changes",
-            "Apply SPF & DMARC records?",
-            "This will create or update DNS TXT records at your DNS provider. Existing records with the same name will be overwritten.",
-            "Apply Records"
-        );
-        if (!confirmed) return;
-
-        // Confirm if wipe is enabled (destructive)
-        if (wipeExistingRecordsCheckbox.isSelected()) {
-            boolean wipeConfirmed = DialogUtils.showDangerConfirmation(
-                    "Wipe DNS Records",
-                    "Delete ALL existing A and TXT records?",
-                    "This will permanently delete all existing A records and TXT records for " + domain +
-                            " before creating new ones. This action cannot be undone.",
-                    "Wipe & Apply");
-            if (!wipeConfirmed) return;
-        }
-
-        // Show progress section
-        progressSection.setVisible(true);
-        progressSection.setManaged(true);
-        setControlsRunning(true);
-
-        executionPanel.reset();
-        executionPanel.show();
-        executionPanel.startTimer();
-        executionPanel.setTotal(publicIps.size());
-
-        executionPanel.logPhase("SPF & DMARC Configuration");
-
-        // In group mode, collect group configs and execute each group
-        if (isGroupMode) {
-            executionPanel.logInfo("Group mode — processing " + groupsContainer.getChildren().size() + " groups");
-            executeGroupMode();
-            return;
-        }
-
-        executionPanel.logInfo("Provider: " + provider);
-        executionPanel.logInfo("Account: " + accountLabel);
-        executionPanel.logInfo("Domain: " + domain);
-        executionPanel.logInfo("IPs: " + publicIps.size());
-
-        // Register with OperationManager
-        String operationName = "SPF/DMARC: " + domain;
-        currentOperation = OperationManager.getInstance().submit(operationName, OperationType.SPF_DMARC, () -> {
-            return OperationResult.success("Submitted");
-        });
-
-        final OperationManager.Operation trackedOperation = currentOperation;
-
-        CompletableFuture.runAsync(() -> {
-            try {
-                SpfDmarcResult result = applyRecordsInternal(provider, accountLabel, domain);
-
-                Platform.runLater(() -> {
-                    setControlsRunning(false);
-                    executionPanel.stopTimer();
-
-                    if (result != null && result.isSuccess()) {
-                        executionPanel.completeAllPhases();
-                        executionPanel.logSuccess("Configuration complete!");
-                        executionPanel.logSuccess("SPF: " + (result.spfSuccess ? "SUCCESS" : "SKIPPED"));
-                        executionPanel.logSuccess("DMARC: " + (result.dmarcSuccess ? "SUCCESS" : "SKIPPED"));
-                        executionPanel.setSuccess(publicIps.size());
-
-                        if (trackedOperation != null) {
-                            trackedOperation.setProgress(100);
-                            trackedOperation.setEndTime(java.time.LocalDateTime.now());
-                            trackedOperation.setStatus(OperationStatus.COMPLETED);
-                            trackedOperation.setMessage("SPF: " + (result.spfSuccess ? "OK" : "-") +
-                                    ", DMARC: " + (result.dmarcSuccess ? "OK" : "-"));
-                        }
-
-                        ToastNotification.success("SPF/DMARC configured for " + domain);
-
-                        // Register in DNS Registry
-                        try {
-                            var dnsService = new com.agency.mtacontrol.service.dns.ServerDnsRecordService(vaultService);
-                            String spfHost = result.spfHostname;
-                            String spfPol = result.spfRecord;
-                            for (String ip : publicIps) {
-                                dnsService.registerSpfRecordByIp(ip, null, spfHost, domain,
-                                        spfPol != null ? spfPol : "", result.dmarcRecord != null ? result.dmarcRecord : "");
-                            }
-                            dnsService.syncUsedNamesToVault();
-                            log.info("Registered SPF/DMARC records in DNS Registry for {} IPs", publicIps.size());
-                        } catch (Exception dnsEx) {
-                            log.warn("Failed to register SPF in DNS Registry", dnsEx);
-                        }
-
-                        // Show completion card with applied records
-                        showCompletionCard(result);
-
-                        // Persist to H2 audit trail
-                        persistDnsAudit(result);
-                    } else {
-                        executionPanel.logError("Configuration failed - check log for details");
-
-                        if (trackedOperation != null) {
-                            trackedOperation.setProgress(100);
-                            trackedOperation.setEndTime(java.time.LocalDateTime.now());
-                            trackedOperation.setStatus(OperationStatus.FAILED);
-                            trackedOperation.setMessage("Configuration failed");
-                        }
-
-                        ToastNotification.error("SPF/DMARC configuration failed");
-                    }
-                });
-
-            } catch (Exception e) {
-                log.error("SPF/DMARC configuration failed", e);
-                String friendlyMsg = ErrorSuggestionEngine.friendly(e);
-                Platform.runLater(() -> {
-                    setControlsRunning(false);
-                    executionPanel.stopTimer();
-                    executionPanel.logError("FATAL ERROR: " + friendlyMsg);
-
-                    if (trackedOperation != null) {
-                        trackedOperation.setProgress(100);
-                        trackedOperation.setEndTime(java.time.LocalDateTime.now());
-                        trackedOperation.setStatus(OperationStatus.FAILED);
-                        trackedOperation.setMessage(friendlyMsg);
-                    }
-                });
-            }
-        });
-    }
-
-    /**
-     * Execute SPF/DMARC in group mode -- each group has its own provider/account/domain.
-     */
-    private void executeGroupMode() {
-        // Use the model list directly -- no brittle DOM scraping
-        List<SpfGroupData> validGroups = groupConfigModels.stream()
-                .filter(g -> g.provider != null && g.account != null && g.domain != null)
-                .toList();
-
-        if (validGroups.isEmpty()) {
-            ToastNotification.warning("No valid group configurations found. Select provider, account, and domain for each group.");
-            setControlsRunning(false);
-            executionPanel.stopTimer();
-            return;
-        }
-
-        executionPanel.logInfo("Found " + validGroups.size() + " configured groups");
-
-        String operationName = "SPF/DMARC: " + validGroups.size() + " groups";
-        currentOperation = OperationManager.getInstance().submit(operationName, OperationType.SPF_DMARC, () -> OperationResult.success("Submitted"));
-        final var trackedOp = currentOperation;
-
-        CompletableFuture.runAsync(() -> {
-            int successGroups = 0;
-            int failedGroups = 0;
-
-            for (SpfGroupData gc : validGroups) {
-                String gName = gc.name != null ? gc.name : "Group";
-                executionPanel.logPhase("Group: " + gName);
-                executionPanel.logInfo("Provider: " + gc.provider + " | Account: " + gc.account + " | Domain: " + gc.domain);
-                if (gc.addARecords) {
-                    int aCount = gc.allIpsForARecords ? (gc.ips != null ? gc.ips.size() : publicIps.size()) : gc.aRecordCount;
-                    executionPanel.logInfo("A Records: " + aCount + " IPs" + (gc.allIpsForARecords ? " (all)" : " (custom)"));
-                }
-
-                try {
-                    // Override the hostname/subdomain for this group
-                    String savedHostname = spfHostnameField.getText();
-                    Platform.runLater(() -> spfHostnameField.setText(gc.subdomain != null ? gc.subdomain : gName.toLowerCase()));
-
-                    // Determine which IPs to use for this group
-                    List<String> groupIps = gc.ips != null && !gc.ips.isEmpty() ? gc.ips : publicIps;
-
-                    // Temporarily override publicIps and A-record checkbox for this group
-                    boolean savedAddA = addARecordsCheckbox.isSelected();
-                    boolean savedWipe = wipeExistingRecordsCheckbox.isSelected();
-                    Platform.runLater(() -> {
-                        addARecordsCheckbox.setSelected(gc.addARecords);
-                        wipeExistingRecordsCheckbox.setSelected(gc.wipeExisting);
-                    });
-
-                    // Use group-specific IPs temporarily
-                    List<String> savedPublicIps = new ArrayList<>(publicIps);
-                    publicIps.clear();
-                    if (gc.addARecords && !gc.allIpsForARecords) {
-                        // Custom count: only first N IPs get A records, but ALL IPs go in SPF TXT
-                        // We'll add A records for subset, but SPF includes all
-                        publicIps.addAll(groupIps);
-                    } else {
-                        publicIps.addAll(groupIps);
-                    }
-
-                    // For custom A-record count, we need to modify the A-record phase
-                    // Store the custom count so applyRecordsInternal can use it
-                    int aRecordLimit = gc.addARecords && !gc.allIpsForARecords
-                            ? Math.min(gc.aRecordCount, groupIps.size())
-                            : groupIps.size();
-
-                    SpfDmarcResult result = applyRecordsInternalForGroup(gc.provider, gc.account, gc.domain, aRecordLimit);
-
-                    // Restore
-                    publicIps.clear();
-                    publicIps.addAll(savedPublicIps);
-                    Platform.runLater(() -> {
-                        spfHostnameField.setText(savedHostname);
-                        addARecordsCheckbox.setSelected(savedAddA);
-                        wipeExistingRecordsCheckbox.setSelected(savedWipe);
-                    });
-
-                    if (result != null && result.isSuccess()) {
-                        successGroups++;
-                        executionPanel.logSuccess(gName + ": SPF " + (result.spfSuccess ? "OK" : "-") +
-                                ", DMARC " + (result.dmarcSuccess ? "OK" : "-"));
-
-                        // Register in DNS Registry -- register ALL group IPs (not just A-record subset)
-                        try {
-                            var dnsService = new com.agency.mtacontrol.service.dns.ServerDnsRecordService(vaultService);
-                            for (String ip : groupIps) {
-                                dnsService.registerSpfRecordByIp(ip, gName, gc.subdomain, gc.domain,
-                                        gc.spfPolicy != null ? gc.spfPolicy : "",
-                                        gc.dmarcPolicy != null ? gc.dmarcPolicy : "");
-                            }
-                            dnsService.syncUsedNamesToVault();
-                        } catch (Exception dnsEx) {
-                            log.warn("Failed to register SPF in DNS Registry for group {}", gName, dnsEx);
-                        }
-                    } else {
-                        failedGroups++;
-                        executionPanel.logError(gName + ": FAILED — " + (result != null ? (result.spfError != null ? result.spfError : result.dmarcError) : "unknown error"));
-                    }
-                } catch (Exception ex) {
-                    failedGroups++;
-                    executionPanel.logError(gName + ": ERROR — " + ex.getMessage());
-                }
-            }
-
-            final int ok = successGroups;
-            final int fail = failedGroups;
-            Platform.runLater(() -> {
-                setControlsRunning(false);
-                executionPanel.stopTimer();
-                if (fail == 0) {
-                    executionPanel.completeAllPhases();
-                    executionPanel.logSuccess("All " + ok + " groups configured successfully");
-                    ToastNotification.success("SPF/DMARC configured for " + ok + " groups");
-                } else {
-                    executionPanel.logWarning(ok + " groups OK, " + fail + " failed");
-                    ToastNotification.error("SPF/DMARC: " + fail + " group(s) failed");
-                }
-                if (trackedOp != null) {
-                    trackedOp.setProgress(100);
-                    trackedOp.setEndTime(java.time.LocalDateTime.now());
-                    trackedOp.setStatus(fail == 0 ? OperationStatus.COMPLETED : OperationStatus.FAILED);
-                    trackedOp.setMessage(ok + " OK, " + fail + " failed");
-                }
-            });
-        });
-    }
-
-    /**
-     * Variant of applyRecordsInternal that supports limiting A-record count per group.
-     */
-    private SpfDmarcResult applyRecordsInternalForGroup(String provider, String accountLabel, String domain, int aRecordLimit) {
-        SpfDmarcResult result = new SpfDmarcResult();
-        result.domain = domain;
-        result.provider = provider;
-
-        try {
-            Credentials credentials = getCredentials(provider, accountLabel);
-            if (credentials == null) {
-                appendLog("ERROR: Could not find credentials for " + accountLabel);
-                return null;
-            }
-
-            SpfDmarcService.SpfDmarcConfig config = new SpfDmarcService.SpfDmarcConfig();
-            config.spfHostname = getSpfHostname();
-            result.spfHostname = config.spfHostname;
-            config.includeA = includeACheckbox.isSelected();
-            config.includeMx = includeMxCheckbox.isSelected();
-            config.spfPolicy = getSpfPolicyValue();
-            config.dmarcPolicy = getDmarcPolicyValue();
-            config.ruaEmail = ruaEmailField.getText().trim().isEmpty() ? null : ruaEmailField.getText().trim();
-            config.rufEmail = rufEmailField.getText().trim().isEmpty() ? null : rufEmailField.getText().trim();
-            config.dmarcPct = dmarcPctSpinner.getValue();
-            config.subdomainPolicy = getSubdomainPolicyValue();
-            config.wipeExistingRecords = wipeExistingRecordsCheckbox.isSelected();
-
-            boolean shouldAddARecords = addARecordsCheckbox.isSelected();
-
-            // Wipe
-            if (config.wipeExistingRecords) {
-                executionPanel.startPhase("Wipe");
-                appendLog("Wiping existing records...");
-                try {
-                    SpfDmarcService.WipeResult wipeResult = null;
-                    if ("Cloudflare".equals(provider) && credentials instanceof Credentials.CloudflareCredentials cfCred) {
-                        wipeResult = spfDmarcService.wipeExistingRecordsCloudflare(cfCred);
-                    } else if ("DeSec".equals(provider) && credentials instanceof Credentials.DesecCredentials dsCred) {
-                        wipeResult = spfDmarcService.wipeExistingRecordsDesec(dsCred, domain);
-                    } else {
-                        DnsProvider dnsProvider = createDnsProvider(provider, credentials, domain);
-                        if (dnsProvider != null) {
-                            dnsProvider.deleteAllRecordsOnDomain();
-                            appendLog("  OK Domain records wiped via " + provider);
-                        }
-                    }
-                    if (wipeResult != null) {
-                        appendLog("  OK Deleted " + wipeResult.aRecordsDeleted + " A + " + wipeResult.txtRecordsDeleted + " TXT records");
-                    }
-                } catch (Exception e) {
-                    appendLog("  Warning: " + ErrorSuggestionEngine.friendly(e));
-                }
-            }
-
-            // A Records with limit support
-            if (shouldAddARecords) {
-                executionPanel.startPhase("A Records");
-                List<String> ipsForARecords = aRecordLimit < publicIps.size()
-                        ? publicIps.subList(0, aRecordLimit)
-                        : publicIps;
-                appendLog("Adding " + ipsForARecords.size() + " A records (of " + publicIps.size() + " total IPs) via " + provider + "...");
-                try {
-                    DnsProvider dnsProvider = createDnsProvider(provider, credentials, domain);
-                    if (dnsProvider == null) {
-                        appendLog("  FAILED to create DNS provider for " + provider);
-                    } else {
-                        String hostname = config.spfHostname != null && !config.spfHostname.isEmpty()
-                                && !"@".equals(config.spfHostname) ? config.spfHostname : "";
-                        java.util.Map<String, java.util.List<String>> bulkRecords = new java.util.LinkedHashMap<>();
-                        bulkRecords.put(hostname, new ArrayList<>(ipsForARecords));
-                        dnsProvider.setARecordsBulk(bulkRecords, 3600);
-                        appendLog("  OK Added " + ipsForARecords.size() + " A records at " +
-                                (hostname.isEmpty() ? domain : hostname + "." + domain));
-                    }
-                } catch (Exception e) {
-                    appendLog("  FAILED A records: " + ErrorSuggestionEngine.friendly(e));
-                    log.error("A record creation failed via {}", provider, e);
-                }
-            }
-
-            // SPF TXT -- always includes ALL IPs in the SPF record
-            executionPanel.startPhase("SPF TXT");
-            if (enableSpfCheckbox.isSelected()) {
-                result.spfRecord = spfDmarcService.generateSpfRecord(publicIps, config.includeA, config.includeMx, config.spfPolicy);
-                appendLog("Setting SPF record...");
-                appendLog("  " + result.spfRecord);
-                try {
-                    result.spfSuccess = applySpfRecord(provider, credentials, domain, config);
-                    appendLog(result.spfSuccess ? "  OK SPF record set" : "  FAILED SPF record");
-                } catch (Exception e) {
-                    appendLog("  Error: " + ErrorSuggestionEngine.friendly(e));
-                    result.spfError = ErrorSuggestionEngine.friendly(e);
-                }
-            }
-
-            // DMARC TXT
-            executionPanel.startPhase("DMARC TXT");
-            if (enableDmarcCheckbox.isSelected()) {
-                result.dmarcRecord = spfDmarcService.generateDmarcRecord(config.dmarcPolicy, config.ruaEmail,
-                        config.rufEmail, config.dmarcPct, config.subdomainPolicy);
-                appendLog("Setting DMARC record...");
-                try {
-                    result.dmarcSuccess = applyDmarcRecord(provider, credentials, domain, config);
-                    appendLog(result.dmarcSuccess ? "  OK DMARC record set" : "  FAILED DMARC record");
-                } catch (Exception e) {
-                    appendLog("  Error: " + ErrorSuggestionEngine.friendly(e));
-                    result.dmarcError = ErrorSuggestionEngine.friendly(e);
-                }
-            }
-
-            result.ipsProcessed = publicIps.size();
-            return result;
-
-        } catch (Exception e) {
-            appendLog("ERROR: " + ErrorSuggestionEngine.friendly(e));
-            log.error("SPF/DMARC group apply failed", e);
-            return null;
-        }
-    }
-
-    private SpfDmarcResult applyRecordsInternal(String provider, String accountLabel, String domain) {
-        SpfDmarcResult result = new SpfDmarcResult();
-        result.domain = domain;
-        result.provider = provider;
-
-        try {
-            Credentials credentials = getCredentials(provider, accountLabel);
-            if (credentials == null) {
-                appendLog("ERROR: Could not find credentials");
-                return null;
-            }
-
-            // Build config
-            SpfDmarcService.SpfDmarcConfig config = new SpfDmarcService.SpfDmarcConfig();
-            config.spfHostname = getSpfHostname();
-            result.spfHostname = config.spfHostname;
-            config.includeA = includeACheckbox.isSelected();
-            config.includeMx = includeMxCheckbox.isSelected();
-            config.spfPolicy = getSpfPolicyValue();
-            config.dmarcPolicy = getDmarcPolicyValue();
-            config.ruaEmail = ruaEmailField.getText().trim().isEmpty() ? null : ruaEmailField.getText().trim();
-            config.rufEmail = rufEmailField.getText().trim().isEmpty() ? null : rufEmailField.getText().trim();
-            config.dmarcPct = dmarcPctSpinner.getValue();
-            config.subdomainPolicy = getSubdomainPolicyValue();
-            config.wipeExistingRecords = wipeExistingRecordsCheckbox.isSelected();
-
-            boolean shouldAddARecords = addARecordsCheckbox.isSelected();
-
-            // Wipe existing records if requested
-            if (config.wipeExistingRecords) {
-                executionPanel.startPhase("Wipe");
-                appendLog("Wiping existing records...");
-                try {
-                    // Try provider-specific wipe first (more thorough), fall back to DnsProvider interface
-                    SpfDmarcService.WipeResult wipeResult = null;
-                    if ("Cloudflare".equals(provider) && credentials instanceof Credentials.CloudflareCredentials cfCred) {
-                        wipeResult = spfDmarcService.wipeExistingRecordsCloudflare(cfCred);
-                    } else if ("DeSec".equals(provider) && credentials instanceof Credentials.DesecCredentials dsCred) {
-                        wipeResult = spfDmarcService.wipeExistingRecordsDesec(dsCred, domain);
-                    } else {
-                        // Use DnsProvider.deleteAllRecordsOnDomain() for other providers
-                        DnsProvider dnsProvider = createDnsProvider(provider, credentials, domain);
-                        if (dnsProvider != null) {
-                            dnsProvider.deleteAllRecordsOnDomain();
-                            appendLog("  OK Domain records wiped via " + provider);
-                        } else {
-                            appendLog("  Warning: Wipe not supported for " + provider);
-                        }
-                    }
-                    if (wipeResult != null) {
-                        appendLog("  OK Deleted " + wipeResult.aRecordsDeleted + "/" + wipeResult.aRecordsFound + " A records");
-                        appendLog("  OK Deleted " + wipeResult.txtRecordsDeleted + "/" + wipeResult.txtRecordsFound + " TXT records");
-                    }
-                } catch (Exception e) {
-                    appendLog("  Warning: " + ErrorSuggestionEngine.friendly(e));
-                }
-                appendLog("");
-            }
-
-            // Add A records if requested (using DnsProvider interface -- works for all providers)
-            if (shouldAddARecords) {
-                executionPanel.startPhase("A Records");
-                appendLog("Adding A records for " + publicIps.size() + " IPs via " + provider + "...");
-                try {
-                    DnsProvider dnsProvider = createDnsProvider(provider, credentials, domain);
-                    if (dnsProvider == null) {
-                        appendLog("  FAILED to create DNS provider for " + provider);
-                    } else {
-                        String hostname = config.spfHostname != null && !config.spfHostname.isEmpty()
-                                && !"@".equals(config.spfHostname) ? config.spfHostname : "";
-                        // Build bulk map: hostname -> list of all IPs
-                        java.util.Map<String, java.util.List<String>> bulkRecords = new java.util.LinkedHashMap<>();
-                        bulkRecords.put(hostname, new ArrayList<>(publicIps));
-                        dnsProvider.setARecordsBulk(bulkRecords, 3600);
-                        appendLog("  OK Added " + publicIps.size() + " A records at " +
-                                (hostname.isEmpty() ? domain : hostname + "." + domain));
-                    }
-                } catch (Exception e) {
-                    appendLog("  FAILED A records: " + ErrorSuggestionEngine.friendly(e));
-                    log.error("A record creation failed via {}", provider, e);
-                }
-                appendLog("");
-            }
-
-            // Apply SPF
-            executionPanel.startPhase("SPF TXT");
-            if (enableSpfCheckbox.isSelected()) {
-                result.spfRecord = spfDmarcService.generateSpfRecord(publicIps, config.includeA, config.includeMx, config.spfPolicy);
-                appendLog("Setting SPF record...");
-                appendLog("  " + result.spfRecord);
-                try {
-                    result.spfSuccess = applySpfRecord(provider, credentials, domain, config);
-                    appendLog(result.spfSuccess ? "  OK SPF record set successfully" : "  FAILED SPF record");
-                } catch (Exception e) {
-                    appendLog("  Error: " + ErrorSuggestionEngine.friendly(e));
-                    result.spfError = ErrorSuggestionEngine.friendly(e);
-                }
-                appendLog("");
-            }
-
-            // Apply DMARC
-            executionPanel.startPhase("DMARC TXT");
-            if (enableDmarcCheckbox.isSelected()) {
-                result.dmarcRecord = spfDmarcService.generateDmarcRecord(config.dmarcPolicy, config.ruaEmail,
-                        config.rufEmail, config.dmarcPct, config.subdomainPolicy);
-                appendLog("Setting DMARC record...");
-                appendLog("  " + result.dmarcRecord);
-                try {
-                    result.dmarcSuccess = applyDmarcRecord(provider, credentials, domain, config);
-                    appendLog(result.dmarcSuccess ? "  OK DMARC record set successfully" : "  FAILED DMARC record");
-                } catch (Exception e) {
-                    appendLog("  Error: " + ErrorSuggestionEngine.friendly(e));
-                    result.dmarcError = ErrorSuggestionEngine.friendly(e);
-                }
-            }
-
-            result.domain = domain;
-            result.provider = provider;
-            result.ipsProcessed = publicIps.size();
-
-            return result;
-
-        } catch (Exception e) {
-            appendLog("ERROR: " + ErrorSuggestionEngine.friendly(e));
-            log.error("SPF/DMARC apply failed", e);
-            return null;
-        }
-    }
-
-    private boolean applySpfRecord(String provider, Credentials credentials, String domain,
-                                   SpfDmarcService.SpfDmarcConfig config) throws Exception {
-        return switch (provider) {
-            case "Cloudflare" -> spfDmarcService.setSpfRecordCloudflare(
-                    (Credentials.CloudflareCredentials) credentials, domain, publicIps,
-                    config.includeA, config.includeMx, config.spfPolicy, config.spfHostname);
-            case "GoDaddy" -> spfDmarcService.setSpfRecordGodaddy(
-                    (Credentials.GodaddyCredentials) credentials, domain, publicIps,
-                    config.includeA, config.includeMx, config.spfPolicy, config.spfHostname);
-            case "Namecheap" -> spfDmarcService.setSpfRecordNamecheap(
-                    (Credentials.NamecheapCredentials) credentials, domain, publicIps,
-                    config.includeA, config.includeMx, config.spfPolicy, config.spfHostname);
-            case "DeSec" -> spfDmarcService.setSpfRecordDesec(
-                    (Credentials.DesecCredentials) credentials, domain, publicIps,
-                    config.includeA, config.includeMx, config.spfPolicy, config.spfHostname);
-            default -> throw new Exception("Unsupported provider: " + provider);
-        };
-    }
-
-    private boolean applyDmarcRecord(String provider, Credentials credentials, String domain,
-                                     SpfDmarcService.SpfDmarcConfig config) throws Exception {
-        return switch (provider) {
-            case "Cloudflare" -> spfDmarcService.setDmarcRecordCloudflare(
-                    (Credentials.CloudflareCredentials) credentials, config.dmarcPolicy, config.ruaEmail);
-            case "GoDaddy" -> spfDmarcService.setDmarcRecordGodaddy(
-                    (Credentials.GodaddyCredentials) credentials, domain, config.dmarcPolicy, config.ruaEmail);
-            case "Namecheap" -> spfDmarcService.setDmarcRecordNamecheap(
-                    (Credentials.NamecheapCredentials) credentials, domain, config.dmarcPolicy, config.ruaEmail);
-            case "DeSec" -> spfDmarcService.setDmarcRecordDesec(
-                    (Credentials.DesecCredentials) credentials, domain, config.dmarcPolicy, config.ruaEmail,
-                    config.rufEmail, config.dmarcPct, config.subdomainPolicy);
-            default -> throw new Exception("Unsupported provider: " + provider);
-        };
     }
 
     private Credentials getCredentials(String provider, String accountLabel) {
@@ -1740,87 +1230,6 @@ public class SpfDmarcDialog extends Dialog<Void> {
         ToastNotification.info("SPF & DMARC records copied to clipboard");
     }
 
-    private void showCompletionCard(SpfDmarcResult result) {
-        VBox completionCard = new VBox(AppTheme.SPACING_MD);
-        completionCard.setPadding(new Insets(AppTheme.SPACING_LG, AppTheme.SPACING_XL, AppTheme.SPACING_LG, AppTheme.SPACING_XL));
-        completionCard.getStyleClass().addAll("alert-box", "alert-box-success");
-
-        HBox titleRow = new HBox(AppTheme.SPACING_SM);
-        titleRow.setAlignment(Pos.CENTER_LEFT);
-        FontIcon checkIcon = new FontIcon(FontAwesomeSolid.CHECK_CIRCLE);
-        checkIcon.setIconSize(18);
-        checkIcon.setIconColor(Color.web(AppTheme.SUCCESS_DARK));
-        Label successTitle = new Label("Records Applied Successfully");
-        successTitle.getStyleClass().add("text-success-dark");
-        successTitle.getStyleClass().add("label-section-header");
-        titleRow.getChildren().addAll(checkIcon, successTitle);
-
-        completionCard.getChildren().add(titleRow);
-
-        if (result.spfSuccess && spfPreviewLabel != null) {
-            Label spfApplied = new Label("SPF: " + spfPreviewLabel.getText());
-            spfApplied.setWrapText(true);
-            spfApplied.getStyleClass().addAll("label-body", "mono");
-            completionCard.getChildren().add(spfApplied);
-        }
-
-        if (result.dmarcSuccess && dmarcPreviewLabel != null) {
-            Label dmarcApplied = new Label("DMARC: " + dmarcPreviewLabel.getText());
-            dmarcApplied.setWrapText(true);
-            dmarcApplied.getStyleClass().addAll("label-body", "mono");
-            completionCard.getChildren().add(dmarcApplied);
-        }
-
-        Button copyResultBtn = new Button("Copy Applied Records");
-        FontIcon copyIcon = new FontIcon(FontAwesomeSolid.COPY);
-        copyIcon.setIconSize(12);
-        copyResultBtn.setGraphic(copyIcon);
-        StyleUtils.applySecondaryButton(copyResultBtn);
-        copyResultBtn.setOnAction(ev -> copyRecordsToClipboard());
-        completionCard.getChildren().add(copyResultBtn);
-
-        scrollContent.getChildren().add(completionCard);
-    }
-
-    private void persistDnsAudit(SpfDmarcResult result) {
-        try {
-            com.agency.mtacontrol.service.db.DatabaseService dbService =
-                    com.agency.mtacontrol.service.db.DatabaseService.getInstance();
-            if (!dbService.isInitialized()) return;
-
-            com.agency.mtacontrol.service.db.AuditRepository repo = dbService.audit();
-
-            if (result.spfSuccess && result.spfRecord != null) {
-                com.agency.mtacontrol.service.db.AuditRepository.DnsAuditEntry spfEntry =
-                        new com.agency.mtacontrol.service.db.AuditRepository.DnsAuditEntry();
-                spfEntry.domain = result.domain;
-                spfEntry.recordType = "TXT";
-                spfEntry.recordName = result.spfHostname != null && !result.spfHostname.isEmpty() ? result.spfHostname : "@";
-                spfEntry.operation = "CREATE";
-                spfEntry.newValue = result.spfRecord;
-                spfEntry.provider = result.provider;
-                spfEntry.success = true;
-                spfEntry.timestamp = java.time.LocalDateTime.now();
-                repo.saveDnsAudit(spfEntry);
-            }
-
-            if (result.dmarcSuccess && result.dmarcRecord != null) {
-                com.agency.mtacontrol.service.db.AuditRepository.DnsAuditEntry dmarcEntry =
-                        new com.agency.mtacontrol.service.db.AuditRepository.DnsAuditEntry();
-                dmarcEntry.domain = result.domain;
-                dmarcEntry.recordType = "TXT";
-                dmarcEntry.recordName = "_dmarc";
-                dmarcEntry.operation = "CREATE";
-                dmarcEntry.newValue = result.dmarcRecord;
-                dmarcEntry.provider = result.provider;
-                dmarcEntry.success = true;
-                dmarcEntry.timestamp = java.time.LocalDateTime.now();
-                repo.saveDnsAudit(dmarcEntry);
-            }
-        } catch (Exception e) {
-            log.warn("Failed to persist DNS audit for SPF/DMARC: {}", e.getMessage());
-        }
-    }
 
     // ===== Group Mode Methods =====
 
@@ -2273,10 +1682,6 @@ public class SpfDmarcDialog extends Dialog<Void> {
         }
         activeFutures.clear();
 
-        // Stop execution panel timers
-        if (executionPanel != null) {
-            executionPanel.stopTimer();
-        }
     }
 
     private void scheduleAutoSave() {
@@ -2393,25 +1798,6 @@ public class SpfDmarcDialog extends Dialog<Void> {
         public List<String> ips;
     }
 
-    private void appendLog(String message) {
-        if (message == null || message.trim().isEmpty()) return;
-        String msg = message.trim();
-        // Route to appropriate log level based on content
-        if (msg.contains("FAILED") || msg.startsWith("ERROR") || msg.startsWith("FATAL")) {
-            executionPanel.logError(msg);
-        } else if (msg.contains("OK") || msg.contains("SUCCESS")) {
-            executionPanel.logSuccess(msg);
-        } else if (msg.contains("Warning") || msg.startsWith("Warning")) {
-            executionPanel.logWarning(msg);
-        } else {
-            executionPanel.logInfo(msg);
-        }
-
-        // Update operation message
-        if (currentOperation != null && !msg.isEmpty()) {
-            currentOperation.setMessage(msg);
-        }
-    }
 
     /**
      * Result of SPF/DMARC operation.

@@ -3508,3 +3508,232 @@
     -fx-max-height: 3;
     -fx-pref-height: 3;
 }
+
+/* ========== Operation Runner View (Pattern 3) ========== */
+
+.operation-runner-view {
+    -fx-background-color: #FFFFFF;
+}
+
+.operation-runner-header {
+    -fx-background-color: linear-gradient(to right, #F8FAFC, #FFFFFF);
+}
+
+.operation-runner-input {
+    -fx-background-color: #F8FAFC;
+    -fx-border-color: #E2E8F0;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 12 16;
+}
+
+/* ---- Runner slot holders (Phase-1 extension) ---- */
+.runner-input-pane {
+    -fx-background-color: #F8FAFC;
+    -fx-border-color: #E2E8F0;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 10 14 8 14;
+}
+
+.runner-artifact-pane {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: #E2E8F0;
+    -fx-border-width: 1 0 1 0;
+    -fx-padding: 10 14;
+}
+
+.runner-result-pane {
+    -fx-background-color: #F0FDF4;
+    -fx-border-color: #86EFAC;
+    -fx-border-width: 1 0 0 0;
+    -fx-padding: 10 14;
+}
+
+.runner-log-drawer {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: #E2E8F0;
+    -fx-border-width: 1 0 0 0;
+}
+
+.runner-log-drawer > .title {
+    -fx-background-color: #F8FAFC;
+    -fx-padding: 6 12;
+    -fx-font-weight: 700;
+    -fx-font-size: 11px;
+    -fx-text-fill: #475569;
+}
+
+.operation-runner-body {
+    -fx-background-color: #FFFFFF;
+    -fx-padding: 0;
+}
+
+.operation-runner-action-bar {
+    -fx-background-color: #F8FAFC;
+    -fx-border-color: #E2E8F0;
+    -fx-border-width: 1 0 0 0;
+}
+
+/* ========== Phase stepper ========== */
+
+.phase-stepper {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: #E2E8F0;
+    -fx-border-width: 0 0 1 0;
+}
+
+.phase-stepper-label {
+    -fx-text-fill: #475569;
+}
+
+/* ========== Stats bar ========== */
+
+.stats-bar {
+    -fx-background-color: #F8FAFC;
+    -fx-border-color: #E2E8F0;
+    -fx-border-width: 0 0 1 0;
+}
+
+.stats-bar-progress {
+    -fx-accent: #3B82F6;
+}
+
+.stats-bar-percent {
+    -fx-font-size: 11px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #1E293B;
+}
+
+.stats-bar-counter {
+    -fx-font-size: 12px;
+}
+
+.stats-bar-time {
+    -fx-font-size: 11px;
+    -fx-text-fill: #64748B;
+    -fx-font-family: "JetBrains Mono", monospace;
+}
+
+.stats-bar-eta {
+    -fx-font-size: 11px;
+    -fx-text-fill: #64748B;
+}
+
+/* ========== Log console (theme-aware) ========== */
+
+.log-console {
+    -fx-background-color: #0F172A;
+}
+
+.log-console-toolbar {
+    -fx-background-color: #1E293B;
+    -fx-border-color: #334155;
+    -fx-border-width: 0 0 1 0;
+}
+
+.log-console-title {
+    -fx-font-size: 11px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #CBD5E1;
+}
+
+.log-console-count {
+    -fx-font-size: 10px;
+    -fx-text-fill: #94A3B8;
+    -fx-font-family: "JetBrains Mono", monospace;
+}
+
+.log-console-content {
+    -fx-background-color: #0F172A;
+}
+
+.log-console-scroll {
+    -fx-background-color: #0F172A;
+    -fx-background: #0F172A;
+    -fx-padding: 0;
+    -fx-border-width: 0;
+}
+
+.log-console-scroll .viewport {
+    -fx-background-color: #0F172A;
+}
+
+.log-console-search {
+    -fx-background-color: #0F172A;
+    -fx-text-fill: #E2E8F0;
+    -fx-prompt-text-fill: #64748B;
+    -fx-border-color: #334155;
+    -fx-border-radius: 3;
+    -fx-background-radius: 3;
+    -fx-font-size: 10px;
+    -fx-padding: 3 6;
+}
+
+.log-console-btn {
+    -fx-background-color: transparent;
+    -fx-text-fill: #CBD5E1;
+    -fx-padding: 3 8;
+    -fx-background-radius: 3;
+    -fx-cursor: hand;
+}
+.log-console-btn:hover {
+    -fx-background-color: #334155;
+}
+
+.log-console-filter-btn {
+    -fx-background-color: transparent;
+    -fx-text-fill: #94A3B8;
+    -fx-padding: 2 6;
+    -fx-background-radius: 3;
+    -fx-cursor: hand;
+}
+.log-console-filter-btn:selected {
+    -fx-background-color: #334155;
+    -fx-text-fill: #FFFFFF;
+}
+
+/* ========== Live target table ========== */
+
+.live-target-table {
+    -fx-background-color: #FFFFFF;
+}
+
+.live-target-toolbar {
+    -fx-background-color: #F8FAFC;
+    -fx-border-color: #E2E8F0;
+    -fx-border-width: 0 0 1 0;
+}
+
+.live-target-tableview {
+    -fx-background-color: #FFFFFF;
+}
+
+.live-target-filter-btn {
+    -fx-padding: 2 8;
+    -fx-font-size: 10px;
+}
+
+.live-target-search {
+    -fx-font-size: 11px;
+    -fx-padding: 3 8;
+}
+
+/* ========== Error list ========== */
+
+.error-list {
+    -fx-background-color: #FFFFFF;
+}
+
+.error-list-header {
+    -fx-cursor: hand;
+}
+
+.error-list-body {
+    -fx-background-color: #FFFFFF;
+    -fx-background: #FFFFFF;
+    -fx-padding: 0;
+    -fx-border-width: 0;
+}
+
+.error-list-body .viewport {
+    -fx-background-color: #FFFFFF;
+}

@@ -1,0 +1,81 @@
+package com.agency.mtacontrol.service.operation.view;
+
+import com.agency.mtacontrol.service.operation.Operation;
+import com.agency.mtacontrol.ui.ThemeManager;
+import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.stage.Stage;
+import javafx.stage.Window;
+
+/**
+ * One-liner helper for opening an {@link Operation} inside an
+ * {@link OperationRunnerView} in its own Stage, themed and parented
+ * correctly. Every converted dialog calls this instead of rolling its
+ * own window wiring.
+ *
+ * <p>Usage:
+ * <pre>
+ * OperationLaunchSupport.launch(
+ *     ownerButton,
+ *     new BulkIpManagementOperation(workflow, variant),
+ *     input);
+ * </pre>
+ *
+ * <p>The helper handles:
+ * <ul>
+ *   <li>Creating a new Stage with a sensible default size (1150×740)</li>
+ *   <li>Copying stylesheets from the owner's scene so the theme carries over</li>
+ *   <li>Applying the active dark/light/high-contrast ThemeManager state</li>
+ *   <li>Setting the owner so modal ownership + Z-order work correctly</li>
+ *   <li>Giving the window a sensible title</li>
+ * </ul>
+ */
+public final class OperationLaunchSupport {
+
+    private OperationLaunchSupport() {}
+
+    /**
+     * Open the runner for the given operation + input as a second window.
+     * The owner node is used to resolve the parent Window for Z-ordering.
+     */
+    public static <I, O> Stage launch(Node ownerNode, Operation<I, O> operation, I input) {
+        OperationRunnerView<I, O> runner = new OperationRunnerView<>(operation, input);
+
+        Stage stage = new Stage();
+        stage.setTitle(operation.getMetadata().getTitle() + " — MTA Control Center");
+        stage.setWidth(1150);
+        stage.setHeight(740);
+
+        // Parent for modal/Z-order — use the owner button's window if available.
+        Window parent = ownerNode != null && ownerNode.getScene() != null
+                ? ownerNode.getScene().getWindow() : null;
+        if (parent != null) stage.initOwner(parent);
+
+        Scene scene = new Scene(runner);
+        // Copy stylesheets from the parent scene so buttons, labels, and
+        // theme classes resolve. The runner view uses AppTheme + operation
+        // CSS classes that live in aws-theme.css and dark-theme.css.
+        if (parent != null && parent.getScene() != null) {
+            scene.getStylesheets().addAll(parent.getScene().getStylesheets());
+        }
+        try {
+            ThemeManager.getInstance().applyThemeToScene(scene);
+        } catch (Exception ignored) {}
+
+        stage.setScene(scene);
+        stage.show();
+        return stage;
+    }
+
+    /**
+     * Convenience overload that closes the owner dialog once the runner
+     * opens — useful for flows where the user should be "handed off" to
+     * the runner rather than seeing both windows at once.
+     */
+    public static <I, O> Stage launchAndClose(Node ownerNode, Stage closeOnLaunch,
+                                                Operation<I, O> operation, I input) {
+        Stage runnerStage = launch(ownerNode, operation, input);
+        if (closeOnLaunch != null) closeOnLaunch.close();
+        return runnerStage;
+    }
+}

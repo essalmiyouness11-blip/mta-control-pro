@@ -3,16 +3,11 @@ package com.agency.mtacontrol.ui.components;
 import com.agency.mtacontrol.model.Credentials;
 import com.agency.mtacontrol.model.IpAllocation;
 import com.agency.mtacontrol.model.Vault;
-import com.agency.mtacontrol.service.OperationManager;
-import com.agency.mtacontrol.service.OperationManager.OperationType;
 
 import com.agency.mtacontrol.security.VaultService;
-import com.agency.mtacontrol.service.cloud.AWSClientFactory;
-import com.agency.mtacontrol.service.cloud.AWSNetworkService;
 import com.agency.mtacontrol.service.cloud.AWSSessionManager;
 import com.agency.mtacontrol.service.dns.CloudflareDnsService;
 import com.agency.mtacontrol.service.dns.DesecAccountManager;
-import com.agency.mtacontrol.service.dns.DesecDnsService;
 import com.agency.mtacontrol.service.dns.GodaddyDnsService;
 import com.agency.mtacontrol.service.dns.NamecheapDnsService;
 import com.agency.mtacontrol.service.GroupingUtils;
@@ -28,7 +23,6 @@ import javafx.stage.Modality;
 import javafx.stage.Window;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
-import com.agency.mtacontrol.ui.components.execution.ExecutionPanel;
 import com.agency.mtacontrol.ui.theme.AppTheme;
 import com.agency.mtacontrol.ui.theme.StyleUtils;
 import org.slf4j.Logger;
@@ -859,6 +853,20 @@ public class SetPtrDialog extends Dialog<Void> {
         executeButton.setOnAction(e -> executePtrSetupForeground());
         executeButton.setDisable(true);
 
+        // Advanced View — routes the same group list through the unified
+        // OperationRunnerView + SetPtrOperation pipeline (which delegates to
+        // the extracted headless SetPtrOrchestrator). Coexists with the
+        // legacy SetPtrExecutionDialog path during the pilot.
+        Button advancedBtn = new Button("Advanced View");
+        FontIcon advIcon = new FontIcon(FontAwesomeSolid.ROCKET);
+        advIcon.setIconSize(12);
+        advancedBtn.setGraphic(advIcon);
+        advancedBtn.getStyleClass().addAll("button", "button-secondary", "button-lg");
+        advancedBtn.setTooltip(new Tooltip(
+                "Open the unified operation runner: plan preview, grouped live IP view, streaming logs."));
+        advancedBtn.setOnAction(e -> launchInAdvancedRunner());
+        advancedBtn.disableProperty().bind(executeButton.disableProperty());
+
         statusLabel = new Label();
         statusLabel.getStyleClass().add("label-caption");
 
@@ -875,7 +883,7 @@ public class SetPtrDialog extends Dialog<Void> {
         regenAllBtn.setTooltip(new Tooltip("Generate fresh unique names for ALL hostname patterns"));
         regenAllBtn.setOnAction(e -> regenerateAllPtrNames());
 
-        actionRow.getChildren().addAll(regenAllBtn, executeButton, spacer, statusLabel);
+        actionRow.getChildren().addAll(regenAllBtn, executeButton, advancedBtn, spacer, statusLabel);
 
         section.getChildren().add(actionRow);
         return section;
@@ -1247,19 +1255,42 @@ public class SetPtrDialog extends Dialog<Void> {
     }
 
     /**
-     * Execute PTR setup with a progress dialog (foreground mode).
+     * Convert a legacy {@link PtrGroupConfig} into the service-layer
+     * {@link com.agency.mtacontrol.service.dns.SetPtrOrchestrator.GroupInput}.
+     * Used by {@link #launchInAdvancedRunner()} so the new runner path sees
+     * byte-identical configuration to the legacy execution dialog.
      */
-    private void executePtrSetupForeground() {
-        // Save group config if in group mode
-        if (groupModeCheck.isSelected()) {
-            savePtrGroups();
-        }
+    private com.agency.mtacontrol.service.dns.SetPtrOrchestrator.GroupInput toGroupInput(PtrGroupConfig c) {
+        com.agency.mtacontrol.service.dns.SetPtrOrchestrator.GroupInput g =
+                new com.agency.mtacontrol.service.dns.SetPtrOrchestrator.GroupInput();
+        g.name = c.name;
+        g.providerType = c.providerType;
+        g.pattern = c.pattern;
+        g.startIndex = c.startIndex;
+        g.dnsDomain = c.dnsDomain;
+        g.credentials = c.credentials;
+        g.useWildcard = c.useWildcard;
+        g.manualDomain = c.manualDomain;
+        g.manualDomainValue = c.manualDomainValue;
+        g.createNewDomain = c.createNewDomain;
+        g.newDomainName = c.newDomainName;
+        g.ips = c.ips != null ? new ArrayList<>(c.ips) : new ArrayList<>();
+        return g;
+    }
 
-        // Build the group configs list
+    /**
+     * Launch the SetPtr operation in the unified runner. Uses the same
+     * group-collection logic as {@link #executePtrSetupForeground()} — only
+     * the execution surface differs. The legacy path stays wired so both
+     * flows coexist during the Phase-3.3 pilot.
+     */
+    private void launchInAdvancedRunner() {
+        // Save group config if in group mode (same as legacy path).
+        if (groupModeCheck.isSelected()) savePtrGroups();
+
+        // Collect groups using the same three-branch logic as the legacy path.
         List<PtrGroupConfig> groups = new ArrayList<>();
-
         if (groupModeCheck.isSelected()) {
-            // Group mode
             for (PtrGroupPanel panel : ptrGroupPanels) {
                 PtrGroupConfig config = new PtrGroupConfig();
                 config.name = panel.getGroupName();
@@ -1277,7 +1308,6 @@ public class SetPtrDialog extends Dialog<Void> {
                 groups.add(config);
             }
         } else if (singleManualDomainRb.isSelected()) {
-            // Single mode with manual domain
             PtrGroupConfig config = new PtrGroupConfig();
             config.name = "Manual";
             config.providerType = "MANUAL";
@@ -1289,16 +1319,15 @@ public class SetPtrDialog extends Dialog<Void> {
             config.dnsDomain = config.manualDomainValue;
             groups.add(config);
         } else {
-            // Single mode with DNS provider
             if (selectedCredentials == null) return;
             PtrGroupConfig config = new PtrGroupConfig();
             config.name = "Default";
             String prov = providerCombo.getValue();
             config.providerType = switch (prov) {
                 case "Cloudflare" -> "CLOUDFLARE";
-                case "Namecheap" -> "NAMECHEAP";
-                case "GoDaddy" -> "GODADDY";
-                default -> "DESEC";
+                case "Namecheap"  -> "NAMECHEAP";
+                case "GoDaddy"    -> "GODADDY";
+                default            -> "DESEC";
             };
             config.pattern = patternField.getText().trim();
             config.startIndex = 1;
@@ -1310,30 +1339,45 @@ public class SetPtrDialog extends Dialog<Void> {
             config.useWildcard = singleWildcardCheck.isSelected();
             groups.add(config);
         }
-
         if (groups.isEmpty()) return;
 
         int propDelay;
         try {
             propDelay = Integer.parseInt(propagationSpinner.getEditor().getText().trim());
-        } catch (NumberFormatException e) {
+        } catch (NumberFormatException ex) {
             propDelay = propagationSpinner.getValue();
         }
 
-        // Get settings
-        Vault vault = vaultService.getCurrentVault();
-        Vault.Settings vaultSettings = vault != null ? vault.getSettings() : null;
+        // Build operation input and hand off to the runner.
+        com.agency.mtacontrol.service.operation.impl.SetPtrOperation.Input input =
+                new com.agency.mtacontrol.service.operation.impl.SetPtrOperation.Input();
+        input.groups = groups.stream().map(this::toGroupInput).toList();
+        input.propagationDelaySeconds = propDelay;
+        input.awsSessionManager = awsSessionManager;
 
-        Window owner = getOwner();
+        com.agency.mtacontrol.service.operation.impl.SetPtrOperation op =
+                new com.agency.mtacontrol.service.operation.impl.SetPtrOperation();
 
-        // Close this config dialog
+        javafx.scene.Node owner = getDialogPane();
+        javafx.stage.Stage stage = com.agency.mtacontrol.service.operation.view.OperationLaunchSupport
+                .launch(owner, op, input);
+        if (onComplete != null) {
+            stage.setOnHidden(ev -> onComplete.run());
+        }
         close();
+    }
 
-        // Open the execution dialog
-        SetPtrExecutionDialog execDialog = new SetPtrExecutionDialog(
-                groups, vaultService, awsSessionManager, vaultSettings, propDelay, onComplete);
-        execDialog.initOwner(owner);
-        execDialog.show();
+    /**
+     * Execute PTR setup through the unified operation runner. The legacy
+     * {@code SetPtrExecutionDialog} has been retired — its orchestrator logic
+     * now lives in {@link com.agency.mtacontrol.service.dns.SetPtrOrchestrator}
+     * and is invoked via {@link com.agency.mtacontrol.service.operation.impl.SetPtrOperation}.
+     * This method is a thin alias for {@link #launchInAdvancedRunner()} so
+     * the primary "Set PTR Records" button and the "Advanced View" button
+     * share one code path.
+     */
+    private void executePtrSetupForeground() {
+        launchInAdvancedRunner();
     }
 
     /**

@@ -161,15 +161,17 @@ public class BackgroundJobManager {
     // ==================== Worker body ====================
 
     private void runJob(BackgroundJob job, JobSpec spec, Operation op) {
-        final JobContext ctx = new JobContext(op);
+        final JobContext ctx = new JobContext(op, job.getState());
         int attempt = 0;
 
         try {
-            // Mark RUNNING
+            // Mark RUNNING in both the legacy Operation model and the new
+            // observable ExecutionState (consumed by OperationRunnerView).
             Platform.runLater(() -> {
                 op.setStatus(OperationStatus.RUNNING);
                 op.setMessage("Running...");
             });
+            job.getState().markRunning();
 
             JobResult result = null;
 
@@ -202,7 +204,8 @@ public class BackgroundJobManager {
                     JobResult.success("Completed");
             job.setResult(finalResult);
 
-            // Terminal state on FX thread.
+            // Terminal state on FX thread — update BOTH the legacy Operation
+            // and the new ExecutionState so every binding consumer lights up.
             Platform.runLater(() -> {
                 op.setProgress(100);
                 op.setEndTime(LocalDateTime.now());
@@ -219,6 +222,11 @@ public class BackgroundJobManager {
                     }
                 }
             });
+            if (finalResult.getOutcome() == JobResult.Outcome.FAILURE) {
+                job.getState().markFailed(finalResult.getMessage());
+            } else {
+                job.getState().markCompleted(finalResult.getMessage());
+            }
             persistTerminal(job, finalResult);
 
         } catch (CancelledException ce) {
@@ -228,6 +236,7 @@ public class BackgroundJobManager {
                 op.setEndTime(LocalDateTime.now());
                 op.setMessage("Cancelled");
             });
+            job.getState().markCancelled();
             job.setResult(JobResult.failure("Cancelled"));
             persistTerminal(job, job.getResult());
 
@@ -240,6 +249,8 @@ public class BackgroundJobManager {
                 op.addError(rootCause(t));
                 op.logError("Exception: " + rootCause(t));
             });
+            job.getState().addError(t, null);
+            job.getState().markFailed(t.getMessage());
             job.setResult(JobResult.failure(t.getMessage() != null ? t.getMessage() : "Error", t));
             persistTerminal(job, job.getResult());
 

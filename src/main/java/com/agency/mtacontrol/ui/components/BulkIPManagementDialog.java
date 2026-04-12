@@ -64,13 +64,10 @@ public class BulkIPManagementDialog extends Dialog<Void> {
     private Spinner<Integer> maxAttemptsSpinner;
     private Spinner<Integer> delaySecondsSpinner;
     private VBox ptrOptionsSection;
-    private ProgressBar progressBar;
-    private Label progressLabel;
     private Label statusLabel;
     private TextArea resultArea;
     private Button executeButton;
     private Label selectionCountLabel;
-    private ProgressDialog activeProgressDialog;
 
     // Filter components
     private TextField searchField;
@@ -258,10 +255,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
         // Execute section
         HBox executeSection = buildExecuteSection();
 
-        // Progress section
-        VBox progressSection = buildProgressSection();
-
-        // Result section
+        // Result section (load-status output; execution surface lives in the runner)
         VBox resultSection = buildResultSection();
 
         ScrollPane scrollPane = new ScrollPane(content);
@@ -276,7 +270,6 @@ public class BulkIPManagementDialog extends Dialog<Void> {
                 ptrOptionsSection,
                 new Separator(),
                 executeSection,
-                progressSection,
                 resultSection
         );
 
@@ -735,28 +728,64 @@ public class BulkIPManagementDialog extends Dialog<Void> {
         executeButton.getStyleClass().addAll("button", "button-primary");
         executeButton.setPrefWidth(180);
         executeButton.setDisable(true);
-        executeButton.setOnAction(e -> executeOperation());
+        executeButton.setOnAction(e -> openInRunner());
+
+        Button runnerButton = new Button("Run in Advanced View");
+        runnerButton.setGraphic(new FontIcon(FontAwesomeSolid.ROCKET));
+        runnerButton.getStyleClass().addAll("button", "button-secondary");
+        runnerButton.setTooltip(new Tooltip(
+                "Open the new unified operation runner with live per-IP status, plan preview, streaming logs, and retry support."));
+        runnerButton.setOnAction(e -> openInRunner());
 
         statusLabel = new Label();
         statusLabel.getStyleClass().add("label-field");
 
-        section.getChildren().addAll(executeButton, statusLabel);
+        section.getChildren().addAll(executeButton, runnerButton, statusLabel);
         return section;
     }
 
-    private VBox buildProgressSection() {
-        VBox section = new VBox(8);
+    /**
+     * Opens the selected operation in the new {@link com.agency.mtacontrol.service.operation.view.OperationRunnerView}
+     * via {@link com.agency.mtacontrol.service.operation.view.OperationLaunchSupport}. Coexists with the
+     * legacy {@link #executeOperation()} path — pick one or the other at runtime.
+     */
+    private void openInRunner() {
+        OperationType opType = operationCombo.getValue();
+        if (opType == null) {
+            new Alert(Alert.AlertType.WARNING, "Select an operation first.").showAndWait();
+            return;
+        }
+        List<IPRow> selected = getSelectedIPs();
+        if (selected.isEmpty()) {
+            new Alert(Alert.AlertType.WARNING, "Select at least one IP.").showAndWait();
+            return;
+        }
 
-        progressBar = new ProgressBar(0);
-        progressBar.setPrefWidth(Double.MAX_VALUE);
-        progressBar.setVisible(false);
+        com.agency.mtacontrol.service.operation.impl.BulkIpManagementOperation.Variant variant =
+                com.agency.mtacontrol.service.operation.impl.BulkIpManagementOperation.Variant.valueOf(opType.name());
 
-        progressLabel = new Label();
-        progressLabel.getStyleClass().add("label-helper");
-        progressLabel.setVisible(false);
+        com.agency.mtacontrol.service.operation.impl.BulkIpManagementOperation.Input input =
+                new com.agency.mtacontrol.service.operation.impl.BulkIpManagementOperation.Input();
+        input.allocationIds = selected.stream()
+                .map(IPRow::getAllocationId)
+                .collect(Collectors.toList());
+        input.associationIds = selected.stream()
+                .map(IPRow::getAssociationId)
+                .filter(id -> id != null && !"N/A".equals(id))
+                .collect(Collectors.toList());
+        java.util.Map<String, String> labels = new java.util.HashMap<>();
+        for (IPRow r : selected) {
+            labels.put(r.getAllocationId(),
+                    r.getPublicIp() + (r.getTags() != null && !r.getTags().isEmpty() ? " — " + r.getTags() : ""));
+        }
+        input.labelsByAllocationId = labels;
+        input.verifyPtr = verifyPtrCheckBox.isSelected();
+        input.maxVerifyAttempts = maxAttemptsSpinner.getValue();
+        input.verifyDelaySeconds = delaySecondsSpinner.getValue();
 
-        section.getChildren().addAll(progressBar, progressLabel);
-        return section;
+        com.agency.mtacontrol.service.operation.impl.BulkIpManagementOperation op =
+                new com.agency.mtacontrol.service.operation.impl.BulkIpManagementOperation(workflow, variant);
+        com.agency.mtacontrol.service.operation.view.OperationLaunchSupport.launch(executeButton, op, input);
     }
 
     private VBox buildResultSection() {
@@ -849,266 +878,5 @@ public class BulkIPManagementDialog extends Dialog<Void> {
         });
     }
 
-    private void executeOperation() {
-        OperationType operation = operationCombo.getValue();
-        if (operation == null) {
-            return;
-        }
 
-        List<IPRow> selectedIPs = getSelectedIPs();
-        if (selectedIPs.isEmpty()) {
-            showError("No IPs selected", "Please select at least one IP to perform the operation.");
-            return;
-        }
-
-        // Show confirmation dialog for destructive operations BEFORE async execution
-        if (operation == OperationType.RELEASE_WITH_RDNS) {
-            boolean confirmed = DialogUtils.showDangerConfirmation(
-                    "Confirm Release",
-                    "Release " + selectedIPs.size() + " Elastic IP(s)?",
-                    "This will RELEASE the selected Elastic IPs. PTR records will be reset and verified before release.",
-                    "Release IPs");
-            if (!confirmed) return;
-        } else if (operation == OperationType.RELEASE_NO_RDNS) {
-            boolean confirmed = DialogUtils.showDangerConfirmation(
-                    "Confirm Release",
-                    "Release " + selectedIPs.size() + " Elastic IP(s)?",
-                    "This will RELEASE the selected Elastic IPs without RDNS handling. PTR records will NOT be reset.",
-                    "Release IPs");
-            if (!confirmed) return;
-        } else if (operation == OperationType.DISASSOCIATE) {
-            boolean confirmed = DialogUtils.showConfirmation(
-                    "Confirm Disassociation",
-                    "Disassociate " + selectedIPs.size() + " Elastic IP(s)?",
-                    "This will disassociate the selected IPs from their instances. Instances may lose public connectivity.");
-            if (!confirmed) return;
-        }
-
-        executeButton.setDisable(true);
-        progressBar.setVisible(true);
-        progressLabel.setVisible(true);
-        progressBar.setProgress(0);
-        statusLabel.setText("⚙ Processing...");
-        statusLabel.getStyleClass().addAll("text-primary-color","text-bold");
-        resultArea.clear();
-
-        // Modal progress dialog with cancel + ETA, shown over the inline bar for visibility.
-        javafx.stage.Stage owner = (javafx.stage.Stage) executeButton.getScene().getWindow();
-        ProgressDialog progressDialog = new ProgressDialog(owner,
-                operation.name().replace('_', ' ') + " — " + selectedIPs.size() + " IP(s)",
-                "Starting...");
-        activeProgressDialog = progressDialog;
-        progressDialog.start();
-
-        // Submit via BackgroundJobManager — the job is now visible in the
-        // Operation Center, the task tray, and the recovery dialog on restart.
-        // Even if the user closes this dialog, the work keeps running.
-        com.agency.mtacontrol.service.job.BackgroundJobManager.getInstance().submit(
-                com.agency.mtacontrol.service.job.JobSpec.of(
-                        operation.name().replace('_', ' ') + " — " + selectedIPs.size() + " IP(s)")
-                    .category("aws")
-                    .type(com.agency.mtacontrol.service.OperationManager.OperationType.OTHER)
-                    .persistent(true)
-                    .timeout(java.time.Duration.ofMinutes(30))
-                    .retryOnTransient(0)  // PTR/release ops are not retry-safe in aggregate
-                    .work(ctx -> {
-                        try {
-                            ctx.setPhase(operation.name());
-                            switch (operation) {
-                                case RESET_PTR -> executeResetPTR(selectedIPs);
-                                case DISASSOCIATE -> executeDisassociate(selectedIPs);
-                                case RELEASE_WITH_RDNS -> executeReleaseWithRDNS(selectedIPs);
-                                case RELEASE_NO_RDNS -> executeReleaseNoRDNS(selectedIPs);
-                                case FILTER_BY_PTR -> executeFilterByPTR(selectedIPs);
-                            }
-                            return com.agency.mtacontrol.service.job.JobResult.success(operation.name() + " complete");
-                        } catch (Exception ex) {
-                            Platform.runLater(() -> {
-                                statusLabel.setText("✗ Error");
-                                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
-                                resultArea.setText("Error: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(ex));
-                            });
-                            return com.agency.mtacontrol.service.job.JobResult.failure(ex.getMessage(), ex);
-                        } finally {
-                            Platform.runLater(() -> {
-                                executeButton.setDisable(false);
-                                progressBar.setVisible(false);
-                                progressLabel.setVisible(false);
-                                if (activeProgressDialog != null) {
-                                    activeProgressDialog.setProgress(1.0);
-                                    activeProgressDialog = null;
-                                }
-                            });
-                        }
-                    })
-        );
-    }
-
-    private void executeResetPTR(List<IPRow> selectedIPs) {
-        List<String> allocationIds = selectedIPs.stream()
-                .map(IPRow::getAllocationId)
-                .collect(Collectors.toList());
-
-        boolean verify = verifyPtrCheckBox.isSelected();
-        int maxAttempts = maxAttemptsSpinner.getValue();
-        int delaySeconds = delaySecondsSpinner.getValue();
-
-        BulkIPManagementWorkflow.PTROperationResult result = workflow.resetPtrRecords(
-                allocationIds, verify, maxAttempts, delaySeconds, this::updateProgress
-        );
-
-        Platform.runLater(() -> {
-            if (result.isFullySuccessful()) {
-                statusLabel.setText("✓ PTR Reset Complete");
-                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
-            } else {
-                statusLabel.setText("⚠ PTR Reset — " + result.resetCount + " reset, " + (result.totalIps - result.resetCount) + " failed");
-                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.WARNING);
-            }
-
-            resultArea.setText(result.getSummary() + "\n\n" + result.resetMessage);
-        });
-    }
-
-    private void executeDisassociate(List<IPRow> selectedIPs) {
-        List<String> associationIds = selectedIPs.stream()
-                .map(IPRow::getAssociationId)
-                .filter(id -> !id.equals("N/A"))
-                .collect(Collectors.toList());
-
-        if (associationIds.isEmpty()) {
-            Platform.runLater(() -> {
-                statusLabel.setText("⚠ No Associated IPs");
-                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.WARNING);
-                resultArea.setText("None of the selected IPs are currently associated with instances.");
-            });
-            return;
-        }
-
-        BulkIPManagementWorkflow.DisassociationOperationResult result = workflow.disassociateIps(
-                associationIds, this::updateProgress
-        );
-
-        Platform.runLater(() -> {
-            if (result.success) {
-                statusLabel.setText("✓ Disassociation Complete");
-                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
-            } else {
-                statusLabel.setText("⚠ Disassociation — " + result.disassociatedCount + " done, " + (result.totalIps - result.disassociatedCount) + " failed");
-                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.WARNING);
-            }
-
-            resultArea.setText(result.getSummary() + "\n\n" + result.message);
-
-            // Refresh IPs to show updated state
-            Platform.runLater(this::loadElasticIPs);
-        });
-    }
-
-    private void executeReleaseWithRDNS(List<IPRow> selectedIPs) {
-        // Confirmation already handled in executeOperation() before async call
-        List<String> allocationIds = selectedIPs.stream()
-                .map(IPRow::getAllocationId)
-                .collect(Collectors.toList());
-
-        boolean verify = verifyPtrCheckBox.isSelected();
-        int maxAttempts = maxAttemptsSpinner.getValue();
-        int delaySeconds = delaySecondsSpinner.getValue();
-
-        BulkIPManagementWorkflow.ReleaseOperationResult result = workflow.releaseIpsWithRDNS(
-                allocationIds, verify, maxAttempts, delaySeconds, this::updateProgress
-        );
-
-        Platform.runLater(() -> {
-            if (result.success) {
-                statusLabel.setText("✓ Release Complete");
-                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
-            } else {
-                statusLabel.setText("⚠ Release — " + result.releasedCount + " released, " + (result.totalIps - result.releasedCount) + " failed");
-                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.WARNING);
-            }
-
-            resultArea.setText(result.getSummary() + "\n\n" + result.message);
-
-            // Refresh IPs to show updated state
-            Platform.runLater(this::loadElasticIPs);
-        });
-    }
-
-    private void executeReleaseNoRDNS(List<IPRow> selectedIPs) {
-        // Confirmation already handled in executeOperation() before async call
-        List<String> allocationIds = selectedIPs.stream()
-                .map(IPRow::getAllocationId)
-                .collect(Collectors.toList());
-
-        BulkIPManagementWorkflow.ReleaseOperationResult result = workflow.releaseIpsWithoutRDNS(
-                allocationIds, this::updateProgress
-        );
-
-        Platform.runLater(() -> {
-            if (result.success) {
-                statusLabel.setText("✓ Release Complete");
-                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
-            } else {
-                statusLabel.setText("⚠ Release — " + result.releasedCount + " released, " + (result.totalIps - result.releasedCount) + " failed");
-                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.WARNING);
-            }
-
-            resultArea.setText(result.getSummary() + "\n\n" + result.message);
-
-            // Refresh IPs to show updated state
-            Platform.runLater(this::loadElasticIPs);
-        });
-    }
-
-    private void executeFilterByPTR(List<IPRow> selectedIPs) {
-        List<String> allocationIds = selectedIPs.stream()
-                .map(IPRow::getAllocationId)
-                .collect(Collectors.toList());
-
-        BulkIPManagementWorkflow.PTRFilterResult result = workflow.filterByPtrPresence(allocationIds);
-
-        Platform.runLater(() -> {
-            statusLabel.setText("✓ Analysis Complete");
-            com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
-
-            StringBuilder sb = new StringBuilder();
-            sb.append(result.getSummary()).append("\n\n");
-
-            if (!result.ipsWithPtr.isEmpty()) {
-                sb.append("IPs WITH PTR:\n");
-                result.ipsWithPtr.forEach(id -> sb.append("  - ").append(id).append("\n"));
-                sb.append("\n");
-            }
-
-            if (!result.ipsWithoutPtr.isEmpty()) {
-                sb.append("IPs WITHOUT PTR:\n");
-                result.ipsWithoutPtr.forEach(id -> sb.append("  - ").append(id).append("\n"));
-            }
-
-            resultArea.setText(sb.toString());
-        });
-    }
-
-    private void updateProgress(String message, int current, int total) {
-        Platform.runLater(() -> {
-            double progress = total > 0 ? (double) current / total : 0;
-            progressBar.setProgress(progress);
-            progressLabel.setText(message + " (" + current + "/" + total + ")");
-            if (activeProgressDialog != null) {
-                activeProgressDialog.setStatus(message + " (" + current + "/" + total + ")");
-                // Keep modal dialog open until the finally block closes it,
-                // so clamp determinate progress to just under 1.0 here.
-                activeProgressDialog.setProgress(Math.min(progress, 0.99));
-            }
-        });
-    }
-
-    private void showError(String title, String message) {
-        Alert alert = new Alert(Alert.AlertType.ERROR);
-        alert.setTitle(title);
-        alert.setHeaderText(null);
-        alert.setContentText(message);
-        alert.showAndWait();
-    }
 }

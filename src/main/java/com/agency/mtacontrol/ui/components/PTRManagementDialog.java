@@ -440,10 +440,81 @@ public class PTRManagementDialog extends Dialog<Void> {
         executeIcon.setIconColor(Color.WHITE);
         executeButton.setGraphic(executeIcon);
 
+        Button runnerButton = new Button("Run in Advanced View");
+        runnerButton.setGraphic(new FontIcon(FontAwesomeSolid.ROCKET));
+        runnerButton.getStyleClass().addAll("button", "button-secondary");
+        runnerButton.setTooltip(new Tooltip(
+                "Open the unified operation runner with plan preview, per-IP live status, and streaming logs. Supports SET and RESET."));
+        runnerButton.setOnAction(e -> openInRunner());
+
         statusLabel = new Label();
 
-        section.getChildren().addAll(executeButton, statusLabel);
+        section.getChildren().addAll(executeButton, runnerButton, statusLabel);
         return section;
+    }
+
+    /**
+     * Launches the SET or RESET PTR operation inside the new
+     * {@link com.agency.mtacontrol.service.operation.view.OperationRunnerView}.
+     * ANALYZE / GENERATE / VALIDATE / EXPORT remain on the legacy path —
+     * those are read-only operations that don't benefit from the runner.
+     */
+    private void openInRunner() {
+        OperationType opType = operationCombo.getValue();
+        if (opType != OperationType.SET && opType != OperationType.RESET) {
+            new Alert(Alert.AlertType.INFORMATION,
+                    "Advanced runner is available for SET and RESET. "
+                            + "ANALYZE / GENERATE / VALIDATE / EXPORT stay on the existing results view.")
+                    .showAndWait();
+            return;
+        }
+
+        com.agency.mtacontrol.service.operation.impl.PtrManagementOperation.Variant variant =
+                opType == OperationType.SET
+                        ? com.agency.mtacontrol.service.operation.impl.PtrManagementOperation.Variant.SET_PTR
+                        : com.agency.mtacontrol.service.operation.impl.PtrManagementOperation.Variant.RESET_PTR;
+
+        com.agency.mtacontrol.service.operation.impl.PtrManagementOperation.Input input =
+                new com.agency.mtacontrol.service.operation.impl.PtrManagementOperation.Input();
+
+        java.util.Map<String, String> labels = new java.util.HashMap<>();
+
+        if (variant == com.agency.mtacontrol.service.operation.impl.PtrManagementOperation.Variant.SET_PTR) {
+            if (ptrMappingsData.isEmpty()) {
+                new Alert(Alert.AlertType.WARNING, "Please load or generate PTR mappings first.").showAndWait();
+                return;
+            }
+            java.util.Map<String, String> mappings = new java.util.HashMap<>();
+            for (PTRMappingRow row : ptrMappingsData) {
+                if (row.getPtrRecord() != null && !row.getPtrRecord().trim().isEmpty()) {
+                    mappings.put(row.getAllocationId(), row.getPtrRecord().trim());
+                    labels.put(row.getAllocationId(),
+                            row.getPublicIp() != null ? row.getPublicIp() : row.getAllocationId());
+                }
+            }
+            if (mappings.isEmpty()) {
+                new Alert(Alert.AlertType.WARNING, "No PTR records specified. Please fill in PTR values.").showAndWait();
+                return;
+            }
+            input.ptrMappings = mappings;
+        } else {
+            List<String> allocationIds = parseIds(allocationIdsArea.getText());
+            if (allocationIds.isEmpty()) {
+                new Alert(Alert.AlertType.WARNING, "Please provide allocation IDs.").showAndWait();
+                return;
+            }
+            input.allocationIds = allocationIds;
+            for (String id : allocationIds) labels.put(id, id);
+            input.verifyRemoval = verifyPtrCheckBox.isSelected();
+            input.verificationAttempts = maxAttemptsSpinner.getValue();
+            input.verificationDelaySeconds = delaySecondsSpinner.getValue();
+        }
+
+        input.labelsByAllocationId = labels;
+
+        com.agency.mtacontrol.service.operation.impl.PtrManagementOperation op =
+                new com.agency.mtacontrol.service.operation.impl.PtrManagementOperation(workflow, variant);
+        com.agency.mtacontrol.service.operation.view.OperationLaunchSupport.launch(executeButton, op, input);
     }
 
     private VBox buildProgressSection() {
@@ -584,22 +655,18 @@ public class PTRManagementDialog extends Dialog<Void> {
         });
     }
 
+    /**
+     * Dispatch the primary Execute button. SET and RESET route through the
+     * unified operation runner (via {@link #openInRunner()}); the read-only
+     * ANALYZE / VALIDATE / EXPORT flows stay on their inline helpers because
+     * they populate the dialog's own result area rather than long-running
+     * background work.
+     */
     private void executeOperation() {
         OperationType operation = operationCombo.getValue();
-
-        // Confirmation for SET and RESET operations
-        if (operation == OperationType.SET) {
-            boolean confirmed = DialogUtils.showConfirmation(
-                    "Confirm PTR Set",
-                    "Set PTR Records?",
-                    "This will set PTR records for " + ptrMappingsData.size() + " IP(s). Existing PTR records will be overwritten.");
-            if (!confirmed) return;
-        } else if (operation == OperationType.RESET) {
-            boolean confirmed = DialogUtils.showConfirmation(
-                    "Confirm PTR Reset",
-                    "Reset PTR Records?",
-                    "This will remove PTR records for the selected IPs, reverting them to default AWS hostnames.");
-            if (!confirmed) return;
+        if (operation == OperationType.SET || operation == OperationType.RESET) {
+            openInRunner();
+            return;
         }
 
         executeButton.setDisable(true);
@@ -623,14 +690,7 @@ public class PTRManagementDialog extends Dialog<Void> {
                                 case ANALYZE:
                                     executeAnalyze();
                                     break;
-                                case SET:
-                                    executeSet();
-                                    break;
-                                case RESET:
-                                    executeReset();
-                                    break;
                                 case GENERATE:
-                                    // Already handled by generate button
                                     Platform.runLater(() -> {
                                         statusLabel.setText("ℹ Use Generate Button");
                                         com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.PRIMARY);
@@ -643,6 +703,9 @@ public class PTRManagementDialog extends Dialog<Void> {
                                     break;
                                 case EXPORT:
                                     executeExport();
+                                    break;
+                                default:
+                                    // SET/RESET short-circuited above
                                     break;
                             }
                             return com.agency.mtacontrol.service.job.JobResult.success(operation.name() + " complete");
@@ -686,71 +749,6 @@ public class PTRManagementDialog extends Dialog<Void> {
         });
     }
 
-    private void executeSet() {
-        if (ptrMappingsData.isEmpty()) {
-            showError("Please load or generate PTR mappings first");
-            return;
-        }
-
-        Map<String, String> ptrMappings = new HashMap<>();
-        for (PTRMappingRow row : ptrMappingsData) {
-            if (!row.getPtrRecord().isEmpty()) {
-                ptrMappings.put(row.getAllocationId(), row.getPtrRecord());
-            }
-        }
-
-        if (ptrMappings.isEmpty()) {
-            showError("No PTR records to set");
-            return;
-        }
-
-        PTRManagementWorkflow.PTRSetResult result = workflow.setPtrRecords(
-                ptrMappings,
-                this::updateProgress
-        );
-
-        Platform.runLater(() -> {
-            if (result.success) {
-                statusLabel.setText("✓ Success");
-                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
-            } else {
-                statusLabel.setText("✗ Failed");
-                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
-            }
-
-            resultArea.setText(result.getSummary() + "\n\n" + result.message);
-            executeButton.setDisable(false);
-        });
-    }
-
-    private void executeReset() {
-        List<String> allocationIds = parseIds(allocationIdsArea.getText());
-        if (allocationIds.isEmpty()) {
-            showError("Please provide allocation IDs");
-            return;
-        }
-
-        PTRManagementWorkflow.PTRResetResult result = workflow.resetPtrRecords(
-                allocationIds,
-                verifyPtrCheckBox.isSelected(),
-                maxAttemptsSpinner.getValue(),
-                delaySecondsSpinner.getValue(),
-                this::updateProgress
-        );
-
-        Platform.runLater(() -> {
-            if (result.success) {
-                statusLabel.setText("✓ Success");
-                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
-            } else {
-                statusLabel.setText("✗ Failed");
-                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
-            }
-
-            resultArea.setText(result.getSummary() + "\n\n" + result.message);
-            executeButton.setDisable(false);
-        });
-    }
 
     private void executeValidate() {
         if (ptrMappingsData.isEmpty()) {

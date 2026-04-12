@@ -20,12 +20,41 @@ import javafx.application.Platform;
 public class JobContext {
 
     private final Operation operation;
+    private final com.agency.mtacontrol.service.operation.ExecutionState state;
     private volatile long lastProgressUpdate = 0;
     /** Minimum milliseconds between progress updates pushed to the FX thread. */
     private static final long PROGRESS_THROTTLE_MS = 100;
 
-    JobContext(Operation operation) {
+    JobContext(Operation operation, com.agency.mtacontrol.service.operation.ExecutionState state) {
         this.operation = operation;
+        this.state = state;
+    }
+
+    /**
+     * Create a standalone JobContext not tied to a real background job.
+     *
+     * <p>Used by the operation runner view to invoke
+     * {@code Operation.plan(input, ctx)} off the FX thread without
+     * submitting an actual job — plan() is side-effect-free by contract,
+     * so wrapping it in a throwaway context is safe.
+     */
+    public static JobContext detached(String name,
+                                      com.agency.mtacontrol.service.operation.ExecutionState state) {
+        Operation op = new Operation(name != null ? name : "detached",
+                com.agency.mtacontrol.service.OperationManager.OperationType.OTHER);
+        return new JobContext(op, state);
+    }
+
+    /**
+     * The bindable ViewModel for this job. Work functions push progress,
+     * log lines, and per-target updates into this state; UI panels bind
+     * their widgets to it. This is the preferred modern API — the legacy
+     * methods below (setProgress/setPhase/logInfo/…) remain as a compat
+     * shim so existing code keeps working, but new code should use
+     * {@code ctx.getState()} directly.
+     */
+    public com.agency.mtacontrol.service.operation.ExecutionState getState() {
+        return state;
     }
 
     // ==================== Progress ====================
@@ -43,6 +72,8 @@ public class JobContext {
             double scaled = fraction < 0 ? -1 : Math.max(0, Math.min(100, fraction * 100));
             Platform.runLater(() -> operation.setProgress(scaled));
         }
+        // Also push into the ViewModel (already throttled internally).
+        if (state != null) state.pushProgress(fraction);
     }
 
     /**
@@ -63,6 +94,9 @@ public class JobContext {
      */
     public void setPhase(String phase) {
         Platform.runLater(() -> operation.setCurrentPhase(phase != null ? phase : ""));
+        // Also advance the ViewModel's phase tracker if the phase name matches
+        // one of the declared phases.
+        if (state != null && phase != null) state.setCurrentPhase(phase);
     }
 
     /**
@@ -71,6 +105,7 @@ public class JobContext {
      */
     public void setMessage(String message) {
         Platform.runLater(() -> operation.setMessage(message != null ? message : ""));
+        if (state != null) state.setStatusMessage(message);
     }
 
     // ==================== Logging ====================
@@ -78,11 +113,13 @@ public class JobContext {
     /** Append an info-level log line visible in the operation details view. */
     public void logInfo(String message) {
         Platform.runLater(() -> operation.logInfo(message));
+        if (state != null) state.logInfo(message);
     }
 
     /** Append a warning line (the operation will be marked as "has warnings" in UI). */
     public void logWarn(String message) {
         Platform.runLater(() -> operation.logWarn(message));
+        if (state != null) state.logWarn(message);
     }
 
     /**
@@ -92,6 +129,7 @@ public class JobContext {
      */
     public void logError(String message) {
         Platform.runLater(() -> operation.logError(message));
+        if (state != null) state.logError(message);
     }
 
     /** Increment the operation's error counter AND log the message. */
@@ -100,6 +138,7 @@ public class JobContext {
             operation.logError(message);
             operation.addError(message);
         });
+        if (state != null) state.addError(message);
     }
 
     // ==================== Cancellation ====================

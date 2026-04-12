@@ -56,7 +56,6 @@ import com.agency.mtacontrol.ui.components.DomainHealthDashboard;
 import com.agency.mtacontrol.ui.components.SshCredentialManagerDialog;
 import com.agency.mtacontrol.ui.components.SetPtrDialog;
 import com.agency.mtacontrol.ui.components.IPOperationDialog;
-import com.agency.mtacontrol.ui.components.ElasticIPReleaseExecutionDialog;
 import com.agency.mtacontrol.ui.components.NotificationDrawer;
 import com.agency.mtacontrol.ui.components.ToastNotification;
 import com.agency.mtacontrol.ui.components.WelcomeTourDialog;
@@ -276,6 +275,10 @@ public class MainController {
 
     // Operation Center Panel
     private OperationCenterPanel operationCenterPanel;
+    /** Unified bottom/right/floating dock panel (wraps operationCenterPanel in its Active tab). */
+    private com.agency.mtacontrol.ui.components.ActivityCenterPanel activityCenterPanel;
+    /** Floating Stage when the user picks Dock → Floating. */
+    private javafx.stage.Stage activityCenterFloatingStage;
 
     // Navigation sections (collapsible)
     private CollapsibleNavSection mtaOpsSection;
@@ -861,17 +864,17 @@ public class MainController {
         breadcrumbSectionDot.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; -fx-background-radius: 5;");
         HBox.setMargin(breadcrumbSectionDot, new Insets(0, 0, 0, AppTheme.SPACING_SM));
 
-        // Task tray — live pill rack showing minimized dialogs and running
-        // operations. Auto-hides when empty so it never steals space.
-        com.agency.mtacontrol.ui.components.TaskTrayBar taskTrayBar =
-                new com.agency.mtacontrol.ui.components.TaskTrayBar();
+        // (TaskTrayBar removed — minimized dialogs + running operations now
+        // live in the unified ActivityCenterPanel at the bottom/right/floating
+        // dock. TaskTrayService is still the data model, consumed by the
+        // Active tab's "Minimized" section.)
 
         Region breadcrumbSpacer = new Region();
         HBox.setHgrow(breadcrumbSpacer, Priority.ALWAYS);
 
         HBox breadcrumbRow = new HBox(AppTheme.SPACING_SM,
                 breadcrumbSectionDot, breadcrumbNav, breadcrumbSpacer,
-                taskTrayBar, breadcrumbWindowsMenu, breadcrumbDetachBtn);
+                breadcrumbWindowsMenu, breadcrumbDetachBtn);
         breadcrumbRow.setAlignment(Pos.CENTER_LEFT);
         breadcrumbRow.setPadding(new Insets(0, AppTheme.SPACING_SM, 0, 0));
 
@@ -880,13 +883,22 @@ public class MainController {
         VBox.setVgrow(contentArea, Priority.ALWAYS);
         root.setCenter(centerContainer);
 
-        // Bottom section: Operation Center panel + Global Status Bar
-        operationCenterPanel = new OperationCenterPanel();
+        // Bottom section: Activity Center (unified dock for ops+history+alerts)
+        // + Global Status Bar. The ActivityCenterPanel wraps the legacy
+        // OperationCenterPanel inside its Active tab so all existing operation
+        // rendering (OperationRow, ETA, pause/resume) carries over unchanged.
+        activityCenterPanel = new com.agency.mtacontrol.ui.components.ActivityCenterPanel();
         GlobalStatusBar globalStatusBar = new GlobalStatusBar();
 
         VBox bottomSection = new VBox(0);
-        bottomSection.getChildren().addAll(operationCenterPanel, globalStatusBar);
+        bottomSection.getChildren().addAll(activityCenterPanel, globalStatusBar);
         root.setBottom(bottomSection);
+
+        // Dock mode listener — when the user picks Right/Floating/Hidden from
+        // the Activity Center header dropdown, reshape the layout accordingly.
+        activityCenterPanel.addDockListener(() -> relocateActivityCenter(root, bottomSection, globalStatusBar));
+        // Apply initial dock mode from persisted preference.
+        relocateActivityCenter(root, bottomSection, globalStatusBar);
 
         // Initialize operation history persistence service
         OperationHistoryService.getInstance();
@@ -6098,6 +6110,72 @@ public class MainController {
         return menu;
     }
 
+    /**
+     * Reshape the root layout based on the Activity Center dock mode.
+     * Called at startup (to apply the persisted preference) and whenever the
+     * user picks a different mode from the dock menu.
+     */
+    private void relocateActivityCenter(javafx.scene.layout.BorderPane root,
+                                         VBox bottomSection,
+                                         GlobalStatusBar globalStatusBar) {
+        if (activityCenterPanel == null) return;
+
+        // Always detach first so the same node isn't parented in two slots.
+        bottomSection.getChildren().remove(activityCenterPanel);
+        if (root.getRight() == activityCenterPanel) root.setRight(null);
+
+        // Close any floating window from a previous mode.
+        if (activityCenterFloatingStage != null) {
+            try { activityCenterFloatingStage.close(); } catch (Exception ignored) {}
+            activityCenterFloatingStage = null;
+        }
+
+        com.agency.mtacontrol.ui.components.ActivityCenterPanel.DockPosition pos =
+                activityCenterPanel.getDockPosition();
+
+        switch (pos) {
+            case BOTTOM -> {
+                bottomSection.getChildren().add(0, activityCenterPanel);
+                root.setBottom(bottomSection);
+            }
+            case RIGHT -> {
+                activityCenterPanel.setPrefWidth(420);
+                activityCenterPanel.setMaxWidth(420);
+                root.setRight(activityCenterPanel);
+                // Bottom section just has the status bar now.
+                root.setBottom(globalStatusBar);
+            }
+            case FLOATING -> {
+                // Bottom section without the panel.
+                root.setBottom(globalStatusBar);
+                // Open a second Stage hosting the panel.
+                activityCenterFloatingStage = new javafx.stage.Stage();
+                activityCenterFloatingStage.setTitle("Activity Center — MTA Control Center");
+                activityCenterFloatingStage.setWidth(600);
+                activityCenterFloatingStage.setHeight(500);
+                if (contentArea != null && contentArea.getScene() != null) {
+                    activityCenterFloatingStage.initOwner(contentArea.getScene().getWindow());
+                }
+                javafx.scene.Scene floatScene = new javafx.scene.Scene(activityCenterPanel);
+                // Copy stylesheets from main window so theme carries over.
+                if (contentArea != null && contentArea.getScene() != null) {
+                    floatScene.getStylesheets().addAll(contentArea.getScene().getStylesheets());
+                }
+                activityCenterFloatingStage.setScene(floatScene);
+                try {
+                    com.agency.mtacontrol.ui.ThemeManager.getInstance().applyThemeToScene(floatScene);
+                } catch (Exception ignored) {}
+                activityCenterFloatingStage.show();
+            }
+            case HIDDEN -> {
+                // Leave the panel detached; user can restore via a future
+                // toolbar button. For now, putting it back only requires
+                // calling setDockPosition(BOTTOM) from the dock menu.
+                root.setBottom(globalStatusBar);
+            }
+        }
+    }
+
     private void exportInfrastructureReport() {
         javafx.stage.FileChooser chooser = new javafx.stage.FileChooser();
         chooser.setTitle("Export Infrastructure Report");
@@ -7593,6 +7671,24 @@ public class MainController {
             LaunchEC2InstanceDialog dialog = new LaunchEC2InstanceDialog(createActiveClientFactory());
             dialog.initOwner(root.getScene().getWindow());
             dialog.showAndWait().ifPresent(config -> {
+                // Offer the advanced runner on every launch so users get plan
+                // preview + per-instance live status on the path that replaces
+                // the bespoke Task<OperationResult> flow below.
+                javafx.scene.control.Alert choice = new javafx.scene.control.Alert(
+                        javafx.scene.control.Alert.AlertType.CONFIRMATION,
+                        "Open the launch in the advanced runner? "
+                                + "(Plan preview + per-instance status + streaming logs)",
+                        new javafx.scene.control.ButtonType("Advanced View"),
+                        new javafx.scene.control.ButtonType("Classic"),
+                        javafx.scene.control.ButtonType.CANCEL);
+                choice.setHeaderText("Launch " + config.getInstanceCount() + " instance(s)");
+                choice.initOwner(root.getScene().getWindow());
+                java.util.Optional<javafx.scene.control.ButtonType> pick = choice.showAndWait();
+                if (pick.isEmpty() || pick.get() == javafx.scene.control.ButtonType.CANCEL) return;
+                if ("Advanced View".equals(pick.get().getText())) {
+                    launchInstancesInAdvancedRunner(config, refreshAction);
+                    return;
+                }
                 statusLabel.setText("⏳ Launching " + config.getInstanceCount() + " instance(s)...");
                 com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.INFO);
                 statusLabel.setVisible(true);
@@ -7911,18 +8007,60 @@ public class MainController {
     }
 
     /**
-     * Executes the Elastic IP release workflow using the professional execution dialog.
-     * Shows per-IP tracking, parallel execution, pause/resume/stop, move-to-background support.
+     * Executes the Elastic IP release workflow through the unified
+     * {@link com.agency.mtacontrol.service.operation.view.OperationRunnerView}.
+     * The legacy {@code ElasticIPReleaseExecutionDialog} has been retired —
+     * this method is an alias for {@link #launchReleaseInAdvancedRunner}.
      */
     private void executeReleaseWorkflow(List<ElasticIPReleaseWorkflow.IpReleaseInfo> ips,
                                          Label statusLabel, Runnable refreshAction, int ptrDelaySeconds) {
-        com.agency.mtacontrol.model.Vault vault = vaultService != null ? vaultService.getCurrentVault() : null;
-        com.agency.mtacontrol.model.Vault.Settings settings = vault != null ? vault.getSettings() : null;
+        launchReleaseInAdvancedRunner(ips, ptrDelaySeconds, refreshAction);
+    }
 
-        ElasticIPReleaseExecutionDialog dialog = new ElasticIPReleaseExecutionDialog(
-                ips, createActiveClientFactory(), settings, ptrDelaySeconds, refreshAction);
-        dialog.initOwner(contentArea.getScene().getWindow());
-        dialog.show();
+    /**
+     * Opens the EC2 launch flow inside the new
+     * {@link com.agency.mtacontrol.service.operation.view.OperationRunnerView}.
+     */
+    private void launchInstancesInAdvancedRunner(
+            com.agency.mtacontrol.service.cloud.common.ServerCreationConfig config,
+            Runnable refreshAction) {
+        EC2InstanceService service = new EC2InstanceService(createActiveClientFactory());
+        com.agency.mtacontrol.service.operation.impl.LaunchEc2InstancesOperation op =
+                new com.agency.mtacontrol.service.operation.impl.LaunchEc2InstancesOperation(service);
+        com.agency.mtacontrol.service.operation.impl.LaunchEc2InstancesOperation.Input input =
+                new com.agency.mtacontrol.service.operation.impl.LaunchEc2InstancesOperation.Input();
+        input.config = config;
+
+        javafx.stage.Stage stage = com.agency.mtacontrol.service.operation.view.OperationLaunchSupport
+                .launch(contentArea, op, input);
+        if (refreshAction != null) {
+            stage.setOnHidden(ev -> refreshAction.run());
+        }
+    }
+
+    /**
+     * Opens the Elastic IP release flow inside the new
+     * {@link com.agency.mtacontrol.service.operation.view.OperationRunnerView}
+     * via {@link com.agency.mtacontrol.service.operation.view.OperationLaunchSupport}.
+     * Coexists with {@link #executeReleaseWorkflow} — users pick either path at
+     * the confirmation dialog.
+     */
+    private void launchReleaseInAdvancedRunner(List<ElasticIPReleaseWorkflow.IpReleaseInfo> ips,
+                                                 int ptrDelaySeconds, Runnable refreshAction) {
+        ElasticIPReleaseWorkflow workflow = new ElasticIPReleaseWorkflow(createActiveClientFactory());
+        com.agency.mtacontrol.service.operation.impl.ElasticIpReleaseOperation op =
+                new com.agency.mtacontrol.service.operation.impl.ElasticIpReleaseOperation(workflow);
+        com.agency.mtacontrol.service.operation.impl.ElasticIpReleaseOperation.Input input =
+                new com.agency.mtacontrol.service.operation.impl.ElasticIpReleaseOperation.Input();
+        input.ips = ips;
+        input.ptrCheckDelaySeconds = ptrDelaySeconds;
+
+        javafx.scene.Node owner = contentArea;
+        javafx.stage.Stage stage = com.agency.mtacontrol.service.operation.view.OperationLaunchSupport
+                .launch(owner, op, input);
+        if (refreshAction != null) {
+            stage.setOnHidden(ev -> refreshAction.run());
+        }
     }
 
     private Pane buildAwsElasticIpsView() {
@@ -8733,18 +8871,19 @@ public class MainController {
             mainContainer.getChildren().addAll(header, content);
             dialogPane.setContent(mainContainer);
 
-            // Buttons with professional styling
+            // Buttons with professional styling. Both "Release All" and the
+            // legacy "Run in Advanced View" now funnel through the unified
+            // operation runner — the legacy ElasticIPReleaseExecutionDialog
+            // has been retired. One button, one path.
             ButtonType releaseType = new ButtonType("Release All", ButtonBar.ButtonData.OK_DONE);
             ButtonType cancelType = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
             dialogPane.getButtonTypes().addAll(cancelType, releaseType);
 
-            // Style the release button
             Button releaseBtn2 = (Button) dialogPane.lookupButton(releaseType);
             releaseBtn2.setStyle("-fx-background-color: " + AppTheme.DANGER + "; -fx-text-fill: white; -fx-font-weight: bold; " +
                     "-fx-padding: 8 20; -fx-background-radius: 4; -fx-cursor: hand;");
 
             dialog.showAndWait().ifPresent(confirmResult -> {
-                // Get delay value (must be effectively final for lambda)
                 int delayValue;
                 try {
                     delayValue = Integer.parseInt(delaySpinner.getEditor().getText().trim());
@@ -8754,8 +8893,7 @@ public class MainController {
                 final int ptrDelay = delayValue;
 
                 if (confirmResult == releaseType) {
-                    // Execute release workflow with progress dialog (has "Move to Background" option during execution)
-                    executeReleaseWorkflow(releaseInfoList, statusLabel, refreshAction, ptrDelay);
+                    launchReleaseInAdvancedRunner(releaseInfoList, ptrDelay, refreshAction);
                 }
             });
             } catch (Exception ex) {

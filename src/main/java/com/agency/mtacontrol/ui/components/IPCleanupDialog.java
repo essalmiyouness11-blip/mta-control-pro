@@ -44,8 +44,6 @@ public class IPCleanupDialog extends Dialog<Void> {
     private VBox ptrPatternSection;
     private Button scanButton;
     private Button cleanupButton;
-    private ProgressBar progressBar;
-    private Label progressLabel;
     private Label statusLabel;
     private TextArea resultArea;
 
@@ -145,10 +143,7 @@ public class IPCleanupDialog extends Dialog<Void> {
         // Action section
         HBox actionSection = buildActionSection();
 
-        // Progress section
-        VBox progressSection = buildProgressSection();
-
-        // Result section
+        // Result section (scan results + load status; execution surface lives in the runner)
         VBox resultSection = buildResultSection();
 
         ScrollPane scrollPane = new ScrollPane(content);
@@ -165,7 +160,6 @@ public class IPCleanupDialog extends Dialog<Void> {
                 optionsSection,
                 new Separator(),
                 actionSection,
-                progressSection,
                 resultSection
         );
 
@@ -361,19 +355,39 @@ public class IPCleanupDialog extends Dialog<Void> {
         return section;
     }
 
-    private VBox buildProgressSection() {
-        VBox section = new VBox(8);
-        section.setVisible(false);
-        section.setManaged(false);
+    /**
+     * Launch the Pattern-3 OperationRunnerView in its own window. Dispatches
+     * to the appropriate {@code Operation} implementation based on the
+     * currently-selected {@link CleanupType}.
+     */
+    private void openNewRunner() {
+        CleanupType type = cleanupTypeCombo.getValue();
+        if (type == CleanupType.PTR_PATTERN) {
+            String pattern = ptrPatternField.getText() == null ? "" : ptrPatternField.getText().trim();
+            if (pattern.isEmpty()) {
+                new Alert(Alert.AlertType.WARNING,
+                        "Provide a PTR pattern (e.g. *.olddomain.com) first.").showAndWait();
+                return;
+            }
+            com.agency.mtacontrol.service.operation.impl.CleanupByPtrPatternOperation op =
+                    new com.agency.mtacontrol.service.operation.impl.CleanupByPtrPatternOperation(workflow);
+            com.agency.mtacontrol.service.operation.impl.CleanupByPtrPatternOperation.Input input =
+                    new com.agency.mtacontrol.service.operation.impl.CleanupByPtrPatternOperation.Input();
+            input.ptrPattern = pattern;
+            input.dryRun = dryRunCheckBox.isSelected();
+            com.agency.mtacontrol.service.operation.view.OperationLaunchSupport.launch(cleanupButton, op, input);
+            return;
+        }
 
-        progressBar = new ProgressBar(0);
-        progressBar.setPrefWidth(500);
-
-        progressLabel = new Label();
-        progressLabel.getStyleClass().add("label-caption");
-
-        section.getChildren().addAll(progressBar, progressLabel);
-        return section;
+        // Default: ORPHANED cleanup.
+        com.agency.mtacontrol.service.operation.impl.CleanupOrphanedIpsOperation op =
+                new com.agency.mtacontrol.service.operation.impl.CleanupOrphanedIpsOperation(workflow);
+        com.agency.mtacontrol.service.operation.impl.CleanupOrphanedIpsOperation.Input input =
+                new com.agency.mtacontrol.service.operation.impl.CleanupOrphanedIpsOperation.Input();
+        input.whitelist = parseWhitelist(whitelistArea.getText());
+        input.resetPtrFirst = resetPtrCheckBox.isSelected();
+        input.dryRun = dryRunCheckBox.isSelected();
+        com.agency.mtacontrol.service.operation.view.OperationLaunchSupport.launch(cleanupButton, op, input);
     }
 
     private VBox buildResultSection() {
@@ -410,7 +424,7 @@ public class IPCleanupDialog extends Dialog<Void> {
         scanButton.setOnAction(e -> scanOrphanedIps());
 
         // Cleanup button action
-        cleanupButton.setOnAction(e -> executeCleanup());
+        cleanupButton.setOnAction(e -> openNewRunner());
     }
 
     private void scanOrphanedIps() {
@@ -451,137 +465,6 @@ public class IPCleanupDialog extends Dialog<Void> {
                 }));
     }
 
-    private void executeCleanup() {
-        CleanupType type = cleanupTypeCombo.getValue();
-        cleanupButton.setDisable(true);
-        progressBar.getParent().setVisible(true);
-        progressBar.getParent().setManaged(true);
-        statusLabel.setText("Executing...");
-        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.NEUTRAL_DARK);
-        resultArea.clear();
-
-        // Run through BackgroundJobManager so the operation appears in the
-        // Operation Center + task tray, survives dialog close, and is
-        // persisted for crash recovery.
-        com.agency.mtacontrol.service.job.BackgroundJobManager.getInstance().submit(
-                com.agency.mtacontrol.service.job.JobSpec.of(
-                        "IP Cleanup — " + (type == CleanupType.ORPHANED ? "Orphaned IPs" : "PTR Pattern"))
-                    .category("aws")
-                    .type(com.agency.mtacontrol.service.OperationManager.OperationType.OTHER)
-                    .persistent(true)
-                    .timeout(java.time.Duration.ofMinutes(20))
-                    .work(ctx -> {
-                        try {
-                            ctx.setPhase("Running cleanup");
-                            if (type == CleanupType.ORPHANED) {
-                                executeOrphanedCleanup();
-                            } else {
-                                executePtrPatternCleanup();
-                            }
-                            return com.agency.mtacontrol.service.job.JobResult.success("Cleanup complete");
-                        } catch (Exception ex) {
-                            Platform.runLater(() -> {
-                                statusLabel.setText("✗ Error");
-                                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
-                                resultArea.setText("Error: " + ex.getMessage());
-                                cleanupButton.setDisable(false);
-                            });
-                            return com.agency.mtacontrol.service.job.JobResult.failure(ex.getMessage(), ex);
-                        }
-                    })
-        );
-    }
-
-    private void executeOrphanedCleanup() {
-        Set<String> whitelist = parseWhitelist(whitelistArea.getText());
-
-        IPCleanupWorkflow.CleanupResult result = workflow.cleanupOrphanedIps(
-                whitelist,
-                resetPtrCheckBox.isSelected(),
-                dryRunCheckBox.isSelected(),
-                this::updateProgress
-        );
-
-        Platform.runLater(() -> {
-            if (result.dryRun) {
-                statusLabel.setText("ℹ Dry Run Complete");
-                statusLabel.getStyleClass().addAll("text-primary-color","text-bold");
-
-                StringBuilder sb = new StringBuilder();
-                sb.append(result.getSummary()).append("\n\n");
-                sb.append("IPs that would be cleaned up:\n");
-                for (IPCleanupWorkflow.OrphanedIpInfo ipInfo : result.ipsToClean) {
-                    sb.append("  - ").append(ipInfo.publicIp)
-                      .append(" (").append(ipInfo.allocationId).append(")\n");
-                }
-                resultArea.setText(sb.toString());
-
-            } else if (result.success) {
-                statusLabel.setText("✓ Success");
-                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
-                resultArea.setText(result.getSummary() + "\n\n" + result.message);
-
-                // Refresh table
-                scanOrphanedIps();
-
-            } else {
-                statusLabel.setText("✗ Failed");
-                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
-                resultArea.setText(result.getSummary() + "\n\n" +
-                        (result.error != null ? result.error : result.message));
-            }
-
-            cleanupButton.setDisable(false);
-        });
-    }
-
-    private void executePtrPatternCleanup() {
-        String pattern = ptrPatternField.getText().trim();
-        if (pattern.isEmpty()) {
-            showError("Please provide a PTR pattern");
-            return;
-        }
-
-        IPCleanupWorkflow.CleanupResult result = workflow.cleanupByPtrPattern(
-                pattern,
-                dryRunCheckBox.isSelected(),
-                this::updateProgress
-        );
-
-        Platform.runLater(() -> {
-            if (result.dryRun) {
-                statusLabel.setText("ℹ Dry Run Complete");
-                statusLabel.getStyleClass().addAll("text-primary-color","text-bold");
-            } else if (result.success) {
-                statusLabel.setText("✓ Success");
-                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
-            } else {
-                statusLabel.setText("✗ Failed");
-                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
-            }
-
-            resultArea.setText(result.message + "\n\nDetails:\n" +
-                    (result.details != null ? result.details : ""));
-            cleanupButton.setDisable(false);
-        });
-    }
-
-    private void updateProgress(String message, int current, int total) {
-        Platform.runLater(() -> {
-            double progress = total > 0 ? (double) current / total : 0;
-            progressBar.setProgress(progress);
-            progressLabel.setText(message + " (" + current + "/" + total + ")");
-        });
-    }
-
-    private void showError(String message) {
-        Platform.runLater(() -> {
-            statusLabel.setText("✗ Error");
-            com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
-            resultArea.setText("Error: " + message);
-            cleanupButton.setDisable(false);
-        });
-    }
 
     private Set<String> parseWhitelist(String text) {
         if (text == null || text.trim().isEmpty()) {

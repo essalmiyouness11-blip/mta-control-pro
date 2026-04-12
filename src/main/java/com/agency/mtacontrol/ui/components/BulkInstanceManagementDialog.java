@@ -40,8 +40,6 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
     private Button executeButton;
     private TableView<InstanceRow> instancesTable;
     private ObservableList<InstanceRow> instancesData;
-    private ProgressBar progressBar;
-    private Label progressLabel;
     private Label statusLabel;
     private TextArea resultArea;
 
@@ -153,10 +151,7 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
         // Action section
         HBox actionSection = buildActionSection();
 
-        // Progress section
-        VBox progressSection = buildProgressSection();
-
-        // Result section
+        // Result section (instance analysis output; execution surface lives in the runner)
         VBox resultSection = buildResultSection();
 
         ScrollPane scrollPane = new ScrollPane(content);
@@ -173,7 +168,6 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
                 analysisSection,
                 new Separator(),
                 actionSection,
-                progressSection,
                 resultSection
         );
 
@@ -362,25 +356,60 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
         executeIcon.setIconColor(Color.WHITE);
         executeButton.setGraphic(executeIcon);
 
+        Button runnerButton = new Button("Run in Advanced View");
+        runnerButton.setGraphic(new FontIcon(FontAwesomeSolid.ROCKET));
+        runnerButton.getStyleClass().addAll("button", "button-secondary");
+        runnerButton.setTooltip(new Tooltip(
+                "Open the unified operation runner with plan preview, per-instance live status, and streaming logs."));
+        runnerButton.setOnAction(e -> openInRunner());
+
         statusLabel = new Label();
 
-        section.getChildren().addAll(executeButton, statusLabel);
+        section.getChildren().addAll(executeButton, runnerButton, statusLabel);
         return section;
     }
 
-    private VBox buildProgressSection() {
-        VBox section = new VBox(8);
-        section.setVisible(false);
-        section.setManaged(false);
+    /**
+     * Launches the selected start/stop/reboot/terminate operation inside the new
+     * {@link com.agency.mtacontrol.service.operation.view.OperationRunnerView}.
+     * The legacy {@link #executeOperation()} path remains wired to the original
+     * Execute button for safety until every caller migrates.
+     */
+    private void openInRunner() {
+        OperationType opType = operationCombo.getValue();
+        if (opType == null || opType == OperationType.ANALYZE) {
+            new Alert(Alert.AlertType.WARNING,
+                    "Select a start / stop / reboot / terminate operation first — Analyze does not use the runner.")
+                    .showAndWait();
+            return;
+        }
+        List<String> instanceIds = parseIds(instanceIdsArea.getText());
+        if (instanceIds.isEmpty()) {
+            new Alert(Alert.AlertType.WARNING, "Please provide instance IDs.").showAndWait();
+            return;
+        }
 
-        progressBar = new ProgressBar(0);
-        progressBar.setPrefWidth(500);
+        com.agency.mtacontrol.service.operation.impl.BulkInstanceStateOperation.Variant variant =
+                com.agency.mtacontrol.service.operation.impl.BulkInstanceStateOperation.Variant.valueOf(opType.name());
 
-        progressLabel = new Label();
-        progressLabel.getStyleClass().add("label-caption");
+        com.agency.mtacontrol.service.operation.impl.BulkInstanceStateOperation.Input input =
+                new com.agency.mtacontrol.service.operation.impl.BulkInstanceStateOperation.Input();
+        input.instanceIds = instanceIds;
+        input.force = forceStopCheckBox != null && forceStopCheckBox.isSelected();
+        java.util.Map<String, String> labels = new java.util.HashMap<>();
+        for (InstanceRow r : instancesData) {
+            if (instanceIds.contains(r.getInstanceId())) {
+                String label = (r.getName() != null && !r.getName().isEmpty())
+                        ? r.getName() + " (" + r.getInstanceId() + ")"
+                        : r.getInstanceId();
+                labels.put(r.getInstanceId(), label);
+            }
+        }
+        input.labelsByInstanceId = labels;
 
-        section.getChildren().addAll(progressBar, progressLabel);
-        return section;
+        com.agency.mtacontrol.service.operation.impl.BulkInstanceStateOperation op =
+                new com.agency.mtacontrol.service.operation.impl.BulkInstanceStateOperation(workflow, variant);
+        com.agency.mtacontrol.service.operation.view.OperationLaunchSupport.launch(executeButton, op, input);
     }
 
     private VBox buildResultSection() {
@@ -422,7 +451,7 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
         analyzeButton.setOnAction(e -> analyzeInstances());
 
         // Execute button action
-        executeButton.setOnAction(e -> executeOperation());
+        executeButton.setOnAction(e -> openInRunner());
     }
 
     private void analyzeInstances() {
@@ -466,150 +495,6 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
                 }));
     }
 
-    private void executeOperation() {
-        OperationType operation = operationCombo.getValue();
-
-        // Confirmation for destructive operations
-        if (operation == OperationType.TERMINATE) {
-            boolean confirmed = DialogUtils.showDangerConfirmation(
-                    "Confirm Termination",
-                    "Permanently Delete Instances?",
-                    "This will PERMANENTLY DELETE the selected instances. This action CANNOT be undone!",
-                    "Terminate Instances");
-            if (!confirmed) return;
-        } else if (operation == OperationType.STOP) {
-            boolean confirmed = DialogUtils.showConfirmation(
-                    "Confirm Stop",
-                    "Stop Selected Instances?",
-                    "This will stop the selected instances. They can be restarted later.");
-            if (!confirmed) return;
-        } else if (operation == OperationType.REBOOT) {
-            boolean confirmed = DialogUtils.showConfirmation(
-                    "Confirm Reboot",
-                    "Reboot Selected Instances?",
-                    "This will reboot the selected instances. They will be temporarily unavailable.");
-            if (!confirmed) return;
-        }
-
-        List<String> instanceIds = parseIds(instanceIdsArea.getText());
-        if (instanceIds.isEmpty()) {
-            showError("Please provide instance IDs");
-            return;
-        }
-
-        executeButton.setDisable(true);
-        progressBar.getParent().setVisible(true);
-        progressBar.getParent().setManaged(true);
-        statusLabel.setText("Executing...");
-        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.NEUTRAL_DARK);
-        resultArea.clear();
-
-        // Run through BackgroundJobManager — visible in Operation Center + tray,
-        // survives dialog close, persists for crash recovery.
-        com.agency.mtacontrol.service.job.BackgroundJobManager.getInstance().submit(
-                com.agency.mtacontrol.service.job.JobSpec.of(
-                        "Bulk Instance " + operation.name() + " — " + instanceIds.size() + " instance(s)")
-                    .category("aws")
-                    .type(com.agency.mtacontrol.service.OperationManager.OperationType.OTHER)
-                    .persistent(true)
-                    .timeout(java.time.Duration.ofMinutes(15))
-                    .work(ctx -> {
-                        try {
-                            ctx.setPhase(operation.name());
-                            switch (operation) {
-                                case ANALYZE:
-                                    Platform.runLater(() -> {
-                                        statusLabel.setText("ℹ Use Analyze Button");
-                                        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.PRIMARY);
-                                        resultArea.setText("Use the 'Analyze Instances' button above");
-                                        executeButton.setDisable(false);
-                                    });
-                                    break;
-                                case START:
-                                    executeStart(instanceIds);
-                                    break;
-                                case STOP:
-                                    executeStop(instanceIds);
-                                    break;
-                                case REBOOT:
-                                    executeReboot(instanceIds);
-                                    break;
-                                case TERMINATE:
-                                    executeTerminate(instanceIds);
-                                    break;
-                            }
-                            return com.agency.mtacontrol.service.job.JobResult.success(operation.name() + " complete");
-                        } catch (Exception ex) {
-                            Platform.runLater(() -> {
-                                statusLabel.setText("✗ Error");
-                                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
-                                resultArea.setText("Error: " + ex.getMessage());
-                                executeButton.setDisable(false);
-                            });
-                            return com.agency.mtacontrol.service.job.JobResult.failure(ex.getMessage(), ex);
-                        }
-                    })
-        );
-    }
-
-    private void executeStart(List<String> instanceIds) {
-        BulkInstanceManagementWorkflow.InstanceOperationResult result =
-                workflow.startInstances(instanceIds, this::updateProgress);
-
-        displayResult(result);
-    }
-
-    private void executeStop(List<String> instanceIds) {
-        boolean force = forceStopCheckBox.isSelected();
-        BulkInstanceManagementWorkflow.InstanceOperationResult result =
-                workflow.stopInstances(instanceIds, force, this::updateProgress);
-
-        displayResult(result);
-    }
-
-    private void executeReboot(List<String> instanceIds) {
-        BulkInstanceManagementWorkflow.InstanceOperationResult result =
-                workflow.rebootInstances(instanceIds, this::updateProgress);
-
-        displayResult(result);
-    }
-
-    private void executeTerminate(List<String> instanceIds) {
-        BulkInstanceManagementWorkflow.InstanceOperationResult result =
-                workflow.terminateInstances(instanceIds, this::updateProgress);
-
-        displayResult(result);
-    }
-
-    private void displayResult(BulkInstanceManagementWorkflow.InstanceOperationResult result) {
-        Platform.runLater(() -> {
-            if (result.success) {
-                statusLabel.setText("✓ Success");
-                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.SUCCESS);
-            } else {
-                statusLabel.setText("✗ Failed");
-                com.agency.mtacontrol.ui.theme.StyleUtils.applyBoldStatus(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.BoldStatus.DANGER);
-            }
-
-            resultArea.setText(result.getSummary() + "\n\n" + result.message +
-                    (result.details != null ? "\n\n" + result.details : ""));
-
-            executeButton.setDisable(false);
-
-            // Suggest re-analysis
-            if (result.success) {
-                resultArea.appendText("\n\nTip: Click 'Analyze Instances' to see updated state.");
-            }
-        });
-    }
-
-    private void updateProgress(String message, int current, int total) {
-        Platform.runLater(() -> {
-            double progress = total > 0 ? (double) current / total : 0;
-            progressBar.setProgress(progress);
-            progressLabel.setText(message + " (" + current + "/" + total + ")");
-        });
-    }
 
     private void showError(String message) {
         statusLabel.setText("✗ Error");

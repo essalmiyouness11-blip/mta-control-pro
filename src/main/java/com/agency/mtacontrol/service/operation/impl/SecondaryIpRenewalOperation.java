@@ -1,0 +1,460 @@
+package com.agency.mtacontrol.service.operation.impl;
+
+import com.agency.mtacontrol.service.cloud.SecondaryIPRenewalService;
+import com.agency.mtacontrol.service.cloud.SecondaryIPRenewalService.IPRenewalDetail;
+import com.agency.mtacontrol.service.cloud.SecondaryIPRenewalService.RdnsGroupConfiguration;
+import com.agency.mtacontrol.service.cloud.SecondaryIPRenewalService.RenewalResult;
+import com.agency.mtacontrol.service.cloud.SecondaryIPRenewalService.SecondaryIPInfo;
+import com.agency.mtacontrol.service.cloud.SecondaryIPRenewalService.SpfGroupConfiguration;
+import com.agency.mtacontrol.service.dns.SpfDmarcService;
+import com.agency.mtacontrol.service.job.JobContext;
+import com.agency.mtacontrol.service.operation.ExecutionState;
+import com.agency.mtacontrol.service.operation.Operation;
+import com.agency.mtacontrol.service.operation.OperationMetadata;
+import com.agency.mtacontrol.service.operation.Phase;
+import com.agency.mtacontrol.service.operation.Plan;
+import com.agency.mtacontrol.service.operation.Target;
+import javafx.application.Platform;
+import javafx.collections.MapChangeListener;
+import javafx.geometry.Insets;
+import javafx.scene.Node;
+import javafx.scene.control.Label;
+import javafx.scene.control.TableCell;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.layout.VBox;
+import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Renew secondary private IPs by releasing their current Elastic IPs and
+ * allocating fresh ones, optionally rebuilding RDNS + SPF/DMARC along the way.
+ * This is the first operation that exercises {@link Operation#buildTargetTable}
+ * — the left side of the runner renders a before/after table bound to each
+ * target's {@link Target#getAttributes()} map so users watch each IP flip
+ * from old to new in real time.
+ *
+ * <p>Heavy lifting is delegated to {@link SecondaryIPRenewalService}; this
+ * class is responsible for wiring the service's progress callback into the
+ * {@link ExecutionState}, seeding target attributes from the initial
+ * {@code SecondaryIPInfo} list, and updating those attributes from the
+ * {@link RenewalResult} details when the service reports progress.
+ */
+public class SecondaryIpRenewalOperation
+        implements Operation<SecondaryIpRenewalOperation.Input, RenewalResult> {
+
+    public static class Input {
+        public List<SecondaryIPInfo> ips = List.of();
+        public List<RdnsGroupConfiguration> rdnsGroups = List.of();
+        public List<SpfGroupConfiguration> spfGroups = List.of();
+        public SpfDmarcService spfDmarcService;
+    }
+
+    // Target attribute keys the custom table binds to.
+    public static final String ATTR_OLD_IP = "oldIp";
+    public static final String ATTR_NEW_IP = "newIp";
+    public static final String ATTR_RDNS = "rdns";
+    public static final String ATTR_PHASE = "phase";
+
+    private final SecondaryIPRenewalService service;
+
+    public SecondaryIpRenewalOperation(SecondaryIPRenewalService service) {
+        this.service = service;
+    }
+
+    // ==================== Metadata / phases / targets ====================
+
+    @Override
+    public OperationMetadata getMetadata() {
+        return OperationMetadata.builder()
+                .title("Renew secondary IPs")
+                .description("Release each secondary IP and allocate a fresh one, rebuilding RDNS and SPF/DMARC.")
+                .category("aws")
+                .icon(FontAwesomeSolid.SYNC_ALT)
+                .danger(OperationMetadata.Danger.DESTRUCTIVE)
+                .actionLabel("Renew")
+                .planLabel("Preview")
+                .build();
+    }
+
+    @Override
+    public List<Phase> getPhases() {
+        // Mirror the service's internal phase names so the progress callback's
+        // phase text can be matched to stepper state via setCurrentPhase(name).
+        return List.of(
+                Phase.of("Remove RDNS", "Delete old PTR records",            FontAwesomeSolid.ERASER),
+                Phase.of("Release",     "Release old Elastic IPs",            FontAwesomeSolid.UNLINK),
+                Phase.of("Allocate",    "Allocate fresh Elastic IPs",         FontAwesomeSolid.PLUS_CIRCLE),
+                Phase.of("Associate",   "Associate + forward DNS",            FontAwesomeSolid.LINK),
+                Phase.of("Propagate",   "Wait for DNS propagation",           FontAwesomeSolid.HOURGLASS_HALF),
+                Phase.of("RDNS + SPF",  "Set PTR + SPF/DMARC TXT records",    FontAwesomeSolid.SHIELD_ALT));
+    }
+
+    @Override
+    public List<Target> getTargets(Input input) {
+        if (input == null || input.ips == null || input.ips.isEmpty()) return List.of();
+        List<Target> out = new ArrayList<>(input.ips.size());
+        for (SecondaryIPInfo ip : input.ips) {
+            String id = targetIdFor(ip);
+            String label = ip.instanceName != null && !ip.instanceName.isBlank()
+                    ? ip.instanceName : ip.instanceId;
+            Target t = Target.of(id, label, ip.privateIp, ip);
+            // Seed before/after attributes up front so the custom table shows
+            // them the instant the runner appears.
+            t.putAttribute(ATTR_OLD_IP, ip.publicIp != null ? ip.publicIp : "—");
+            t.putAttribute(ATTR_NEW_IP, "pending");
+            t.putAttribute(ATTR_RDNS, ip.currentRdns != null ? ip.currentRdns : "");
+            t.putAttribute(ATTR_PHASE, "PENDING");
+            out.add(t);
+        }
+        return out;
+    }
+
+    private static String targetIdFor(SecondaryIPInfo ip) {
+        return ip.instanceId + "::" + ip.privateIp;
+    }
+
+    @Override
+    public Plan plan(Input input, JobContext ctx) {
+        int n = input.ips.size();
+        Plan.Builder b = Plan.builder()
+                .summary("Renew " + n + " secondary IP(s)")
+                .estimatedTime(Duration.ofSeconds(Math.max(30, n * 15L)));
+        b.addWarning("Old public IPs will be released permanently and replaced with freshly-allocated ones");
+        if (!input.rdnsGroups.isEmpty()) {
+            b.addItem("RDNS groups: " + input.rdnsGroups.size());
+        }
+        if (!input.spfGroups.isEmpty()) {
+            b.addItem("SPF/DMARC groups: " + input.spfGroups.size());
+        }
+        for (SecondaryIPInfo ip : input.ips) {
+            b.addItem(ip.instanceName + " · " + ip.privateIp + " · " + ip.publicIp
+                    + (ip.hasRdns ? " (RDNS: " + ip.currentRdns + ")" : ""));
+        }
+        return b.build();
+    }
+
+    // ==================== Execute ====================
+
+    @Override
+    public RenewalResult execute(Input input, JobContext ctx) throws Exception {
+        ExecutionState s = ctx.getState();
+        s.setCurrentPhase(0);
+
+        // Build a privateIp → target lookup so we can update targets live
+        // from text-based progress messages. The renewal service emits well-
+        // formatted progress lines like
+        //   "🗑️ RDNS Remove | ✓ 3 | 5/12 | 1.2.3.4"
+        //   "🔗 Disassociated | 1.2.3.4 from 10.0.0.5"
+        //   "🆕 Allocated | 5.6.7.8 → 10.0.0.5"
+        // We scan every message for known IPs (both public-old and private)
+        // and flip the matched target's state + attributes in real time so
+        // the before/after table comes alive during execution instead of
+        // only when the service returns.
+        final java.util.Map<String, Target> byPrivateIp = new java.util.HashMap<>();
+        final java.util.Map<String, Target> byOldPublicIp = new java.util.HashMap<>();
+        for (SecondaryIPInfo ip : input.ips) {
+            Target t = s.findTarget(targetIdFor(ip));
+            if (t == null) continue;
+            if (ip.privateIp != null) byPrivateIp.put(ip.privateIp, t);
+            if (ip.publicIp != null) byOldPublicIp.put(ip.publicIp, t);
+        }
+
+        SecondaryIPRenewalService.ProgressCallback bridge = (pct, message) -> {
+            if (message != null) {
+                // Phase advancement via message-text sniffing. The service's
+                // own phase markers are tagged "📋 PHASE N/M" so we match those
+                // first and fall back to softer keyword matches.
+                if (message.contains("PHASE 1")) s.setCurrentPhase(0);
+                else if (message.contains("PHASE 2")) s.setCurrentPhase(1);
+                else if (message.contains("PHASE 3")) s.setCurrentPhase(2);
+                else if (message.contains("PHASE 4")) s.setCurrentPhase(3);
+                else if (message.contains("PHASE 5") || message.contains("Propagation")) s.setCurrentPhase(4);
+                else if (message.contains("PHASE 6") || message.contains("PTR") || message.contains("SPF")) s.setCurrentPhase(5);
+
+                s.logInfo(message);
+
+                // Per-target live update: find known IPs in the message and
+                // walk the target through RUNNING / attribute update for
+                // each milestone the message represents.
+                applyMessageToTargets(message, byPrivateIp, byOldPublicIp);
+            }
+            if (pct >= 0) s.pushProgress(pct / 100.0);
+        };
+
+        RenewalResult result = service.renewSecondaryIPs(
+                input.ips,
+                input.rdnsGroups,
+                input.spfGroups,
+                input.spfDmarcService,
+                bridge);
+
+        // Final pass: fan the authoritative per-IP result from the service
+        // back onto the targets so any target that the text parser missed
+        // lands on the correct terminal state + attributes.
+        applyDetails(s, result);
+        return result;
+    }
+
+    /**
+     * Best-effort live-update from a single progress message. Scans the
+     * message for known IPs, resolves the matching target, and applies:
+     * <ul>
+     *   <li>{@link Target#markRunning} + {@code ATTR_PHASE} on any hit</li>
+     *   <li>{@code ATTR_NEW_IP} update when the message looks like an allocation</li>
+     *   <li>{@code ATTR_RDNS} update when the message looks like a PTR set</li>
+     * </ul>
+     * The final per-IP status transition happens in {@link #applyDetails} —
+     * this function only makes intermediate phases visible.
+     */
+    private static void applyMessageToTargets(String message,
+                                               java.util.Map<String, Target> byPrivateIp,
+                                               java.util.Map<String, Target> byOldPublicIp) {
+        if (message == null || message.isEmpty()) return;
+        // Extract every IPv4 substring once so the per-map scan is O(1).
+        java.util.List<String> ips = extractIpv4s(message);
+        if (ips.isEmpty()) return;
+
+        java.util.Set<Target> touched = new java.util.HashSet<>();
+        for (String ip : ips) {
+            Target t = byPrivateIp.get(ip);
+            if (t != null) { touched.add(t); continue; }
+            t = byOldPublicIp.get(ip);
+            if (t != null) touched.add(t);
+        }
+        if (touched.isEmpty()) return;
+
+        String phaseLabel = inferPhase(message);
+        boolean isAllocation = message.contains("Allocated") || message.contains("🆕");
+        boolean isPtrSet = message.contains("PTR") && (message.contains("Set") || message.contains("✓"));
+        boolean isRdnsRemove = message.contains("RDNS Remove") || message.contains("🗑️");
+
+        for (Target t : touched) {
+            if (t.getState() == Target.State.QUEUED || t.getState() == Target.State.RUNNING) {
+                t.markRunning(phaseLabel != null ? phaseLabel : message);
+            }
+            if (phaseLabel != null) t.putAttribute(ATTR_PHASE, phaseLabel);
+
+            if (isAllocation) {
+                // The new public IP is usually the last IPv4 in the message
+                // (format: "Allocated | <new> → <private>"). Fall back to
+                // the first non-private IP otherwise.
+                String newIp = null;
+                for (String ip : ips) {
+                    if (byPrivateIp.containsKey(ip)) continue;
+                    if (byOldPublicIp.containsKey(ip)) continue;
+                    newIp = ip;
+                    break;
+                }
+                if (newIp != null) t.putAttribute(ATTR_NEW_IP, newIp);
+            }
+            if (isPtrSet) {
+                // Pull the hostname token after "→" if present — best effort.
+                int arrow = message.indexOf('→');
+                if (arrow >= 0 && arrow + 1 < message.length()) {
+                    String tail = message.substring(arrow + 1).trim();
+                    int space = tail.indexOf(' ');
+                    String host = space > 0 ? tail.substring(0, space) : tail;
+                    if (!host.isBlank()) t.putAttribute(ATTR_RDNS, host);
+                }
+            }
+            if (isRdnsRemove && t.getAttribute(ATTR_PHASE) == null) {
+                t.putAttribute(ATTR_PHASE, "REMOVING_RDNS");
+            }
+        }
+    }
+
+    /** Extract every IPv4 dotted-quad from a message, in order. */
+    static java.util.List<String> extractIpv4s(String s) {
+        java.util.List<String> out = new java.util.ArrayList<>(4);
+        int i = 0;
+        while (i < s.length()) {
+            int start = i;
+            while (i < s.length() && (Character.isDigit(s.charAt(i)) || s.charAt(i) == '.')) i++;
+            if (i > start) {
+                String token = s.substring(start, i);
+                if (isIpv4(token)) out.add(token);
+            }
+            i++;
+        }
+        return out;
+    }
+
+    static boolean isIpv4(String token) {
+        if (token == null || token.isEmpty()) return false;
+        String[] parts = token.split("\\.");
+        if (parts.length != 4) return false;
+        for (String p : parts) {
+            if (p.isEmpty() || p.length() > 3) return false;
+            try {
+                int v = Integer.parseInt(p);
+                if (v < 0 || v > 255) return false;
+            } catch (NumberFormatException e) { return false; }
+        }
+        return true;
+    }
+
+    /** Map the service's emoji-tagged messages to a short phase label. */
+    static String inferPhase(String message) {
+        if (message == null) return null;
+        if (message.contains("RDNS Remove") || message.contains("🗑️ RDNS")) return "REMOVING_RDNS";
+        if (message.contains("Disassociat"))     return "DISASSOCIATING";
+        if (message.contains("Released"))        return "RELEASED";
+        if (message.contains("Allocated"))       return "ALLOCATED";
+        if (message.contains("Associat"))        return "ASSOCIATING";
+        if (message.contains("Propagation"))     return "PROPAGATING";
+        if (message.contains("A record"))        return "DNS_A_RECORD";
+        if (message.contains("PTR"))             return "SETTING_PTR";
+        if (message.contains("SPF") || message.contains("DMARC")) return "SETTING_SPF";
+        return null;
+    }
+
+    private void applyDetails(ExecutionState s, RenewalResult result) {
+        if (result == null || result.details == null) return;
+        for (IPRenewalDetail d : result.details) {
+            Target t = s.findTarget(d.instanceId + "::" + d.privateIp);
+            if (t == null) continue;
+            t.putAttribute(ATTR_OLD_IP, d.oldPublicIp != null ? d.oldPublicIp : "—");
+            t.putAttribute(ATTR_NEW_IP, d.newPublicIp != null ? d.newPublicIp : "—");
+            if (d.newRdns != null) t.putAttribute(ATTR_RDNS, d.newRdns);
+            if (d.phase != null) t.putAttribute(ATTR_PHASE, d.phase);
+            if (d.success) {
+                t.markSuccess(d.newPublicIp != null ? "→ " + d.newPublicIp : "done");
+            } else if (d.error != null) {
+                t.markFailed(d.error);
+            } else if (t.getState() == Target.State.QUEUED) {
+                t.markSkipped("not processed");
+            }
+        }
+    }
+
+    // ==================== Custom before/after target table ====================
+
+    @Override
+    public Node buildTargetTable(ExecutionState state) {
+        TableView<Target> table = new TableView<>(state.getTargets());
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        table.setPlaceholder(new Label("No targets"));
+        table.getStyleClass().addAll("live-target-table", "renewal-target-table");
+
+        TableColumn<Target, String> instance = new TableColumn<>("Instance");
+        instance.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().getLabel()));
+        instance.setPrefWidth(170);
+
+        TableColumn<Target, String> privateIp = new TableColumn<>("Private IP");
+        privateIp.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().getSubtitle()));
+        privateIp.setPrefWidth(120);
+
+        TableColumn<Target, String> oldIp = attributeColumn("Old IP", ATTR_OLD_IP);
+        oldIp.setPrefWidth(140);
+
+        TableColumn<Target, String> newIp = attributeColumn("New IP", ATTR_NEW_IP);
+        newIp.setPrefWidth(140);
+
+        TableColumn<Target, String> rdns = attributeColumn("RDNS", ATTR_RDNS);
+        rdns.setPrefWidth(200);
+
+        TableColumn<Target, Target.State> status = new TableColumn<>("Status");
+        status.setCellValueFactory(c -> c.getValue().stateProperty());
+        status.setPrefWidth(100);
+        status.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(Target.State item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) { setText(null); setStyle(""); return; }
+                setText(item.name());
+                setStyle(switch (item) {
+                    case SUCCESS -> "-fx-text-fill: #166534; -fx-font-weight: 700;";
+                    case FAILED  -> "-fx-text-fill: #B91C1C; -fx-font-weight: 700;";
+                    case RUNNING -> "-fx-text-fill: #1E40AF; -fx-font-weight: 600;";
+                    case SKIPPED -> "-fx-text-fill: #64748B;";
+                    default -> "";
+                });
+            }
+        });
+
+        table.getColumns().addAll(instance, privateIp, oldIp, newIp, rdns, status);
+        return table;
+    }
+
+    /**
+     * Build a TableColumn whose value is pulled from the target's attribute
+     * map under {@code key}. Binds the cell value to a property that refreshes
+     * whenever the target's attribute map changes — this is what makes the
+     * before/after column live-update as the operation progresses.
+     */
+    private static TableColumn<Target, String> attributeColumn(String title, String key) {
+        TableColumn<Target, String> col = new TableColumn<>(title);
+        col.setCellFactory(c -> new TableCell<>() {
+            private MapChangeListener<String, String> listener;
+            private Target bound;
+
+            @Override
+            protected void updateItem(String ignored, boolean empty) {
+                super.updateItem(ignored, empty);
+                Target row = getTableRow() != null ? getTableRow().getItem() : null;
+                if (empty || row == null) {
+                    if (bound != null && listener != null) bound.getAttributes().removeListener(listener);
+                    bound = null; listener = null;
+                    setText(null);
+                    return;
+                }
+                if (row != bound) {
+                    if (bound != null && listener != null) bound.getAttributes().removeListener(listener);
+                    bound = row;
+                    listener = change -> {
+                        if (!key.equals(change.getKey())) return;
+                        Platform.runLater(() -> setText(change.getValueAdded()));
+                    };
+                    row.getAttributes().addListener(listener);
+                }
+                setText(row.getAttribute(key));
+            }
+        });
+        // Dummy value factory — cell factory owns rendering via the listener.
+        col.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(""));
+        return col;
+    }
+
+    // ==================== Summary panes ====================
+
+    @Override
+    public Node buildInputPane(Input initialInput, java.util.function.Consumer<Input> onInputChanged) {
+        if (initialInput == null || initialInput.ips == null || initialInput.ips.isEmpty()) return null;
+        VBox card = new VBox(4);
+        card.setPadding(new Insets(0));
+        Label title = new Label("Renewal plan");
+        title.setStyle("-fx-font-weight: 700;");
+        Label summary = new Label(initialInput.ips.size() + " secondary IP(s) · "
+                + initialInput.rdnsGroups.size() + " RDNS group(s) · "
+                + initialInput.spfGroups.size() + " SPF group(s)");
+        summary.getStyleClass().add("label-helper");
+        card.getChildren().addAll(title, summary);
+        return card;
+    }
+
+    @Override
+    public Node buildResultPane(RenewalResult result) {
+        if (result == null) return null;
+        VBox card = new VBox(4);
+        Label header = new Label(result.success ? "Renewal complete" : "Renewal partial");
+        header.setStyle("-fx-font-weight: 700; -fx-font-size: 13px; -fx-text-fill: "
+                + (result.success ? "#166534" : "#B45309") + ";");
+        Label counts = new Label(result.successCount + " / " + result.totalIps
+                + " succeeded"
+                + (result.failedCount > 0 ? "   " + result.failedCount + " failed" : ""));
+        counts.getStyleClass().add("label-helper");
+        card.getChildren().addAll(header, counts);
+        return card;
+    }
+
+    @Override
+    public String renderSummary(RenewalResult result) {
+        if (result == null) return "Renewal complete";
+        return "Renewed " + result.successCount + " / " + result.totalIps
+                + (result.failedCount > 0 ? " (" + result.failedCount + " failed)" : "");
+    }
+}

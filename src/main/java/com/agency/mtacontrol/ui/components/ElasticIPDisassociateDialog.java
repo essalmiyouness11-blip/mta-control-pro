@@ -46,18 +46,9 @@ public class ElasticIPDisassociateDialog extends Dialog<Void> {
     private final Supplier<AWSClientFactory> clientFactorySupplier;
     private final Runnable onSuccess;
 
-    // UI components
+    // UI components — pure config/confirm surface; execution lives in the runner.
     private VBox confirmContent;
-    private VBox executionContent;
-    private ProgressBar progressBar;
-    private Label statusLabel;
-    private Label detailsLabel;
     private Button disassociateBtn;
-    private Button moveToBackgroundBtn;
-    private Button closeBtn;
-
-    // Execution state
-    private Operation currentOperation;
 
     public ElasticIPDisassociateDialog(Window owner, IpAllocation elasticIp,
                                        Supplier<AWSClientFactory> clientFactorySupplier, Runnable onSuccess) {
@@ -84,15 +75,10 @@ public class ElasticIPDisassociateDialog extends Dialog<Void> {
         // Clean header
         HBox header = buildHeader();
 
-        // Confirm content (shown initially)
+        // Confirm content (the only content — execution moves to the runner)
         confirmContent = buildConfirmContent();
 
-        // Execution content (hidden initially)
-        executionContent = buildExecutionContent();
-        executionContent.setVisible(false);
-        executionContent.setManaged(false);
-
-        mainContent.getChildren().addAll(header, confirmContent, executionContent);
+        mainContent.getChildren().addAll(header, confirmContent);
 
         dialogPane.setContent(mainContent);
         dialogPane.getButtonTypes().add(ButtonType.CLOSE);
@@ -226,197 +212,30 @@ public class ElasticIPDisassociateDialog extends Dialog<Void> {
         unlinkIcon.setIconColor(Color.WHITE);
         disassociateBtn.setGraphic(unlinkIcon);
         disassociateBtn.getStyleClass().addAll("button", "button-warning");
-        disassociateBtn.setOnAction(e -> startExecution());
+        disassociateBtn.setOnAction(e -> openInRunner());
 
         actionRow.getChildren().addAll(spacer, cancelBtn, disassociateBtn);
         return actionRow;
     }
 
-    private VBox buildExecutionContent() {
-        VBox content = new VBox(0);
-        VBox.setVgrow(content, Priority.ALWAYS);
+    /** Launches the disassociate operation inside the new OperationRunnerView. */
+    private void openInRunner() {
+        ElasticIPService service = new ElasticIPService(clientFactorySupplier.get());
+        com.agency.mtacontrol.service.operation.impl.ElasticIpDisassociateOperation op =
+                new com.agency.mtacontrol.service.operation.impl.ElasticIpDisassociateOperation(service);
+        com.agency.mtacontrol.service.operation.impl.ElasticIpDisassociateOperation.Input input =
+                new com.agency.mtacontrol.service.operation.impl.ElasticIpDisassociateOperation.Input();
+        input.associationId = elasticIp.getAssociationId();
+        input.allocationId = elasticIp.getAllocationId();
+        input.publicIp = elasticIp.getPublicIp();
+        input.currentInstanceId = elasticIp.getInstanceId();
 
-        // Progress section
-        VBox progressSection = new VBox(20);
-        progressSection.setPadding(new Insets(50, 24, 50, 24));
-        progressSection.setAlignment(Pos.CENTER);
-        progressSection.getStyleClass().add("bg-surface");
-        VBox.setVgrow(progressSection, Priority.ALWAYS);
-
-        // Status icon
-        FontIcon spinnerIcon = new FontIcon(FontAwesomeSolid.CIRCLE_NOTCH);
-        spinnerIcon.setIconSize(36);
-        spinnerIcon.setIconColor(Color.web(COLOR_WARNING));
-
-        // Status label
-        statusLabel = new Label("Disassociating...");
-        statusLabel.getStyleClass().add("label-section-header");
-
-        // Progress bar
-        progressBar = new ProgressBar(0);
-        progressBar.setPrefWidth(320);
-        progressBar.setPrefHeight(6);
-        progressBar.setStyle("-fx-accent: " + COLOR_WARNING + ";");
-
-        // Details label
-        String instanceName = elasticIp.getInstanceName() != null ? elasticIp.getInstanceName() : elasticIp.getInstanceId();
-        detailsLabel = new Label(elasticIp.getPublicIp() + " \u2192 " + instanceName);
-        detailsLabel.getStyleClass().addAll("label-caption", "mono");
-
-        progressSection.getChildren().addAll(spinnerIcon, statusLabel, progressBar, detailsLabel);
-
-        // Execution action row
-        HBox actionRow = new HBox(10);
-        actionRow.setPadding(new Insets(16, 24, 16, 24));
-        actionRow.setAlignment(Pos.CENTER_RIGHT);
-        actionRow.getStyleClass().add("dialog-footer");
-
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-
-        moveToBackgroundBtn = new Button("Move to Background");
-        FontIcon bgIcon = new FontIcon(FontAwesomeSolid.WINDOW_MINIMIZE);
-        bgIcon.setIconSize(11);
-        bgIcon.setIconColor(Color.WHITE);
-        moveToBackgroundBtn.setGraphic(bgIcon);
-        moveToBackgroundBtn.getStyleClass().addAll("button", "button-primary");
-        moveToBackgroundBtn.setOnAction(e -> moveToBackground());
-
-        closeBtn = new Button("Done");
-        closeBtn.getStyleClass().addAll("button", "button-success");
-        closeBtn.setOnAction(e -> close());
-        closeBtn.setVisible(false);
-        closeBtn.setManaged(false);
-
-        actionRow.getChildren().addAll(spacer, moveToBackgroundBtn, closeBtn);
-
-        content.getChildren().addAll(progressSection, actionRow);
-        return content;
-    }
-
-    private void startExecution() {
-        String instanceName = elasticIp.getInstanceName() != null ? elasticIp.getInstanceName() : elasticIp.getInstanceId();
-
-        boolean confirmed = DialogUtils.showConfirmation(
-                "Confirm Disassociation",
-                "Disassociate Elastic IP?",
-                "This will disassociate " + elasticIp.getPublicIp() + " from " + instanceName +
-                        ". The instance may lose public connectivity.",
-                "Disassociate", "Cancel");
-        if (!confirmed) return;
-
-        // Switch to execution view
-        confirmContent.setVisible(false);
-        confirmContent.setManaged(false);
-        executionContent.setVisible(true);
-        executionContent.setManaged(true);
-
-        // Create operation for tracking
-        currentOperation = new Operation(
-                "Disassociate: " + elasticIp.getPublicIp() + " from " + instanceName,
-                OperationType.IP_DISASSOCIATION
-        );
-        currentOperation.setStatus(OperationStatus.RUNNING);
-        currentOperation.setMessage("Starting disassociation...");
-        currentOperation.setProgress(0);
-        OperationManager.getInstance().addOperation(currentOperation);
-
-        // Execute in background thread
-        Thread thread = new Thread(() -> {
-            try {
-                currentOperation.logInfo("Disassociating " + elasticIp.getPublicIp() + " from " + instanceName);
-                updateProgress(30, "Connecting to AWS...");
-
-                AWSClientFactory factory = clientFactorySupplier.get();
-                ElasticIPService service = new ElasticIPService(factory);
-
-                updateProgress(60, "Sending request...");
-
-                OperationResult result = com.agency.mtacontrol.service.resilience.ResilientOperationController.withNetworkCheck(() -> service.disassociateAddress(elasticIp.getAssociationId()));
-
-                updateProgress(100, null);
-                currentOperation.setEndTime(java.time.LocalDateTime.now());
-
-                if (result.isSuccess()) {
-                    currentOperation.setStatus(OperationStatus.COMPLETED);
-                    currentOperation.setMessage("Disassociated successfully");
-                    currentOperation.logSuccess("Disassociation completed");
-                    Platform.runLater(() -> {
-                        onExecutionComplete(true, "Disassociated successfully");
-                        ToastNotification.success("Disassociated " + elasticIp.getPublicIp());
-                        if (onSuccess != null) onSuccess.run();
-                    });
-                } else {
-                    currentOperation.setStatus(OperationStatus.FAILED);
-                    currentOperation.setMessage(result.getMessage());
-                    currentOperation.logError("Failed: " + result.getMessage());
-                    currentOperation.addError(result.getMessage());
-                    Platform.runLater(() -> {
-                        onExecutionComplete(false, result.getMessage());
-                        ToastNotification.error("Disassociation failed");
-                    });
-                }
-            } catch (Exception e) {
-                log.error("Disassociation failed", e);
-                updateProgress(100, null);
-                currentOperation.setEndTime(java.time.LocalDateTime.now());
-                currentOperation.setStatus(OperationStatus.FAILED);
-                String friendlyMsg = com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e);
-                currentOperation.setMessage("Error: " + friendlyMsg);
-                currentOperation.logError("Exception: " + e.getMessage());
-                currentOperation.addError(friendlyMsg);
-                Platform.runLater(() -> {
-                    onExecutionComplete(false, friendlyMsg);
-                    ToastNotification.error("Disassociation failed");
-                });
-            }
-        });
-        thread.setDaemon(true);
-        thread.setName("disassociate-ip-" + elasticIp.getPublicIp());
-        thread.start();
-    }
-
-    private void updateProgress(int percent, String message) {
-        Platform.runLater(() -> {
-            progressBar.setProgress(percent / 100.0);
-            if (message != null) {
-                statusLabel.setText(message);
-            }
-            if (currentOperation != null) {
-                currentOperation.setProgress(percent);
-                if (message != null) {
-                    currentOperation.setMessage(message);
-                }
-            }
-        });
-    }
-
-    private void onExecutionComplete(boolean success, String message) {
-        statusLabel.setText(success ? "Disassociated Successfully" : "Disassociation Failed");
-        statusLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: " +
-                (success ? COLOR_SUCCESS : COLOR_DANGER) + ";");
-
-        detailsLabel.setText(success ? elasticIp.getPublicIp() + " is now unassociated" : message);
-        detailsLabel.getStyleClass().add("label-caption");
-
-        moveToBackgroundBtn.setVisible(false);
-        moveToBackgroundBtn.setManaged(false);
-        closeBtn.setVisible(true);
-        closeBtn.setManaged(true);
-
-        if (!success) {
-            closeBtn.setStyle("-fx-background-color: " + COLOR_DANGER + "; -fx-text-fill: white; " +
-                    "-fx-padding: 8 18; -fx-background-radius: 8; -fx-font-weight: bold; -fx-cursor: hand;");
-            closeBtn.setText("Close");
+        javafx.stage.Stage stage = com.agency.mtacontrol.service.operation.view.OperationLaunchSupport
+                .launch(disassociateBtn, op, input);
+        if (onSuccess != null) {
+            stage.setOnHidden(ev -> onSuccess.run());
         }
-    }
-
-    private void moveToBackground() {
-        if (currentOperation != null) {
-            currentOperation.setMessage("Running in background...");
-            ToastNotification.info("Moved to background", 3000);
-        }
-        OperationCenterPanel.expandPanel();
         close();
     }
+
 }

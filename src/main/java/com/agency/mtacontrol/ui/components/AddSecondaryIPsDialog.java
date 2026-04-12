@@ -1,14 +1,9 @@
 package com.agency.mtacontrol.ui.components;
 
-import com.agency.mtacontrol.model.IpAllocation;
 import com.agency.mtacontrol.model.Server;
 import com.agency.mtacontrol.service.cloud.AWSClientFactory;
 import com.agency.mtacontrol.service.cloud.AWSInstanceTypeLimits;
 import com.agency.mtacontrol.service.cloud.AWSNetworkService;
-import com.agency.mtacontrol.service.OperationManager;
-import com.agency.mtacontrol.service.OperationManager.OperationType;
-import com.agency.mtacontrol.service.OperationManager.OperationResult;
-import javafx.application.Platform;
 import javafx.beans.property.*;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -26,12 +21,8 @@ import org.slf4j.LoggerFactory;
 import software.amazon.awssdk.services.ec2.Ec2Client;
 import software.amazon.awssdk.services.ec2.model.*;
 
-import com.agency.mtacontrol.ui.components.execution.ExecutionPanel;
 import com.agency.mtacontrol.ui.theme.AppTheme;
 import java.util.*;
-import java.util.concurrent.Callable;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 /**
@@ -49,7 +40,6 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
     private static final Logger log = LoggerFactory.getLogger(AddSecondaryIPsDialog.class);
 
     // AWS Colors
-    private static final String COLOR_HEADER = AppTheme.bgSecondary();
     private static final String COLOR_ACCENT = AppTheme.WARNING;
     private static final String COLOR_SUCCESS = AppTheme.SUCCESS_DARK;
     private static final String COLOR_ERROR = AppTheme.DANGER;
@@ -86,21 +76,9 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
     private Label totalOperationsLabel;
     private Label statusLabel;
 
-    // Progress
-    private ExecutionPanel executionPanel;
-
-    // Buttons
+    // Buttons — execution surface lives in the runner (see openInRunner())
     private Button executeBtn;
-    private Button backgroundBtn;
-    private Button stopBtn;
     private Button closeBtn;
-
-    // Resilience controller
-    private com.agency.mtacontrol.service.resilience.ResilientOperationController<String> resilienceController;
-
-    // State
-    private AtomicBoolean isRunning = new AtomicBoolean(false);
-    private AtomicBoolean stopRequested = new AtomicBoolean(false);
 
     public AddSecondaryIPsDialog(AWSClientFactory clientFactory, List<Server> selectedInstances, Mode mode) {
         this.clientFactory = clientFactory;
@@ -190,8 +168,10 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
         // Configuration section
         content.getChildren().add(buildConfigSection());
 
-        // Progress section
-        content.getChildren().add(buildProgressSection());
+        // Status label (was part of buildProgressSection; execution surface lives in the runner now)
+        statusLabel = new Label("Ready to execute");
+        statusLabel.getStyleClass().add("label-section-header");
+        content.getChildren().add(statusLabel);
 
         // Buttons
         content.getChildren().add(buildButtonSection());
@@ -356,22 +336,6 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
         return configBox;
     }
 
-    private javafx.scene.layout.VBox buildProgressSection() {
-        javafx.scene.layout.VBox progressBox = new javafx.scene.layout.VBox(8);
-
-        statusLabel = new Label("Ready to execute");
-        statusLabel.getStyleClass().add("label-section-header");
-
-        executionPanel = new ExecutionPanel("Private IPs", "Public IPs");
-        executionPanel.enableResilienceBanner();
-        executionPanel.setVisible(false);
-        executionPanel.setManaged(false);
-        javafx.scene.layout.VBox.setVgrow(executionPanel, javafx.scene.layout.Priority.ALWAYS);
-
-        progressBox.getChildren().addAll(statusLabel, executionPanel);
-        return progressBox;
-    }
-
     private javafx.scene.layout.HBox buildButtonSection() {
         javafx.scene.layout.HBox buttonBox = new javafx.scene.layout.HBox(10);
         buttonBox.setAlignment(Pos.CENTER_RIGHT);
@@ -383,23 +347,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
         execIcon.setIconSize(14);
         execIcon.setIconColor(Color.WHITE);
         executeBtn.setGraphic(execIcon);
-        executeBtn.setOnAction(e -> execute(false));
-
-        backgroundBtn = new Button("Run in Background");
-        backgroundBtn.getStyleClass().addAll("button", "button-primary");
-        FontIcon bgIcon = new FontIcon(FontAwesomeSolid.CLOCK);
-        bgIcon.setIconSize(14);
-        backgroundBtn.setGraphic(bgIcon);
-        backgroundBtn.setOnAction(e -> execute(true));
-
-        stopBtn = new Button("Stop");
-        stopBtn.getStyleClass().addAll("button", "button-danger");
-        FontIcon stopIcon = new FontIcon(FontAwesomeSolid.STOP);
-        stopIcon.setIconSize(14);
-        stopIcon.setIconColor(Color.WHITE);
-        stopBtn.setGraphic(stopIcon);
-        stopBtn.setDisable(true);
-        stopBtn.setOnAction(e -> stopExecution());
+        executeBtn.setOnAction(e -> openInRunner());
 
         closeBtn = new Button("Close");
         closeBtn.getStyleClass().addAll("button", "button-ghost");
@@ -408,8 +356,53 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
         javafx.scene.layout.Region spacer = new javafx.scene.layout.Region();
         javafx.scene.layout.HBox.setHgrow(spacer, javafx.scene.layout.Priority.ALWAYS);
 
-        buttonBox.getChildren().addAll(closeBtn, spacer, stopBtn, backgroundBtn, executeBtn);
+        // Stop / background controls are gone — they only made sense while the
+        // dialog hosted execution. The runner owns pause/stop/background now.
+        buttonBox.getChildren().addAll(closeBtn, spacer, executeBtn);
         return buttonBox;
+    }
+
+    /** Launches the add-secondary-IPs operation inside the unified OperationRunnerView. */
+    private void openInRunner() {
+        List<InstanceIPInfo> selected = instanceData.stream()
+                .filter(InstanceIPInfo::isSelected)
+                .filter(i -> i.getIpsToAdd() > 0)
+                .collect(Collectors.toList());
+        if (selected.isEmpty()) {
+            new Alert(Alert.AlertType.WARNING, "Select at least one instance with IPs to add.").showAndWait();
+            return;
+        }
+
+        com.agency.mtacontrol.service.operation.impl.AddSecondaryIpsOperation.Input input =
+                new com.agency.mtacontrol.service.operation.impl.AddSecondaryIpsOperation.Input();
+        List<com.agency.mtacontrol.service.operation.impl.AddSecondaryIpsOperation.InstanceRequest> reqs = new ArrayList<>();
+        for (InstanceIPInfo info : selected) {
+            com.agency.mtacontrol.service.operation.impl.AddSecondaryIpsOperation.InstanceRequest r =
+                    new com.agency.mtacontrol.service.operation.impl.AddSecondaryIpsOperation.InstanceRequest();
+            r.instanceId = info.getInstanceId();
+            r.name = info.getName();
+            r.primaryEniId = info.getPrimaryEniId();
+            r.ipsToAdd = info.getIpsToAdd();
+            reqs.add(r);
+        }
+        input.instances = reqs;
+        input.allocatePublicIps = allocatePublicIpsCheck.isSelected();
+
+        AWSNetworkService networkService = new AWSNetworkService(clientFactory);
+        com.agency.mtacontrol.service.operation.impl.AddSecondaryIpsOperation op =
+                new com.agency.mtacontrol.service.operation.impl.AddSecondaryIpsOperation(networkService);
+
+        com.agency.mtacontrol.service.operation.view.OperationLaunchSupport.launch(executeBtn, op, input);
+    }
+
+    /**
+     * Fallback log sink used by the still-live {@link #analyzeInstances()}
+     * helper after the legacy execution panel was retired. Logs to SLF4J
+     * only — the runner owns user-facing log output now.
+     */
+    private void appendLog(String message) {
+        if (message == null || message.isBlank()) return;
+        log.info(message);
     }
 
     private void analyzeInstances() {
@@ -519,317 +512,6 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
         int totalPublic = allocatePublicIpsCheck.isSelected() ? totalPrivate : 0;
 
         totalOperationsLabel.setText(String.format("Total operations: %d private IPs, %d public IPs", totalPrivate, totalPublic));
-    }
-
-    private void execute(boolean runInBackground) {
-        List<InstanceIPInfo> selectedForExecution = instanceData.stream()
-                .filter(InstanceIPInfo::isSelected)
-                .filter(info -> info.getIpsToAdd() > 0)
-                .toList();
-
-        if (selectedForExecution.isEmpty()) {
-            ToastNotification.warning("No instances selected or no IPs to add");
-            return;
-        }
-
-        isRunning.set(true);
-        stopRequested.set(false);
-
-        // Show and initialize execution panel
-        executionPanel.reset();
-        executionPanel.setVisible(true);
-        executionPanel.setManaged(true);
-        executionPanel.show();
-        executionPanel.startTimer();
-
-        resilienceController = new com.agency.mtacontrol.service.resilience.ResilientOperationController<>("Add Secondary IPs");
-        resilienceController.setStatusCallback(msg -> javafx.application.Platform.runLater(() -> executionPanel.logInfo(msg)));
-        if (executionPanel.getNetworkBanner() != null) {
-            executionPanel.getNetworkBanner().bindToController(resilienceController);
-            executionPanel.getNetworkBanner().showConnected();
-        }
-        resilienceController.addEventHandler(event -> javafx.application.Platform.runLater(() -> {
-            // No pause button in this dialog — events handled by banner only
-        }));
-        resilienceController.start();
-        int totalIpsToAdd = selectedForExecution.stream().mapToInt(InstanceIPInfo::getIpsToAdd).sum();
-        executionPanel.setTotal(totalIpsToAdd);
-        executionPanel.setPending(totalIpsToAdd);
-
-        executeBtn.setDisable(true);
-        backgroundBtn.setDisable(true);
-        stopBtn.setDisable(false);
-        closeBtn.setDisable(true);
-
-        if (runInBackground) {
-            // Submit to OperationManager for background execution
-            int totalIps = selectedForExecution.stream().mapToInt(InstanceIPInfo::getIpsToAdd).sum();
-            String description = totalIps + " IPs for " + selectedForExecution.size() + " instances";
-
-            OperationManager.getInstance().submit(
-                    mode.getDisplayName(),
-                    OperationType.IP_RENEWAL,
-                    () -> executeOperation(selectedForExecution));
-
-            appendLog("Running in background - check Operation Center for progress");
-            ToastNotification.info("Operation running in background");
-
-            // Close dialog
-            Platform.runLater(() -> close());
-        } else {
-            // Run in dialog with visible progress
-            executeWithProgress(selectedForExecution);
-        }
-    }
-
-    private OperationResult executeOperation(List<InstanceIPInfo> instances) {
-        AWSNetworkService networkService = new AWSNetworkService(clientFactory);
-        int total = instances.stream().mapToInt(InstanceIPInfo::getIpsToAdd).sum();
-        AtomicInteger completed = new AtomicInteger(0);
-        AtomicInteger failed = new AtomicInteger(0);
-        List<String> errors = new ArrayList<>();
-
-        for (InstanceIPInfo info : instances) {
-            if (stopRequested.get()) {
-                break;
-            }
-
-            // Network check before each instance
-            if (!com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()) {
-                Platform.runLater(() -> { if (executionPanel != null) executionPanel.logWarning("Network unavailable — waiting for recovery..."); });
-                if (!com.agency.mtacontrol.service.NetworkHealthCheck.waitForNetwork(120_000,
-                        msg -> Platform.runLater(() -> { if (executionPanel != null) executionPanel.logInfo(msg); }))) {
-                    Platform.runLater(() -> { if (executionPanel != null) executionPanel.logError("Network unavailable for 2 minutes — aborting"); });
-                    break;
-                }
-                Platform.runLater(() -> { if (executionPanel != null) executionPanel.logSuccess("Network restored — continuing"); });
-            }
-
-            try {
-                int toAdd = info.getIpsToAdd();
-                if (toAdd > 0 && info.getPrimaryEniId() != null) {
-                    // Add private IPs
-                    List<String> newPrivateIps = networkService.assignSecondaryPrivateIps(
-                            info.getPrimaryEniId(), toAdd);
-
-                    completed.addAndGet(newPrivateIps.size());
-
-                    // Allocate public IPs if requested
-                    if (allocatePublicIpsCheck.isSelected()) {
-                        for (String privateIp : newPrivateIps) {
-                            if (stopRequested.get()) break;
-
-                            IpAllocation eip = networkService.allocateElasticIp();
-                            networkService.associateElasticIp(eip.getAllocationId(),
-                                    info.getPrimaryEniId(), privateIp);
-                        }
-                    }
-                }
-            } catch (Exception e) {
-                if (com.agency.mtacontrol.service.cloud.AWSNetworkService.isRetryableError(e)
-                        && !com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()) {
-                    Platform.runLater(() -> { if (executionPanel != null) executionPanel.logWarning("Network error detected — pausing operation"); });
-                    stopRequested.set(true);
-                    break;
-                }
-                log.error("Failed to add IPs to {}", info.getInstanceId(), e);
-                failed.incrementAndGet();
-                errors.add(info.getName() + ": " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e));
-            }
-        }
-
-        if (failed.get() > 0) {
-            return OperationResult.partial(completed.get() + " IPs added, " + failed.get() + " instances failed", errors);
-        }
-        return OperationResult.success(completed.get() + " IPs added successfully");
-    }
-
-    private void executeWithProgress(List<InstanceIPInfo> instances) {
-        Task<Void> task = new Task<>() {
-            @Override
-            protected Void call() throws Exception {
-                AWSNetworkService networkService = new AWSNetworkService(clientFactory);
-                int totalOps = instances.stream().mapToInt(InstanceIPInfo::getIpsToAdd).sum();
-                if (allocatePublicIpsCheck.isSelected()) {
-                    totalOps *= 2; // Count public IP operations too
-                }
-
-                AtomicInteger completedOps = new AtomicInteger(0);
-                int finalTotalOps = totalOps;
-
-                for (InstanceIPInfo info : instances) {
-                    if (stopRequested.get()) {
-                        updateMessage(!com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()
-                                ? "Stopped: Network connection lost" : "Stopped by user");
-                        break;
-                    }
-
-                    // Network check before each instance
-                    if (!com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()) {
-                        Platform.runLater(() -> { if (executionPanel != null) executionPanel.logWarning("Network unavailable — waiting for recovery..."); });
-                        if (!com.agency.mtacontrol.service.NetworkHealthCheck.waitForNetwork(120_000,
-                                msg -> Platform.runLater(() -> { if (executionPanel != null) executionPanel.logInfo(msg); }))) {
-                            Platform.runLater(() -> { if (executionPanel != null) executionPanel.logError("Network unavailable for 2 minutes — aborting"); });
-                            break;
-                        }
-                        Platform.runLater(() -> { if (executionPanel != null) executionPanel.logSuccess("Network restored — continuing"); });
-                    }
-
-                    int toAdd = info.getIpsToAdd();
-                    if (toAdd <= 0 || info.getPrimaryEniId() == null) {
-                        Platform.runLater(() -> info.setStatus("Skipped"));
-                        continue;
-                    }
-
-                    Platform.runLater(() -> {
-                        info.setStatus("Adding " + toAdd + " private IPs...");
-                        executionPanel.startPhase("Private IPs");
-                        appendLog("[" + info.getName() + "] Adding " + toAdd + " secondary private IPs");
-                    });
-
-                    try {
-                        // Add private IPs
-                        List<String> newPrivateIps = networkService.assignSecondaryPrivateIps(
-                                info.getPrimaryEniId(), toAdd);
-
-                        completedOps.addAndGet(newPrivateIps.size());
-                        updateProgress(completedOps.get(), finalTotalOps);
-
-                        Platform.runLater(() -> appendLog("[" + info.getName() + "] Added " +
-                                newPrivateIps.size() + " private IPs: " + String.join(", ", newPrivateIps)));
-
-                        // Allocate and associate public IPs if requested
-                        if (allocatePublicIpsCheck.isSelected()) {
-                            Platform.runLater(() -> {
-                                info.setStatus("Allocating Elastic IPs...");
-                                executionPanel.completePhase(0);
-                                executionPanel.startPhase("Public IPs");
-                            });
-
-                            for (String privateIp : newPrivateIps) {
-                                if (stopRequested.get()) break;
-
-                                IpAllocation eip = networkService.allocateElasticIp();
-                                networkService.associateElasticIp(eip.getAllocationId(),
-                                        info.getPrimaryEniId(), privateIp);
-
-                                completedOps.incrementAndGet();
-                                updateProgress(completedOps.get(), finalTotalOps);
-
-                                Platform.runLater(() -> appendLog("[" + info.getName() + "] " +
-                                        eip.getPublicIp() + " -> " + privateIp));
-                            }
-                        }
-
-                        final int added = newPrivateIps.size();
-                        Platform.runLater(() -> {
-                            info.setCurrentSecondaryIps(info.getCurrentSecondaryIps() + added);
-                            info.setIpsToAdd(0);
-                            info.setStatus("Done - " + added + " IPs added");
-                        });
-
-                    } catch (Exception e) {
-                        if (com.agency.mtacontrol.service.cloud.AWSNetworkService.isRetryableError(e)
-                                && !com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()) {
-                            Platform.runLater(() -> { if (executionPanel != null) executionPanel.logWarning("Network error detected — pausing operation"); });
-                            stopRequested.set(true);
-                            break;
-                        }
-                        log.error("Failed to add IPs to {}", info.getInstanceId(), e);
-                        String friendlyMsg = com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e);
-                        Platform.runLater(() -> {
-                            info.setStatus("Error: " + friendlyMsg);
-                            appendLog("[" + info.getName() + "] ERROR: " + friendlyMsg);
-                        });
-                    }
-                }
-
-                return null;
-            }
-        };
-
-        task.progressProperty().addListener((obs, oldVal, newVal) -> {
-            // Progress tracked via executionPanel stats
-        });
-
-        task.setOnSucceeded(e -> {
-            if (stopRequested.get()) {
-                boolean networkLost = !com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable();
-                String networkInfo = networkLost ? "Network lost. " : "";
-                long done = instances.stream().filter(i -> "Done".equals(i.getStatus().substring(0, Math.min(4, i.getStatus().length()))) || i.getStatus().startsWith("Done")).count();
-                long pending = instances.size() - done;
-                statusLabel.setText("Stopped — " + networkInfo + done + " done, " + pending + " pending");
-                appendLog("=== STOPPED — " + networkInfo + done + " done, " + pending + " pending ===");
-            } else {
-                boolean hasErrors = instances.stream().anyMatch(i -> i.getStatus().startsWith("Error"));
-                if (hasErrors) {
-                    long errCount = instances.stream().filter(i -> i.getStatus().startsWith("Error")).count();
-                    long doneCount = instances.stream().filter(i -> i.getStatus().startsWith("Done")).count();
-                    statusLabel.setText("Completed — " + doneCount + " done, " + errCount + " failed");
-                    appendLog("=== COMPLETED — " + doneCount + " done, " + errCount + " failed ===");
-                } else {
-                    statusLabel.setText("All " + instances.size() + " completed successfully");
-                    appendLog("=== ALL COMPLETED SUCCESSFULLY ===");
-                }
-            }
-            finishExecution();
-        });
-
-        task.setOnFailed(e -> {
-            Throwable ex = task.getException();
-            String friendlyMsg = com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(ex);
-            statusLabel.setText("Failed: " + friendlyMsg);
-            appendLog("=== FAILED: " + friendlyMsg + " ===");
-            log.error("IP addition failed", ex);
-            finishExecution();
-        });
-
-        task.setOnCancelled(e -> {
-            statusLabel.setText("Cancelled");
-            appendLog("=== CANCELLED ===");
-            finishExecution();
-        });
-
-        new Thread(task).start();
-    }
-
-    private void finishExecution() {
-        isRunning.set(false);
-        if (resilienceController != null) resilienceController.dispose();
-        executionPanel.stopTimer();
-        executionPanel.completeAllPhases();
-        executeBtn.setDisable(false);
-        backgroundBtn.setDisable(false);
-        stopBtn.setDisable(true);
-        closeBtn.setDisable(false);
-        instanceTable.refresh();
-    }
-
-    private void stopExecution() {
-        if (resilienceController != null) resilienceController.gracefulStop();
-        stopRequested.set(true);
-        statusLabel.setText("Stopping...");
-        appendLog("Stop requested - waiting for current operation to complete...");
-    }
-
-    private void appendLog(String message) {
-        if (message == null || message.trim().isEmpty()) return;
-        String msg = message.trim();
-        Platform.runLater(() -> {
-            if (executionPanel != null) {
-                if (msg.contains("ERROR") || msg.contains("Failed")) {
-                    executionPanel.logError(msg);
-                } else if (msg.contains("COMPLETED") || msg.contains("Done") || msg.contains("Added") || msg.contains("->")) {
-                    executionPanel.logSuccess(msg);
-                } else if (msg.contains("CANCELLED") || msg.contains("Stop")) {
-                    executionPanel.logWarning(msg);
-                } else if (msg.contains("===")) {
-                    executionPanel.logPhase(msg.replace("=", "").trim());
-                } else {
-                    executionPanel.logInfo(msg);
-                }
-            }
-        });
     }
 
     /**

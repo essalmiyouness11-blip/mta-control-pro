@@ -25,12 +25,27 @@ public class BackgroundJob {
 
     private final Operation operation;
     private final JobSpec spec;
+    private final com.agency.mtacontrol.service.operation.ExecutionState state =
+            new com.agency.mtacontrol.service.operation.ExecutionState();
     private volatile Future<?> future;
     private volatile JobResult result;
 
     BackgroundJob(Operation operation, JobSpec spec) {
         this.operation = operation;
         this.spec = spec;
+        // Seed identity so any binding view can show the title/id immediately.
+        this.state.setJobId(operation.getId());
+        this.state.setTitle(operation.getName());
+    }
+
+    /**
+     * The observable ViewModel for this job. Dialogs bind their execution
+     * surface (OperationRunnerView / ExecutionPanel) to this state; it
+     * persists across dialog close, can be shown in multiple places, and
+     * is replayable from history.
+     */
+    public com.agency.mtacontrol.service.operation.ExecutionState getState() {
+        return state;
     }
 
     /** Package-private — called by BackgroundJobManager after submitting. */

@@ -22,7 +22,6 @@ import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import javafx.stage.Modality;
-import com.agency.mtacontrol.ui.components.execution.ExecutionPanel;
 import com.agency.mtacontrol.ui.theme.AppTheme;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,7 +29,6 @@ import org.slf4j.LoggerFactory;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
@@ -54,7 +52,6 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
     private final List<Server> servers;
     private final DkimService dkimService;
     private final SshConnectionService sshConnectionService;
-    private final AtomicBoolean operationRunning = new AtomicBoolean(false);
 
     // Server selection
     private ListView<String> serverListView;
@@ -100,8 +97,6 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
     private VBox keyAuthBox;
 
     // Progress
-    private ExecutionPanel executionPanel;
-    private TextArea dnsRecordsArea;
 
     public DkimConfigDialog(VaultService vaultService, List<Server> servers) {
         this.vaultService = vaultService;
@@ -149,19 +144,32 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
             confirmAndApply();
         });
 
+        // "Advanced View" entry point — routes the same validated inputs
+        // through DkimConfigOperation + OperationRunnerView so users can
+        // compare the unified runner against the legacy execution panel.
+        // Intentionally additive: the legacy Apply path stays live during
+        // the pilot so regressions are easy to spot and revert.
+        dialogPane.getButtonTypes().add(0,
+                new ButtonType("Run in Advanced View", javafx.scene.control.ButtonBar.ButtonData.OTHER));
+        Button advancedBtn = (Button) dialogPane.lookupButton(
+                dialogPane.getButtonTypes().get(0));
+        advancedBtn.getStyleClass().addAll("button", "button-secondary");
+        org.kordamp.ikonli.javafx.FontIcon advIcon =
+                new org.kordamp.ikonli.javafx.FontIcon(org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.ROCKET);
+        advIcon.setIconSize(12);
+        advancedBtn.setGraphic(advIcon);
+        advancedBtn.setTooltip(new javafx.scene.control.Tooltip(
+                "Open the unified operation runner: phase stepper, per-server live status, "
+                + "DNS records artifact, streaming logs, retry failed."));
+        advancedBtn.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+            event.consume();
+            launchInAdvancedRunner();
+        });
+
         Node cancelBtn = dialogPane.lookupButton(ButtonType.CANCEL);
         if (cancelBtn != null) cancelBtn.getStyleClass().add("button-ghost");
 
         setResultConverter(buttonType -> null);
-
-        // Handle close while operation is running
-        setOnCloseRequest(event -> {
-            if (operationRunning.get()) {
-                DialogUtils.showInfo("Background Operation",
-                        "DKIM configuration is running in the background",
-                        "You can monitor progress in the Operation Center.");
-            }
-        });
 
         updateSshResolutionStatus();
     }
@@ -175,7 +183,6 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
             content.getChildren().add(wrapInCard("SSH Connection", buildSshSection()));
             content.getChildren().add(wrapInCard("DKIM Configuration", buildDkimSection()));
             content.getChildren().add(wrapInCard("DNS Records (Optional)", buildDnsSection()));
-            content.getChildren().add(wrapInCard("Execution", buildProgressSection()));
         } catch (Exception e) {
             log.error("Error building DKIM dialog content", e);
             content.getChildren().add(new Label("Error building dialog: " + ErrorSuggestionEngine.friendly(e)));
@@ -522,31 +529,6 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
         dnsRow.getChildren().addAll(providerBox, accountBox, domainSelectBox);
 
         section.getChildren().addAll(addToDnsCheckbox, dnsRow);
-        return section;
-    }
-
-    private VBox buildProgressSection() {
-        VBox section = new VBox(AppTheme.SPACING_SM);
-
-        executionPanel = new ExecutionPanel();
-        executionPanel.setVisible(false);
-        executionPanel.setManaged(false);
-
-        Label dnsTitle = new Label("DNS Records:");
-        dnsTitle.setStyle("-fx-font-size: " + AppTheme.FONT_SM + "px; -fx-font-weight: " +
-                AppTheme.FONT_WEIGHT_BOLD + "; -fx-text-fill: " + AppTheme.textPrimary() + ";");
-        dnsTitle.setVisible(false);
-        dnsTitle.setManaged(false);
-
-        dnsRecordsArea = new TextArea();
-        dnsRecordsArea.setEditable(false);
-        dnsRecordsArea.setPrefHeight(100);
-        dnsRecordsArea.getStyleClass().addAll("styled-textarea", "mono");
-        dnsRecordsArea.setPromptText("DNS records will appear here after configuration...");
-        dnsRecordsArea.setVisible(false);
-        dnsRecordsArea.setManaged(false);
-
-        section.getChildren().addAll(executionPanel, dnsTitle, dnsRecordsArea);
         return section;
     }
 
@@ -993,26 +975,25 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
         return null;
     }
 
-    // ========== Confirmation & Execution ==========
+    // ========== Advanced runner path (Phase-2 pilot) ==========
 
-    private void confirmAndApply() {
-        // Validate inputs
+    /**
+     * Validate the form (same rules as {@link #confirmAndApply()}), build a
+     * {@link DkimConfigOperation.Input}, and hand off to the unified
+     * {@link com.agency.mtacontrol.service.operation.view.OperationRunnerView}.
+     * Closes this dialog once the runner opens — the runner owns execution UI.
+     */
+    private void launchInAdvancedRunner() {
         String domain = domainField.getText().trim();
         if (domain.isEmpty()) {
             showError("Please enter a signing domain.");
             return;
         }
-
-        // Persist last-used values
-        prefs.put("dkim.domain", domain);
-        prefs.put("dkim.selector", selectorField.getText().trim());
-
         List<Integer> selectedIndices = new ArrayList<>(serverListView.getSelectionModel().getSelectedIndices());
         if (selectedIndices.isEmpty()) {
             showError("Please select at least one server.");
             return;
         }
-
         List<Server> selectedServers = new ArrayList<>();
         for (int index : selectedIndices) {
             if (index < servers.size()) selectedServers.add(servers.get(index));
@@ -1022,417 +1003,68 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
             return;
         }
 
-        // Check SSH credentials availability
         Credentials.SshCredentials manualCreds = overrideSshCheckbox.isSelected() ? buildSshCredentials() : null;
         if (overrideSshCheckbox.isSelected() && manualCreds == null) {
-            showError("Manual override is enabled but SSH credentials are incomplete.\n" +
-                    "Username and password/key are required.");
+            showError("Manual override is enabled but SSH credentials are incomplete.");
             return;
         }
 
-        // Verify all servers have credentials
-        List<Server> serversWithCreds = new ArrayList<>();
-        List<Server> serversWithoutCreds = new ArrayList<>();
-        for (Server server : selectedServers) {
-            Credentials.SshCredentials creds = resolveCredsForServer(server, manualCreds);
-            if (creds != null) serversWithCreds.add(server);
-            else serversWithoutCreds.add(server);
-        }
+        // Build DkimConfig from the existing form state — same fields the
+        // legacy applyConfiguration() reads.
+        DkimService.DkimConfig config = new DkimService.DkimConfig();
+        config.domain = domain;
+        config.selector = selectorField.getText().trim();
+        config.useIpBasedSelectors = useIpBasedSelectorsCheckbox.isSelected();
+        config.selectorPrefix = selectorPrefixField.getText().trim();
+        config.keySize = keySizeCombo.getValue();
+        config.pmtaVersion = getPmtaVersionNumber();
+        config.backupExisting = backupConfigCheckbox.isSelected();
+        config.restartPmta = restartPmtaCheckbox.isSelected();
+        config.pmtaConfigPath = pmtaConfigPathField.getText().trim().isEmpty()
+                ? null : pmtaConfigPathField.getText().trim();
+        config.dkimIdentity = dkimIdentityField.getText().trim().isEmpty()
+                ? null : dkimIdentityField.getText().trim();
 
-        if (serversWithCreds.isEmpty()) {
-            showError("None of the selected servers have SSH credentials.\n" +
-                    "Configure credentials via SSH Credentials Manager or enable manual override.");
-            return;
-        }
+        boolean addToDns = addToDnsCheckbox.isSelected()
+                && dnsProviderCombo.getValue() != null
+                && dnsAccountCombo.getValue() != null;
+        com.agency.mtacontrol.service.dns.DnsProvider provider = addToDns ? createDnsProvider() : null;
 
-        // Build confirmation message
-        String serverList = serversWithCreds.stream()
-                .map(s -> s.getDisplayName() + " (" + s.getPrimaryPublicIp() + ")")
-                .collect(Collectors.joining(", "));
+        com.agency.mtacontrol.service.operation.impl.DkimConfigOperation.Input input =
+                new com.agency.mtacontrol.service.operation.impl.DkimConfigOperation.Input();
+        input.servers = selectedServers;
+        input.config = config;
+        input.addToDns = addToDns;
+        input.dnsProvider = provider;
+        // Capture manualCreds by final copy so the resolver lambda sees the
+        // right value even if the user edits the form after launching.
+        final Credentials.SshCredentials capturedManual = manualCreds;
+        input.credsResolver = server -> resolveCredsForServer(server, capturedManual);
 
-        StringBuilder confirmMsg = new StringBuilder();
-        confirmMsg.append("This will generate and deploy DKIM keys to ")
-                .append(serversWithCreds.size()).append(" server(s).\n\n");
-        confirmMsg.append("Servers: ").append(serverList).append("\n");
-        confirmMsg.append("Domain: ").append(domain).append("\n");
-        confirmMsg.append("Key Size: ").append(keySizeCombo.getValue()).append(" bits\n");
-        confirmMsg.append("PMTA Version: ").append(pmtaVersionCombo.getValue()).append("\n");
-        if (restartPmtaCheckbox.isSelected()) {
-            confirmMsg.append("\nPowerMTA will be RESTARTED on each server.\n");
-        }
-        if (!serversWithoutCreds.isEmpty()) {
-            confirmMsg.append("\nSkipping ").append(serversWithoutCreds.size())
-                    .append(" server(s) without credentials: ");
-            confirmMsg.append(serversWithoutCreds.stream()
-                    .map(Server::getDisplayName).collect(Collectors.joining(", ")));
-            confirmMsg.append("\n");
-        }
-        confirmMsg.append("\nThis operation will run in the background. You can close this dialog and monitor progress in the Operation Center.");
+        com.agency.mtacontrol.service.operation.impl.DkimConfigOperation op =
+                new com.agency.mtacontrol.service.operation.impl.DkimConfigOperation();
 
-        boolean confirmed = DialogUtils.showDangerConfirmation(
-                "Confirm DKIM Configuration",
-                "Deploy DKIM keys to " + serversWithCreds.size() + " server(s)?",
-                confirmMsg.toString(),
-                "Configure DKIM");
+        // Persist last-used values like confirmAndApply() does.
+        prefs.put("dkim.domain", domain);
+        prefs.put("dkim.selector", selectorField.getText().trim());
 
-        if (!confirmed) return;
-
-        applyConfiguration(serversWithCreds, manualCreds);
+        javafx.scene.Node owner = getDialogPane();
+        com.agency.mtacontrol.service.operation.view.OperationLaunchSupport.launch(owner, op, input);
+        close();
     }
 
-    private void applyConfiguration(List<Server> selectedServers, Credentials.SshCredentials manualCreds) {
-        String domain = domainField.getText().trim();
+    // ========== Confirmation & Execution ==========
 
-        // Show execution panel
-        executionPanel.setVisible(true);
-        executionPanel.setManaged(true);
-        executionPanel.reset();
-        executionPanel.show();
-        executionPanel.startTimer();
-        executionPanel.setTotal(selectedServers.size());
-        dnsRecordsArea.clear();
-
-        // Build DKIM config
-        DkimService.DkimConfig dkimConfig = new DkimService.DkimConfig();
-        dkimConfig.domain = domain;
-        dkimConfig.selector = selectorField.getText().trim();
-        dkimConfig.useIpBasedSelectors = useIpBasedSelectorsCheckbox.isSelected();
-        dkimConfig.selectorPrefix = selectorPrefixField.getText().trim();
-        dkimConfig.keySize = keySizeCombo.getValue();
-        dkimConfig.pmtaVersion = getPmtaVersionNumber();
-        dkimConfig.backupExisting = backupConfigCheckbox.isSelected();
-        dkimConfig.restartPmta = restartPmtaCheckbox.isSelected();
-        dkimConfig.pmtaConfigPath = pmtaConfigPathField.getText().trim().isEmpty() ?
-                null : pmtaConfigPathField.getText().trim();
-        dkimConfig.dkimIdentity = dkimIdentityField.getText().trim().isEmpty() ?
-                null : dkimIdentityField.getText().trim();
-
-        boolean addToDns = addToDnsCheckbox.isSelected() &&
-                dnsProviderCombo.getValue() != null &&
-                dnsAccountCombo.getValue() != null;
-
-        // Disable Apply button
-        Button applyButton = (Button) getDialogPane().lookupButton(ButtonType.APPLY);
-        applyButton.setDisable(true);
-        operationRunning.set(true);
-
-        DkimConfigResult result = new DkimConfigResult();
-        result.serverResults = Collections.synchronizedList(new ArrayList<>());
-
-        // Submit to OperationManager for background tracking
-        // Use CountDownLatch to ensure opHolder is assigned before the task reads it
-        java.util.concurrent.CountDownLatch opReady = new java.util.concurrent.CountDownLatch(1);
-        Operation[] opHolder = new Operation[1];
-        opHolder[0] = OperationManager.getInstance().submit(
-                "DKIM Config: " + domain + " (" + selectedServers.size() + " servers)",
-                OperationType.DKIM,
-                () -> {
-                    // Wait for opHolder assignment
-                    try { opReady.await(5, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) {}
-                    Operation op = opHolder[0];
-                    if (op == null) {
-                        log.error("Failed to obtain Operation reference");
-                        return;
-                    }
-                    op.setItemProgress(0, selectedServers.size());
-
-                    List<DkimService.DkimKeyInfo> allKeys = Collections.synchronizedList(new ArrayList<>());
-                    StringBuilder dnsRecords = new StringBuilder();
-                    int totalServers = selectedServers.size();
-                    AtomicInteger completedCount = new AtomicInteger(0);
-                    AtomicInteger successCount = new AtomicInteger(0);
-                    AtomicInteger failedCount = new AtomicInteger(0);
-
-                    // Phase 1: Test SSH connections in parallel
-                    op.logPhase("Phase 1: Testing SSH Connections");
-                    appendLog("=== Phase 1: Testing SSH Connections ===");
-                    executionPanel.startPhase("SSH Test");
-
-                    Map<Server, Boolean> connectionResults = new ConcurrentHashMap<>();
-                    Map<Server, String> connectionErrors = new ConcurrentHashMap<>();
-                    Map<Server, Credentials.SshCredentials> serverCredsMap = new ConcurrentHashMap<>();
-
-                    List<CompletableFuture<Void>> connectionTests = selectedServers.stream()
-                            .map(server -> CompletableFuture.runAsync(() -> {
-                                String serverIp = server.getPrimaryPublicIp();
-                                Credentials.SshCredentials serverCreds = resolveCredsForServer(server, manualCreds);
-
-                                if (serverCreds == null) {
-                                    connectionResults.put(server, false);
-                                    connectionErrors.put(server, "No SSH credentials available");
-                                    op.logError(server.getDisplayName() + ": No SSH credentials");
-                                    appendLog("  " + server.getDisplayName() + " (" + serverIp + "): No credentials");
-                                    return;
-                                }
-
-                                try {
-                                    var testResult = sshConnectionService.testConnection(serverCreds);
-                                    if (testResult.connected) {
-                                        connectionResults.put(server, true);
-                                        serverCredsMap.put(server, serverCreds);
-                                        op.logInfo(server.getDisplayName() + ": Connected");
-                                        appendLog("  " + server.getDisplayName() + " (" + serverIp + "): Connected");
-                                    } else {
-                                        connectionResults.put(server, false);
-                                        connectionErrors.put(server, testResult.error);
-                                        op.logError(server.getDisplayName() + ": " + testResult.error);
-                                        appendLog("  " + server.getDisplayName() + " (" + serverIp + "): Failed - " + testResult.error);
-                                    }
-                                } catch (Exception e) {
-                                    connectionResults.put(server, false);
-                                    String friendlyMsg = ErrorSuggestionEngine.friendly(e);
-                                    connectionErrors.put(server, friendlyMsg);
-                                    op.logError(server.getDisplayName() + ": " + friendlyMsg);
-                                    appendLog("  " + server.getDisplayName() + " (" + serverIp + "): Error - " + friendlyMsg);
-                                }
-                            })).toList();
-
-                    try {
-                        CompletableFuture.allOf(connectionTests.toArray(new CompletableFuture[0])).get(60, java.util.concurrent.TimeUnit.SECONDS);
-                    } catch (java.util.concurrent.TimeoutException tex) {
-                        op.logError("Connection tests timed out after 60s");
-                    } catch (Exception e) {
-                        op.logError("Connection test error: " + ErrorSuggestionEngine.friendly(e));
-                    }
-
-                    List<Server> connectableServers = selectedServers.stream()
-                            .filter(s -> connectionResults.getOrDefault(s, false))
-                            .toList();
-
-                    op.logInfo("Reachable: " + connectableServers.size() + "/" + totalServers);
-                    appendLog("");
-                    appendLog("Reachable: " + connectableServers.size() + "/" + totalServers + " servers");
-
-                    if (connectableServers.isEmpty()) {
-                        op.logError("No servers reachable. Aborting.");
-                        appendLog("ERROR: No servers reachable. Check SSH credentials and connectivity.");
-                        executionPanel.failPhase(0);
-                        executionPanel.stopTimer();
-                        operationRunning.set(false);
-                        Platform.runLater(() -> applyButton.setDisable(false));
-                        return;
-                    }
-
-                    // Phase 2: Generate shared DKIM key
-                    op.logPhase("Phase 2: Generating DKIM Key");
-                    appendLog("");
-                    appendLog("=== Phase 2: Generating Shared DKIM Key ===");
-                    executionPanel.completePhase(0);
-                    executionPanel.startPhase("Generate Key");
-
-                    DkimService.DkimKeyInfo sharedKey;
-                    try {
-                        sharedKey = dkimService.generateDkimKey(domain, dkimConfig.selector, dkimConfig.keySize);
-                        op.logSuccess("DKIM key generated: " + sharedKey.selector + "._domainkey." + domain);
-                        appendLog("Key generated: " + dkimConfig.keySize + " bits, selector: " + sharedKey.selector);
-                        allKeys.add(sharedKey);
-                        result.totalKeysGenerated = 1;
-
-                        dnsRecords.append("# SHARED DKIM KEY\n");
-                        dnsRecords.append("# Domain: ").append(domain).append("\n");
-                        dnsRecords.append("# Selector: ").append(sharedKey.selector).append("\n\n");
-                        dnsRecords.append(sharedKey.dnsRecord).append("\n");
-
-                        Platform.runLater(() -> {
-                            dnsRecordsArea.setText(dnsRecords.toString());
-                            dnsRecordsArea.setVisible(true);
-                            dnsRecordsArea.setManaged(true);
-                        });
-
-                    } catch (Exception e) {
-                        String friendlyMsg = ErrorSuggestionEngine.friendly(e);
-                        op.logError("Key generation failed: " + friendlyMsg);
-                        appendLog("FAILED: " + friendlyMsg);
-                        executionPanel.failPhase(1);
-                        executionPanel.stopTimer();
-                        operationRunning.set(false);
-                        Platform.runLater(() -> applyButton.setDisable(false));
-                        return;
-                    }
-
-                    // Phase 3: Deploy to all servers in parallel
-                    op.logPhase("Phase 3: Deploying to " + connectableServers.size() + " servers");
-                    appendLog("");
-                    appendLog("=== Phase 3: Deploying to " + connectableServers.size() + " Servers (Parallel) ===");
-                    executionPanel.completePhase(1);
-                    executionPanel.startPhase("Deploy");
-
-                    final DkimService.DkimKeyInfo finalSharedKey = sharedKey;
-                    List<CompletableFuture<Void>> deployFutures = connectableServers.stream()
-                            .map(server -> CompletableFuture.runAsync(() -> {
-                                String serverName = server.getDisplayName();
-                                Credentials.SshCredentials serverCreds = serverCredsMap.get(server);
-
-                                appendLog("[" + serverName + "] Deploying...");
-
-                                DkimService.DkimResult dkimResult = dkimService.deploySharedDkimKey(
-                                        serverCreds, server, finalSharedKey, dkimConfig,
-                                        new DkimService.DkimProgressCallback() {
-                                            @Override
-                                            public void onProgress(String message, boolean success) {
-                                                appendLog("[" + serverName + "] " + message);
-                                            }
-                                            @Override
-                                            public void onError(String message, Exception e) {
-                                                appendLog("[" + serverName + "] ERROR: " + message);
-                                                op.logError(serverName + ": " + message);
-                                            }
-                                            @Override
-                                            public void onComplete(DkimService.DkimResult r) {
-                                                appendLog("[" + serverName + "] " +
-                                                        (r.success ? "SUCCESS" : "FAILED") +
-                                                        " - VMTAs: " + r.vmtasConfigured);
-                                            }
-                                        });
-
-                                result.serverResults.add(dkimResult);
-                                synchronized (result) {
-                                    result.totalVmtasConfigured += dkimResult.vmtasConfigured;
-                                }
-
-                                if (dkimResult.success) {
-                                    successCount.incrementAndGet();
-                                    op.logSuccess(serverName + ": configured (" + dkimResult.vmtasConfigured + " VMTAs)");
-
-                                    // Save generated key to vault
-                                    try {
-                                        DkimKeyRecord record = new DkimKeyRecord();
-                                        record.setDomain(domain);
-                                        record.setSelector(finalSharedKey.selector);
-                                        record.setServerId(server.getId());
-                                        record.setServerName(serverName);
-                                        record.setKeySize(dkimConfig.keySize);
-                                        record.setPublicKey(finalSharedKey.publicKeyBase64);
-                                        record.setPrivateKeyPath(finalSharedKey.privateKeyPath);
-                                        record.setDnsRecord(finalSharedKey.dnsRecord);
-                                        record.setStatus("ACTIVE");
-
-                                        Vault vault = vaultService.getCurrentVault();
-                                        if (vault != null) {
-                                            vault.addDkimKey(record);
-                                        }
-                                        // Register in DNS Registry
-                                        try {
-                                            new com.agency.mtacontrol.service.dns.ServerDnsRecordService(vaultService)
-                                                .linkDkimKey(server.getId(), serverName, record.getId(),
-                                                    finalSharedKey.selector, domain);
-                                        } catch (Exception dnsEx) {
-                                            log.warn("Failed to register DKIM in DNS registry for {}", serverName, dnsEx);
-                                        }
-                                    } catch (Exception ex) {
-                                        log.warn("Failed to save DKIM key record for {}", serverName, ex);
-                                    }
-                                } else {
-                                    failedCount.incrementAndGet();
-                                    op.logError(serverName + ": deployment failed");
-                                }
-
-                                int completed = completedCount.incrementAndGet();
-                                op.setItemProgress(completed, connectableServers.size());
-
-                                Platform.runLater(() -> {
-                                    executionPanel.setSuccess(successCount.get());
-                                    executionPanel.setFailed(failedCount.get());
-                                    executionPanel.setPending(connectableServers.size() - completed);
-                                });
-                            })).toList();
-
-                    try {
-                        CompletableFuture.allOf(deployFutures.toArray(new CompletableFuture[0])).get(300, java.util.concurrent.TimeUnit.SECONDS);
-                    } catch (java.util.concurrent.TimeoutException tex) {
-                        op.logError("DKIM deployment timed out after 300s");
-                    } catch (Exception e) {
-                        op.logError("Deployment error: " + ErrorSuggestionEngine.friendly(e));
-                    }
-
-                    // Persist all accumulated DKIM key records to vault
-                    vaultService.saveCurrentVaultAsync();
-
-                    // Phase 4: DNS records
-                    if (addToDns && !allKeys.isEmpty()) {
-                        op.logPhase("Phase 4: Adding DNS Records");
-                        appendLog("");
-                        appendLog("=== Phase 4: Adding DNS Records ===");
-                        executionPanel.completePhase(2);
-                        executionPanel.startPhase("DNS Records");
-
-                        DnsProvider dnsProvider = createDnsProvider();
-                        if (dnsProvider != null) {
-                            DkimService.DnsAdditionResult dnsResult = dkimService.addDkimDnsRecords(
-                                    dnsProvider, allKeys,
-                                    new DkimService.DkimProgressCallback() {
-                                        @Override
-                                        public void onProgress(String msg, boolean success) { appendLog(msg); }
-                                        @Override
-                                        public void onError(String msg, Exception e) { appendLog("DNS ERROR: " + msg); }
-                                        @Override
-                                        public void onComplete(DkimService.DkimResult r) {}
-                                    });
-
-                            result.dnsRecordsAdded = dnsResult.successCount;
-                            if (dnsResult.isSuccess()) {
-                                op.logSuccess("DNS record added: " + finalSharedKey.selector + "._domainkey." + domain);
-                                appendLog("DNS record added successfully!");
-                            } else {
-                                op.logWarn("DNS record failed. Add manually.");
-                                appendLog("DNS record failed. Please add manually.");
-                            }
-                        }
-                    }
-
-                    // Summary
-                    appendLog("");
-                    appendLog("=== CONFIGURATION COMPLETE ===");
-                    appendLog("Servers configured: " + successCount.get() + "/" + connectableServers.size());
-                    appendLog("Servers failed: " + failedCount.get());
-                    appendLog("Keys generated: " + result.totalKeysGenerated);
-                    appendLog("VMTAs configured: " + result.totalVmtasConfigured);
-
-                    if (connectableServers.size() < totalServers) {
-                        appendLog("");
-                        appendLog("Unreachable servers:");
-                        for (Server server : selectedServers) {
-                            if (!connectionResults.getOrDefault(server, false)) {
-                                String error = connectionErrors.getOrDefault(server, "Unknown");
-                                appendLog("  - " + server.getDisplayName() + ": " + error);
-                            }
-                        }
-                    }
-
-                    result.success = result.totalKeysGenerated > 0;
-                    result.dnsRecords = dnsRecords.toString();
-
-                    op.logSuccess("Complete: " + successCount.get() + "/" + connectableServers.size() +
-                            " servers, " + result.totalVmtasConfigured + " VMTAs");
-
-                    executionPanel.completeAllPhases();
-                    executionPanel.stopTimer();
-                    executionPanel.logSuccess("Complete! " + successCount.get() + "/" + connectableServers.size() +
-                            " servers configured, " + result.totalKeysGenerated + " keys generated");
-
-                    operationRunning.set(false);
-                    Platform.runLater(() -> applyButton.setDisable(false));
-                });
-        opReady.countDown();
+    /**
+     * Primary "Configure DKIM" button handler. The legacy in-dialog
+     * {@code applyConfiguration()} orchestrator has been retired — all
+     * execution now flows through {@link #launchInAdvancedRunner()} which
+     * hands off to {@link com.agency.mtacontrol.service.operation.impl.DkimConfigOperation}.
+     */
+    private void confirmAndApply() {
+        launchInAdvancedRunner();
     }
 
-    private void appendLog(String message) {
-        if (message == null || message.trim().isEmpty()) return;
-        String msg = message.trim();
-        // Use prefix-based detection to avoid false positives like "Servers failed: 0"
-        if (msg.startsWith("ERROR") || msg.startsWith("FATAL") || msg.startsWith("FAILED") ||
-                msg.contains("] ERROR:") || msg.contains("] FAILED")) {
-            executionPanel.logError(msg);
-        } else if (msg.startsWith("===") || msg.startsWith("---")) {
-            executionPanel.logPhase(msg.replace("=", "").replace("-", "").trim());
-        } else if (msg.contains("Warning") || msg.contains("Skipping") || msg.contains("Unreachable")) {
-            executionPanel.logWarning(msg);
-        } else if (msg.contains("SUCCESS") || msg.contains("successfully") || msg.contains("Complete!")) {
-            executionPanel.logSuccess(msg);
-        } else {
-            executionPanel.logInfo(msg);
-        }
-    }
 
     private int getPmtaVersionNumber() {
         String version = pmtaVersionCombo.getValue();

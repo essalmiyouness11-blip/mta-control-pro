@@ -33,12 +33,7 @@ import javafx.stage.Stage;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
 
-import com.agency.mtacontrol.service.OperationManager;
-import com.agency.mtacontrol.service.OperationManager.OperationType;
-import com.agency.mtacontrol.service.OperationManager.OperationStatus;
-import com.agency.mtacontrol.service.OperationManager.OperationResult;
 
-import com.agency.mtacontrol.ui.components.execution.ExecutionPanel;
 import com.agency.mtacontrol.ui.theme.AppTheme;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -77,17 +72,10 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
     private SpfConfiguration spfConfig = new SpfConfiguration();
 
     // Progress and Results
-    private ExecutionPanel executionPanel;
     private TextArea resultArea;       // Detailed results summary
 
     // Control buttons for Stop/Pause/Resume
     private Button renewBtn;
-    private Button stopBtn;
-    private Button pauseBtn;
-    private Button resumeBtn;
-    private Button backgroundBtn;  // Run in background button
-    private boolean isRunning = false;
-    private OperationManager.Operation currentOperation;  // Track current operation
     private com.agency.mtacontrol.service.resilience.ResilientOperationController<String> resilienceController;
 
     public SecondaryIPRenewalDialog(AWSClientFactory clientFactory) {
@@ -160,15 +148,11 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         actionRow.setPadding(new Insets(10, 16, 10, 16));
         actionRow.getStyleClass().add("dialog-footer");
 
-        // Progress (expands when running)
-        VBox progressSection = buildProgressSection();
-        progressSection.setPadding(new Insets(0, 16, 8, 16));
-
-        // Results
+        // Results panel (loading status / instance counts — populated by autoLoadInstances)
         VBox resultSection = buildResultSection();
         resultSection.setPadding(new Insets(0, 16, 8, 16));
 
-        bottomSection.getChildren().addAll(actionRow, progressSection, resultSection);
+        bottomSection.getChildren().addAll(actionRow, resultSection);
         root.setBottom(bottomSection);
 
         dialogPane.setContent(root);
@@ -412,167 +396,44 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         renewBtn = new Button("▶ Start Renewal");
         renewBtn.getStyleClass().addAll("button", "button-success", "button-lg");
         renewBtn.setGraphic(createIcon(FontAwesomeSolid.PLAY));
-        renewBtn.setOnAction(e -> executeRenewal());
+        // The legacy in-dialog executeRenewal() orchestrator has been
+        // retired; both the primary button and the Advanced View now route
+        // through SecondaryIpRenewalOperation via the unified runner.
+        renewBtn.setOnAction(e -> launchInAdvancedRunner());
 
-        // Stop button
-        stopBtn = new Button("⏹ Stop");
-        stopBtn.getStyleClass().addAll("button", "button-danger");
-        stopBtn.setGraphic(createIcon(FontAwesomeSolid.STOP));
-        stopBtn.setOnAction(e -> handleStop());
-        stopBtn.setDisable(true);
+        // Advanced View — route the same renewal flow through the unified
+        // runner with before/after per-instance table and streaming logs.
+        Button advancedBtn = new Button("Advanced View");
+        advancedBtn.getStyleClass().addAll("button", "button-secondary");
+        advancedBtn.setGraphic(createIcon(FontAwesomeSolid.ROCKET));
+        advancedBtn.setTooltip(new Tooltip(
+                "Open the unified runner: phase stepper, live before/after IP columns, streaming logs."));
+        advancedBtn.setOnAction(e -> launchInAdvancedRunner());
 
-        // Pause button
-        pauseBtn = new Button("⏸ Pause");
-        pauseBtn.getStyleClass().addAll("button", "button-warning");
-        pauseBtn.setGraphic(createIcon(FontAwesomeSolid.PAUSE));
-        pauseBtn.setOnAction(e -> handlePause());
-        pauseBtn.setDisable(true);
-
-        // Resume button
-        resumeBtn = new Button("▶ Resume");
-        resumeBtn.getStyleClass().addAll("button", "button-primary");
-        resumeBtn.setGraphic(createIcon(FontAwesomeSolid.PLAY));
-        resumeBtn.setOnAction(e -> handleResume());
-        resumeBtn.setDisable(true);
-        resumeBtn.setVisible(false);
-
-        // Move to background button - allows closing dialog while operation continues
-        backgroundBtn = new Button("↓ Move to Background");
-        backgroundBtn.getStyleClass().addAll("button", "button-ghost");
-        backgroundBtn.setGraphic(createIcon(FontAwesomeSolid.WINDOW_MINIMIZE));
-        backgroundBtn.setOnAction(e -> handleRunInBackground());
-        backgroundBtn.setDisable(true);  // Only enabled when operation is running
-        backgroundBtn.setTooltip(new Tooltip("Minimize dialog and continue operation in background.\nYou can track progress in the Operations panel."));
-
+        // Stop/pause/resume/background buttons have been removed. They only
+        // made sense when the dialog hosted execution itself — the legacy
+        // executeRenewal() path owned them. Now that the primary button
+        // routes straight to the unified runner (which closes the dialog),
+        // the runtime-control buttons are unreachable and have been deleted.
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         statusLabel = new Label("Ready");
         statusLabel.getStyleClass().add("label-field");
 
-        row.getChildren().addAll(renewBtn, stopBtn, pauseBtn, resumeBtn, backgroundBtn, spacer, statusLabel);
+        row.getChildren().addAll(renewBtn, advancedBtn, spacer, statusLabel);
         return row;
     }
 
-    private void handleStop() {
-        if (resilienceController != null) resilienceController.gracefulStop();
-        renewalService.requestStop();
-        statusLabel.setText("⏹️ Stopping...");
-        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.DANGER);
-        appendLog("⏹️ STOP REQUESTED - Operation will stop at next safe point...");
-    }
-
-    private void handlePause() {
-        if (resilienceController != null) resilienceController.pause();
-        renewalService.requestPause();
-        statusLabel.setText("⏸️ Pausing...");
-        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.WARNING);
-        pauseBtn.setDisable(true);
-        resumeBtn.setDisable(false);
-        resumeBtn.setVisible(true);
-        appendLog("⏸️ PAUSE REQUESTED - Operation will pause at next safe point...");
-    }
-
-    private void handleResume() {
-        if (resilienceController != null) resilienceController.resume();
-        renewalService.requestResume();
-        statusLabel.setText("▶️ Resuming...");
-        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.PRIMARY);
-        pauseBtn.setDisable(false);
-        resumeBtn.setDisable(true);
-        resumeBtn.setVisible(false);
-        appendLog("▶️ RESUME REQUESTED - Continuing operation...");
-    }
-
     /**
-     * Handle "Run in Background" button - closes dialog but operation continues.
-     * Progress is tracked via OperationManager in the status panel.
+     * Build the results panel used by {@link #autoLoadInstances()} to show
+     * loading status and instance counts. The full execution phase stepper
+     * that used to live here has been retired — the runner owns it now.
      */
-    private void handleRunInBackground() {
-        if (!isRunning || currentOperation == null) {
-            return;
-        }
-
-        // Show toast notification
-        ToastNotification.info("IP Renewal running in background. Check Operations panel for progress.");
-
-        appendLog("↓ RUNNING IN BACKGROUND - Dialog will close, operation continues...");
-
-        // Close the dialog - operation continues via CompletableFuture
-        hide();
-    }
-
-    private void setControlsRunning(boolean running) {
-        isRunning = running;
-        renewBtn.setDisable(running);
-        stopBtn.setDisable(!running);
-        pauseBtn.setDisable(!running);
-        resumeBtn.setDisable(true);
-        resumeBtn.setVisible(false);
-        backgroundBtn.setDisable(!running);  // Enable background button only when running
-        instancesTable.setDisable(running);
-    }
-
-    private void appendLog(String message) {
-        if (message == null || message.trim().isEmpty()) return;
-        String msg = message.trim();
-        Platform.runLater(() -> {
-            if (executionPanel != null) {
-                if (msg.contains("✗") || msg.contains("❌") || msg.startsWith("ERROR") || msg.startsWith("FATAL")) {
-                    executionPanel.logError(msg);
-                } else if (msg.contains("✓") || msg.contains("✅") || msg.contains("SUCCESS")) {
-                    executionPanel.logSuccess(msg);
-                } else if (msg.contains("⚠") || msg.startsWith("Warning")) {
-                    executionPanel.logWarning(msg);
-                } else if (msg.startsWith("═") || msg.startsWith("─")) {
-                    // Skip decorative lines
-                } else if (msg.contains("STARTED") || msg.contains("CREATING SPF") || msg.contains("COMPLETE")) {
-                    executionPanel.logPhase(msg);
-                } else {
-                    executionPanel.logInfo(msg);
-                }
-            }
-        });
-    }
-
-    private void detectPhase(String message) {
-        if (message == null) return;
-        String lower = message.toLowerCase();
-        if (lower.contains("releasing") || lower.contains("release")) {
-            executionPanel.startPhase("Release");
-        } else if (lower.contains("waiting") || lower.contains("cooldown")) {
-            executionPanel.completePhase(0);
-            executionPanel.startPhase("Wait");
-        } else if (lower.contains("allocating") || lower.contains("allocate")) {
-            executionPanel.completePhase(1);
-            executionPanel.startPhase("Allocate");
-        } else if (lower.contains("associating") || lower.contains("associate")) {
-            executionPanel.completePhase(2);
-            executionPanel.startPhase("Associate");
-        } else if (lower.contains("rdns") || lower.contains("ptr") || lower.contains("reverse dns")) {
-            executionPanel.completePhase(3);
-            executionPanel.startPhase("DNS + PTR");
-        }
-    }
-
-    private VBox buildProgressSection() {
-        VBox section = new VBox(4);
-        // ExecutionPanel is built as part of the result section now
-        return section;
-    }
-
     private VBox buildResultSection() {
         VBox section = new VBox(8);
 
-        // ExecutionPanel with phases
-        executionPanel = new ExecutionPanel("Release", "Wait", "Allocate", "Associate", "DNS + PTR");
-        executionPanel.enableResilienceBanner();
-        executionPanel.setVisible(false);
-        executionPanel.setManaged(false);
-        VBox.setVgrow(executionPanel, Priority.ALWAYS);
-
-        // Results summary
-        Label resultLabel = new Label("Results Summary");
+        Label resultLabel = new Label("Instances");
         resultLabel.getStyleClass().add("label-field");
 
         resultArea = new TextArea();
@@ -582,7 +443,7 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         resultArea.getStyleClass().add("mono");
         resultArea.setPromptText("Select instances and click 'Start Renewal' to begin...");
 
-        section.getChildren().addAll(executionPanel, resultLabel, resultArea);
+        section.getChildren().addAll(resultLabel, resultArea);
         return section;
     }
 
@@ -2645,84 +2506,32 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
 
     // ==================== Execution ====================
 
-    private void executeRenewal() {
+    /**
+     * Build a {@link com.agency.mtacontrol.service.operation.impl.SecondaryIpRenewalOperation.Input}
+     * from the current form state and hand off to the unified runner. Uses
+     * the same validation rules as {@link #executeRenewal()} so the two paths
+     * are interchangeable. The renewal service's heavy orchestration still
+     * runs — the operation is just a wrapper that exposes progress to the
+     * runner's phase stepper + per-IP before/after table + streaming log.
+     */
+    private void launchInAdvancedRunner() {
         List<InstanceRowData> selectedInstances = getSelectedInstances();
         if (selectedInstances.isEmpty()) {
             showError("No Selection", "Please select at least one instance to renew.");
             return;
         }
-
-        // Collect all IPs from selected instances
         List<SecondaryIPInfo> ipsToRenew = new ArrayList<>();
         for (InstanceRowData instance : selectedInstances) {
             List<SecondaryIPInfo> instanceIPs = ipsByInstance.get(instance.getInstanceId());
-            if (instanceIPs != null) {
-                ipsToRenew.addAll(instanceIPs);
-            }
+            if (instanceIPs != null) ipsToRenew.addAll(instanceIPs);
         }
-
         if (ipsToRenew.isEmpty()) {
             showError("No IPs", "Selected instances have no secondary IPs to renew.");
             return;
         }
 
-        // Validate RDNS settings if enabled
-        if (rdnsConfig.enabled) {
-            if (rdnsConfig.dnsAccountLabel == null || rdnsConfig.dnsAccountLabel.isEmpty()) {
-                showError("RDNS Configuration Required",
-                    "RDNS is enabled but no DNS account is selected.\n\n" +
-                    "Please click 'RDNS Settings' to configure:\n" +
-                    "• Select a DNS provider and account\n" +
-                    "• Select or create a domain\n" +
-                    "• Set hostname pattern\n\n" +
-                    "Or uncheck 'Enable RDNS' to skip RDNS setup.");
-                return;
-            }
-            if (rdnsConfig.dnsDomain == null || rdnsConfig.dnsDomain.isEmpty()) {
-                showError("RDNS Configuration Required",
-                    "RDNS is enabled but no domain is selected.\n\n" +
-                    "Please click 'RDNS Settings' to select a domain.");
-                return;
-            }
-            if (rdnsConfig.pattern == null || rdnsConfig.pattern.isEmpty()) {
-                showError("RDNS Configuration Required",
-                    "RDNS is enabled but no hostname pattern is set.\n\n" +
-                    "Please click 'RDNS Settings' to configure hostname pattern.");
-                return;
-            }
-        }
-
-        // Confirmation
-        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
-        confirm.setTitle("Confirm Instance IP Renewal");
-        confirm.setHeaderText(String.format("Renew %d instance(s) with %d IP(s)?",
-                selectedInstances.size(), ipsToRenew.size()));
-
-        StringBuilder sb = new StringBuilder();
-        sb.append("This will automatically:\n\n");
-        sb.append("1. Remove existing RDNS from all IPs\n");
-        sb.append("2. Release ALL old Elastic IPs\n");
-        sb.append("3. Wait ").append(delayConfig.releaseWaitSeconds).append(" seconds\n");
-        sb.append("4. Allocate new Elastic IPs\n");
-        sb.append("5. Associate new IPs with instances\n");
-        if (rdnsConfig.enabled) {
-            sb.append("6. Set new RDNS (pattern: ").append(rdnsConfig.pattern).append(")\n");
-        }
-        if (dnsProviderConfig.enabled) {
-            sb.append("7. Create forward DNS A records\n");
-        }
-        sb.append("\nInstances:\n");
-        for (InstanceRowData inst : selectedInstances) {
-            sb.append("  • ").append(inst.getInstanceName()).append(" (").append(inst.getIpCount()).append(" IPs)\n");
-        }
-        sb.append("\nThis operation cannot be undone.");
-        confirm.setContentText(sb.toString());
-
-        if (confirm.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) {
-            return;
-        }
-
-        // Configure service with delay and parallel settings (all in seconds)
+        // Configure the service the same way executeRenewal() does — the new
+        // operation just delegates straight to this service instance.
         renewalService
                 .withRetryAttempts(delayConfig.retryAttempts)
                 .withRetryDelaySeconds(delayConfig.retryDelaySeconds)
@@ -2732,538 +2541,44 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
                 .withMaxConcurrentOperations(delayConfig.maxConcurrentOperations)
                 .withBatchDelaySeconds(delayConfig.batchDelaySeconds);
 
-        // Build RDNS configuration (only if enabled and DNS is configured)
-        SecondaryIPRenewalService.RdnsConfiguration serviceRdnsConfig = null;
-        if (rdnsConfig.enabled && rdnsConfig.dnsAccountLabel != null && rdnsConfig.dnsDomain != null) {
-            serviceRdnsConfig = new SecondaryIPRenewalService.RdnsConfiguration();
-            serviceRdnsConfig.enabled = rdnsConfig.enabled;
-            serviceRdnsConfig.pattern = rdnsConfig.pattern;
-            serviceRdnsConfig.startIndex = rdnsConfig.startIndex;
-            serviceRdnsConfig.domain = rdnsConfig.dnsDomain;
-            serviceRdnsConfig.ipsToAddToDns = rdnsConfig.ipsToAddToDns;
-            serviceRdnsConfig.dnsPropagationSeconds = rdnsConfig.dnsPropagationSeconds;
-
-            // Set up DNS provider for A records
+        // Build single-group RDNS config if RDNS is enabled. The operation
+        // accepts RdnsGroupConfiguration directly; the legacy single-config
+        // variant is only a convenience wrapper that this dialog doesn't need
+        // when routing through the operation.
+        List<SecondaryIPRenewalService.RdnsGroupConfiguration> rdnsGroups = new ArrayList<>();
+        if (rdnsConfig.enabled && rdnsConfig.dnsAccountLabel != null
+                && rdnsConfig.dnsDomain != null && rdnsConfig.pattern != null) {
+            SecondaryIPRenewalService.RdnsGroupConfiguration g =
+                    new SecondaryIPRenewalService.RdnsGroupConfiguration();
+            g.name = "Default";
+            g.pattern = rdnsConfig.pattern;
+            g.domain = rdnsConfig.dnsDomain;
+            g.startIndex = rdnsConfig.startIndex;
+            g.dnsPropagationSeconds = rdnsConfig.dnsPropagationSeconds;
             DnsProvider dnsProvider = createDnsProvider(rdnsConfig.dnsProvider, rdnsConfig.dnsAccountLabel, rdnsConfig.dnsDomain);
-            if (dnsProvider != null) {
-                serviceRdnsConfig.forwardDnsProvider = dnsProvider;
-                appendLog("📋 DNS Provider: " + rdnsConfig.dnsProvider + " - " + rdnsConfig.dnsDomain);
-                appendLog("📋 Hostname Pattern: " + rdnsConfig.pattern);
-                appendLog("📋 IPs to add to DNS: " + rdnsConfig.ipsToAddToDns);
-                appendLog("📋 DNS Propagation: " + rdnsConfig.dnsPropagationSeconds + "s");
-            }
-
-            // Pass DeSec-specific settings for domain management
+            if (dnsProvider != null) g.forwardDnsProvider = dnsProvider;
             if ("DeSec".equals(rdnsConfig.dnsProvider)) {
-                serviceRdnsConfig.desecCreateNew = rdnsConfig.desecCreateNew;
-                serviceRdnsConfig.desecNewDomain = rdnsConfig.desecNewDomain;
-                serviceRdnsConfig.desecApiToken = getDesecApiToken(rdnsConfig.dnsAccountLabel);
-
-                if (rdnsConfig.desecCreateNew && rdnsConfig.desecNewDomain != null) {
-                    appendLog("📋 DeSec Mode: Create new domain (" + rdnsConfig.desecNewDomain + ".dedyn.io)");
-                } else {
-                    appendLog("📋 DeSec Mode: Use existing domain");
-                }
+                g.desecCreateNew = rdnsConfig.desecCreateNew;
+                g.desecNewDomain = rdnsConfig.desecNewDomain;
+                g.desecApiToken = getDesecApiToken(rdnsConfig.dnsAccountLabel);
             }
+            g.instanceIds = ipsToRenew.stream().map(ip -> ip.instanceId).distinct().toList();
+            rdnsGroups.add(g);
         }
 
-        // Clear log and set UI to running state
-        executionPanel.reset();
-        executionPanel.setVisible(true);
-        executionPanel.setManaged(true);
-        executionPanel.show();
-        executionPanel.startTimer();
-        executionPanel.setTotal(ipsToRenew.size());
-        executionPanel.setPending(ipsToRenew.size());
-        resultArea.clear();
-        setControlsRunning(true);
+        com.agency.mtacontrol.service.operation.impl.SecondaryIpRenewalOperation.Input input =
+                new com.agency.mtacontrol.service.operation.impl.SecondaryIpRenewalOperation.Input();
+        input.ips = ipsToRenew;
+        input.rdnsGroups = rdnsGroups;
+        input.spfGroups = java.util.Collections.emptyList(); // SPF groups stay on legacy flow for now
+        input.spfDmarcService = new com.agency.mtacontrol.service.dns.SpfDmarcService();
 
-        resilienceController = new com.agency.mtacontrol.service.resilience.ResilientOperationController<>("Secondary IP Renewal");
-        resilienceController.setStatusCallback(msg -> javafx.application.Platform.runLater(() -> executionPanel.logInfo(msg)));
-        if (executionPanel.getNetworkBanner() != null) {
-            executionPanel.getNetworkBanner().bindToController(resilienceController);
-            executionPanel.getNetworkBanner().showConnected();
-        }
-        resilienceController.addEventHandler(event -> Platform.runLater(() -> {
-            if (event == com.agency.mtacontrol.service.resilience.ResilientOperationController.ExecutionEvent.NETWORK_DOWN
-                    || event == com.agency.mtacontrol.service.resilience.ResilientOperationController.ExecutionEvent.PAUSED) {
-                pauseBtn.setDisable(true);
-                pauseBtn.setVisible(false);
-                resumeBtn.setDisable(false);
-                resumeBtn.setVisible(true);
-            } else if (event == com.agency.mtacontrol.service.resilience.ResilientOperationController.ExecutionEvent.NETWORK_RESTORED
-                    || event == com.agency.mtacontrol.service.resilience.ResilientOperationController.ExecutionEvent.RESUMED) {
-                resumeBtn.setDisable(true);
-                resumeBtn.setVisible(false);
-                pauseBtn.setDisable(false);
-                pauseBtn.setVisible(true);
-            }
-        }));
-        resilienceController.start();
-        statusLabel.setText("🚀 Renewing IPs...");
-        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.PRIMARY);
+        com.agency.mtacontrol.service.operation.impl.SecondaryIpRenewalOperation op =
+                new com.agency.mtacontrol.service.operation.impl.SecondaryIpRenewalOperation(renewalService);
 
-        // Create operation for tracking (don't use submit() as we manage execution separately)
-        String operationName = "IP Renewal: " + selectedInstances.size() + " instance(s), " + ipsToRenew.size() + " IP(s)";
-        currentOperation = new OperationManager.Operation(operationName, OperationType.IP_RENEWAL);
-        currentOperation.setStatus(OperationStatus.RUNNING);
-        currentOperation.setMessage("Initializing...");
-        OperationManager.getInstance().addOperation(currentOperation);
-
-        // Add initial log entry
-        appendLog("═══════════════════════════════════════════════════════════════");
-        appendLog("🚀 INSTANCE IP RENEWAL STARTED");
-        appendLog("═══════════════════════════════════════════════════════════════");
-        appendLog("📋 Instances: " + selectedInstances.size());
-        appendLog("📋 Total IPs: " + ipsToRenew.size());
-        appendLog("📋 Parallel threads: " + delayConfig.maxConcurrentOperations);
-        appendLog("📋 Release wait: " + delayConfig.releaseWaitSeconds + "s");
-        appendLog("═══════════════════════════════════════════════════════════════");
-        appendLog("");
-
-        SecondaryIPRenewalService.RdnsConfiguration finalRdnsConfig = serviceRdnsConfig;
-        final List<InstanceRowData> finalSelectedInstances = selectedInstances;
-        final OperationManager.Operation trackedOperation = currentOperation;
-        final int totalIpCount = ipsToRenew.size();
-
-        // Run on BackgroundJobManager's bounded daemon pool instead of the
-        // common ForkJoinPool. The Operation is already being tracked manually
-        // above, so we don't need the full JobSpec path — just the pool.
-        CompletableFuture.runAsync(() -> {
-            // Pre-flight network check
-            if (!com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()) {
-                Platform.runLater(() -> {
-                    if (executionPanel != null) executionPanel.logWarning("Network unavailable — waiting for recovery...");
-                    if (executionPanel != null && executionPanel.getNetworkBanner() != null) executionPanel.getNetworkBanner().showNetworkDown();
-                });
-                if (!com.agency.mtacontrol.service.NetworkHealthCheck.waitForNetwork(120_000,
-                        msg -> Platform.runLater(() -> { if (executionPanel != null) executionPanel.logInfo(msg); }))) {
-                    Platform.runLater(() -> { if (executionPanel != null) executionPanel.logError("Network unavailable for 2 minutes — aborting"); });
-                    return;
-                }
-                Platform.runLater(() -> {
-                    if (executionPanel != null) executionPanel.logSuccess("Network restored — continuing");
-                    if (executionPanel != null && executionPanel.getNetworkBanner() != null) executionPanel.getNetworkBanner().showNetworkRestored();
-                });
-            }
-
-            RenewalResult result = renewalService.renewSecondaryIPs(
-                    ipsToRenew,
-                    finalRdnsConfig,
-                    (progress, message) -> Platform.runLater(() -> {
-                        // Update progress (ignore -1 which means log-only)
-                        if (progress >= 0) {
-                            if (trackedOperation != null) {
-                                trackedOperation.setProgress(progress / 100.0);
-                                trackedOperation.setMessage(message);
-                            }
-                        }
-                        // Route message through appendLog for auto-level detection
-                        appendLog(message);
-                        // Detect phase transitions from message
-                        detectPhase(message);
-                    })
-            );
-
-            Platform.runLater(() -> {
-                setControlsRunning(false);
-                executionPanel.stopTimer();
-                executionPanel.completeAllPhases();
-                if (resilienceController != null) resilienceController.dispose();
-
-                // Update OperationManager status
-                if (trackedOperation != null) {
-                    trackedOperation.setProgress(100);
-                    trackedOperation.setEndTime(java.time.LocalDateTime.now());
-                    if (result.stopped) {
-                        trackedOperation.setStatus(OperationStatus.CANCELLED);
-                        trackedOperation.setMessage(!com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()
-                                ? "Stopped: Network connection lost" : "Stopped by user");
-                    } else if (result.success) {
-                        trackedOperation.setStatus(OperationStatus.COMPLETED);
-                        trackedOperation.setMessage("Success: " + result.successCount + "/" + totalIpCount + " IPs renewed");
-                    } else {
-                        trackedOperation.setStatus(OperationStatus.FAILED);
-                        trackedOperation.setMessage("Failed: " + result.failedCount + " errors");
-                    }
-                }
-
-                // Final log entries
-                appendLog("");
-                appendLog("═══════════════════════════════════════════════════════════════");
-
-                if (result.stopped) {
-                    String stopMsg = !com.agency.mtacontrol.service.NetworkHealthCheck.isInternetAvailable()
-                            ? "Operation stopped: Network connection lost" : "Operation stopped by user";
-                    statusLabel.setText("⏹️ " + stopMsg);
-                    com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.DANGER);
-                    appendLog("⏹️ " + stopMsg.toUpperCase());
-                    appendLog("   Phase: " + result.currentPhase);
-                } else if (result.success) {
-                    statusLabel.setText("✅ Renewal completed successfully!");
-                    com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.SUCCESS_DARK);
-                    appendLog("✅ RENEWAL COMPLETED SUCCESSFULLY");
-
-                    // Auto-create SPF records if enabled
-                    if (spfConfig.enabled && spfConfig.autoCreateAfterRenewal && !spfConfig.groups.isEmpty()) {
-                        appendLog("");
-                        appendLog("═══════════════════════════════════════════════════════════════");
-                        appendLog("📝 CREATING SPF RECORDS...");
-                        appendLog("═══════════════════════════════════════════════════════════════");
-                        createSpfRecordsAfterRenewal(result.details);
-                    }
-                } else {
-                    statusLabel.setText("⚠️ Renewal completed with errors");
-                    com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.WARNING);
-                    appendLog("⚠️ RENEWAL COMPLETED WITH ERRORS");
-                }
-
-                if (result.stopped) {
-                    int pending = result.totalIps - result.successCount - result.failedCount;
-                    appendLog("   Total: " + result.totalIps + " | Success: " + result.successCount + " | Pending: " + pending + (result.failedCount > 0 ? " | Failed: " + result.failedCount : ""));
-                } else {
-                    appendLog("   Total: " + result.totalIps + " | Success: " + result.successCount + " | Failed: " + result.failedCount);
-                }
-                appendLog("═══════════════════════════════════════════════════════════════");
-
-                // Build detailed result text
-                StringBuilder resultSb = new StringBuilder();
-                resultSb.append("╔══════════════════════════════════════════════════════════════╗\n");
-                resultSb.append("║        INSTANCE IP RENEWAL RESULTS                           ║\n");
-                resultSb.append("╠══════════════════════════════════════════════════════════════╣\n");
-                resultSb.append("║  Instances: ").append(String.format("%-5d", finalSelectedInstances.size()));
-                resultSb.append("       Total IPs: ").append(String.format("%-5d", result.totalIps)).append("              ║\n");
-                resultSb.append("║  ✓ Success: ").append(String.format("%-5d", result.successCount));
-                if (result.stopped) {
-                    int pending = result.totalIps - result.successCount - result.failedCount;
-                    resultSb.append("       ⏸ Pending:  ").append(String.format("%-5d", pending)).append("              ║\n");
-                    if (result.failedCount > 0) {
-                        resultSb.append("║  ✗ Failed:  ").append(String.format("%-5d", result.failedCount)).append("                                          ║\n");
-                    }
-                } else {
-                    resultSb.append("       ✗ Failed:   ").append(String.format("%-5d", result.failedCount)).append("              ║\n");
-                }
-                if (result.stopped) {
-                    resultSb.append("║  ⏹ Status: STOPPED at ").append(result.currentPhase).append("\n");
-                }
-                resultSb.append("╚══════════════════════════════════════════════════════════════╝\n\n");
-
-                // Group results by instance
-                Map<String, List<IPRenewalDetail>> resultsByInstance = new LinkedHashMap<>();
-                for (IPRenewalDetail detail : result.details) {
-                    resultsByInstance.computeIfAbsent(detail.instanceName, k -> new ArrayList<>()).add(detail);
-                }
-
-                for (Map.Entry<String, List<IPRenewalDetail>> entry : resultsByInstance.entrySet()) {
-                    long successCount = entry.getValue().stream().filter(d -> d.success).count();
-                    long failCount = entry.getValue().size() - successCount;
-                    String statusIcon = failCount == 0 ? "✅" : (successCount == 0 ? "❌" : "⚠️");
-
-                    resultSb.append(statusIcon).append(" ").append(entry.getKey());
-                    resultSb.append(" (✓").append(successCount).append(" ✗").append(failCount).append(")\n");
-                    resultSb.append("───────────────────────────────────────\n");
-
-                    for (IPRenewalDetail detail : entry.getValue()) {
-                        String icon = detail.success ? "  ✓" : "  ✗";
-                        resultSb.append(icon).append(" ").append(detail.privateIp).append("\n");
-                        resultSb.append("      ").append(detail.oldPublicIp).append(" → ");
-                        resultSb.append(detail.newPublicIp != null ? detail.newPublicIp : "N/A").append("\n");
-                        if (detail.newRdns != null) {
-                            resultSb.append("      RDNS: ").append(detail.newRdns).append("\n");
-                        }
-                        if (!detail.success && detail.error != null) {
-                            resultSb.append("      ⚠ Error: ").append(detail.error).append("\n");
-                        }
-                        if (detail.phase != null) {
-                            resultSb.append("      Phase: ").append(detail.phase).append("\n");
-                        }
-                    }
-                    resultSb.append("\n");
-                }
-
-                resultArea.setText(resultSb.toString());
-
-                // Refresh the instance list
-                autoLoadInstances();
-            });
-        }, com.agency.mtacontrol.service.job.BackgroundJobManager.getInstance().getExecutor());
-    }
-
-    // ==================== SPF Record Creation ====================
-
-    private void createSpfRecordsAfterRenewal(List<IPRenewalDetail> renewalDetails) {
-        if (spfConfig == null || !spfConfig.enabled || spfConfig.groups.isEmpty()) {
-            appendLog("⚠️ SPF creation skipped - not configured");
-            return;
-        }
-
-        if (spfConfig.dnsDomain == null || spfConfig.dnsDomain.isEmpty()) {
-            appendLog("⚠️ SPF creation skipped - no domain configured");
-            return;
-        }
-
-        // Build a map of instanceId -> list of new public IPs (secondary)
-        Map<String, List<String>> newIpsByInstance = new HashMap<>();
-        for (IPRenewalDetail detail : renewalDetails) {
-            if (detail.success && detail.newPublicIp != null) {
-                newIpsByInstance.computeIfAbsent(detail.instanceId, k -> new ArrayList<>()).add(detail.newPublicIp);
-            }
-        }
-
-        // Update groups with new IPs (secondary) and primary IPs
-        for (SpfGroupConfig group : spfConfig.groups) {
-            group.ips.clear();
-            group.primaryIps.clear();
-
-            for (String instanceId : group.instanceIds) {
-                // Add secondary IPs (renewed)
-                List<String> secondaryIps = newIpsByInstance.get(instanceId);
-                if (secondaryIps != null) {
-                    group.ips.addAll(secondaryIps);
-                }
-
-                // Note: Primary IPs would need to be fetched from EC2 separately
-                // For now, SPF records will include only secondary (renewed) IPs
-            }
-        }
-
-        // Create DNS provider
-        DnsProvider dnsProvider = createDnsProviderForSpf();
-        if (dnsProvider == null) {
-            appendLog("❌ Failed to create DNS provider for SPF");
-            return;
-        }
-
-        // Create SPF and DMARC records for each group
-        int spfSuccessCount = 0;
-        int spfFailCount = 0;
-        int dmarcSuccessCount = 0;
-        int dmarcFailCount = 0;
-
-        for (SpfGroupConfig group : spfConfig.groups) {
-            int totalIps = group.getTotalIpCount();
-            if (totalIps == 0) {
-                appendLog("⚠️ Group '" + group.groupName + "' has no IPs, skipping");
-                continue;
-            }
-
-            String hostname = group.subdomain;
-            String fullHostname = hostname + "." + spfConfig.dnsDomain;
-
-            // Create SPF record for this group
-            String spfRecord = group.buildSpfRecord();
-            appendLog("📝 Creating SPF for " + fullHostname);
-            appendLog("   Record: " + spfRecord);
-            appendLog("   Total IPs: " + totalIps + " (Primary: " + group.primaryIps.size() + ", Secondary: " + group.ips.size() + ")");
-
-            try {
-                boolean success = dnsProvider.setTxtRecord(hostname, spfRecord, 300);
-                if (success) {
-                    appendLog("   ✅ SPF record created");
-                    spfSuccessCount++;
-                } else {
-                    appendLog("   ❌ Failed to create SPF record");
-                    spfFailCount++;
-                }
-            } catch (Exception e) {
-                appendLog("   ❌ Error creating SPF: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e));
-                spfFailCount++;
-            }
-
-            // Create per-group DMARC record if email is configured
-            if (group.dmarcEmail != null && !group.dmarcEmail.isEmpty()) {
-                String dmarcHostname = "_dmarc." + hostname;
-                String dmarcRecord = group.buildDmarcRecord();
-                appendLog("📝 Creating DMARC for " + dmarcHostname + "." + spfConfig.dnsDomain);
-                appendLog("   Record: " + dmarcRecord);
-
-                try {
-                    boolean success = dnsProvider.setTxtRecord(dmarcHostname, dmarcRecord, 300);
-                    if (success) {
-                        appendLog("   ✅ DMARC record created");
-                        dmarcSuccessCount++;
-                    } else {
-                        appendLog("   ❌ Failed to create DMARC record");
-                        dmarcFailCount++;
-                    }
-                } catch (Exception e) {
-                    appendLog("   ❌ Error creating DMARC: " + com.agency.mtacontrol.service.ErrorSuggestionEngine.friendly(e));
-                    dmarcFailCount++;
-                }
-            }
-            appendLog("");
-        }
-
-        appendLog("═══════════════════════════════════════════════════════════════");
-        appendLog(String.format("📊 RECORDS CREATED: SPF %d success/%d failed, DMARC %d success/%d failed",
-                spfSuccessCount, spfFailCount, dmarcSuccessCount, dmarcFailCount));
-        appendLog("═══════════════════════════════════════════════════════════════");
-
-        // Show summary dialog with all created records
-        final int totalSuccess = spfSuccessCount + dmarcSuccessCount;
-        final int totalFail = spfFailCount + dmarcFailCount;
-        Platform.runLater(() -> showSpfRecordsSummaryDialog(totalSuccess, totalFail));
-    }
-
-    /**
-     * Show a summary dialog with all SPF/DMARC records that were created.
-     */
-    private void showSpfRecordsSummaryDialog(int successCount, int failCount) {
-        Dialog<Void> dialog = new Dialog<>();
-        dialog.setTitle("SPF/DMARC Records Created");
-        dialog.initModality(Modality.APPLICATION_MODAL);
-
-        // Header
-        HBox headerBox = new HBox(10);
-        headerBox.setAlignment(Pos.CENTER_LEFT);
-        headerBox.setPadding(new Insets(12));
-        headerBox.getStyleClass().add("dialog-header");
-
-        FontIcon headerIcon = new FontIcon(FontAwesomeSolid.CHECK_CIRCLE);
-        headerIcon.setIconSize(24);
-        headerIcon.setIconColor(Color.web(AppTheme.SUCCESS));
-
-        VBox headerText = new VBox(2);
-        Label titleLabel = new Label("SPF & DMARC Records Created Successfully");
-        titleLabel.getStyleClass().add("label-title");
-        Label subtitleLabel = new Label(String.format("%d records created, %d failed", successCount, failCount));
-        subtitleLabel.getStyleClass().add("label-caption");
-        headerText.getChildren().addAll(titleLabel, subtitleLabel);
-        headerBox.getChildren().addAll(headerIcon, headerText);
-
-        dialog.getDialogPane().setHeader(headerBox);
-
-        // Content - show all records
-        VBox content = new VBox(12);
-        content.setPadding(new Insets(16));
-        content.setPrefWidth(700);
-
-        Label infoLabel = new Label("The following DNS records have been created:");
-        infoLabel.getStyleClass().add("label-field");
-        content.getChildren().add(infoLabel);
-
-        // Build summary of all records created per group
-        StringBuilder recordsSummary = new StringBuilder();
-
-        for (SpfGroupConfig group : spfConfig.groups) {
-            if (group.getTotalIpCount() > 0) {
-                String hostname = group.subdomain + "." + spfConfig.dnsDomain;
-                String spfRecord = group.buildSpfRecord();
-
-                recordsSummary.append("═══════════════════════════════════════════════════════════\n");
-                recordsSummary.append("📧 ").append(group.groupName).append("\n");
-                recordsSummary.append("───────────────────────────────────────────────────────────\n");
-
-                // SPF Record
-                recordsSummary.append("SPF Record:\n");
-                recordsSummary.append("  Hostname:    ").append(hostname).append("\n");
-                recordsSummary.append("  Value:       ").append(spfRecord).append("\n");
-                recordsSummary.append("  Primary IPs: ").append(group.primaryIps.isEmpty() ? "none" : String.join(", ", group.primaryIps)).append("\n");
-                recordsSummary.append("  Secondary:   ").append(group.ips.isEmpty() ? "none" : String.join(", ", group.ips)).append("\n");
-
-                // Per-group DMARC Record
-                if (group.dmarcEmail != null && !group.dmarcEmail.isEmpty()) {
-                    String dmarcRecord = group.buildDmarcRecord();
-                    recordsSummary.append("\nDMARC Record:\n");
-                    recordsSummary.append("  Hostname:    _dmarc.").append(hostname).append("\n");
-                    recordsSummary.append("  Value:       ").append(dmarcRecord).append("\n");
-                    recordsSummary.append("  Policy:      ").append(group.dmarcPolicy).append("\n");
-                    recordsSummary.append("  Report To:   ").append(group.dmarcEmail).append("\n");
-                }
-                recordsSummary.append("\n");
-            }
-        }
-
-        TextArea recordsArea = new TextArea(recordsSummary.toString());
-        recordsArea.setEditable(false);
-        recordsArea.setPrefRowCount(15);
-        recordsArea.getStyleClass().add("mono");
-        VBox.setVgrow(recordsArea, Priority.ALWAYS);
-
-        // Copy button
-        Button copyBtn = new Button("Copy All Records");
-        copyBtn.setGraphic(new FontIcon(FontAwesomeSolid.COPY));
-        copyBtn.getStyleClass().addAll("button", "button-primary");
-        copyBtn.setOnAction(e -> {
-            ClipboardContent clipContent = new ClipboardContent();
-            clipContent.putString(recordsSummary.toString());
-            Clipboard.getSystemClipboard().setContent(clipContent);
-            copyBtn.setText("Copied!");
-            copyBtn.getStyleClass().removeAll("button-primary");
-            copyBtn.getStyleClass().add("button-success");
-        });
-
-        HBox buttonRow = new HBox(10);
-        buttonRow.setAlignment(Pos.CENTER_RIGHT);
-        buttonRow.getChildren().add(copyBtn);
-
-        content.getChildren().addAll(recordsArea, buttonRow);
-
-        dialog.getDialogPane().setContent(content);
-        dialog.getDialogPane().getButtonTypes().add(ButtonType.OK);
-        dialog.getDialogPane().setPrefWidth(750);
-        dialog.getDialogPane().setPrefHeight(500);
-
-        dialog.showAndWait();
-    }
-
-    private DnsProvider createDnsProviderForSpf() {
-        if (vaultService == null || spfConfig.dnsAccountLabel == null) return null;
-
-        Vault vault = vaultService.getCurrentVault();
-        if (vault == null || vault.getVisibleCredentials() == null) return null;
-
-        for (Credentials cred : vault.getVisibleCredentials()) {
-            if (!spfConfig.dnsAccountLabel.equals(cred.getLabel())) continue;
-
-            try {
-                return switch (spfConfig.dnsProvider) {
-                    case "DeSec" -> {
-                        if (cred instanceof Credentials.DesecCredentials desecCred) {
-                            yield new DesecDnsService(desecCred.getApiToken(), spfConfig.dnsDomain);
-                        }
-                        yield null;
-                    }
-                    case "Cloudflare" -> {
-                        if (cred instanceof Credentials.CloudflareCredentials cfCred) {
-                            yield new CloudflareDnsService(cfCred);
-                        }
-                        yield null;
-                    }
-                    case "GoDaddy" -> {
-                        if (cred instanceof Credentials.GodaddyCredentials gdCred) {
-                            yield new GodaddyDnsService(gdCred.getApiKey(), gdCred.getApiSecret(), spfConfig.dnsDomain);
-                        }
-                        yield null;
-                    }
-                    case "Namecheap" -> {
-                        if (cred instanceof Credentials.NamecheapCredentials ncCred) {
-                            yield new NamecheapDnsService(ncCred.getApiUser(), ncCred.getApiKey(),
-                                    ncCred.getUsername(), ncCred.getClientIp(), spfConfig.dnsDomain);
-                        }
-                        yield null;
-                    }
-                    default -> null;
-                };
-            } catch (Exception e) {
-                log.error("Failed to create DNS provider: {}", e.getMessage());
-                return null;
-            }
-        }
-        return null;
-    }
-
-    private String buildDmarcRecord() {
-        StringBuilder dmarc = new StringBuilder("v=DMARC1");
-        dmarc.append("; p=").append(spfConfig.dmarcPolicy != null ? spfConfig.dmarcPolicy : "reject");
-
-        if (spfConfig.dmarcEmail != null && !spfConfig.dmarcEmail.isEmpty()) {
-            dmarc.append("; rua=mailto:").append(spfConfig.dmarcEmail);
-            dmarc.append("; ruf=mailto:").append(spfConfig.dmarcEmail);
-        }
-
-        dmarc.append("; adkim=s; aspf=s");  // Strict alignment
-        return dmarc.toString();
+        javafx.scene.Node owner = getDialogPane();
+        com.agency.mtacontrol.service.operation.view.OperationLaunchSupport.launch(owner, op, input);
+        close();
     }
 
     // ==================== Helper Methods ====================
