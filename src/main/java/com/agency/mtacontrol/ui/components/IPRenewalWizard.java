@@ -1891,26 +1891,20 @@ public class IPRenewalWizard extends WizardDialog {
             return;
         }
 
-        // Discover the actual IPs to renew. Blocking the FX thread here is
-        // fine — discoverSecondaryIPs already runs on the FX thread in the
-        // wizard's legacy path inside a pre-flight check.
+        // Discover the actual IPs to renew.
+        log.info("[AdvancedRunner] Discovering IPs for {} instance(s): {}", selectedInstanceIds.size(), selectedInstanceIds);
         final List<SecondaryIPInfo> ips;
         try {
             ips = renewalService.discoverSecondaryIPs(selectedInstanceIds);
         } catch (Exception ex) {
-            DialogUtils.showConfirmation(
-                    "Discovery Failed",
-                    "Could not discover secondary IPs",
-                    ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName(),
-                    "OK", null, getStage());
+            log.error("[AdvancedRunner] Discovery failed", ex);
+            ToastNotification.error("IP discovery failed: " + ex.getMessage());
             return;
         }
+        log.info("[AdvancedRunner] Discovered {} secondary IP(s)", ips != null ? ips.size() : 0);
         if (ips == null || ips.isEmpty()) {
-            DialogUtils.showConfirmation(
-                    "No IPs Found",
-                    "No secondary IPs to renew",
-                    "The selected instances have no secondary private IPs.",
-                    "OK", null, getStage());
+            log.warn("[AdvancedRunner] No secondary IPs found — aborting runner launch");
+            ToastNotification.warning("No secondary IPs found on selected instances");
             return;
         }
 
@@ -1939,15 +1933,31 @@ public class IPRenewalWizard extends WizardDialog {
         com.agency.mtacontrol.service.operation.impl.SecondaryIpRenewalOperation op =
                 new com.agency.mtacontrol.service.operation.impl.SecondaryIpRenewalOperation(renewalService);
 
-        javafx.stage.Stage runnerStage = com.agency.mtacontrol.service.operation.view.OperationLaunchSupport
-                .launch(getStage() != null ? getStage().getScene().getRoot() : null, op, input);
-        runnerStage.setOnHidden(ev -> {
-            // Refresh instance state after the runner closes so the wizard's
-            // tables show the new IPs if the user comes back.
-            try { loadInstances(); } catch (Exception ignored) {}
-        });
+        try {
+            log.info("[AdvancedRunner] Launching OperationRunnerView with {} IPs, {} RDNS groups, {} SPF groups",
+                    ips.size(), serviceRdnsGroups.size(), serviceSpfGroups.size());
 
-        closeWithSuccess();
+            javafx.scene.Node ownerNode = null;
+            try {
+                javafx.stage.Stage wizardStage = getStage();
+                if (wizardStage != null && wizardStage.getScene() != null) {
+                    ownerNode = wizardStage.getScene().getRoot();
+                }
+            } catch (Exception ignored) {}
+
+            javafx.stage.Stage runnerStage = com.agency.mtacontrol.service.operation.view.OperationLaunchSupport
+                    .launch(ownerNode, op, input);
+            log.info("[AdvancedRunner] Runner Stage created: {} (showing={})", runnerStage.getTitle(), runnerStage.isShowing());
+
+            runnerStage.setOnHidden(ev -> {
+                try { loadInstances(); } catch (Exception ignored) {}
+            });
+
+            closeWithSuccess();
+        } catch (Exception ex) {
+            log.error("[AdvancedRunner] Failed to launch runner", ex);
+            ToastNotification.error("Runner launch failed: " + ex.getMessage());
+        }
     }
 
 

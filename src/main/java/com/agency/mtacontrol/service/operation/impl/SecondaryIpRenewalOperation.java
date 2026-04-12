@@ -335,6 +335,7 @@ public class SecondaryIpRenewalOperation
 
     @Override
     public Node buildTargetTable(ExecutionState state) {
+        if (state == null) return null; // Called with null from constructor; real table built in bindState()
         TableView<Target> table = new TableView<>(state.getTargets());
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setPlaceholder(new Label("No targets"));

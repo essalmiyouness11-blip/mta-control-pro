@@ -46,15 +46,17 @@ public final class OperationLaunchSupport {
         stage.setWidth(1150);
         stage.setHeight(740);
 
-        // Parent for modal/Z-order — use the owner button's window if available.
-        Window parent = ownerNode != null && ownerNode.getScene() != null
-                ? ownerNode.getScene().getWindow() : null;
-        if (parent != null) stage.initOwner(parent);
+        // DO NOT call stage.initOwner(parent) — when the parent dialog closes
+        // (e.g. IPRenewalWizard's closeWithSuccess()), JavaFX hides all owned
+        // child stages automatically. The runner must be an independent
+        // top-level window so it survives the parent dialog closing.
 
-        Scene scene = new Scene(runner);
         // Copy stylesheets from the parent scene so buttons, labels, and
         // theme classes resolve. The runner view uses AppTheme + operation
         // CSS classes that live in aws-theme.css and dark-theme.css.
+        Window parent = ownerNode != null && ownerNode.getScene() != null
+                ? ownerNode.getScene().getWindow() : null;
+        Scene scene = new Scene(runner);
         if (parent != null && parent.getScene() != null) {
             scene.getStylesheets().addAll(parent.getScene().getStylesheets());
         }
@@ -64,6 +66,8 @@ public final class OperationLaunchSupport {
 
         stage.setScene(scene);
         stage.show();
+        stage.toFront();
+        stage.requestFocus();
         return stage;
     }
 
