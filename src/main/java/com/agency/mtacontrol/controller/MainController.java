@@ -4856,11 +4856,11 @@ public class MainController {
 
         try {
             AWSClientFactory clientFactory = createActiveClientFactory();
-            // Use the new wizard-based IP Renewal dialog
-            IPRenewalWizard wizard = new IPRenewalWizard(clientFactory, vaultService);
+            // Use the rebuilt MVVM wizard (12 files in iprenewal/ package)
+            com.agency.mtacontrol.ui.components.iprenewal.NewIPRenewalWizard wizard =
+                    new com.agency.mtacontrol.ui.components.iprenewal.NewIPRenewalWizard(clientFactory, vaultService);
             java.util.Optional<Boolean> result = wizard.openWizard();
             if (result.isPresent() && result.get()) {
-                // User completed the wizard - refresh data if needed
                 log.info("IP Renewal Wizard completed successfully");
             }
         } catch (Exception ex) {
