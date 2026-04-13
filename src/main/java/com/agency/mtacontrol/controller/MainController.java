@@ -615,6 +615,8 @@ public class MainController {
         // Ops
         reg.register("report-export", "ops", com.agency.mtacontrol.service.operation.impl.ReportExportOperation::new);
         reg.register("server-health", "ops", com.agency.mtacontrol.service.operation.impl.ServerHealthCheckOperation::new);
+        reg.register("ssh-test", "ops", com.agency.mtacontrol.service.operation.impl.SshConnectionTestOperation::new);
+        reg.register("dns-health", "dns", com.agency.mtacontrol.service.operation.impl.DnsHealthCheckOperation::new);
 
         log.info("Registered {} operations in OperationRegistry", reg.size());
     }
@@ -1054,7 +1056,7 @@ public class MainController {
                 commands.add(new CommandPalette.Command(
                         "Run: " + meta.getTitle(),
                         category,
-                        meta.getIcon() != null ? meta.getIcon() : FontAwesomeSolid.PLAY,
+                        meta.getIcon() instanceof FontAwesomeSolid fas ? fas : FontAwesomeSolid.PLAY,
                         () -> {
                             var op = reg.create(capturedId);
                             if (op != null) {
