@@ -116,46 +116,97 @@ public class Target {
         }
     }
 
-    // ==================== Transitions ====================
+    // ==================== State Machine ====================
+
+    /**
+     * Valid transitions. Any transition not in this set is logged as a
+     * warning but still allowed (soft enforcement) so existing operations
+     * don't break. The guard catches bugs during development; production
+     * execution is never blocked by it.
+     */
+    private static final java.util.Set<String> VALID_TRANSITIONS = java.util.Set.of(
+            // Normal forward flow
+            "QUEUED->RUNNING", "QUEUED->SKIPPED",
+            "RUNNING->SUCCESS", "RUNNING->FAILED", "RUNNING->SKIPPED", "RUNNING->RETRYING",
+            "RETRYING->RUNNING", "RETRYING->FAILED",
+            // Recovery paths
+            "FAILED->RETRYING", "FAILED->RUNNING",
+            "SKIPPED->RUNNING",
+            // Direct terminal (some operations mark QUEUED->SUCCESS or QUEUED->FAILED when
+            // the workflow callback doesn't emit per-target RUNNING messages)
+            "QUEUED->SUCCESS", "QUEUED->FAILED"
+    );
+
+    /** Event listener — set by ExecutionState to collect OperationEvent records. */
+    private java.util.function.Consumer<OperationEvent> eventSink;
+
+    /** Wire an event sink so transitions produce OperationEvent records. */
+    public void setEventSink(java.util.function.Consumer<OperationEvent> sink) {
+        this.eventSink = sink;
+    }
+
+    /**
+     * Central transition method. All {@code markX()} methods delegate here.
+     * Validates the transition, emits an {@link OperationEvent}, and sets
+     * the new state.
+     */
+    private void transition(State newState, String msg) {
+        State oldState = state.get();
+        if (oldState == newState) return; // No-op same-state transitions
+
+        // Soft validation — warn but don't block
+        String key = oldState + "->" + newState;
+        if (!VALID_TRANSITIONS.contains(key)) {
+            // Log at debug level — common in bulk operations where callbacks skip RUNNING
+            org.slf4j.LoggerFactory.getLogger(Target.class)
+                    .debug("Unusual target transition: {} for target {}", key, id);
+        }
+
+        // Emit event before state change so listeners see the old state
+        if (eventSink != null) {
+            eventSink.accept(OperationEvent.of(id, oldState, newState, msg));
+        }
+
+        if (msg != null) message.set(msg);
+        state.set(newState);
+    }
+
+    // ==================== Transitions (public API, unchanged signatures) ====================
 
     public void markRunning() {
-        state.set(State.RUNNING);
+        transition(State.RUNNING, null);
     }
 
     public void markRunning(String msg) {
-        message.set(msg != null ? msg : "");
-        state.set(State.RUNNING);
+        transition(State.RUNNING, msg);
     }
 
     public void markSuccess() {
         progress.set(1.0);
-        state.set(State.SUCCESS);
+        transition(State.SUCCESS, null);
     }
 
     public void markSuccess(String msg) {
-        message.set(msg != null ? msg : "");
         progress.set(1.0);
-        state.set(State.SUCCESS);
+        transition(State.SUCCESS, msg);
     }
 
     public void markFailed(String msg) {
-        message.set(msg != null ? msg : "");
-        state.set(State.FAILED);
+        transition(State.FAILED, msg);
     }
 
     public void markFailed(Throwable t) {
         error.set(t);
-        message.set(t != null ? t.getClass().getSimpleName() + ": " + t.getMessage() : "failed");
-        state.set(State.FAILED);
+        String msg = t != null ? t.getClass().getSimpleName() + ": " + t.getMessage() : "failed";
+        transition(State.FAILED, msg);
     }
 
     public void markSkipped(String reason) {
-        message.set(reason != null ? reason : "");
-        state.set(State.SKIPPED);
+        transition(State.SKIPPED, reason);
     }
 
     public void markRetrying() {
-        state.set(State.RETRYING);
+        transition(State.RETRYING, null);
     }
 
     public void setProgress(double p) {

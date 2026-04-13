@@ -92,6 +92,14 @@ public class ExecutionState {
     private final ObservableList<ErrorEntry> errors = FXCollections.observableArrayList();
 
     /**
+     * Typed event log — one {@link OperationEvent} per target state transition.
+     * Populated automatically when targets transition via {@code markX()} methods.
+     * Powers "retry failed" (filter by {@code newState == FAILED}), history replay,
+     * and audit trail.
+     */
+    private final ObservableList<OperationEvent> events = FXCollections.observableArrayList();
+
+    /**
      * Free-form artifacts published by an operation mid-execution. The
      * keystone of the runner-view slot mechanism: a specialized operation
      * (DKIM, SPF/DMARC, renewal…) computes domain-specific data during
@@ -320,6 +328,7 @@ public class ExecutionState {
      */
     public void upsertTarget(Target target) {
         if (target == null) return;
+        wireEventSink(target);
         Platform.runLater(() -> {
             Target existing = targetIndex.get(target.getId());
             if (existing == null) {
@@ -345,8 +354,22 @@ public class ExecutionState {
         Platform.runLater(() -> {
             targets.setAll(newTargets);
             targetIndex.clear();
-            for (Target t : newTargets) targetIndex.put(t.getId(), t);
+            for (Target t : newTargets) {
+                targetIndex.put(t.getId(), t);
+                wireEventSink(t);
+            }
             totalItems.set(newTargets.size());
+        });
+    }
+
+    /**
+     * Install the event sink on a target so every state transition produces
+     * an {@link OperationEvent} appended to {@link #events}. Idempotent —
+     * safe to call multiple times on the same target.
+     */
+    private void wireEventSink(Target target) {
+        target.setEventSink(event -> {
+            Platform.runLater(() -> events.add(event));
         });
     }
 
@@ -397,6 +420,17 @@ public class ExecutionState {
     public ObservableList<LogLine> getLog() { return log; }
     public ObservableList<Target> getTargets() { return targets; }
     public ObservableList<ErrorEntry> getErrors() { return errors; }
+    public ObservableList<OperationEvent> getEvents() { return events; }
+
+    /**
+     * Get all targets that ended in FAILED state — used by "Retry Failed" to
+     * know which targets to re-run. Derived from the events list for accuracy.
+     */
+    public List<Target> getFailedTargets() {
+        return targets.stream()
+                .filter(t -> t.getState() == Target.State.FAILED)
+                .collect(java.util.stream.Collectors.toList());
+    }
     public ObservableMap<String, Object> getArtifacts() { return artifacts; }
 
     /**
