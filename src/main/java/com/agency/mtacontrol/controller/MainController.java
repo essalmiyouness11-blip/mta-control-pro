@@ -565,13 +565,39 @@ public class MainController {
                 () -> new com.agency.mtacontrol.service.operation.impl.SecondaryIpRenewalOperation(
                         new com.agency.mtacontrol.service.cloud.SecondaryIPRenewalService(createActiveClientFactory())));
 
+        reg.register("ip-migration-specific", "aws",
+                () -> new com.agency.mtacontrol.service.operation.impl.InstanceIpMigrationOperation(
+                        new com.agency.mtacontrol.workflow.InstanceIPMigrationWorkflow(createActiveClientFactory()),
+                        com.agency.mtacontrol.service.operation.impl.InstanceIpMigrationOperation.Variant.SPECIFIC_IPS));
+
+        // Bulk IP Management variants (5)
+        for (var variant : com.agency.mtacontrol.service.operation.impl.BulkIpManagementOperation.Variant.values()) {
+            String id = "bulk-ip-" + variant.name().toLowerCase().replace('_', '-');
+            reg.register(id, "aws", () -> new com.agency.mtacontrol.service.operation.impl.BulkIpManagementOperation(
+                    new com.agency.mtacontrol.workflow.BulkIPManagementWorkflow(createActiveClientFactory()), variant));
+        }
+
+        // Bulk Instance State variants (4)
+        for (var variant : com.agency.mtacontrol.service.operation.impl.BulkInstanceStateOperation.Variant.values()) {
+            String id = "instance-" + variant.name().toLowerCase();
+            reg.register(id, "aws", () -> new com.agency.mtacontrol.service.operation.impl.BulkInstanceStateOperation(
+                    new com.agency.mtacontrol.workflow.BulkInstanceManagementWorkflow(createActiveClientFactory()), variant));
+        }
+
+        // PTR Management variants (2)
+        for (var variant : com.agency.mtacontrol.service.operation.impl.PtrManagementOperation.Variant.values()) {
+            String id = "ptr-" + variant.name().toLowerCase().replace('_', '-');
+            reg.register(id, "dns", () -> new com.agency.mtacontrol.service.operation.impl.PtrManagementOperation(
+                    new com.agency.mtacontrol.workflow.PTRManagementWorkflow(createActiveClientFactory()), variant));
+        }
+
         // AWS Instances
         reg.register("instance-launch", "aws",
                 () -> new com.agency.mtacontrol.service.operation.impl.LaunchEc2InstancesOperation(
                         new com.agency.mtacontrol.service.cloud.EC2InstanceService(createActiveClientFactory())));
 
         // DNS
-        reg.register("ptr-set", "dns", com.agency.mtacontrol.service.operation.impl.SetPtrOperation::new);
+        reg.register("ptr-set-grouped", "dns", com.agency.mtacontrol.service.operation.impl.SetPtrOperation::new);
         reg.register("dns-propagation", "dns", com.agency.mtacontrol.service.operation.impl.DnsPropagationCheckOperation::new);
         reg.register("dns-blacklist", "dns", com.agency.mtacontrol.service.operation.impl.BlacklistCheckOperation::new);
         reg.register("dns-email-auth", "dns", com.agency.mtacontrol.service.operation.impl.EmailAuthAnalyzerOperation::new);
