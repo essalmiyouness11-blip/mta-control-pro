@@ -7778,24 +7778,9 @@ public class MainController {
             LaunchEC2InstanceDialog dialog = new LaunchEC2InstanceDialog(createActiveClientFactory());
             dialog.initOwner(root.getScene().getWindow());
             dialog.showAndWait().ifPresent(config -> {
-                // Offer the advanced runner on every launch so users get plan
-                // preview + per-instance live status on the path that replaces
-                // the bespoke Task<OperationResult> flow below.
-                javafx.scene.control.Alert choice = new javafx.scene.control.Alert(
-                        javafx.scene.control.Alert.AlertType.CONFIRMATION,
-                        "Open the launch in the advanced runner? "
-                                + "(Plan preview + per-instance status + streaming logs)",
-                        new javafx.scene.control.ButtonType("Advanced View"),
-                        new javafx.scene.control.ButtonType("Classic"),
-                        javafx.scene.control.ButtonType.CANCEL);
-                choice.setHeaderText("Launch " + config.getInstanceCount() + " instance(s)");
-                choice.initOwner(root.getScene().getWindow());
-                java.util.Optional<javafx.scene.control.ButtonType> pick = choice.showAndWait();
-                if (pick.isEmpty() || pick.get() == javafx.scene.control.ButtonType.CANCEL) return;
-                if ("Advanced View".equals(pick.get().getText())) {
-                    launchInstancesInAdvancedRunner(config, refreshAction);
-                    return;
-                }
+                // All launches now route through the unified runner — no more
+                // "Advanced View vs Classic" choice dialog.
+                launchInstancesInAdvancedRunner(config, refreshAction);
                 statusLabel.setText("⏳ Launching " + config.getInstanceCount() + " instance(s)...");
                 com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.INFO);
                 statusLabel.setVisible(true);

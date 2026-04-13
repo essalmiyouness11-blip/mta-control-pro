@@ -226,7 +226,9 @@ public class OperationRunnerView<I, O> extends VBox {
                 metadata.getDanger() == OperationMetadata.Danger.DESTRUCTIVE
                         ? FontAwesomeSolid.EXCLAMATION_TRIANGLE : FontAwesomeSolid.PLAY);
         cancelBtn = buildGhostButton("Cancel", FontAwesomeSolid.BAN);
-        retryFailedBtn = buildGhostButton("Retry Failed", FontAwesomeSolid.REDO);
+        retryFailedBtn = buildGhostButton("Retry Failed Targets", FontAwesomeSolid.REDO);
+        Button runAgainBtn = buildGhostButton("Run Again", FontAwesomeSolid.SYNC);
+        Button exportBtn = buildGhostButton("Export CSV", FontAwesomeSolid.FILE_EXPORT);
         closeBtn = buildGhostButton("Close", null);
 
         styleExecuteButtonForDanger();
@@ -237,9 +239,19 @@ public class OperationRunnerView<I, O> extends VBox {
             if (currentJob != null) currentJob.cancel();
         });
         retryFailedBtn.setOnAction(e -> runRetryFailed());
+        runAgainBtn.setOnAction(e -> runExecute());
+        exportBtn.setOnAction(e -> exportResults());
         closeBtn.setOnAction(e -> {
             if (getScene() != null && getScene().getWindow() instanceof javafx.stage.Stage s) s.close();
         });
+
+        // Tooltips for clarity
+        retryFailedBtn.setTooltip(new javafx.scene.control.Tooltip(
+                "Re-run only the targets that failed — successful targets are kept"));
+        runAgainBtn.setTooltip(new javafx.scene.control.Tooltip(
+                "Re-run the entire operation with the same input"));
+        exportBtn.setTooltip(new javafx.scene.control.Tooltip(
+                "Export target results and log to CSV file"));
 
         actionBar = new HBox(AppTheme.SPACING_SM);
         actionBar.setAlignment(Pos.CENTER_RIGHT);
@@ -247,7 +259,8 @@ public class OperationRunnerView<I, O> extends VBox {
         actionBar.getStyleClass().add("operation-runner-action-bar");
         Region actionSpacer = new Region();
         HBox.setHgrow(actionSpacer, Priority.ALWAYS);
-        actionBar.getChildren().addAll(actionSpacer, retryFailedBtn, cancelBtn, planBtn, executeBtn, closeBtn);
+        actionBar.getChildren().addAll(actionSpacer, exportBtn, retryFailedBtn,
+                runAgainBtn, cancelBtn, planBtn, executeBtn, closeBtn);
 
         // Final layout order:
         //   header → (input slot) → phase stepper → stats bar → (artifact slot)
@@ -366,20 +379,37 @@ public class OperationRunnerView<I, O> extends VBox {
 
     private void applyMode(Mode newMode) {
         this.mode = newMode;
+        boolean isConfigure = newMode == Mode.CONFIGURE;
         boolean isExecuting = newMode == Mode.EXECUTE;
         boolean isDone = newMode == Mode.DONE;
 
         statsBar.setVisible(isExecuting || isDone);
         statsBar.setManaged(isExecuting || isDone);
 
-        planBtn.setDisable(isExecuting);
-        executeBtn.setDisable(isExecuting);
-        cancelBtn.setDisable(!isExecuting);
+        // CONFIGURE mode: Plan + Execute visible
+        planBtn.setVisible(isConfigure);
+        planBtn.setManaged(isConfigure);
+        executeBtn.setVisible(isConfigure);
+        executeBtn.setManaged(isConfigure);
+
+        // EXECUTE mode: Cancel visible
         cancelBtn.setVisible(isExecuting);
         cancelBtn.setManaged(isExecuting);
-        retryFailedBtn.setDisable(!isDone);
+
+        // DONE mode: Retry Failed + Run Again + Export + Close visible
         retryFailedBtn.setVisible(isDone);
         retryFailedBtn.setManaged(isDone);
+
+        // Find Run Again and Export buttons by walking the action bar children
+        for (Node n : actionBar.getChildren()) {
+            if (n instanceof Button btn) {
+                String text = btn.getText();
+                if ("Run Again".equals(text) || "Export CSV".equals(text)) {
+                    btn.setVisible(isDone);
+                    btn.setManaged(isDone);
+                }
+            }
+        }
     }
 
     // ==================== Plan ====================
@@ -531,6 +561,41 @@ public class OperationRunnerView<I, O> extends VBox {
         bindToJob(job);
         applyMode(Mode.EXECUTE);
 
+        // Register with OperationManager so the Activity Center's Active tab
+        // shows this running operation. The OperationManager's legacy Operation
+        // object tracks name/status/progress/log alongside the new ExecutionState.
+        try {
+            OperationManager.Operation omOp = new OperationManager.Operation(
+                    metadata.getTitle(), OperationManager.OperationType.OTHER);
+            omOp.setStatus(OperationManager.OperationStatus.RUNNING);
+            omOp.setMessage("Starting...");
+            OperationManager.getInstance().addOperation(omOp);
+            // Bridge ExecutionState status → OperationManager status
+            job.getState().statusProperty().addListener((obs, oldSt, newSt) -> {
+                Platform.runLater(() -> {
+                    switch (newSt) {
+                        case COMPLETED -> {
+                            omOp.setStatus(OperationManager.OperationStatus.COMPLETED);
+                            omOp.setEndTime(java.time.LocalDateTime.now());
+                            omOp.setMessage(job.getResult() != null ? job.getResult().getMessage() : "Complete");
+                        }
+                        case FAILED -> {
+                            omOp.setStatus(OperationManager.OperationStatus.FAILED);
+                            omOp.setEndTime(java.time.LocalDateTime.now());
+                            omOp.setMessage(job.getResult() != null ? job.getResult().getMessage() : "Failed");
+                        }
+                        case CANCELLED -> {
+                            omOp.setStatus(OperationManager.OperationStatus.CANCELLED);
+                            omOp.setEndTime(java.time.LocalDateTime.now());
+                        }
+                        default -> {}
+                    }
+                });
+            });
+        } catch (Exception ignored) {
+            // OperationManager not available — Activity Center won't show this op
+        }
+
         // Transition to DONE when the job reaches a terminal state.
         ChangeListener<ExecutionState.Status> statusListener = (obs, oldS, newS) -> {
             if (newS == ExecutionState.Status.COMPLETED
@@ -554,20 +619,97 @@ public class OperationRunnerView<I, O> extends VBox {
 
     /**
      * Ask the operation for a terminal result pane and reveal the result
-     * holder if it supplies one. Called once per run when the job reaches
-     * a terminal state. Simple ops return null and the holder stays hidden.
+     * holder if it supplies one. If the operation doesn't provide a custom
+     * pane, show a default completion summary with counts and elapsed time.
      */
     private void installResultPane(O result) {
         try {
             Node pane = operation.buildResultPane(result);
+            if (pane == null) {
+                // Default summary for operations that don't provide a custom result pane
+                pane = buildDefaultSummary(result);
+            }
             if (pane != null) {
                 resultHolder.getChildren().setAll(pane);
                 resultHolder.setVisible(true);
                 resultHolder.setManaged(true);
             }
-        } catch (Exception ignored) {
-            // A broken result pane must never mask the terminal state transition.
+        } catch (Exception ignored) {}
+    }
+
+    /** Default completion summary showing target counts + elapsed time. */
+    private Node buildDefaultSummary(O result) {
+        if (boundState == null) return null;
+        HBox summary = new HBox(AppTheme.SPACING_MD);
+        summary.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+
+        int success = boundState.successItemsProperty().get();
+        int failed = boundState.failedItemsProperty().get();
+        int skipped = boundState.skippedItemsProperty().get();
+        long elapsed = boundState.getElapsedMs();
+
+        String statusText = boundState.getStatus() == ExecutionState.Status.COMPLETED
+                ? "Completed" : boundState.getStatus().name();
+        String color = boundState.getStatus() == ExecutionState.Status.COMPLETED
+                ? "#166534" : "#B91C1C";
+
+        Label statusLabel = new Label(statusText);
+        statusLabel.setStyle("-fx-font-weight: 700; -fx-font-size: 13px; -fx-text-fill: " + color + ";");
+
+        String summaryStr = operation.renderSummary(result);
+        Label detailLabel = new Label(summaryStr != null ? summaryStr : "");
+        detailLabel.getStyleClass().add("label-helper");
+
+        String time = formatDuration(Duration.ofMillis(elapsed));
+        Label timeLabel = new Label("(" + time + ")");
+        timeLabel.getStyleClass().add("label-caption");
+
+        String counts = success + " ✓";
+        if (failed > 0) counts += "  " + failed + " ✗";
+        if (skipped > 0) counts += "  " + skipped + " skipped";
+        Label countsLabel = new Label(counts);
+        countsLabel.getStyleClass().add("label-field");
+
+        summary.getChildren().addAll(statusLabel, countsLabel, detailLabel, timeLabel);
+        return summary;
+    }
+
+    /** Export target results + log to a CSV file via a file chooser. */
+    private void exportResults() {
+        if (boundState == null) return;
+        javafx.stage.FileChooser chooser = new javafx.stage.FileChooser();
+        chooser.setTitle("Export Operation Results");
+        chooser.setInitialFileName(metadata.getTitle().replace(" ", "_") + "_results.csv");
+        chooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("CSV", "*.csv"));
+
+        javafx.stage.Window window = getScene() != null ? getScene().getWindow() : null;
+        java.io.File file = chooser.showSaveDialog(window);
+        if (file == null) return;
+
+        try (java.io.PrintWriter pw = new java.io.PrintWriter(file)) {
+            // Header
+            pw.println("Target ID,Label,State,Message");
+            // Targets
+            for (com.agency.mtacontrol.service.operation.Target t : boundState.getTargets()) {
+                pw.printf("\"%s\",\"%s\",\"%s\",\"%s\"%n",
+                        csvEscape(t.getId()),
+                        csvEscape(t.getLabel()),
+                        t.getState().name(),
+                        csvEscape(t.getMessage()));
+            }
+            pw.println();
+            pw.println("# Log");
+            for (com.agency.mtacontrol.service.operation.LogLine line : boundState.getLog()) {
+                pw.printf("[%s] %s%n", line.getLevel().name(), line.getMessage());
+            }
+            com.agency.mtacontrol.ui.components.ToastNotification.success("Exported to " + file.getName());
+        } catch (Exception e) {
+            com.agency.mtacontrol.ui.components.ToastNotification.error("Export failed: " + e.getMessage());
         }
+    }
+
+    private static String csvEscape(String s) {
+        return s != null ? s.replace("\"", "\"\"") : "";
     }
 
     // ==================== Retry failed ====================
