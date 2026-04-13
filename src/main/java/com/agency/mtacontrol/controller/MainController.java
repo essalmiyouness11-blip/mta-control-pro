@@ -421,6 +421,10 @@ public class MainController {
         } catch (Exception e) {
             log.error("Failed to setup operation callbacks", e);
         }
+
+        // Register all operations in the central registry for discovery.
+        registerOperations();
+
         log.info("Showing dashboard...");
         showDashboard();
 
@@ -520,6 +524,73 @@ public class MainController {
         }
 
         log.info("MainController constructor completed");
+    }
+
+    /**
+     * Register all 26 Operation implementations in the central
+     * {@link com.agency.mtacontrol.service.operation.OperationRegistry}
+     * so they're discoverable via {@code registry.create("id")} for
+     * the command palette, menus, and programmatic launching.
+     */
+    private void registerOperations() {
+        var reg = com.agency.mtacontrol.service.operation.OperationRegistry.instance();
+
+        // AWS IPs
+        reg.register("ip-allocate", "aws",
+                () -> new com.agency.mtacontrol.service.operation.impl.ElasticIpAllocateOperation(
+                        new com.agency.mtacontrol.service.cloud.ElasticIPService(createActiveClientFactory())));
+        reg.register("ip-associate", "aws",
+                () -> new com.agency.mtacontrol.service.operation.impl.ElasticIpAssociateOperation(
+                        new com.agency.mtacontrol.service.cloud.ElasticIPService(createActiveClientFactory())));
+        reg.register("ip-disassociate", "aws",
+                () -> new com.agency.mtacontrol.service.operation.impl.ElasticIpDisassociateOperation(
+                        new com.agency.mtacontrol.service.cloud.ElasticIPService(createActiveClientFactory())));
+        reg.register("ip-release", "aws",
+                () -> new com.agency.mtacontrol.service.operation.impl.ElasticIpReleaseOperation(
+                        new com.agency.mtacontrol.service.cloud.ElasticIPReleaseWorkflow(createActiveClientFactory())));
+        reg.register("ip-cleanup-orphaned", "aws",
+                () -> new com.agency.mtacontrol.service.operation.impl.CleanupOrphanedIpsOperation(
+                        new com.agency.mtacontrol.workflow.IPCleanupWorkflow(createActiveClientFactory())));
+        reg.register("ip-cleanup-by-ptr", "aws",
+                () -> new com.agency.mtacontrol.service.operation.impl.CleanupByPtrPatternOperation(
+                        new com.agency.mtacontrol.workflow.IPCleanupWorkflow(createActiveClientFactory())));
+        reg.register("ip-add-secondary", "aws",
+                () -> new com.agency.mtacontrol.service.operation.impl.AddSecondaryIpsOperation(
+                        new com.agency.mtacontrol.service.cloud.AWSNetworkService(createActiveClientFactory())));
+        reg.register("ip-migration", "aws",
+                () -> new com.agency.mtacontrol.service.operation.impl.InstanceIpMigrationOperation(
+                        new com.agency.mtacontrol.workflow.InstanceIPMigrationWorkflow(createActiveClientFactory()),
+                        com.agency.mtacontrol.service.operation.impl.InstanceIpMigrationOperation.Variant.ALL_SECONDARIES));
+        reg.register("ip-renewal", "aws",
+                () -> new com.agency.mtacontrol.service.operation.impl.SecondaryIpRenewalOperation(
+                        new com.agency.mtacontrol.service.cloud.SecondaryIPRenewalService(createActiveClientFactory())));
+
+        // AWS Instances
+        reg.register("instance-launch", "aws",
+                () -> new com.agency.mtacontrol.service.operation.impl.LaunchEc2InstancesOperation(
+                        new com.agency.mtacontrol.service.cloud.EC2InstanceService(createActiveClientFactory())));
+
+        // DNS
+        reg.register("ptr-set", "dns", com.agency.mtacontrol.service.operation.impl.SetPtrOperation::new);
+        reg.register("dns-propagation", "dns", com.agency.mtacontrol.service.operation.impl.DnsPropagationCheckOperation::new);
+        reg.register("dns-blacklist", "dns", com.agency.mtacontrol.service.operation.impl.BlacklistCheckOperation::new);
+        reg.register("dns-email-auth", "dns", com.agency.mtacontrol.service.operation.impl.EmailAuthAnalyzerOperation::new);
+        reg.register("dns-spf-dmarc", "dns",
+                () -> new com.agency.mtacontrol.service.operation.impl.SpfDmarcOperation(
+                        new com.agency.mtacontrol.service.dns.SpfDmarcService(), (p, c) -> null));
+        reg.register("dns-record-bulk", "dns", com.agency.mtacontrol.service.operation.impl.DnsRecordBulkOperation::new);
+
+        // PMTA
+        reg.register("dkim-config", "pmta", com.agency.mtacontrol.service.operation.impl.DkimConfigOperation::new);
+        reg.register("dkim-check", "pmta", com.agency.mtacontrol.service.operation.impl.DkimCheckerOperation::new);
+        reg.register("pmta-status", "pmta", com.agency.mtacontrol.service.operation.impl.PmtaStatusCheckOperation::new);
+        reg.register("pmta-queues", "pmta", com.agency.mtacontrol.service.operation.impl.PmtaQueueCheckOperation::new);
+
+        // Ops
+        reg.register("report-export", "ops", com.agency.mtacontrol.service.operation.impl.ReportExportOperation::new);
+        reg.register("server-health", "ops", com.agency.mtacontrol.service.operation.impl.ServerHealthCheckOperation::new);
+
+        log.info("Registered {} operations in OperationRegistry", reg.size());
     }
 
     /**
@@ -943,6 +1014,31 @@ public class MainController {
         commands.add(new CommandPalette.Command("SSH Credentials", "Operations", FontAwesomeSolid.LOCK, this::showSshCredentialManager));
         commands.add(new CommandPalette.Command("Server Health", "Operations", FontAwesomeSolid.STETHOSCOPE, this::showServerHealthDashboard));
         commands.add(new CommandPalette.Command("About", "Help", FontAwesomeSolid.INFO_CIRCLE, this::showAboutDialog));
+
+        // Add all registered operations as launchable commands.
+        // Each operation gets a "Run: {title}" command that opens the runner.
+        var reg = com.agency.mtacontrol.service.operation.OperationRegistry.instance();
+        for (String opId : reg.listAll()) {
+            try {
+                var probe = reg.create(opId);
+                if (probe == null || probe.getMetadata() == null) continue;
+                var meta = probe.getMetadata();
+                String category = "Run " + (meta.getCategory() != null ? meta.getCategory().toUpperCase() : "Operation");
+                final String capturedId = opId;
+                commands.add(new CommandPalette.Command(
+                        "Run: " + meta.getTitle(),
+                        category,
+                        meta.getIcon() != null ? meta.getIcon() : FontAwesomeSolid.PLAY,
+                        () -> {
+                            var op = reg.create(capturedId);
+                            if (op != null) {
+                                com.agency.mtacontrol.service.operation.view.OperationLaunchSupport
+                                        .launch(contentArea, op, null);
+                            }
+                        }));
+            } catch (Exception ignored) {}
+        }
+
         commandPalette = new CommandPalette(commands);
     }
 

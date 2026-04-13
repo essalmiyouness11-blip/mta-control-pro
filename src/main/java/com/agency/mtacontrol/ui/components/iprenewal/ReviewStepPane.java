@@ -181,7 +181,10 @@ public class ReviewStepPane {
                     input.ips.size(), input.rdnsGroups.size(), input.spfGroups.size());
 
             SecondaryIpRenewalOperation op = new SecondaryIpRenewalOperation(renewalService);
-            javafx.stage.Stage runnerStage = OperationLaunchSupport.launch(null, op, input);
+
+            // Pass root node so stylesheets get copied to the runner's scene
+            javafx.scene.Node ownerNode = root.getScene() != null ? root.getScene().getRoot() : null;
+            javafx.stage.Stage runnerStage = OperationLaunchSupport.launch(ownerNode, op, input);
 
             log.info("[ReviewStep] Runner Stage created: {} (showing={})",
                     runnerStage.getTitle(), runnerStage.isShowing());
