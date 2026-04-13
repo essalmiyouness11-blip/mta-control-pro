@@ -44,8 +44,8 @@ public class RdnsGroupPanelView extends VBox {
         this.viewModel = viewModel;
         this.model = model;
         this.onRemove = onRemove;
-        setPadding(new Insets(12));
-        getStyleClass().add("card-flat");
+        setPadding(new Insets(14));
+        getStyleClass().add("card");
         buildUI();
     }
 
@@ -66,7 +66,9 @@ public class RdnsGroupPanelView extends VBox {
         removeBtn.setTooltip(new Tooltip("Remove this group"));
         removeBtn.setOnAction(e -> onRemove.run());
 
-        header.getChildren().addAll(new Label("Group:"), nameField, removeBtn);
+        Label groupLabel = new Label("Group:");
+        groupLabel.getStyleClass().add("label-field");
+        header.getChildren().addAll(groupLabel, nameField, removeBtn);
         getChildren().add(header);
 
         // ── Hostname pattern ──
@@ -87,7 +89,9 @@ public class RdnsGroupPanelView extends VBox {
             viewModel.hostnamePatternProperty().set(fresh + "-{ip_last}");
         });
 
-        patternRow.getChildren().addAll(new Label("Pattern:"), patternField, regenBtn);
+        Label patternLabel = new Label("Pattern:");
+        patternLabel.getStyleClass().add("label-field");
+        patternRow.getChildren().addAll(patternLabel, patternField, regenBtn);
         getChildren().add(patternRow);
 
         // Preview hostname
@@ -99,7 +103,9 @@ public class RdnsGroupPanelView extends VBox {
         // Validation error
         Label errorLabel = new Label();
         errorLabel.textProperty().bind(viewModel.validationErrorProperty());
-        errorLabel.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-size: 11px;");
+        errorLabel.getStyleClass().add("label-caption");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextColor(errorLabel,
+                com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.DANGER);
         errorLabel.visibleProperty().bind(viewModel.validProperty().not());
         errorLabel.managedProperty().bind(errorLabel.visibleProperty());
         getChildren().add(errorLabel);
@@ -148,11 +154,10 @@ public class RdnsGroupPanelView extends VBox {
         loadingLabel.visibleProperty().bind(dns.loadingProperty());
         loadingLabel.managedProperty().bind(dns.loadingProperty());
 
-        providerRow.getChildren().addAll(
-                new Label("Provider:"), providerCombo,
-                new Label("Account:"), accountCombo,
-                new Label("Domain:"), domainCombo,
-                loadingLabel);
+        Label provLabel = new Label("Provider:"); provLabel.getStyleClass().add("label-field");
+        Label accLabel = new Label("Account:"); accLabel.getStyleClass().add("label-field");
+        Label domLabel = new Label("Domain:"); domLabel.getStyleClass().add("label-field");
+        providerRow.getChildren().addAll(provLabel, providerCombo, accLabel, accountCombo, domLabel, domainCombo, loadingLabel);
 
         // Show/hide based on domain mode
         providerRow.visibleProperty().bind(viewModel.domainModeProperty().isEqualTo(RdnsGroupViewModel.DomainMode.EXISTING));

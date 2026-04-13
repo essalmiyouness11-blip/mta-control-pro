@@ -43,7 +43,9 @@ public class SpfStepPane {
     public Node getContent() { return root; }
 
     public Node[] getToolbarButtons() {
-        Button addBtn = toolbarButton("Add Group", FontAwesomeSolid.PLUS, AppTheme.PRIMARY);
+        Button addBtn = new Button("Add Group");
+        addBtn.setGraphic(icon(FontAwesomeSolid.PLUS));
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyPrimaryButton(addBtn);
         addBtn.setOnAction(e -> {
             String name = "SPF " + (model.spfGroups().size() + 1);
             String subdomain = com.agency.mtacontrol.util.RandomNameGenerator.getInstance().generate("SPF");
@@ -53,16 +55,39 @@ public class SpfStepPane {
             model.spfGroups().add(cfg);
         });
 
-        Button autoGroupBtn = toolbarButton("Auto-Group", FontAwesomeSolid.MAGIC, AppTheme.INFO);
+        Button autoGroupBtn = new Button("Auto-Group");
+        autoGroupBtn.setGraphic(icon(FontAwesomeSolid.MAGIC));
+        com.agency.mtacontrol.ui.theme.StyleUtils.applySecondaryButton(autoGroupBtn);
         autoGroupBtn.setOnAction(e -> autoGroup());
 
-        Button saveBtn = toolbarButton("Save", FontAwesomeSolid.SAVE, "#5243AA");
+        Button regenBtn = new Button("Regenerate Names");
+        regenBtn.setGraphic(icon(FontAwesomeSolid.SYNC_ALT));
+        com.agency.mtacontrol.ui.theme.StyleUtils.applySecondaryButton(regenBtn);
+        regenBtn.setTooltip(new javafx.scene.control.Tooltip("Generate fresh random subdomains for all SPF groups"));
+        regenBtn.setOnAction(e -> {
+            var gen = com.agency.mtacontrol.util.RandomNameGenerator.getInstance();
+            for (IPRenewalModel.SpfGroupConfig g : model.spfGroups()) {
+                g.subdomain = gen.generate("SPF");
+            }
+            rebuildPanels();
+            ToastNotification.success("Regenerated SPF subdomains");
+        });
+
+        Button saveBtn = new Button("Save");
+        saveBtn.setGraphic(icon(FontAwesomeSolid.SAVE));
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyAccentButton(saveBtn);
         saveBtn.setOnAction(e -> {
             model.saveSpfGroupsToVault(vaultService);
             ToastNotification.success("SPF groups saved");
         });
 
-        return new Node[]{ addBtn, autoGroupBtn, saveBtn };
+        return new Node[]{ addBtn, autoGroupBtn, regenBtn, saveBtn };
+    }
+
+    private static FontIcon icon(FontAwesomeSolid type) {
+        FontIcon fi = new FontIcon(type);
+        fi.setIconSize(12);
+        return fi;
     }
 
     private void autoGroup() {
@@ -97,16 +122,9 @@ public class SpfStepPane {
         enableCheck.selectedProperty().bindBidirectional(model.spfEnabledProperty());
         enableCheck.getStyleClass().add("styled-checkbox");
 
-        HBox info = new HBox(AppTheme.SPACING_SM);
-        info.setAlignment(Pos.CENTER_LEFT);
-        info.setPadding(new Insets(8, 12, 8, 12));
-        info.setStyle("-fx-background-color: #DEEBFF; -fx-background-radius: 6;");
-        FontIcon infoIcon = new FontIcon(FontAwesomeSolid.INFO_CIRCLE);
-        infoIcon.setIconSize(14);
-        Label infoLabel = new Label("Configure SPF/DMARC groups to set up email authentication DNS records. "
+        HBox info = com.agency.mtacontrol.ui.theme.StyleUtils.createInfoBox(
+                "Configure SPF/DMARC groups to set up email authentication DNS records. "
                 + "Each group creates SPF and DMARC TXT records on its own DNS provider/domain.");
-        infoLabel.setWrapText(true);
-        info.getChildren().addAll(infoIcon, infoLabel);
 
         javafx.scene.control.ScrollPane scroll = new javafx.scene.control.ScrollPane(groupsContainer);
         scroll.setFitToWidth(true);

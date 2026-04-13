@@ -35,8 +35,8 @@ public class SpfGroupPanelView extends VBox {
         this.viewModel = viewModel;
         this.model = model;
         this.onRemove = onRemove;
-        setPadding(new Insets(12));
-        getStyleClass().add("card-flat");
+        setPadding(new Insets(14));
+        getStyleClass().add("card");
         buildUI();
     }
 
@@ -57,7 +57,9 @@ public class SpfGroupPanelView extends VBox {
         removeBtn.setTooltip(new Tooltip("Remove this group"));
         removeBtn.setOnAction(e -> onRemove.run());
 
-        header.getChildren().addAll(new Label("Group:"), nameField, removeBtn);
+        Label groupLabel = new Label("Group:");
+        groupLabel.getStyleClass().add("label-field");
+        header.getChildren().addAll(groupLabel, nameField, removeBtn);
         getChildren().add(header);
 
         // ── Subdomain ──
@@ -76,7 +78,9 @@ public class SpfGroupPanelView extends VBox {
         regenBtn.setOnAction(e -> viewModel.subdomainProperty().set(
                 com.agency.mtacontrol.util.RandomNameGenerator.getInstance().generate("SPF")));
 
-        subdomainRow.getChildren().addAll(new Label("Subdomain:"), subdomainField, regenBtn);
+        Label subLabel = new Label("Subdomain:");
+        subLabel.getStyleClass().add("label-field");
+        subdomainRow.getChildren().addAll(subLabel, subdomainField, regenBtn);
         getChildren().add(subdomainRow);
 
         // ── SPF / DMARC policies ──
@@ -93,9 +97,9 @@ public class SpfGroupPanelView extends VBox {
         dmarcPolicyCombo.setValue(viewModel.getDmarcPolicy());
         dmarcPolicyCombo.valueProperty().addListener((obs, o, n) -> { if (n != null) viewModel.dmarcPolicyProperty().set(n); });
 
-        policyRow.getChildren().addAll(
-                new Label("SPF:"), spfPolicyCombo,
-                new Label("DMARC:"), dmarcPolicyCombo);
+        Label spfLabel = new Label("SPF:"); spfLabel.getStyleClass().add("label-field");
+        Label dmarcLabel = new Label("DMARC:"); dmarcLabel.getStyleClass().add("label-field");
+        policyRow.getChildren().addAll(spfLabel, spfPolicyCombo, dmarcLabel, dmarcPolicyCombo);
         getChildren().add(policyRow);
 
         // ── DMARC email ──
@@ -106,7 +110,9 @@ public class SpfGroupPanelView extends VBox {
         emailField.setPromptText("rua/ruf email (optional)");
         emailField.getStyleClass().add("styled-input");
         HBox.setHgrow(emailField, Priority.ALWAYS);
-        emailRow.getChildren().addAll(new Label("DMARC Email:"), emailField);
+        Label emailLabel = new Label("DMARC Email:");
+        emailLabel.getStyleClass().add("label-field");
+        emailRow.getChildren().addAll(emailLabel, emailField);
         getChildren().add(emailRow);
 
         // ── A Records option ──
@@ -164,11 +170,10 @@ public class SpfGroupPanelView extends VBox {
         loadingLabel.visibleProperty().bind(dns.loadingProperty());
         loadingLabel.managedProperty().bind(dns.loadingProperty());
 
-        providerRow.getChildren().addAll(
-                new Label("DNS:"), providerCombo,
-                new Label("Account:"), accountCombo,
-                new Label("Domain:"), domainCombo,
-                loadingLabel);
+        Label dnsLabel = new Label("DNS:"); dnsLabel.getStyleClass().add("label-field");
+        Label accLabel = new Label("Account:"); accLabel.getStyleClass().add("label-field");
+        Label domLabel = new Label("Domain:"); domLabel.getStyleClass().add("label-field");
+        providerRow.getChildren().addAll(dnsLabel, providerCombo, accLabel, accountCombo, domLabel, domainCombo, loadingLabel);
         getChildren().add(providerRow);
 
         // ── Instance list ──

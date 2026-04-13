@@ -77,18 +77,10 @@ public class ScopeStepPane {
         VBox content = new VBox(16);
         content.setFillWidth(true);
 
-        // Info banner
-        HBox info = new HBox(AppTheme.SPACING_SM);
-        info.setAlignment(Pos.CENTER_LEFT);
-        info.setPadding(new javafx.geometry.Insets(10, 14, 10, 14));
-        info.setStyle("-fx-background-color: #DEEBFF; -fx-background-radius: 6;");
-        FontIcon infoIcon = new FontIcon(FontAwesomeSolid.INFO_CIRCLE);
-        infoIcon.setIconSize(16);
-        infoIcon.setIconColor(Color.web(COLOR_PRIMARY));
-        Label infoLabel = new Label("Select the instances you want to renew secondary IPs for. "
+        // Info banner — uses themed alert-box
+        HBox info = com.agency.mtacontrol.ui.theme.StyleUtils.createInfoBox(
+                "Select the instances you want to renew secondary IPs for. "
                 + "All secondary public IPs on selected instances will be released and replaced.");
-        infoLabel.setWrapText(true);
-        info.getChildren().addAll(infoIcon, infoLabel);
         content.getChildren().add(info);
 
         // Search field

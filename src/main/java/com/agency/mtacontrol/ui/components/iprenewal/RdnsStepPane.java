@@ -61,7 +61,9 @@ public class RdnsStepPane {
 
     /** Returns toolbar buttons for the WizardDialog step toolbar. */
     public Node[] getToolbarButtons() {
-        Button addBtn = toolbarButton("Add Group", FontAwesomeSolid.PLUS, AppTheme.PRIMARY);
+        Button addBtn = new Button("Add Group");
+        addBtn.setGraphic(icon(FontAwesomeSolid.PLUS));
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyPrimaryButton(addBtn);
         addBtn.setOnAction(e -> {
             String name = "RDNS " + (model.rdnsGroups().size() + 1);
             IPRenewalModel.RdnsGroupConfig cfg = new IPRenewalModel.RdnsGroupConfig();
@@ -70,17 +72,40 @@ public class RdnsStepPane {
             model.rdnsGroups().add(cfg);
         });
 
-        Button autoGroupBtn = toolbarButton("Auto-Group", FontAwesomeSolid.MAGIC, AppTheme.INFO);
+        Button autoGroupBtn = new Button("Auto-Group");
+        autoGroupBtn.setGraphic(icon(FontAwesomeSolid.MAGIC));
+        com.agency.mtacontrol.ui.theme.StyleUtils.applySecondaryButton(autoGroupBtn);
         autoGroupBtn.setOnAction(e -> autoGroup());
 
-        Button saveBtn = toolbarButton("Save", FontAwesomeSolid.SAVE, "#5243AA");
+        Button regenBtn = new Button("Regenerate Names");
+        regenBtn.setGraphic(icon(FontAwesomeSolid.SYNC_ALT));
+        com.agency.mtacontrol.ui.theme.StyleUtils.applySecondaryButton(regenBtn);
+        regenBtn.setTooltip(new javafx.scene.control.Tooltip("Generate fresh random hostnames for all RDNS groups"));
+        regenBtn.setOnAction(e -> {
+            var gen = com.agency.mtacontrol.util.RandomNameGenerator.getInstance();
+            for (IPRenewalModel.RdnsGroupConfig g : model.rdnsGroups()) {
+                g.hostnamePattern = gen.generate("RDNS") + "-{ip_last}";
+            }
+            rebuildPanels();
+            ToastNotification.success("Regenerated RDNS hostnames");
+        });
+
+        Button saveBtn = new Button("Save");
+        saveBtn.setGraphic(icon(FontAwesomeSolid.SAVE));
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyAccentButton(saveBtn);
         saveBtn.setOnAction(e -> {
             syncViewModelsToModel();
             model.saveRdnsGroupsToVault(vaultService);
             ToastNotification.success("RDNS groups saved");
         });
 
-        return new Node[]{ addBtn, autoGroupBtn, saveBtn };
+        return new Node[]{ addBtn, autoGroupBtn, regenBtn, saveBtn };
+    }
+
+    private static FontIcon icon(FontAwesomeSolid type) {
+        FontIcon fi = new FontIcon(type);
+        fi.setIconSize(12);
+        return fi;
     }
 
     /**
@@ -127,17 +152,10 @@ public class RdnsStepPane {
         enableCheck.selectedProperty().bindBidirectional(model.rdnsEnabledProperty());
         enableCheck.getStyleClass().add("styled-checkbox");
 
-        // Info banner
-        HBox info = new HBox(AppTheme.SPACING_SM);
-        info.setAlignment(Pos.CENTER_LEFT);
-        info.setPadding(new Insets(8, 12, 8, 12));
-        info.setStyle("-fx-background-color: #DEEBFF; -fx-background-radius: 6;");
-        FontIcon infoIcon = new FontIcon(FontAwesomeSolid.INFO_CIRCLE);
-        infoIcon.setIconSize(14);
-        Label infoLabel = new Label("Configure DNS groups to set up reverse DNS (PTR records) for your renewed IPs. "
+        // Info banner — themed
+        HBox info = com.agency.mtacontrol.ui.theme.StyleUtils.createInfoBox(
+                "Configure DNS groups to set up reverse DNS (PTR records) for your renewed IPs. "
                 + "Each group can use a different DNS provider and hostname pattern.");
-        infoLabel.setWrapText(true);
-        info.getChildren().addAll(infoIcon, infoLabel);
 
         // Groups container
         javafx.scene.control.ScrollPane scroll = new javafx.scene.control.ScrollPane(groupsContainer);

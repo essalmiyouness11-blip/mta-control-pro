@@ -37,7 +37,8 @@ public class TimingStepPane {
         content.setFillWidth(true);
 
         // Concurrency
-        VBox concurrencySection = createSection("Concurrency");
+        VBox concurrencySection = com.agency.mtacontrol.ui.theme.StyleUtils.createSectionBox(
+                "Concurrency", FontAwesomeSolid.LAYER_GROUP);
         Spinner<Integer> concurrency = createSpinner(1, 20, model.maxConcurrentProperty().get());
         concurrency.getValueFactory().valueProperty().addListener((obs, o, n) -> model.maxConcurrentProperty().set(n));
         Spinner<Integer> batchDelay = createSpinner(0, 60, model.batchDelayProperty().get());
@@ -47,7 +48,8 @@ public class TimingStepPane {
                 labeledField("Delay Between Batches", batchDelay, "seconds"));
 
         // Timing
-        VBox timingSection = createSection("Operation Timing");
+        VBox timingSection = com.agency.mtacontrol.ui.theme.StyleUtils.createSectionBox(
+                "Operation Timing", FontAwesomeSolid.CLOCK);
         Spinner<Integer> releaseWait = createSpinner(0, 300, model.releaseWaitProperty().get());
         releaseWait.getValueFactory().valueProperty().addListener((obs, o, n) -> model.releaseWaitProperty().set(n));
         Spinner<Integer> dnsProp = createSpinner(0, 300, model.dnsPropagationProperty().get());
@@ -57,7 +59,8 @@ public class TimingStepPane {
                 labeledField("DNS Propagation Wait", dnsProp, "seconds"));
 
         // Retry
-        VBox retrySection = createSection("Error Handling");
+        VBox retrySection = com.agency.mtacontrol.ui.theme.StyleUtils.createSectionBox(
+                "Error Handling", FontAwesomeSolid.REDO);
         Spinner<Integer> retryAttempts = createSpinner(0, 10, model.retryAttemptsProperty().get());
         retryAttempts.getValueFactory().valueProperty().addListener((obs, o, n) -> model.retryAttemptsProperty().set(n));
         Spinner<Integer> retryDelay = createSpinner(0, 120, model.retryDelayProperty().get());
@@ -71,7 +74,7 @@ public class TimingStepPane {
         FontIcon icon = new FontIcon(FontAwesomeSolid.SAVE);
         icon.setIconSize(12);
         saveBtn.setGraphic(icon);
-        saveBtn.getStyleClass().addAll("button", "button-ghost");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyAccentButton(saveBtn);
         saveBtn.setOnAction(e -> {
             model.saveTimingDefaults(vaultService);
             ToastNotification.success("Timing defaults saved");
@@ -105,6 +108,7 @@ public class TimingStepPane {
         row.setAlignment(Pos.CENTER_LEFT);
         Label label = new Label(labelText);
         label.setMinWidth(200);
+        label.getStyleClass().add("label-field");
         Label unitLabel = new Label(unit);
         unitLabel.getStyleClass().add("label-caption");
         row.getChildren().addAll(label, spinner, unitLabel);

@@ -140,10 +140,8 @@ public class ReviewStepPane {
         Button startBtn = new Button("Start Execution");
         FontIcon playIcon = new FontIcon(FontAwesomeSolid.PLAY);
         playIcon.setIconSize(13);
-        playIcon.setIconColor(javafx.scene.paint.Color.WHITE);
         startBtn.setGraphic(playIcon);
-        startBtn.getStyleClass().addAll("button");
-        startBtn.setStyle("-fx-background-color: " + AppTheme.SUCCESS + "; -fx-text-fill: white;");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applySuccessButton(startBtn);
         startBtn.setOnAction(e -> launchRunner());
 
         return new Node[]{ startBtn };
@@ -201,17 +199,10 @@ public class ReviewStepPane {
         VBox content = new VBox(AppTheme.SPACING_MD);
         content.setFillWidth(true);
 
-        // Warning banner
-        HBox warning = new HBox(AppTheme.SPACING_SM);
-        warning.setAlignment(Pos.CENTER_LEFT);
-        warning.setPadding(new Insets(10, 14, 10, 14));
-        warning.setStyle("-fx-background-color: #FFFAE6; -fx-background-radius: 6; -fx-border-color: " + AppTheme.WARNING + "; -fx-border-radius: 6;");
-        FontIcon warnIcon = new FontIcon(FontAwesomeSolid.EXCLAMATION_TRIANGLE);
-        warnIcon.setIconSize(16);
-        Label warnLabel = new Label("This operation will RELEASE existing secondary IPs and allocate NEW ones. "
+        // Warning banner — themed
+        HBox warning = com.agency.mtacontrol.ui.theme.StyleUtils.createWarningBox(
+                "This operation will RELEASE existing secondary IPs and allocate NEW ones. "
                 + "Make sure you have saved any important IP information.");
-        warnLabel.setWrapText(true);
-        warning.getChildren().addAll(warnIcon, warnLabel);
         content.getChildren().add(warning);
 
         // Summary cards (populated by updateReview)
@@ -245,8 +236,10 @@ public class ReviewStepPane {
     private static VBox summaryCard(String title, String body, FontAwesomeSolid iconType, String color) {
         VBox card = new VBox(4);
         card.setPadding(new Insets(10, 14, 10, 14));
-        card.setStyle("-fx-background-color: #F8FAFC; -fx-background-radius: 6; "
-                + "-fx-border-color: #E2E8F0; -fx-border-radius: 6;");
+        card.getStyleClass().add("card");
+        // Colored left accent via border
+        card.setStyle("-fx-border-color: " + color + " transparent transparent transparent; "
+                + "-fx-border-width: 3 0 0 0;");
 
         HBox header = new HBox(8);
         header.setAlignment(Pos.CENTER_LEFT);
@@ -254,12 +247,12 @@ public class ReviewStepPane {
         icon.setIconSize(14);
         try { icon.setIconColor(javafx.scene.paint.Color.web(color)); } catch (Exception ignored) {}
         Label titleLabel = new Label(title);
-        titleLabel.setStyle("-fx-font-weight: 700; -fx-font-size: 12px;");
+        titleLabel.getStyleClass().add("label-field");
         header.getChildren().addAll(icon, titleLabel);
 
         Label bodyLabel = new Label(body);
         bodyLabel.setWrapText(true);
-        bodyLabel.getStyleClass().add("label-helper");
+        bodyLabel.getStyleClass().add("label-body");
 
         card.getChildren().addAll(header, bodyLabel);
         return card;
