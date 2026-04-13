@@ -219,6 +219,21 @@ public class WizardDialog {
         // Create scene and set explicit Stage dimensions (Scene constructor dims unreliable on Linux)
         Scene scene = new Scene(mainLayout);
         scene.getRoot().getStyleClass().add("bg-surface");
+
+        // Apply app stylesheets + theme so all CSS classes resolve correctly.
+        // Without this, classes like "card", "label-field", "alert-box" are no-ops.
+        try {
+            String awsCss = getClass().getResource("/css/aws-theme.css") != null
+                    ? getClass().getResource("/css/aws-theme.css").toExternalForm() : null;
+            String darkCss = getClass().getResource("/css/dark-theme.css") != null
+                    ? getClass().getResource("/css/dark-theme.css").toExternalForm() : null;
+            if (awsCss != null) scene.getStylesheets().add(awsCss);
+            if (darkCss != null) scene.getStylesheets().add(darkCss);
+        } catch (Exception ignored) {}
+        try {
+            com.agency.mtacontrol.ui.ThemeManager.getInstance().applyThemeToScene(scene);
+        } catch (Exception ignored) {}
+
         stage.setScene(scene);
         javafx.geometry.Rectangle2D screenBounds = javafx.stage.Screen.getPrimary().getVisualBounds(); stage.setWidth(Math.min(screenBounds.getWidth() * 0.75, screenBounds.getWidth() - 100));
         stage.setHeight(Math.min(screenBounds.getHeight() * 0.85, screenBounds.getHeight() - 80));
