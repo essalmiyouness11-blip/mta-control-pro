@@ -190,6 +190,19 @@ public class RdnsGroupPanelView extends VBox {
 
         ListView<String> instanceList = new ListView<>(viewModel.selectedInstanceIds());
         instanceList.setPrefHeight(100);
+        // Show instance name + ID instead of raw ID
+        instanceList.setCellFactory(lv -> new javafx.scene.control.ListCell<>() {
+            @Override
+            protected void updateItem(String id, boolean empty) {
+                super.updateItem(id, empty);
+                if (empty || id == null) { setText(null); return; }
+                String name = model.instancesData().stream()
+                        .filter(r -> r.getInstanceId().equals(id))
+                        .map(IPRenewalModel.InstanceRowData::getInstanceName)
+                        .findFirst().orElse(id);
+                setText(name + " (" + id + ")");
+            }
+        });
         getChildren().add(instanceList);
 
         HBox instanceBtns = new HBox(AppTheme.SPACING_SM);
@@ -200,6 +213,11 @@ public class RdnsGroupPanelView extends VBox {
         addBtn.getStyleClass().addAll("button", "button-ghost", "button-sm");
         addBtn.setOnAction(e -> showAddInstanceDialog());
 
+        Button addAllBtn = new Button("Add All");
+        addAllBtn.setGraphic(icon(FontAwesomeSolid.CHECK_DOUBLE, 11));
+        addAllBtn.getStyleClass().addAll("button", "button-ghost", "button-sm");
+        addAllBtn.setOnAction(e -> addAllUnassigned());
+
         Button removeInstBtn = new Button("Remove");
         removeInstBtn.setGraphic(icon(FontAwesomeSolid.MINUS, 11));
         removeInstBtn.getStyleClass().addAll("button", "button-ghost", "button-sm");
@@ -208,35 +226,96 @@ public class RdnsGroupPanelView extends VBox {
             if (sel != null) viewModel.selectedInstanceIds().remove(sel);
         });
 
-        instanceBtns.getChildren().addAll(addBtn, removeInstBtn);
+        instanceBtns.getChildren().addAll(addBtn, addAllBtn, removeInstBtn);
         getChildren().add(instanceBtns);
     }
 
     private void showAddInstanceDialog() {
-        // Collect all instance IDs already assigned to any RDNS group
+        // Collect IDs already assigned to any RDNS group
         Set<String> usedIds = model.rdnsGroups().stream()
-                .flatMap(g -> {
-                    // Find ViewModel for this config — match by name
-                    // For now, use selectedInstanceIds directly from config
-                    return g.instanceIds != null ? g.instanceIds.stream() : java.util.stream.Stream.empty();
-                })
+                .flatMap(g -> g.instanceIds != null ? g.instanceIds.stream() : java.util.stream.Stream.empty())
                 .collect(Collectors.toSet());
 
-        // Available = selected in step 1 AND not assigned to any group
-        List<String> available = model.getSelectedInstanceIds().stream()
-                .filter(id -> !usedIds.contains(id))
+        // Available = selected in step 1 AND not in any group yet
+        List<IPRenewalModel.InstanceRowData> available = model.instancesData().stream()
+                .filter(IPRenewalModel.InstanceRowData::isSelected)
+                .filter(r -> !usedIds.contains(r.getInstanceId()))
                 .collect(Collectors.toList());
 
         if (available.isEmpty()) {
-            com.agency.mtacontrol.ui.components.ToastNotification.info("All selected instances are already assigned to groups");
+            com.agency.mtacontrol.ui.components.ToastNotification.info("All selected instances are already assigned");
             return;
         }
 
-        // Simple choice dialog
-        javafx.scene.control.ChoiceDialog<String> dialog = new javafx.scene.control.ChoiceDialog<>(available.get(0), available);
-        dialog.setTitle("Add Instance");
-        dialog.setHeaderText("Select an instance to add to " + viewModel.getGroupName());
-        dialog.showAndWait().ifPresent(id -> viewModel.addInstanceIds(List.of(id)));
+        // Multi-select dialog with instance names
+        javafx.scene.control.Dialog<List<String>> dialog = new javafx.scene.control.Dialog<>();
+        dialog.setTitle("Add Instances to " + viewModel.getGroupName());
+        dialog.setHeaderText("Select instances to add (check multiple):");
+        dialog.getDialogPane().getButtonTypes().addAll(
+                javafx.scene.control.ButtonType.OK, javafx.scene.control.ButtonType.CANCEL);
+        dialog.getDialogPane().setPrefWidth(450);
+
+        ListView<IPRenewalModel.InstanceRowData> listView = new ListView<>(
+                javafx.collections.FXCollections.observableArrayList(available));
+        listView.setCellFactory(lv -> new javafx.scene.control.ListCell<>() {
+            private final javafx.scene.control.CheckBox cb = new javafx.scene.control.CheckBox();
+            @Override
+            protected void updateItem(IPRenewalModel.InstanceRowData item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) { setGraphic(null); setText(null); return; }
+                cb.setText(item.getInstanceName() + " (" + item.getInstanceId() + ") — " + item.getIpCount() + " IPs");
+                cb.setSelected(false);
+                cb.setUserData(item.getInstanceId());
+                setGraphic(cb);
+            }
+        });
+        listView.setPrefHeight(250);
+
+        // Select All / Deselect All buttons
+        Button selectAll = new Button("Select All");
+        selectAll.getStyleClass().addAll("button", "button-ghost", "button-sm");
+        selectAll.setOnAction(e -> listView.getItems().forEach(i ->
+                listView.lookupAll(".check-box").forEach(n -> ((javafx.scene.control.CheckBox) n).setSelected(true))));
+        Button deselectAll = new Button("Deselect All");
+        deselectAll.getStyleClass().addAll("button", "button-ghost", "button-sm");
+        deselectAll.setOnAction(e ->
+                listView.lookupAll(".check-box").forEach(n -> ((javafx.scene.control.CheckBox) n).setSelected(false)));
+
+        VBox content = new VBox(8, new HBox(8, selectAll, deselectAll), listView);
+        dialog.getDialogPane().setContent(content);
+
+        dialog.setResultConverter(btn -> {
+            if (btn == javafx.scene.control.ButtonType.OK) {
+                List<String> selected = new ArrayList<>();
+                listView.lookupAll(".check-box").forEach(n -> {
+                    javafx.scene.control.CheckBox cb = (javafx.scene.control.CheckBox) n;
+                    if (cb.isSelected() && cb.getUserData() instanceof String id) {
+                        selected.add(id);
+                    }
+                });
+                return selected;
+            }
+            return null;
+        });
+
+        dialog.showAndWait().ifPresent(ids -> {
+            if (!ids.isEmpty()) viewModel.addInstanceIds(ids);
+        });
+    }
+
+    /** Add ALL unassigned selected instances to this group in one click. */
+    private void addAllUnassigned() {
+        Set<String> usedIds = model.rdnsGroups().stream()
+                .flatMap(g -> g.instanceIds != null ? g.instanceIds.stream() : java.util.stream.Stream.empty())
+                .collect(Collectors.toSet());
+        List<String> available = model.getSelectedInstanceIds().stream()
+                .filter(id -> !usedIds.contains(id))
+                .collect(Collectors.toList());
+        if (available.isEmpty()) {
+            com.agency.mtacontrol.ui.components.ToastNotification.info("All instances already assigned");
+        } else {
+            viewModel.addInstanceIds(available);
+        }
     }
 
     private static FontIcon icon(FontAwesomeSolid type, int size) {

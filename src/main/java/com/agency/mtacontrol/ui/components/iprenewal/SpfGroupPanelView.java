@@ -109,6 +109,39 @@ public class SpfGroupPanelView extends VBox {
         emailRow.getChildren().addAll(new Label("DMARC Email:"), emailField);
         getChildren().add(emailRow);
 
+        // ── A Records option ──
+        javafx.scene.control.CheckBox addARecordsCheck = new javafx.scene.control.CheckBox("Add A records for IPs");
+        addARecordsCheck.selectedProperty().bindBidirectional(viewModel.addARecordsProperty());
+        addARecordsCheck.getStyleClass().add("styled-checkbox");
+
+        HBox aRecordOptions = new HBox(AppTheme.SPACING_SM);
+        aRecordOptions.setAlignment(Pos.CENTER_LEFT);
+        javafx.scene.control.RadioButton allIpsRb = new javafx.scene.control.RadioButton("All IPs");
+        javafx.scene.control.RadioButton customCountRb = new javafx.scene.control.RadioButton("Custom count:");
+        javafx.scene.control.ToggleGroup aRecordToggle = new javafx.scene.control.ToggleGroup();
+        allIpsRb.setToggleGroup(aRecordToggle);
+        customCountRb.setToggleGroup(aRecordToggle);
+        allIpsRb.setSelected(viewModel.allIpsForARecordsProperty().get());
+        customCountRb.setSelected(!viewModel.allIpsForARecordsProperty().get());
+        allIpsRb.setOnAction(e -> viewModel.allIpsForARecordsProperty().set(true));
+        customCountRb.setOnAction(e -> viewModel.allIpsForARecordsProperty().set(false));
+
+        javafx.scene.control.Spinner<Integer> aCountSpinner = new javafx.scene.control.Spinner<>(1, 100, viewModel.aRecordCountProperty().get());
+        aCountSpinner.setPrefWidth(80);
+        aCountSpinner.setEditable(true);
+        aCountSpinner.getValueFactory().valueProperty().addListener((obs, o, n) -> viewModel.aRecordCountProperty().set(n));
+
+        aRecordOptions.getChildren().addAll(allIpsRb, customCountRb, aCountSpinner);
+        aRecordOptions.visibleProperty().bind(addARecordsCheck.selectedProperty());
+        aRecordOptions.managedProperty().bind(addARecordsCheck.selectedProperty());
+
+        // ── Wipe old records ──
+        javafx.scene.control.CheckBox wipeCheck = new javafx.scene.control.CheckBox("Wipe ALL existing A & TXT records before apply");
+        wipeCheck.selectedProperty().bindBidirectional(viewModel.wipeOldRecordsProperty());
+        wipeCheck.getStyleClass().addAll("styled-checkbox", "label-error");
+
+        getChildren().addAll(addARecordsCheck, aRecordOptions, wipeCheck);
+
         // ── DNS provider cascade ──
         DnsProviderViewModel dns = viewModel.dnsProvider();
         HBox providerRow = new HBox(AppTheme.SPACING_SM);
@@ -145,6 +178,18 @@ public class SpfGroupPanelView extends VBox {
 
         ListView<String> instanceList = new ListView<>(viewModel.selectedInstanceIds());
         instanceList.setPrefHeight(80);
+        instanceList.setCellFactory(lv -> new javafx.scene.control.ListCell<>() {
+            @Override
+            protected void updateItem(String id, boolean empty) {
+                super.updateItem(id, empty);
+                if (empty || id == null) { setText(null); return; }
+                String name = model.instancesData().stream()
+                        .filter(r -> r.getInstanceId().equals(id))
+                        .map(IPRenewalModel.InstanceRowData::getInstanceName)
+                        .findFirst().orElse(id);
+                setText(name + " (" + id + ")");
+            }
+        });
         getChildren().add(instanceList);
 
         HBox instanceBtns = new HBox(AppTheme.SPACING_SM);
@@ -155,6 +200,11 @@ public class SpfGroupPanelView extends VBox {
         addBtn.getStyleClass().addAll("button", "button-ghost", "button-sm");
         addBtn.setOnAction(e -> showAddInstanceDialog());
 
+        Button addAllBtn = new Button("Add All");
+        addAllBtn.setGraphic(icon(FontAwesomeSolid.CHECK_DOUBLE, 11));
+        addAllBtn.getStyleClass().addAll("button", "button-ghost", "button-sm");
+        addAllBtn.setOnAction(e -> addAllUnassigned());
+
         Button removeInstBtn = new Button("Remove");
         removeInstBtn.setGraphic(icon(FontAwesomeSolid.MINUS, 11));
         removeInstBtn.getStyleClass().addAll("button", "button-ghost", "button-sm");
@@ -163,7 +213,7 @@ public class SpfGroupPanelView extends VBox {
             if (sel != null) viewModel.selectedInstanceIds().remove(sel);
         });
 
-        instanceBtns.getChildren().addAll(addBtn, removeInstBtn);
+        instanceBtns.getChildren().addAll(addBtn, addAllBtn, removeInstBtn);
         getChildren().add(instanceBtns);
     }
 
@@ -172,8 +222,9 @@ public class SpfGroupPanelView extends VBox {
                 .flatMap(g -> g.instanceIds != null ? g.instanceIds.stream() : java.util.stream.Stream.empty())
                 .collect(Collectors.toSet());
 
-        List<String> available = model.getSelectedInstanceIds().stream()
-                .filter(id -> !usedIds.contains(id))
+        List<IPRenewalModel.InstanceRowData> available = model.instancesData().stream()
+                .filter(IPRenewalModel.InstanceRowData::isSelected)
+                .filter(r -> !usedIds.contains(r.getInstanceId()))
                 .collect(Collectors.toList());
 
         if (available.isEmpty()) {
@@ -181,10 +232,52 @@ public class SpfGroupPanelView extends VBox {
             return;
         }
 
-        javafx.scene.control.ChoiceDialog<String> dialog = new javafx.scene.control.ChoiceDialog<>(available.get(0), available);
-        dialog.setTitle("Add Instance");
-        dialog.setHeaderText("Select an instance to add to " + viewModel.getGroupName());
-        dialog.showAndWait().ifPresent(id -> viewModel.addInstanceIds(List.of(id)));
+        javafx.scene.control.Dialog<List<String>> dialog = new javafx.scene.control.Dialog<>();
+        dialog.setTitle("Add Instances to " + viewModel.getGroupName());
+        dialog.setHeaderText("Select instances to add:");
+        dialog.getDialogPane().getButtonTypes().addAll(
+                javafx.scene.control.ButtonType.OK, javafx.scene.control.ButtonType.CANCEL);
+        dialog.getDialogPane().setPrefWidth(450);
+
+        javafx.scene.control.ListView<IPRenewalModel.InstanceRowData> listView = new javafx.scene.control.ListView<>(
+                javafx.collections.FXCollections.observableArrayList(available));
+        listView.setCellFactory(lv -> new javafx.scene.control.ListCell<>() {
+            private final javafx.scene.control.CheckBox cb = new javafx.scene.control.CheckBox();
+            @Override
+            protected void updateItem(IPRenewalModel.InstanceRowData item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) { setGraphic(null); return; }
+                cb.setText(item.getInstanceName() + " (" + item.getInstanceId() + ") — " + item.getIpCount() + " IPs");
+                cb.setSelected(false);
+                cb.setUserData(item.getInstanceId());
+                setGraphic(cb);
+            }
+        });
+        listView.setPrefHeight(250);
+        dialog.getDialogPane().setContent(listView);
+
+        dialog.setResultConverter(btn -> {
+            if (btn == javafx.scene.control.ButtonType.OK) {
+                java.util.ArrayList<String> selected = new java.util.ArrayList<>();
+                listView.lookupAll(".check-box").forEach(n -> {
+                    javafx.scene.control.CheckBox cb = (javafx.scene.control.CheckBox) n;
+                    if (cb.isSelected() && cb.getUserData() instanceof String id) selected.add(id);
+                });
+                return selected;
+            }
+            return null;
+        });
+        dialog.showAndWait().ifPresent(ids -> { if (!ids.isEmpty()) viewModel.addInstanceIds(ids); });
+    }
+
+    private void addAllUnassigned() {
+        Set<String> usedIds = model.spfGroups().stream()
+                .flatMap(g -> g.instanceIds != null ? g.instanceIds.stream() : java.util.stream.Stream.empty())
+                .collect(Collectors.toSet());
+        List<String> available = model.getSelectedInstanceIds().stream()
+                .filter(id -> !usedIds.contains(id)).collect(Collectors.toList());
+        if (available.isEmpty()) com.agency.mtacontrol.ui.components.ToastNotification.info("All instances already assigned");
+        else viewModel.addInstanceIds(available);
     }
 
     private static FontIcon icon(FontAwesomeSolid type, int size) {

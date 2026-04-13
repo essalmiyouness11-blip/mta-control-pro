@@ -66,8 +66,12 @@ public class RdnsStepPane {
             String name = "RDNS " + (model.rdnsGroups().size() + 1);
             IPRenewalModel.RdnsGroupConfig cfg = new IPRenewalModel.RdnsGroupConfig();
             cfg.name = name;
+            cfg.hostnamePattern = com.agency.mtacontrol.util.RandomNameGenerator.getInstance().generate("RDNS") + "-{ip_last}";
             model.rdnsGroups().add(cfg);
         });
+
+        Button autoGroupBtn = toolbarButton("Auto-Group", FontAwesomeSolid.MAGIC, AppTheme.INFO);
+        autoGroupBtn.setOnAction(e -> autoGroup());
 
         Button saveBtn = toolbarButton("Save", FontAwesomeSolid.SAVE, "#5243AA");
         saveBtn.setOnAction(e -> {
@@ -76,18 +80,43 @@ public class RdnsStepPane {
             ToastNotification.success("RDNS groups saved");
         });
 
-        Button regenBtn = toolbarButton("Regen Names", FontAwesomeSolid.SYNC_ALT, AppTheme.WARNING);
-        regenBtn.setOnAction(e -> {
-            var gen = com.agency.mtacontrol.util.RandomNameGenerator.getInstance();
-            for (RdnsGroupPanelView panel : panelViews) {
-                String fresh = gen.generate("RDNS");
-                // Access the VM through the panel — not ideal but pragmatic
-                // since we hold the panel list.
-            }
-            ToastNotification.success("Regenerated RDNS names");
-        });
+        return new Node[]{ addBtn, autoGroupBtn, saveBtn };
+    }
 
-        return new Node[]{ addBtn, saveBtn, regenBtn };
+    /**
+     * Auto-group: distribute all selected instances evenly across groups.
+     * If no groups exist, creates one. Each group gets a fresh random pattern.
+     */
+    private void autoGroup() {
+        List<String> selectedIds = model.getSelectedInstanceIds();
+        if (selectedIds.isEmpty()) {
+            ToastNotification.warning("Select instances on the Scope step first");
+            return;
+        }
+
+        // Ensure at least one group exists
+        if (model.rdnsGroups().isEmpty()) {
+            IPRenewalModel.RdnsGroupConfig cfg = new IPRenewalModel.RdnsGroupConfig();
+            cfg.name = "RDNS 1";
+            cfg.hostnamePattern = com.agency.mtacontrol.util.RandomNameGenerator.getInstance().generate("RDNS") + "-{ip_last}";
+            model.rdnsGroups().add(cfg);
+        }
+
+        // Clear all existing assignments
+        for (IPRenewalModel.RdnsGroupConfig g : model.rdnsGroups()) {
+            if (g.instanceIds == null) g.instanceIds = new java.util.ArrayList<>();
+            g.instanceIds.clear();
+        }
+
+        // Distribute evenly
+        int groupCount = model.rdnsGroups().size();
+        for (int i = 0; i < selectedIds.size(); i++) {
+            model.rdnsGroups().get(i % groupCount).instanceIds.add(selectedIds.get(i));
+        }
+
+        // Trigger UI rebuild
+        rebuildPanels();
+        ToastNotification.success("Auto-grouped " + selectedIds.size() + " instances into " + groupCount + " group(s)");
     }
 
     private VBox buildContent() {

@@ -453,5 +453,8 @@ public class IPRenewalModel {
         public String dnsAccount;
         public String dnsDomain;
         public boolean wipeOldRecords = false;
+        public boolean addARecords = true;
+        public boolean allIpsForARecords = true;
+        public int aRecordCount = 3;
     }
 }

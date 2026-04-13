@@ -53,13 +53,40 @@ public class SpfStepPane {
             model.spfGroups().add(cfg);
         });
 
+        Button autoGroupBtn = toolbarButton("Auto-Group", FontAwesomeSolid.MAGIC, AppTheme.INFO);
+        autoGroupBtn.setOnAction(e -> autoGroup());
+
         Button saveBtn = toolbarButton("Save", FontAwesomeSolid.SAVE, "#5243AA");
         saveBtn.setOnAction(e -> {
             model.saveSpfGroupsToVault(vaultService);
             ToastNotification.success("SPF groups saved");
         });
 
-        return new Node[]{ addBtn, saveBtn };
+        return new Node[]{ addBtn, autoGroupBtn, saveBtn };
+    }
+
+    private void autoGroup() {
+        List<String> selectedIds = model.getSelectedInstanceIds();
+        if (selectedIds.isEmpty()) {
+            ToastNotification.warning("Select instances on the Scope step first");
+            return;
+        }
+        if (model.spfGroups().isEmpty()) {
+            IPRenewalModel.SpfGroupConfig cfg = new IPRenewalModel.SpfGroupConfig();
+            cfg.name = "SPF 1";
+            cfg.subdomain = com.agency.mtacontrol.util.RandomNameGenerator.getInstance().generate("SPF");
+            model.spfGroups().add(cfg);
+        }
+        for (IPRenewalModel.SpfGroupConfig g : model.spfGroups()) {
+            if (g.instanceIds == null) g.instanceIds = new java.util.ArrayList<>();
+            g.instanceIds.clear();
+        }
+        int groupCount = model.spfGroups().size();
+        for (int i = 0; i < selectedIds.size(); i++) {
+            model.spfGroups().get(i % groupCount).instanceIds.add(selectedIds.get(i));
+        }
+        rebuildPanels();
+        ToastNotification.success("Auto-grouped " + selectedIds.size() + " instances into " + groupCount + " SPF group(s)");
     }
 
     private VBox buildContent() {

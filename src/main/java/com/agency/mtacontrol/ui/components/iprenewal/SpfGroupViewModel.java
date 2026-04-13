@@ -26,6 +26,10 @@ public class SpfGroupViewModel {
     private final StringProperty spfPolicy = new SimpleStringProperty("-all");
     private final StringProperty dmarcPolicy = new SimpleStringProperty("quarantine");
     private final StringProperty dmarcEmail = new SimpleStringProperty("");
+    private final javafx.beans.property.BooleanProperty wipeOldRecords = new javafx.beans.property.SimpleBooleanProperty(false);
+    private final javafx.beans.property.BooleanProperty addARecords = new javafx.beans.property.SimpleBooleanProperty(true);
+    private final javafx.beans.property.BooleanProperty allIpsForARecords = new javafx.beans.property.SimpleBooleanProperty(true);
+    private final javafx.beans.property.IntegerProperty aRecordCount = new javafx.beans.property.SimpleIntegerProperty(3);
 
     // ==================== DNS provider cascade ====================
 
@@ -64,6 +68,11 @@ public class SpfGroupViewModel {
 
     public ObservableList<String> selectedInstanceIds() { return selectedInstanceIds; }
 
+    public javafx.beans.property.BooleanProperty wipeOldRecordsProperty() { return wipeOldRecords; }
+    public javafx.beans.property.BooleanProperty addARecordsProperty() { return addARecords; }
+    public javafx.beans.property.BooleanProperty allIpsForARecordsProperty() { return allIpsForARecords; }
+    public javafx.beans.property.IntegerProperty aRecordCountProperty() { return aRecordCount; }
+
     // ==================== Config round-trip ====================
 
     /**
@@ -75,6 +84,10 @@ public class SpfGroupViewModel {
         spfPolicy.set(config.spfPolicy != null ? config.spfPolicy : "-all");
         dmarcPolicy.set(config.dmarcPolicy != null ? config.dmarcPolicy : "quarantine");
         dmarcEmail.set(config.dmarcEmail);
+        wipeOldRecords.set(config.wipeOldRecords);
+        addARecords.set(config.addARecords);
+        allIpsForARecords.set(config.allIpsForARecords);
+        aRecordCount.set(config.aRecordCount);
 
         if (config.instanceIds != null) {
             selectedInstanceIds.setAll(config.instanceIds);
@@ -85,9 +98,6 @@ public class SpfGroupViewModel {
         }
     }
 
-    /**
-     * Export current state to a serializable {@link IPRenewalModel.SpfGroupConfig}.
-     */
     public IPRenewalModel.SpfGroupConfig toConfig() {
         IPRenewalModel.SpfGroupConfig config = new IPRenewalModel.SpfGroupConfig();
         config.name = groupName.get();
@@ -95,6 +105,10 @@ public class SpfGroupViewModel {
         config.spfPolicy = spfPolicy.get();
         config.dmarcPolicy = dmarcPolicy.get();
         config.dmarcEmail = dmarcEmail.get();
+        config.wipeOldRecords = wipeOldRecords.get();
+        config.addARecords = addARecords.get();
+        config.allIpsForARecords = allIpsForARecords.get();
+        config.aRecordCount = aRecordCount.get();
         config.dnsProvider = dnsProvider.getSelectedProvider();
         config.dnsAccount = dnsProvider.getSelectedAccount();
         config.dnsDomain = dnsProvider.getSelectedDomain();
