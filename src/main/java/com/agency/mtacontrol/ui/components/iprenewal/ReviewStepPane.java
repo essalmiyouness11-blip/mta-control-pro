@@ -78,39 +78,61 @@ public class ReviewStepPane {
                 selectedInstances + " instance(s), " + totalIps + " secondary IP(s)",
                 FontAwesomeSolid.SERVER, AppTheme.PRIMARY));
 
-        // RDNS summary
+        // RDNS summary with copyable record names
         if (model.rdnsEnabledProperty().get() && !model.rdnsGroups().isEmpty()) {
-            StringBuilder rdns = new StringBuilder();
-            for (IPRenewalModel.RdnsGroupConfig g : model.rdnsGroups()) {
-                rdns.append("• ").append(g.name)
-                        .append(" — pattern: ").append(g.hostnamePattern)
-                        .append(", ").append(g.instanceIds != null ? g.instanceIds.size() : 0).append(" instance(s)")
-                        .append("\n");
-            }
-            summaryContainer.getChildren().add(summaryCard(
+            VBox rdnsCard = summaryCardWithRecords(
                     "RDNS: " + model.rdnsGroups().size() + " group(s)",
-                    rdns.toString().trim(),
-                    FontAwesomeSolid.GLOBE, AppTheme.SUCCESS));
+                    FontAwesomeSolid.GLOBE, AppTheme.SUCCESS);
+            for (IPRenewalModel.RdnsGroupConfig g : model.rdnsGroups()) {
+                String domain = g.manualDomain ? g.manualDomainValue
+                        : (g.createNewDomain && g.newDomainName != null ? g.newDomainName + ".dedyn.io"
+                        : (g.dnsDomain != null ? g.dnsDomain : "—"));
+                String sampleHost = g.hostnamePattern != null
+                        ? g.hostnamePattern.replace("{ip_last}", "XX").replace("{index}", "1") + "." + domain
+                        : "—";
+
+                VBox groupBox = new VBox(2);
+                groupBox.setPadding(new Insets(4, 0, 4, 12));
+                Label nameLabel = new Label("• " + g.name + " — " + (g.instanceIds != null ? g.instanceIds.size() : 0) + " instance(s)");
+                nameLabel.getStyleClass().add("label-body");
+
+                HBox recordRow = copyableRow("PTR pattern:", sampleHost);
+                HBox domainRow = copyableRow("Domain:", domain);
+
+                groupBox.getChildren().addAll(nameLabel, recordRow, domainRow);
+                rdnsCard.getChildren().add(groupBox);
+            }
+            summaryContainer.getChildren().add(rdnsCard);
         } else {
             summaryContainer.getChildren().add(summaryCard(
                     "RDNS", "Disabled — PTR records will not be set",
                     FontAwesomeSolid.GLOBE, AppTheme.NEUTRAL));
         }
 
-        // SPF summary
+        // SPF/DMARC summary with copyable record names
         if (model.spfEnabledProperty().get() && !model.spfGroups().isEmpty()) {
-            StringBuilder spf = new StringBuilder();
-            for (IPRenewalModel.SpfGroupConfig g : model.spfGroups()) {
-                spf.append("• ").append(g.name)
-                        .append(" — subdomain: ").append(g.subdomain)
-                        .append(", SPF: ").append(g.spfPolicy)
-                        .append(", DMARC: ").append(g.dmarcPolicy)
-                        .append("\n");
-            }
-            summaryContainer.getChildren().add(summaryCard(
+            VBox spfCard = summaryCardWithRecords(
                     "SPF/DMARC: " + model.spfGroups().size() + " group(s)",
-                    spf.toString().trim(),
-                    FontAwesomeSolid.SHIELD_ALT, AppTheme.INFO));
+                    FontAwesomeSolid.SHIELD_ALT, AppTheme.INFO);
+            for (IPRenewalModel.SpfGroupConfig g : model.spfGroups()) {
+                String domain = g.dnsDomain != null ? g.dnsDomain : "—";
+                String spfHost = (g.subdomain != null && !g.subdomain.isBlank() ? g.subdomain + "." : "") + domain;
+                String dmarcHost = "_dmarc." + (g.subdomain != null && !g.subdomain.isBlank() ? g.subdomain + "." : "") + domain;
+
+                VBox groupBox = new VBox(2);
+                groupBox.setPadding(new Insets(4, 0, 4, 12));
+                Label nameLabel = new Label("• " + g.name + " — SPF: " + g.spfPolicy + ", DMARC: " + g.dmarcPolicy);
+                nameLabel.getStyleClass().add("label-body");
+
+                HBox spfRow = copyableRow("SPF TXT:", spfHost);
+                HBox dmarcRow = copyableRow("DMARC TXT:", dmarcHost);
+                HBox domainRow = copyableRow("Domain:", domain);
+                HBox subdomainRow = copyableRow("Subdomain:", g.subdomain != null ? g.subdomain : "—");
+
+                groupBox.getChildren().addAll(nameLabel, spfRow, dmarcRow, domainRow, subdomainRow);
+                spfCard.getChildren().add(groupBox);
+            }
+            summaryContainer.getChildren().add(spfCard);
         } else {
             summaryContainer.getChildren().add(summaryCard(
                     "SPF/DMARC", "Disabled",
@@ -231,6 +253,59 @@ public class ReviewStepPane {
         if (mins < 60) return mins + "m " + secs + "s";
         long hours = mins / 60;
         return hours + "h " + (mins % 60) + "m";
+    }
+
+    /** Summary card that allows child nodes to be added below the header. */
+    private static VBox summaryCardWithRecords(String title, FontAwesomeSolid iconType, String color) {
+        VBox card = new VBox(4);
+        card.setPadding(new Insets(10, 14, 10, 14));
+        card.getStyleClass().add("card");
+        card.setStyle("-fx-border-color: " + color + " transparent transparent transparent; -fx-border-width: 3 0 0 0;");
+
+        HBox header = new HBox(8);
+        header.setAlignment(Pos.CENTER_LEFT);
+        FontIcon icon = new FontIcon(iconType);
+        icon.setIconSize(14);
+        try { icon.setIconColor(javafx.scene.paint.Color.web(color)); } catch (Exception ignored) {}
+        Label titleLabel = new Label(title);
+        titleLabel.getStyleClass().add("label-field");
+        header.getChildren().addAll(icon, titleLabel);
+        card.getChildren().add(header);
+        return card;
+    }
+
+    /** A row with a label + copyable monospace value + copy button. */
+    private static HBox copyableRow(String label, String value) {
+        HBox row = new HBox(6);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setPadding(new Insets(1, 0, 1, 8));
+
+        Label lbl = new Label(label);
+        lbl.getStyleClass().add("label-caption");
+        lbl.setMinWidth(90);
+
+        Label val = new Label(value != null ? value : "—");
+        val.getStyleClass().addAll("label-body", "mono");
+        val.setStyle("-fx-font-size: 11px;");
+
+        Button copyBtn = new Button();
+        FontIcon copyIcon = new FontIcon(FontAwesomeSolid.COPY);
+        copyIcon.setIconSize(10);
+        copyBtn.setGraphic(copyIcon);
+        copyBtn.getStyleClass().addAll("button", "button-ghost");
+        copyBtn.setStyle("-fx-padding: 1 4; -fx-min-width: 0;");
+        copyBtn.setTooltip(new javafx.scene.control.Tooltip("Copy: " + value));
+        copyBtn.setOnAction(e -> {
+            if (value != null && !value.isBlank()) {
+                javafx.scene.input.ClipboardContent cc = new javafx.scene.input.ClipboardContent();
+                cc.putString(value);
+                javafx.scene.input.Clipboard.getSystemClipboard().setContent(cc);
+                ToastNotification.success("Copied: " + value);
+            }
+        });
+
+        row.getChildren().addAll(lbl, val, copyBtn);
+        return row;
     }
 
     private static VBox summaryCard(String title, String body, FontAwesomeSolid iconType, String color) {

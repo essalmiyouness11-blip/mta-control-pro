@@ -56,7 +56,7 @@ public class RdnsGroupPanelView extends VBox {
 
         TextField nameField = new TextField();
         nameField.textProperty().bindBidirectional(viewModel.groupNameProperty());
-        nameField.getStyleClass().add("styled-input");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextField(nameField);
         nameField.setPrefWidth(200);
         HBox.setHgrow(nameField, Priority.ALWAYS);
 
@@ -77,7 +77,7 @@ public class RdnsGroupPanelView extends VBox {
         TextField patternField = new TextField();
         patternField.textProperty().bindBidirectional(viewModel.hostnamePatternProperty());
         patternField.setPromptText("e.g. mail-{ip_last}");
-        patternField.getStyleClass().add("styled-input");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextField(patternField);
         HBox.setHgrow(patternField, Priority.ALWAYS);
 
         Button regenBtn = new Button();
@@ -138,14 +138,17 @@ public class RdnsGroupPanelView extends VBox {
         providerRow.setAlignment(Pos.CENTER_LEFT);
 
         ComboBox<String> providerCombo = new ComboBox<>(dns.availableProviders());
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyComboBox(providerCombo);
         providerCombo.valueProperty().addListener((obs, o, n) -> { if (n != null) dns.setProvider(n); });
         if (dns.getSelectedProvider() != null) providerCombo.setValue(dns.getSelectedProvider());
 
         ComboBox<String> accountCombo = new ComboBox<>(dns.availableAccounts());
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyComboBox(accountCombo);
         accountCombo.valueProperty().addListener((obs, o, n) -> { if (n != null) dns.setAccount(n); });
         dns.selectedAccountProperty().addListener((obs, o, n) -> { if (n != null) accountCombo.setValue(n); });
 
         ComboBox<String> domainCombo = new ComboBox<>(dns.availableDomains());
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyComboBox(domainCombo);
         domainCombo.valueProperty().addListener((obs, o, n) -> { if (n != null) dns.setDomain(n); });
         dns.selectedDomainProperty().addListener((obs, o, n) -> { if (n != null) domainCombo.setValue(n); });
 
@@ -170,6 +173,7 @@ public class RdnsGroupPanelView extends VBox {
         TextField newDomainField = new TextField();
         newDomainField.textProperty().bindBidirectional(viewModel.newDomainNameProperty());
         newDomainField.setPromptText("e.g. myhost");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextField(newDomainField);
         Label dedynSuffix = new Label(".dedyn.io");
         dedynSuffix.getStyleClass().add("label-caption");
         createNewRow.getChildren().addAll(new Label("New domain:"), newDomainField, dedynSuffix);
@@ -183,6 +187,7 @@ public class RdnsGroupPanelView extends VBox {
         TextField manualField = new TextField();
         manualField.textProperty().bindBidirectional(viewModel.manualDomainValueProperty());
         manualField.setPromptText("e.g. example.com");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextField(manualField);
         manualRow.getChildren().addAll(new Label("Domain:"), manualField);
         manualRow.visibleProperty().bind(viewModel.domainModeProperty().isEqualTo(RdnsGroupViewModel.DomainMode.MANUAL));
         manualRow.managedProperty().bind(manualRow.visibleProperty());

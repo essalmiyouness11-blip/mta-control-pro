@@ -47,7 +47,7 @@ public class SpfGroupPanelView extends VBox {
 
         TextField nameField = new TextField();
         nameField.textProperty().bindBidirectional(viewModel.groupNameProperty());
-        nameField.getStyleClass().add("styled-input");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextField(nameField);
         nameField.setPrefWidth(200);
         HBox.setHgrow(nameField, Priority.ALWAYS);
 
@@ -68,7 +68,7 @@ public class SpfGroupPanelView extends VBox {
         TextField subdomainField = new TextField();
         subdomainField.textProperty().bindBidirectional(viewModel.subdomainProperty());
         subdomainField.setPromptText("e.g. mail, smtp");
-        subdomainField.getStyleClass().add("styled-input");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextField(subdomainField);
         HBox.setHgrow(subdomainField, Priority.ALWAYS);
 
         Button regenBtn = new Button();
@@ -91,11 +91,13 @@ public class SpfGroupPanelView extends VBox {
         spfPolicyCombo.getItems().addAll("-all", "~all", "?all");
         spfPolicyCombo.setValue(viewModel.getSpfPolicy());
         spfPolicyCombo.valueProperty().addListener((obs, o, n) -> { if (n != null) viewModel.spfPolicyProperty().set(n); });
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyComboBox(spfPolicyCombo);
 
         ComboBox<String> dmarcPolicyCombo = new ComboBox<>();
         dmarcPolicyCombo.getItems().addAll("none", "quarantine", "reject");
         dmarcPolicyCombo.setValue(viewModel.getDmarcPolicy());
         dmarcPolicyCombo.valueProperty().addListener((obs, o, n) -> { if (n != null) viewModel.dmarcPolicyProperty().set(n); });
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyComboBox(dmarcPolicyCombo);
 
         Label spfLabel = new Label("SPF:"); spfLabel.getStyleClass().add("label-field");
         Label dmarcLabel = new Label("DMARC:"); dmarcLabel.getStyleClass().add("label-field");
@@ -108,7 +110,7 @@ public class SpfGroupPanelView extends VBox {
         TextField emailField = new TextField();
         emailField.textProperty().bindBidirectional(viewModel.dmarcEmailProperty());
         emailField.setPromptText("rua/ruf email (optional)");
-        emailField.getStyleClass().add("styled-input");
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyTextField(emailField);
         HBox.setHgrow(emailField, Priority.ALWAYS);
         Label emailLabel = new Label("DMARC Email:");
         emailLabel.getStyleClass().add("label-field");
@@ -154,14 +156,17 @@ public class SpfGroupPanelView extends VBox {
         providerRow.setAlignment(Pos.CENTER_LEFT);
 
         ComboBox<String> providerCombo = new ComboBox<>(dns.availableProviders());
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyComboBox(providerCombo);
         providerCombo.valueProperty().addListener((obs, o, n) -> { if (n != null) dns.setProvider(n); });
         if (dns.getSelectedProvider() != null) providerCombo.setValue(dns.getSelectedProvider());
 
         ComboBox<String> accountCombo = new ComboBox<>(dns.availableAccounts());
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyComboBox(accountCombo);
         accountCombo.valueProperty().addListener((obs, o, n) -> { if (n != null) dns.setAccount(n); });
         dns.selectedAccountProperty().addListener((obs, o, n) -> { if (n != null) accountCombo.setValue(n); });
 
         ComboBox<String> domainCombo = new ComboBox<>(dns.availableDomains());
+        com.agency.mtacontrol.ui.theme.StyleUtils.applyComboBox(domainCombo);
         domainCombo.valueProperty().addListener((obs, o, n) -> { if (n != null) dns.setDomain(n); });
         dns.selectedDomainProperty().addListener((obs, o, n) -> { if (n != null) domainCombo.setValue(n); });
 
