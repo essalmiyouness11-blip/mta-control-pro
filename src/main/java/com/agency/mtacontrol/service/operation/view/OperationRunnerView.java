@@ -483,6 +483,15 @@ public class OperationRunnerView<I, O> extends VBox {
 
     // ==================== Execute ====================
 
+    /**
+     * Start execution immediately — bypasses the CONFIGURE mode. Use this
+     * when the caller (e.g. wizard) has already collected all input and the
+     * user expects execution to begin the moment the runner opens.
+     */
+    public void autoExecute() {
+        javafx.application.Platform.runLater(this::runExecute);
+    }
+
     private void runExecute() {
         // Build the JobSpec and submit to BackgroundJobManager — the spec's
         // work function calls operation.execute() which pushes updates into

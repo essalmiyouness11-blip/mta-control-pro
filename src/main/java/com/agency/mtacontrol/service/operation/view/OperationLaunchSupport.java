@@ -72,6 +72,21 @@ public final class OperationLaunchSupport {
     }
 
     /**
+     * Launch and immediately start execution — bypasses the CONFIGURE mode.
+     * Use this when the caller has already collected all input (e.g. from a
+     * wizard) and the user expects the operation to start the moment the
+     * runner window opens.
+     */
+    public static <I, O> Stage launchAndExecute(Node ownerNode, Operation<I, O> operation, I input) {
+        Stage stage = launch(ownerNode, operation, input);
+        // The runner is the scene's root — get it and auto-execute
+        if (stage.getScene() != null && stage.getScene().getRoot() instanceof OperationRunnerView<?, ?> runner) {
+            runner.autoExecute();
+        }
+        return stage;
+    }
+
+    /**
      * Convenience overload that closes the owner dialog once the runner
      * opens — useful for flows where the user should be "handed off" to
      * the runner rather than seeing both windows at once.

@@ -182,9 +182,9 @@ public class ReviewStepPane {
 
             SecondaryIpRenewalOperation op = new SecondaryIpRenewalOperation(renewalService);
 
-            // Pass root node so stylesheets get copied to the runner's scene
+            // Pass root node so stylesheets get copied; launchAndExecute auto-starts
             javafx.scene.Node ownerNode = root.getScene() != null ? root.getScene().getRoot() : null;
-            javafx.stage.Stage runnerStage = OperationLaunchSupport.launch(ownerNode, op, input);
+            javafx.stage.Stage runnerStage = OperationLaunchSupport.launchAndExecute(ownerNode, op, input);
 
             log.info("[ReviewStep] Runner Stage created: {} (showing={})",
                     runnerStage.getTitle(), runnerStage.isShowing());
