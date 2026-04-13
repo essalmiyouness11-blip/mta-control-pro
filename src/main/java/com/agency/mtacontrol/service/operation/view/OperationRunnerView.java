@@ -279,6 +279,25 @@ public class OperationRunnerView<I, O> extends VBox {
                 actionBar);
 
         applyMode(Mode.CONFIGURE);
+
+        // Keyboard shortcuts (Linear/VS Code pattern)
+        setOnKeyPressed(e -> {
+            switch (e.getCode()) {
+                case ESCAPE -> {
+                    if (mode == Mode.DONE || mode == Mode.CONFIGURE) closeBtn.fire();
+                    else if (mode == Mode.EXECUTE) cancelBtn.fire();
+                }
+                case ENTER -> {
+                    if (mode == Mode.CONFIGURE) executeBtn.fire();
+                }
+                default -> {}
+            }
+            // Ctrl+E toggles log drawer
+            if (e.isControlDown() && e.getCode() == javafx.scene.input.KeyCode.E && logDrawer != null) {
+                logDrawer.setExpanded(!logDrawer.isExpanded());
+            }
+        });
+        setFocusTraversable(true);
     }
 
     // ==================== Optional configuration ====================
@@ -700,7 +719,7 @@ public class OperationRunnerView<I, O> extends VBox {
             pw.println();
             pw.println("# Log");
             for (com.agency.mtacontrol.service.operation.LogLine line : boundState.getLog()) {
-                pw.printf("[%s] %s%n", line.getLevel().name(), line.getMessage());
+                pw.printf("[%s] %s%n", line.level.name(), line.message);
             }
             com.agency.mtacontrol.ui.components.ToastNotification.success("Exported to " + file.getName());
         } catch (Exception e) {

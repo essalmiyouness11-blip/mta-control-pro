@@ -312,6 +312,12 @@ public class SecondaryIpRenewalOperation
         return null;
     }
 
+    // Additional attribute keys for DNS status columns
+    public static final String ATTR_PTR_STATUS = "ptrStatus";
+    public static final String ATTR_SPF_STATUS = "spfStatus";
+    public static final String ATTR_DMARC_STATUS = "dmarcStatus";
+    public static final String ATTR_DOMAIN = "domain";
+
     private void applyDetails(ExecutionState s, RenewalResult result) {
         if (result == null || result.details == null) return;
         for (IPRenewalDetail d : result.details) {
@@ -321,6 +327,15 @@ public class SecondaryIpRenewalOperation
             t.putAttribute(ATTR_NEW_IP, d.newPublicIp != null ? d.newPublicIp : "—");
             if (d.newRdns != null) t.putAttribute(ATTR_RDNS, d.newRdns);
             if (d.phase != null) t.putAttribute(ATTR_PHASE, d.phase);
+
+            // DNS status columns — populated from the detail's fields
+            t.putAttribute(ATTR_PTR_STATUS, d.rdnsSet ? "SET" : (d.success ? "PENDING" : "FAILED"));
+            t.putAttribute(ATTR_SPF_STATUS,
+                    d.spfGroupName != null ? "SET" : (d.success ? "—" : "FAILED"));
+            t.putAttribute(ATTR_DMARC_STATUS,
+                    d.spfGroupName != null ? "SET" : (d.success ? "—" : "FAILED"));
+            if (d.spfDomain != null) t.putAttribute(ATTR_DOMAIN, d.spfDomain);
+
             if (d.success) {
                 t.markSuccess(d.newPublicIp != null ? "→ " + d.newPublicIp : "done");
             } else if (d.error != null) {
@@ -335,49 +350,56 @@ public class SecondaryIpRenewalOperation
 
     @Override
     public Node buildTargetTable(ExecutionState state) {
-        if (state == null) return null; // Called with null from constructor; real table built in bindState()
+        if (state == null) return null;
         TableView<Target> table = new TableView<>(state.getTargets());
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setPlaceholder(new Label("No targets"));
         table.getStyleClass().addAll("live-target-table", "renewal-target-table");
 
+        // Instance + IPs — copyable
         TableColumn<Target, String> instance = new TableColumn<>("Instance");
         instance.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().getLabel()));
-        instance.setPrefWidth(170);
+        instance.setCellFactory(col -> com.agency.mtacontrol.service.operation.view.CellFactories.copyableCell());
+        instance.setPrefWidth(150);
 
         TableColumn<Target, String> privateIp = new TableColumn<>("Private IP");
         privateIp.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().getSubtitle()));
-        privateIp.setPrefWidth(120);
+        privateIp.setCellFactory(col -> com.agency.mtacontrol.service.operation.view.CellFactories.copyableCell());
+        privateIp.setPrefWidth(110);
 
         TableColumn<Target, String> oldIp = attributeColumn("Old IP", ATTR_OLD_IP);
-        oldIp.setPrefWidth(140);
+        oldIp.setCellFactory(col -> com.agency.mtacontrol.service.operation.view.CellFactories.copyableCell());
+        oldIp.setPrefWidth(125);
 
         TableColumn<Target, String> newIp = attributeColumn("New IP", ATTR_NEW_IP);
-        newIp.setPrefWidth(140);
+        newIp.setCellFactory(col -> com.agency.mtacontrol.service.operation.view.CellFactories.copyableCell());
+        newIp.setPrefWidth(125);
 
+        // RDNS — copyable
         TableColumn<Target, String> rdns = attributeColumn("RDNS", ATTR_RDNS);
-        rdns.setPrefWidth(200);
+        rdns.setCellFactory(col -> com.agency.mtacontrol.service.operation.view.CellFactories.copyableCell());
+        rdns.setPrefWidth(180);
 
+        // DNS status pills: PTR, SPF, DMARC
+        TableColumn<Target, String> ptrStatus = attributeColumn("PTR", ATTR_PTR_STATUS);
+        ptrStatus.setCellFactory(col -> com.agency.mtacontrol.service.operation.view.CellFactories.dnsPillCell());
+        ptrStatus.setPrefWidth(70);
+
+        TableColumn<Target, String> spfStatus = attributeColumn("SPF", ATTR_SPF_STATUS);
+        spfStatus.setCellFactory(col -> com.agency.mtacontrol.service.operation.view.CellFactories.dnsPillCell());
+        spfStatus.setPrefWidth(70);
+
+        TableColumn<Target, String> dmarcStatus = attributeColumn("DMARC", ATTR_DMARC_STATUS);
+        dmarcStatus.setCellFactory(col -> com.agency.mtacontrol.service.operation.view.CellFactories.dnsPillCell());
+        dmarcStatus.setPrefWidth(70);
+
+        // Status pill
         TableColumn<Target, Target.State> status = new TableColumn<>("Status");
         status.setCellValueFactory(c -> c.getValue().stateProperty());
-        status.setPrefWidth(100);
-        status.setCellFactory(col -> new TableCell<>() {
-            @Override
-            protected void updateItem(Target.State item, boolean empty) {
-                super.updateItem(item, empty);
-                if (empty || item == null) { setText(null); setStyle(""); return; }
-                setText(item.name());
-                setStyle(switch (item) {
-                    case SUCCESS -> "-fx-text-fill: #166534; -fx-font-weight: 700;";
-                    case FAILED  -> "-fx-text-fill: #B91C1C; -fx-font-weight: 700;";
-                    case RUNNING -> "-fx-text-fill: #1E40AF; -fx-font-weight: 600;";
-                    case SKIPPED -> "-fx-text-fill: #64748B;";
-                    default -> "";
-                });
-            }
-        });
+        status.setCellFactory(col -> com.agency.mtacontrol.service.operation.view.CellFactories.statusPillCell());
+        status.setPrefWidth(95);
 
-        table.getColumns().addAll(instance, privateIp, oldIp, newIp, rdns, status);
+        table.getColumns().addAll(instance, privateIp, oldIp, newIp, rdns, ptrStatus, spfStatus, dmarcStatus, status);
         return table;
     }
 
