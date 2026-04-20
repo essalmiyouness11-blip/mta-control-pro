@@ -6,7 +6,7 @@
 
     <groupId>com.agency</groupId>
     <artifactId>mta-control-center</artifactId>
-    <version>1.5.1</version>
+    <version>1.6.0</version>
     <packaging>jar</packaging>
 
     <name>MTA Control Center</name>
