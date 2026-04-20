@@ -463,7 +463,7 @@ public class InstanceIPMigrationDialog extends Dialog<Void> {
 
         com.agency.mtacontrol.service.operation.impl.InstanceIpMigrationOperation op =
                 new com.agency.mtacontrol.service.operation.impl.InstanceIpMigrationOperation(workflow, variant);
-        com.agency.mtacontrol.service.operation.view.OperationLaunchSupport.launch(migrateButton, op, input);
+        com.agency.mtacontrol.service.operation.view.OperationLaunchSupport.launchAndExecute(migrateButton, op, input);
     }
 
 

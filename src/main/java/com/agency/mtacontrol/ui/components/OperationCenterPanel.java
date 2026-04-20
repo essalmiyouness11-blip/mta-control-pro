@@ -130,8 +130,17 @@ public class OperationCenterPanel extends VBox {
 
         getChildren().addAll(header, scrollPane);
 
-        // Auto-refresh every 1 second
-        refreshTimeline = new Timeline(new KeyFrame(javafx.util.Duration.seconds(1), e -> refreshOperationsFromManager()));
+        // Listener-driven updates — we no longer poll every second. Rows
+        // update themselves via property listeners on their backing Operation.
+        // The only periodic work is (a) pruning stale completed rows after
+        // 60s and (b) ticking the ETA label for running ops. We run that
+        // every 10s which is enough for both purposes.
+        OperationManager.getInstance().getOperations().addListener(
+                (javafx.collections.ListChangeListener<Operation>) c -> handleOperationsChanged());
+        handleOperationsChanged();
+
+        refreshTimeline = new Timeline(new KeyFrame(javafx.util.Duration.seconds(10),
+                e -> pruneAndRefreshTransient()));
         refreshTimeline.setCycleCount(Animation.INDEFINITE);
         refreshTimeline.play();
 
@@ -208,6 +217,46 @@ public class OperationCenterPanel extends VBox {
         } catch (Exception e) {
             log.debug("Error refreshing operations panel", e);
         }
+    }
+
+    /** Called when the OperationManager list mutates (add/remove/reset). */
+    private void handleOperationsChanged() {
+        refreshOperationsFromManager();
+    }
+
+    /** Periodic tick: remove completed rows older than 60s and refresh ETA/duration
+     *  text on any still-running rows. Much cheaper than a 1-second full rebuild. */
+    private void pruneAndRefreshTransient() {
+        try {
+            List<Operation> operations = new ArrayList<>(OperationManager.getInstance().getOperations());
+            boolean listChanged = false;
+            java.util.Iterator<Map.Entry<String, OperationRow>> it = operationRows.entrySet().iterator();
+            while (it.hasNext()) {
+                Map.Entry<String, OperationRow> entry = it.next();
+                Operation op = operations.stream().filter(o -> o.getId().equals(entry.getKey())).findFirst().orElse(null);
+                if (op == null) continue;
+                if ((op.getStatus() == OperationStatus.COMPLETED
+                        || op.getStatus() == OperationStatus.FAILED
+                        || op.getStatus() == OperationStatus.CANCELLED)
+                        && op.getEndTime() != null
+                        && Duration.between(op.getEndTime(), LocalDateTime.now()).toSeconds() > 60) {
+                    operationsContainer.getChildren().remove(entry.getValue());
+                    it.remove();
+                    listChanged = true;
+                }
+            }
+            // Update duration/ETA labels on running rows without rebuilding.
+            for (OperationRow row : operationRows.values()) row.tick();
+            if (listChanged && operationRows.isEmpty()) {
+                refreshOperationsFromManager(); // re-render empty state
+            }
+            // Always keep the header active-count fresh.
+            long active = operations.stream()
+                    .filter(op -> op.getStatus() == OperationStatus.RUNNING
+                            || op.getStatus() == OperationStatus.PENDING)
+                    .count();
+            headerLabel.setText("Operation Center" + (active > 0 ? " (" + active + " active)" : ""));
+        } catch (Exception ignored) {}
     }
 
     private void refreshOperations(List<Operation> operations) {
@@ -367,6 +416,7 @@ public class OperationCenterPanel extends VBox {
      * Professional operation row with type badge, ETA, item progress, pause/resume.
      */
     private class OperationRow extends VBox {
+        private final Operation op;
         private final Label nameLabel;
         private final Label messageLabel;
         private final Label statusLabel;
@@ -385,6 +435,7 @@ public class OperationCenterPanel extends VBox {
 
         public OperationRow(Operation op) {
             super(4);
+            this.op = op;
             getStyleClass().addAll("op-row", getStatusStyleClass(op.getStatus()));
 
             // === Top Row: status icon | name + type badge | progress | actions ===
@@ -519,7 +570,27 @@ public class OperationCenterPanel extends VBox {
                 }
             });
 
+            // Live property bindings — row reacts to status/progress/message/eta/errors
+            // changes immediately instead of waiting for the outer panel to poll.
+            javafx.beans.value.ChangeListener<Object> rerun = (obs, o, n) -> update(op);
+            op.statusProperty().addListener(rerun);
+            op.progressProperty().addListener(rerun);
+            op.messageProperty().addListener(rerun);
+            op.etaProperty().addListener(rerun);
+            op.errorCountProperty().addListener(rerun);
+            if (op.cancellableProperty() != null) op.cancellableProperty().addListener(rerun);
+
             update(op);
+        }
+
+        /** Cheap label refresh called every 10s for running ops — updates the
+         *  "elapsed 1m 32s" duration text without touching progress/status. */
+        public void tick() {
+            if (op == null) return;
+            if (op.isRunning() || op.getStatus() == OperationStatus.PENDING
+                    || op.getStatus() == OperationStatus.PAUSED) {
+                statusLabel.setText(formatStatus(op));
+            }
         }
 
         public void update(Operation op) {

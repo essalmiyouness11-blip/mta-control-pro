@@ -9,7 +9,9 @@ import javafx.collections.transformation.FilteredList;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
@@ -174,17 +176,27 @@ public class LiveTargetTable extends VBox {
         statusCol.setMaxWidth(30);
         statusCol.setSortable(false);
         statusCol.setCellFactory(col -> new TableCell<>() {
+            // Single listener per cell, re-targeted across item swaps during
+            // virtual-flow recycling — avoids the leak where every updateItem
+            // attached a fresh listener to the Target's stateProperty, leaving
+            // old cells still listening after being recycled onto new rows.
+            private Target bound;
+            private final javafx.beans.value.ChangeListener<Target.State> listener =
+                    (obs, o, n) -> setGraphic(iconFor(n));
             @Override
             protected void updateItem(Target item, boolean empty) {
                 super.updateItem(item, empty);
+                if (bound != null) {
+                    bound.stateProperty().removeListener(listener);
+                    bound = null;
+                }
                 if (empty || item == null) {
                     setGraphic(null);
                     return;
                 }
-                FontIcon icon = iconFor(item.getState());
-                setGraphic(icon);
-                // Re-render when state changes
-                item.stateProperty().addListener((obs, oldS, newS) -> setGraphic(iconFor(newS)));
+                setGraphic(iconFor(item.getState()));
+                item.stateProperty().addListener(listener);
+                bound = item;
             }
         });
 
@@ -213,6 +225,9 @@ public class LiveTargetTable extends VBox {
             @Override
             protected void updateItem(Target item, boolean empty) {
                 super.updateItem(item, empty);
+                // Always unbind before re-binding — recycled cells inherit
+                // the previous row's binding otherwise.
+                bar.progressProperty().unbind();
                 if (empty || item == null) {
                     setGraphic(null);
                     return;
@@ -233,19 +248,68 @@ public class LiveTargetTable extends VBox {
         table.getColumns().add(progCol);
         table.getColumns().add(msgCol);
 
-        // Row style reflects state (subtle tint)
-        table.setRowFactory(tv -> new TableRow<>() {
-            @Override
-            protected void updateItem(Target item, boolean empty) {
-                super.updateItem(item, empty);
-                if (empty || item == null) {
-                    setStyle("");
-                    return;
+        // Per-row context menu: copy helpers + re-queue for retry.
+        // Built once per row and reused — the MenuItems read the current bound
+        // Target inside their handlers so there's no stale capture.
+        MenuItem copyMessageItem = new MenuItem("Copy error message");
+        MenuItem copyIdItem = new MenuItem("Copy target ID");
+        MenuItem copyLabelItem = new MenuItem("Copy target");
+        MenuItem markQueuedItem = new MenuItem("Re-queue target for retry");
+        ContextMenu rowMenu = new ContextMenu(copyLabelItem, copyIdItem, copyMessageItem,
+                new javafx.scene.control.SeparatorMenuItem(), markQueuedItem);
+
+        // Row style reflects state (subtle tint). Same listener-per-row pattern
+        // as the status cell to avoid leaking listeners on virtual flow recycle.
+        table.setRowFactory(tv -> {
+            TableRow<Target> row = new TableRow<>() {
+                private Target bound;
+                private final javafx.beans.value.ChangeListener<Target.State> listener =
+                        (obs, o, n) -> setStyle(rowStyleFor(n));
+                @Override
+                protected void updateItem(Target item, boolean empty) {
+                    super.updateItem(item, empty);
+                    if (bound != null) {
+                        bound.stateProperty().removeListener(listener);
+                        bound = null;
+                    }
+                    if (empty || item == null) {
+                        setStyle("");
+                        setContextMenu(null);
+                        return;
+                    }
+                    setStyle(rowStyleFor(item.getState()));
+                    item.stateProperty().addListener(listener);
+                    bound = item;
+                    setContextMenu(rowMenu);
                 }
-                setStyle(rowStyleFor(item.getState()));
-                item.stateProperty().addListener((obs, o, n) -> setStyle(rowStyleFor(n)));
-            }
+            };
+            copyLabelItem.setOnAction(e -> {
+                Target t = row.getItem();
+                if (t != null) putClipboard(t.getLabel() != null ? t.getLabel() : t.getId());
+            });
+            copyIdItem.setOnAction(e -> {
+                Target t = row.getItem();
+                if (t != null && t.getId() != null) putClipboard(t.getId());
+            });
+            copyMessageItem.setOnAction(e -> {
+                Target t = row.getItem();
+                if (t != null && t.getMessage() != null) putClipboard(t.getMessage());
+            });
+            markQueuedItem.setOnAction(e -> {
+                Target t = row.getItem();
+                if (t != null && t.getState() == Target.State.FAILED) {
+                    t.markQueued();
+                }
+            });
+            return row;
         });
+    }
+
+    private static void putClipboard(String s) {
+        if (s == null) return;
+        ClipboardContent c = new ClipboardContent();
+        c.putString(s);
+        Clipboard.getSystemClipboard().setContent(c);
     }
 
     private static FontIcon iconFor(Target.State s) {

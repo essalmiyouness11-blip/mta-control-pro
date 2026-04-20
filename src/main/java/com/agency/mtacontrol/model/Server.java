@@ -12,7 +12,12 @@ import java.util.Objects;
  * For manual VPS, data is stored in the vault.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
-public class Server {
+public class Server implements RevisionInfo {
+
+    // Attribution — see RevisionInfo
+    private String lastModifiedBy;
+    private Instant lastModifiedAt;
+    private long revision = 0;
 
     public enum Status {
         RUNNING,      // Green - all healthy
@@ -437,4 +442,15 @@ public class Server {
                 ", ips=" + getTotalIpCount() +
                 '}';
     }
+
+    // ==================== RevisionInfo ====================
+
+    @Override public String getLastModifiedBy() { return lastModifiedBy; }
+    @Override public void setLastModifiedBy(String lastModifiedBy) { this.lastModifiedBy = lastModifiedBy; }
+
+    @Override public Instant getLastModifiedAt() { return lastModifiedAt; }
+    @Override public void setLastModifiedAt(Instant lastModifiedAt) { this.lastModifiedAt = lastModifiedAt; }
+
+    @Override public long getRevision() { return revision; }
+    @Override public void setRevision(long revision) { this.revision = revision; }
 }

@@ -50,6 +50,9 @@ public class RdnsGroupViewModel {
 
     private final ObservableList<String> selectedInstanceIds = FXCollections.observableArrayList();
 
+    /** Persisted label cache for restored groups (see SpfGroupViewModel). */
+    private final java.util.Map<String, String> instanceLabelCache = new java.util.LinkedHashMap<>();
+
     // ==================== Validation ====================
 
     private final StringProperty validationError = new SimpleStringProperty("");
@@ -106,6 +109,26 @@ public class RdnsGroupViewModel {
     public DnsProviderViewModel dnsProvider() { return dnsProvider; }
 
     public ObservableList<String> selectedInstanceIds() { return selectedInstanceIds; }
+
+    /** Persisted label cache (id → name) — rendered by chips as a fallback
+     *  when {@code instancesData()} hasn't loaded yet, so restored presets
+     *  show server names instead of raw instance IDs. */
+    public java.util.Map<String, String> instanceLabelCache() { return instanceLabelCache; }
+
+    /** Refresh the cache from live wizard data before saving a preset. */
+    public void refreshLabelCache(IPRenewalModel renewalModel) {
+        if (renewalModel == null) return;
+        for (String id : selectedInstanceIds) {
+            if (id == null) continue;
+            for (IPRenewalModel.InstanceRowData row : renewalModel.instancesData()) {
+                if (id.equals(row.getInstanceId())) {
+                    String name = row.getInstanceName();
+                    if (name != null && !name.isBlank()) instanceLabelCache.put(id, name);
+                    break;
+                }
+            }
+        }
+    }
 
     public StringProperty validationErrorProperty() { return validationError; }
     public BooleanProperty validProperty() { return valid; }
@@ -234,6 +257,8 @@ public class RdnsGroupViewModel {
         if (config.instanceIds != null) {
             selectedInstanceIds.setAll(config.instanceIds);
         }
+        instanceLabelCache.clear();
+        if (config.instanceLabels != null) instanceLabelCache.putAll(config.instanceLabels);
 
         // Restore DNS provider cascade
         if (config.dnsProvider != null) {
@@ -258,6 +283,7 @@ public class RdnsGroupViewModel {
         config.dnsAccount = dnsProvider.getSelectedAccount();
         config.dnsDomain = dnsProvider.getSelectedDomain();
         config.instanceIds = new ArrayList<>(selectedInstanceIds);
+        config.instanceLabels = new java.util.LinkedHashMap<>(instanceLabelCache);
         return config;
     }
 

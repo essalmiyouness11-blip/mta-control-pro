@@ -98,7 +98,7 @@ public class AutoRefreshService {
         public RefreshType getType() { return type; }
 
         public LocalDateTime getLastRefresh() { return lastRefresh.get(); }
-        public void setLastRefresh(LocalDateTime time) { Platform.runLater(() -> lastRefresh.set(time)); }
+        public void setLastRefresh(LocalDateTime time) { onFx(() -> lastRefresh.set(time)); }
         public ObjectProperty<LocalDateTime> lastRefreshProperty() { return lastRefresh; }
 
         public String getLastRefreshFormatted() {
@@ -107,24 +107,31 @@ public class AutoRefreshService {
         }
 
         public LocalDateTime getNextRefresh() { return nextRefresh.get(); }
-        public void setNextRefresh(LocalDateTime time) { Platform.runLater(() -> nextRefresh.set(time)); }
+        public void setNextRefresh(LocalDateTime time) { onFx(() -> nextRefresh.set(time)); }
         public ObjectProperty<LocalDateTime> nextRefreshProperty() { return nextRefresh; }
 
         public boolean isRunning() { return running.get(); }
-        public void setRunning(boolean r) { Platform.runLater(() -> running.set(r)); }
+        public void setRunning(boolean r) { onFx(() -> running.set(r)); }
         public BooleanProperty runningProperty() { return running; }
 
         public boolean isError() { return error.get(); }
-        public void setError(boolean e) { Platform.runLater(() -> error.set(e)); }
+        public void setError(boolean e) { onFx(() -> error.set(e)); }
         public BooleanProperty errorProperty() { return error; }
 
         public String getErrorMessage() { return errorMessage.get(); }
-        public void setErrorMessage(String msg) { Platform.runLater(() -> errorMessage.set(msg)); }
+        public void setErrorMessage(String msg) { onFx(() -> errorMessage.set(msg)); }
         public StringProperty errorMessageProperty() { return errorMessage; }
 
         public int getRefreshCount() { return refreshCount.get(); }
-        public void incrementRefreshCount() { Platform.runLater(() -> refreshCount.set(refreshCount.get() + 1)); }
+        public void incrementRefreshCount() { onFx(() -> refreshCount.set(refreshCount.get() + 1)); }
         public IntegerProperty refreshCountProperty() { return refreshCount; }
+
+        /** Run inline if already on FX, else hop. Avoids queuing a pulse
+         *  when the refresh scheduler itself is on the FX thread. */
+        private static void onFx(Runnable r) {
+            if (Platform.isFxApplicationThread()) r.run();
+            else Platform.runLater(r);
+        }
     }
 
     // Service state

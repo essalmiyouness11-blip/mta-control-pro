@@ -198,7 +198,11 @@ public class WizardDialog {
         nextBtn = createPrimaryButton("Next \u2192");
         nextBtn.setOnAction(e -> goNext());
 
-        footer.getChildren().addAll(cancelBtn, spacer, backBtn, nextBtn);
+        // Keyboard shortcut hints — subtle, left-aligned
+        Label shortcutHint = new Label("Ctrl+← Back   ·   Ctrl+→ Next   ·   Esc Cancel");
+        shortcutHint.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+
+        footer.getChildren().addAll(cancelBtn, shortcutHint, spacer, backBtn, nextBtn);
 
         // Step-specific toolbar — pinned between scroll and footer, populated per step
         stepToolbar = new HBox(8);
@@ -234,6 +238,27 @@ public class WizardDialog {
             com.agency.mtacontrol.ui.ThemeManager.getInstance().applyThemeToScene(scene);
         } catch (Exception ignored) {}
 
+        // Keyboard shortcuts — Ctrl+Enter = Next, Esc = Cancel, Ctrl+Left/Right = Back/Next
+        scene.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, ke -> {
+            if (ke.getCode() == javafx.scene.input.KeyCode.ESCAPE) {
+                if (stage.getOnCloseRequest() != null) {
+                    stage.getOnCloseRequest().handle(new javafx.stage.WindowEvent(stage,
+                            javafx.stage.WindowEvent.WINDOW_CLOSE_REQUEST));
+                }
+                ke.consume();
+            } else if (ke.isControlDown() && ke.getCode() == javafx.scene.input.KeyCode.ENTER) {
+                // Next / Finish — fires the current primary button if present
+                triggerPrimaryAction();
+                ke.consume();
+            } else if (ke.isControlDown() && ke.getCode() == javafx.scene.input.KeyCode.RIGHT) {
+                triggerPrimaryAction();
+                ke.consume();
+            } else if (ke.isControlDown() && ke.getCode() == javafx.scene.input.KeyCode.LEFT) {
+                triggerBackAction();
+                ke.consume();
+            }
+        });
+
         stage.setScene(scene);
         javafx.geometry.Rectangle2D screenBounds = javafx.stage.Screen.getPrimary().getVisualBounds(); stage.setWidth(Math.min(screenBounds.getWidth() * 0.75, screenBounds.getWidth() - 100));
         stage.setHeight(Math.min(screenBounds.getHeight() * 0.85, screenBounds.getHeight() - 80));
@@ -248,6 +273,20 @@ public class WizardDialog {
                 result = false;
             }
         });
+    }
+
+    /** Fire the current primary action (Next or Finish) via keyboard shortcut. */
+    private void triggerPrimaryAction() {
+        if (nextBtn != null && !nextBtn.isDisabled() && nextBtn.isVisible()) {
+            nextBtn.fire();
+        }
+    }
+
+    /** Fire the Back action via keyboard shortcut. */
+    private void triggerBackAction() {
+        if (backBtn != null && !backBtn.isDisabled() && backBtn.isVisible()) {
+            backBtn.fire();
+        }
     }
 
     /**

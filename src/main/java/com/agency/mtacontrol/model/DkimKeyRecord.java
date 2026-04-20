@@ -10,7 +10,12 @@ import java.util.UUID;
  * Tracks DKIM keys across servers with their deployment status.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
-public class DkimKeyRecord {
+public class DkimKeyRecord implements RevisionInfo {
+
+    // Attribution — see RevisionInfo
+    private String lastModifiedBy;
+    private Instant lastModifiedAt;
+    private long revision = 0;
 
     private String id;
     private String domain;
@@ -100,4 +105,15 @@ public class DkimKeyRecord {
         return String.format("DkimKey[%s._domainkey.%s on %s, status=%s]",
                 selector, domain, serverName, status);
     }
+
+    // ==================== RevisionInfo ====================
+
+    @Override public String getLastModifiedBy() { return lastModifiedBy; }
+    @Override public void setLastModifiedBy(String lastModifiedBy) { this.lastModifiedBy = lastModifiedBy; }
+
+    @Override public Instant getLastModifiedAt() { return lastModifiedAt; }
+    @Override public void setLastModifiedAt(Instant lastModifiedAt) { this.lastModifiedAt = lastModifiedAt; }
+
+    @Override public long getRevision() { return revision; }
+    @Override public void setRevision(long revision) { this.revision = revision; }
 }

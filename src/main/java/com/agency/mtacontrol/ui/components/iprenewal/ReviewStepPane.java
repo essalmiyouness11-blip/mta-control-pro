@@ -109,7 +109,7 @@ public class ReviewStepPane {
                     FontAwesomeSolid.GLOBE, AppTheme.NEUTRAL));
         }
 
-        // SPF/DMARC summary with copyable record names
+        // SPF/DMARC summary with copyable record names AND actual record values
         if (model.spfEnabledProperty().get() && !model.spfGroups().isEmpty()) {
             VBox spfCard = summaryCardWithRecords(
                     "SPF/DMARC: " + model.spfGroups().size() + " group(s)",
@@ -119,17 +119,66 @@ public class ReviewStepPane {
                 String spfHost = (g.subdomain != null && !g.subdomain.isBlank() ? g.subdomain + "." : "") + domain;
                 String dmarcHost = "_dmarc." + (g.subdomain != null && !g.subdomain.isBlank() ? g.subdomain + "." : "") + domain;
 
-                VBox groupBox = new VBox(2);
-                groupBox.setPadding(new Insets(4, 0, 4, 12));
-                Label nameLabel = new Label("• " + g.name + " — SPF: " + g.spfPolicy + ", DMARC: " + g.dmarcPolicy);
-                nameLabel.getStyleClass().add("label-body");
+                // Collect public IPs from instances in this group (current IPs — new IPs will be allocated)
+                List<String> groupIps = g.instanceIds == null ? java.util.List.of()
+                        : g.instanceIds.stream()
+                                .flatMap(id -> {
+                                    var ips = model.ipsByInstance().get(id);
+                                    return ips == null ? java.util.stream.Stream.<String>empty()
+                                            : ips.stream()
+                                                    .filter(ip -> ip.publicIp != null && !ip.publicIp.isBlank())
+                                                    .map(ip -> ip.publicIp);
+                                })
+                                .distinct()
+                                .collect(java.util.stream.Collectors.toList());
 
-                HBox spfRow = copyableRow("SPF TXT:", spfHost);
-                HBox dmarcRow = copyableRow("DMARC TXT:", dmarcHost);
-                HBox domainRow = copyableRow("Domain:", domain);
-                HBox subdomainRow = copyableRow("Subdomain:", g.subdomain != null ? g.subdomain : "—");
+                // Build actual SPF value: v=spf1 ip4:X ip4:Y ... -all
+                StringBuilder spfValue = new StringBuilder("v=spf1");
+                if (groupIps.isEmpty()) {
+                    spfValue.append(" ip4:<renewed-ips>");
+                } else {
+                    for (String ip : groupIps) spfValue.append(" ip4:").append(ip);
+                }
+                spfValue.append(" ").append(g.spfPolicy != null ? g.spfPolicy : "-all");
 
-                groupBox.getChildren().addAll(nameLabel, spfRow, dmarcRow, domainRow, subdomainRow);
+                // Build actual DMARC value
+                StringBuilder dmarcValue = new StringBuilder("v=DMARC1; p=")
+                        .append(g.dmarcPolicy != null ? g.dmarcPolicy : "quarantine");
+                if (g.dmarcEmail != null && !g.dmarcEmail.isBlank()) {
+                    dmarcValue.append("; rua=mailto:").append(g.dmarcEmail)
+                              .append("; ruf=mailto:").append(g.dmarcEmail);
+                }
+                dmarcValue.append("; fo=1");
+
+                VBox groupBox = new VBox(3);
+                groupBox.setPadding(new Insets(6, 0, 6, 12));
+                Label nameLabel = new Label("• " + g.name + "  ·  "
+                        + (g.instanceIds != null ? g.instanceIds.size() : 0) + " instance(s)  ·  "
+                        + groupIps.size() + " IP(s)");
+                nameLabel.setStyle("-fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+
+                HBox spfHostRow = copyableRow("SPF host:", spfHost);
+                HBox spfValueRow = copyableRow("SPF value:", spfValue.toString());
+                HBox dmarcHostRow = copyableRow("DMARC host:", dmarcHost);
+                HBox dmarcValueRow = copyableRow("DMARC value:", dmarcValue.toString());
+
+                groupBox.getChildren().addAll(nameLabel, spfHostRow, spfValueRow, dmarcHostRow, dmarcValueRow);
+
+                // A records preview if enabled
+                if (g.addARecords) {
+                    int aCount = g.allIpsForARecords ? groupIps.size() : Math.min(g.aRecordCount, groupIps.size());
+                    Label aLabel = new Label("  └ A records: " + aCount + " × " + spfHost
+                            + (groupIps.isEmpty() ? "" : "  →  " + String.join(", ", groupIps.subList(0, Math.min(aCount, groupIps.size())))));
+                    aLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-font-family: monospace;");
+                    aLabel.setWrapText(true);
+                    groupBox.getChildren().add(aLabel);
+                }
+                if (g.wipeOldRecords) {
+                    Label wipeLabel = new Label("  ⚠ Existing A & TXT records will be WIPED before apply");
+                    wipeLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: 600;");
+                    groupBox.getChildren().add(wipeLabel);
+                }
+
                 spfCard.getChildren().add(groupBox);
             }
             summaryContainer.getChildren().add(spfCard);
@@ -159,14 +208,38 @@ public class ReviewStepPane {
 
     /** Returns toolbar buttons for the execution step. */
     public Node[] getToolbarButtons() {
+        Button previewBtn = new Button("Preview Changes");
+        FontIcon previewIcon = new FontIcon(FontAwesomeSolid.CLIPBOARD_LIST);
+        previewIcon.setIconSize(13);
+        previewBtn.setGraphic(previewIcon);
+        com.agency.mtacontrol.ui.theme.StyleUtils.applySecondaryButton(previewBtn);
+        previewBtn.setTooltip(new javafx.scene.control.Tooltip("See all planned DNS and IP changes before executing"));
+        previewBtn.setOnAction(e -> DryRunPreviewDialog.showAndConfirm(model));
+
         Button startBtn = new Button("Start Execution");
         FontIcon playIcon = new FontIcon(FontAwesomeSolid.PLAY);
         playIcon.setIconSize(13);
         startBtn.setGraphic(playIcon);
         com.agency.mtacontrol.ui.theme.StyleUtils.applySuccessButton(startBtn);
-        startBtn.setOnAction(e -> launchRunner());
+        startBtn.setOnAction(e -> {
+            // Pre-flight health check: verify network + config validity
+            List<String> issues = runHealthCheck();
+            if (!issues.isEmpty()) {
+                javafx.scene.control.Alert alert = new javafx.scene.control.Alert(
+                        javafx.scene.control.Alert.AlertType.WARNING);
+                alert.setTitle("Health Check Failed");
+                alert.setHeaderText("Pre-flight checks found " + issues.size() + " issue(s)");
+                alert.setContentText("• " + String.join("\n• ", issues));
+                alert.showAndWait();
+                return;
+            }
+            // Show dry-run preview first — user must confirm before launching
+            if (DryRunPreviewDialog.showAndConfirm(model)) {
+                launchRunner();
+            }
+        });
 
-        return new Node[]{ startBtn };
+        return new Node[]{ previewBtn, startBtn };
     }
 
     private void launchRunner() {
@@ -234,6 +307,56 @@ public class ReviewStepPane {
         content.getChildren().add(scroll);
 
         return content;
+    }
+
+    /**
+     * Pre-flight health check — validates config before allowing execution.
+     * Returns list of issues (empty if all good).
+     */
+    private List<String> runHealthCheck() {
+        List<String> issues = new java.util.ArrayList<>();
+
+        // IPs selected
+        if (model.getSelectedIpCount() == 0) {
+            issues.add("No instances with IPs selected");
+        }
+
+        // RDNS groups: all enabled groups must be valid + have instances
+        if (model.rdnsEnabledProperty().get()) {
+            for (IPRenewalModel.RdnsGroupConfig g : model.rdnsGroups()) {
+                if (g.instanceIds == null || g.instanceIds.isEmpty()) {
+                    issues.add("RDNS group '" + g.name + "' has no instances");
+                }
+                if (!g.manualDomain && !g.createNewDomain
+                        && (g.dnsDomain == null || g.dnsDomain.isBlank())) {
+                    issues.add("RDNS group '" + g.name + "' has no DNS domain");
+                }
+            }
+        }
+
+        // SPF groups
+        if (model.spfEnabledProperty().get()) {
+            for (IPRenewalModel.SpfGroupConfig g : model.spfGroups()) {
+                if (g.instanceIds == null || g.instanceIds.isEmpty()) {
+                    issues.add("SPF group '" + g.name + "' has no instances");
+                }
+                if (g.dnsDomain == null || g.dnsDomain.isBlank()) {
+                    issues.add("SPF group '" + g.name + "' has no DNS domain");
+                }
+                if (g.subdomain == null || g.subdomain.isBlank()) {
+                    issues.add("SPF group '" + g.name + "' has no subdomain");
+                }
+            }
+        }
+
+        // No pre-flight network probe: the real operation reaches its DNS
+        // providers over HTTPS (api.cloudflare.com / desec.io / api.godaddy.com
+        // / api.namecheap.com), so probing 8.8.8.8:53 was just noise — many
+        // corporate networks block outbound TCP/53 while HTTPS to DNS
+        // provider APIs works fine. Any connectivity problem that actually
+        // affects the operation will surface as a precise per-group error
+        // during execution.
+        return issues;
     }
 
     private long estimateTime(long totalIps) {

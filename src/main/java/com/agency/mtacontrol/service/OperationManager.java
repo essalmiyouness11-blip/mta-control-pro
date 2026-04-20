@@ -53,6 +53,50 @@ public class OperationManager {
             t.setName("OperationManager-" + System.nanoTime());
             return t;
         });
+        startLogTrimmer();
+    }
+
+    /**
+     * Periodic background task that trims logs/results/errors on operations
+     * whose endTime is older than {@link #COMPLETED_LOG_TTL_MINUTES} minutes.
+     * The Operation itself stays in the list (so history UI still finds it),
+     * but its in-memory log/result buffers drop to empty to free heap. This
+     * can easily free 5–50 MB after a long session of bulk operations.
+     */
+    private static final int COMPLETED_LOG_TTL_MINUTES = 10;
+    private java.util.concurrent.ScheduledExecutorService logTrimmer;
+    private void startLogTrimmer() {
+        logTrimmer = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "op-log-trimmer");
+            t.setDaemon(true);
+            return t;
+        });
+        logTrimmer.scheduleAtFixedRate(this::trimCompletedLogs, 5, 5, java.util.concurrent.TimeUnit.MINUTES);
+    }
+
+    private void trimCompletedLogs() {
+        try {
+            for (Operation op : operations) {
+                if (!op.isFinished() || op.getEndTime() == null) continue;
+                long ageMin = Duration.between(op.getEndTime(), LocalDateTime.now()).toMinutes();
+                if (ageMin < COMPLETED_LOG_TTL_MINUTES) continue;
+                op.trimTransientBuffers();
+            }
+        } catch (Exception e) {
+            log.debug("Log trim failed", e);
+        }
+    }
+
+    /**
+     * Run the given action on the FX thread inline if we're already on it;
+     * hop via {@link Platform#runLater} otherwise. Avoids queueing an extra
+     * pulse when a listener or cell factory already runs on FX — which would
+     * otherwise delay UI updates by one frame and flood the FX event queue
+     * under high-frequency progress/status changes.
+     */
+    private static void onFx(Runnable r) {
+        if (Platform.isFxApplicationThread()) r.run();
+        else Platform.runLater(r);
     }
 
     public static synchronized OperationManager getInstance() {
@@ -850,7 +894,7 @@ public class OperationManager {
         }
 
         public void setStatus(OperationStatus status) {
-            Platform.runLater(() -> this.status.set(status));
+            onFx(() -> this.status.set(status));
         }
 
         public ObjectProperty<OperationStatus> statusProperty() {
@@ -862,7 +906,7 @@ public class OperationManager {
         }
 
         public void setMessage(String message) {
-            Platform.runLater(() -> this.message.set(message));
+            onFx(() -> this.message.set(message));
         }
 
         public StringProperty messageProperty() {
@@ -890,7 +934,7 @@ public class OperationManager {
                         // Estimated time in seconds
                         if (rate > 0) {
                             estimatedSecondsRemaining = (long) (remaining / rate / 1000);
-                            Platform.runLater(() -> etaProperty.set(formatEta(estimatedSecondsRemaining)));
+                            onFx(() -> etaProperty.set(formatEta(estimatedSecondsRemaining)));
                         }
                     }
                 }
@@ -898,7 +942,7 @@ public class OperationManager {
                 lastProgressValue = newProgress;
             }
 
-            Platform.runLater(() -> this.progress.set(newProgress));
+            onFx(() -> this.progress.set(newProgress));
         }
 
         /**
@@ -994,7 +1038,7 @@ public class OperationManager {
          * Set whether this operation can be cancelled.
          */
         public void setCancellable(boolean cancellable) {
-            Platform.runLater(() -> this.cancellable.set(cancellable));
+            onFx(() -> this.cancellable.set(cancellable));
         }
 
         public boolean isCancellable() {
@@ -1112,7 +1156,7 @@ public class OperationManager {
         public void requestPause() {
             if (status.get() == OperationStatus.RUNNING) {
                 this.pauseRequested = true;
-                Platform.runLater(() -> status.set(OperationStatus.PAUSED));
+                onFx(() -> status.set(OperationStatus.PAUSED));
                 if (onPause != null) {
                     try {
                         onPause.run();
@@ -1129,7 +1173,7 @@ public class OperationManager {
         public void requestResume() {
             if (status.get() == OperationStatus.PAUSED) {
                 this.pauseRequested = false;
-                Platform.runLater(() -> status.set(OperationStatus.RUNNING));
+                onFx(() -> status.set(OperationStatus.RUNNING));
                 if (onResume != null) {
                     try {
                         onResume.run();
@@ -1323,6 +1367,26 @@ public class OperationManager {
          */
         public List<LogEntry> getStructuredLogs() {
             return new ArrayList<>(structuredLogs);
+        }
+
+        /**
+         * Free transient per-operation buffers (logs, structured logs, results,
+         * errors/warnings) to drop heap footprint. Called by the OperationManager's
+         * log trimmer a while after the op reaches a terminal state. The Operation
+         * remains in the list so history UIs can still render name/status/duration
+         * — only the large collections are cleared.
+         */
+        public void trimTransientBuffers() {
+            logs.clear();
+            structuredLogs.clear();
+            results.clear();
+            // Keep errors.get(0) for display if present — but cap at 3.
+            if (errors.size() > 3) {
+                List<String> keep = new ArrayList<>(errors.subList(0, 3));
+                errors.clear();
+                errors.addAll(keep);
+            }
+            warnings.clear();
         }
 
         /**

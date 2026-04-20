@@ -36,6 +36,11 @@ public class BackgroundJob {
         // Seed identity so any binding view can show the title/id immediately.
         this.state.setJobId(operation.getId());
         this.state.setTitle(operation.getName());
+        // Register no-op pause/resume callbacks so Operation.canPause() returns
+        // true (it checks onPause != null). The actual pause logic is
+        // cooperative — workers poll JobContext.awaitResume() between steps.
+        operation.setOnPause(() -> { /* cooperative — worker blocks via awaitResume */ });
+        operation.setOnResume(() -> { /* no-op */ });
     }
 
     /**
@@ -110,6 +115,16 @@ public class BackgroundJob {
             future.cancel(true);
         }
     }
+
+    /** Request cooperative pause — worker thread blocks on JobContext.awaitResume(). */
+    public void pause() { operation.requestPause(); }
+
+    /** Resume a paused job. */
+    public void resume() { operation.requestResume(); }
+
+    public boolean canPause() { return operation.canPause(); }
+    public boolean canResume() { return operation.canResume(); }
+    public boolean isPaused() { return operation.isPaused(); }
 
     // ==================== Internal ====================
 

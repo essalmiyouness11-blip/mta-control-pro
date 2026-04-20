@@ -113,8 +113,13 @@ public class ExecutionState {
      */
     private final ObservableMap<String, Object> artifacts = FXCollections.observableHashMap();
 
-    /** Lookup so upsertTarget() is O(1) instead of O(n). */
-    private final Map<String, Target> targetIndex = new HashMap<>();
+    /** Lookup so upsertTarget() is O(1) instead of O(n). Concurrent because
+     *  operations set targets on a worker thread and we need readers on the
+     *  same thread to see them without waiting for the FX-thread observable-list
+     *  hop. Without this, parallel Operation.execute() workers would see a
+     *  stale empty index for the first few hundred ms and skip every UI
+     *  update for the targets they couldn't find. */
+    private final Map<String, Target> targetIndex = new java.util.concurrent.ConcurrentHashMap<>();
 
     // ==================== Batching ====================
     private final Deque<LogLine> pendingLog = new ArrayDeque<>();
@@ -125,10 +130,10 @@ public class ExecutionState {
 
     // ==================== Identity setters ====================
 
-    public void setJobId(String id) { Platform.runLater(() -> jobId.set(id)); }
-    public void setTitle(String t) { Platform.runLater(() -> title.set(t)); }
+    public void setJobId(String id) { runOnFx(() -> jobId.set(id)); }
+    public void setTitle(String t) { runOnFx(() -> title.set(t)); }
     public void setCategory(String c, String color) {
-        Platform.runLater(() -> {
+        runOnFx(() -> {
             category.set(c);
             categoryColor.set(color);
         });
@@ -137,22 +142,22 @@ public class ExecutionState {
     // ==================== Lifecycle transitions ====================
 
     public void markPlanning() {
-        Platform.runLater(() -> status.set(Status.PLANNING));
+        runOnFx(() -> status.set(Status.PLANNING));
     }
 
     public void markRunning() {
-        Platform.runLater(() -> {
+        runOnFx(() -> {
             if (startedAt.get() == 0) startedAt.set(System.currentTimeMillis());
             status.set(Status.RUNNING);
         });
     }
 
     public void markPaused() {
-        Platform.runLater(() -> status.set(Status.PAUSED));
+        runOnFx(() -> status.set(Status.PAUSED));
     }
 
     public void markCompleted(String msg) {
-        Platform.runLater(() -> {
+        runOnFx(() -> {
             endedAt.set(System.currentTimeMillis());
             overallProgress.set(1.0);
             statusMessage.set(msg != null ? msg : "Completed");
@@ -167,7 +172,7 @@ public class ExecutionState {
     }
 
     public void markFailed(String msg) {
-        Platform.runLater(() -> {
+        runOnFx(() -> {
             endedAt.set(System.currentTimeMillis());
             statusMessage.set(msg != null ? msg : "Failed");
             status.set(Status.FAILED);
@@ -180,7 +185,7 @@ public class ExecutionState {
     }
 
     public void markCancelled() {
-        Platform.runLater(() -> {
+        runOnFx(() -> {
             endedAt.set(System.currentTimeMillis());
             statusMessage.set("Cancelled");
             status.set(Status.CANCELLED);
@@ -195,7 +200,7 @@ public class ExecutionState {
     // ==================== Phases ====================
 
     public void setPhases(List<Phase> newPhases) {
-        Platform.runLater(() -> phases.setAll(newPhases));
+        runOnFx(() -> phases.setAll(newPhases));
     }
 
     /**
@@ -203,7 +208,7 @@ public class ExecutionState {
      * and the new one running. Safe to call from a worker thread.
      */
     public void setCurrentPhase(int index) {
-        Platform.runLater(() -> {
+        runOnFx(() -> {
             int prev = currentPhaseIndex.get();
             if (prev >= 0 && prev < phases.size()
                     && phases.get(prev).getState() == Phase.State.RUNNING) {
@@ -227,7 +232,7 @@ public class ExecutionState {
     }
 
     public void failCurrentPhase() {
-        Platform.runLater(() -> {
+        runOnFx(() -> {
             int idx = currentPhaseIndex.get();
             if (idx >= 0 && idx < phases.size()) {
                 phases.get(idx).markFailed();
@@ -243,7 +248,7 @@ public class ExecutionState {
         boolean atBoundary = fraction <= 0 || fraction >= 1.0;
         if (!atBoundary && now - lastProgressFlush < PROGRESS_THROTTLE_MS) return;
         lastProgressFlush = now;
-        Platform.runLater(() -> overallProgress.set(fraction));
+        runOnFx(() -> overallProgress.set(fraction));
     }
 
     /** Convenience: set progress as processed/total. */
@@ -252,29 +257,40 @@ public class ExecutionState {
     }
 
     public void setStatusMessage(String msg) {
-        Platform.runLater(() -> statusMessage.set(msg != null ? msg : ""));
+        runOnFx(() -> statusMessage.set(msg != null ? msg : ""));
     }
 
     public void setEtaMs(long ms) {
-        Platform.runLater(() -> etaMs.set(ms));
+        runOnFx(() -> etaMs.set(ms));
     }
 
     // ==================== Stats ====================
 
     public void incrementSuccess() {
-        Platform.runLater(() -> successItems.set(successItems.get() + 1));
+        runOnFx(() -> successItems.set(successItems.get() + 1));
     }
 
     public void incrementFailed() {
-        Platform.runLater(() -> failedItems.set(failedItems.get() + 1));
+        runOnFx(() -> failedItems.set(failedItems.get() + 1));
     }
 
     public void incrementSkipped() {
-        Platform.runLater(() -> skippedItems.set(skippedItems.get() + 1));
+        runOnFx(() -> skippedItems.set(skippedItems.get() + 1));
     }
 
     public void setTotalItems(int total) {
-        Platform.runLater(() -> totalItems.set(total));
+        runOnFx(() -> totalItems.set(total));
+    }
+
+    /**
+     * Run the given action on the FX thread. Executes inline if we're
+     * already on the FX thread — avoids queueing an extra pulse when the
+     * caller is the FX thread itself (e.g. a listener firing synchronously
+     * from a bind). Workers still get correctly deferred via runLater.
+     */
+    private static void runOnFx(Runnable r) {
+        if (Platform.isFxApplicationThread()) r.run();
+        else Platform.runLater(r);
     }
 
     // ==================== Log streaming ====================
@@ -312,7 +328,7 @@ public class ExecutionState {
             snapshot = new ArrayList<>(pendingLog);
             pendingLog.clear();
         }
-        Platform.runLater(() -> {
+        runOnFx(() -> {
             log.addAll(snapshot);
             // Cap memory — drop oldest when we exceed MAX_LOG_ENTRIES.
             while (log.size() > MAX_LOG_ENTRIES) log.remove(0);
@@ -329,7 +345,7 @@ public class ExecutionState {
     public void upsertTarget(Target target) {
         if (target == null) return;
         wireEventSink(target);
-        Platform.runLater(() -> {
+        runOnFx(() -> {
             Target existing = targetIndex.get(target.getId());
             if (existing == null) {
                 targetIndex.put(target.getId(), target);
@@ -349,15 +365,27 @@ public class ExecutionState {
         });
     }
 
-    /** Replace the whole target list (e.g. after enumerating upfront). */
+    /**
+     * Replace the whole target list (e.g. after enumerating upfront).
+     *
+     * <p>The targetIndex is populated SYNCHRONOUSLY on the calling thread so
+     * that a background worker which does {@code state.setTargets(...)} then
+     * immediately calls {@code state.findTarget(id)} gets its Target back
+     * without waiting for the FX-thread ObservableList update to run. Only
+     * the FX-observable bits (the {@link #targets} list, {@link #totalItems})
+     * hop to the FX thread.
+     */
     public void setTargets(List<Target> newTargets) {
-        Platform.runLater(() -> {
+        // Synchronous: index + event sinks so findTarget() works immediately
+        // from any thread that just seeded the targets.
+        targetIndex.clear();
+        for (Target t : newTargets) {
+            targetIndex.put(t.getId(), t);
+            wireEventSink(t);
+        }
+        // Deferred to the FX thread: the JavaFX-observable list binding.
+        runOnFx(() -> {
             targets.setAll(newTargets);
-            targetIndex.clear();
-            for (Target t : newTargets) {
-                targetIndex.put(t.getId(), t);
-                wireEventSink(t);
-            }
             totalItems.set(newTargets.size());
         });
     }
@@ -369,7 +397,7 @@ public class ExecutionState {
      */
     private void wireEventSink(Target target) {
         target.setEventSink(event -> {
-            Platform.runLater(() -> events.add(event));
+            runOnFx(() -> events.add(event));
         });
     }
 
@@ -381,7 +409,7 @@ public class ExecutionState {
 
     public void addError(ErrorEntry entry) {
         if (entry == null) return;
-        Platform.runLater(() -> errors.add(entry));
+        runOnFx(() -> errors.add(entry));
     }
 
     public void addError(String msg) {
@@ -441,13 +469,13 @@ public class ExecutionState {
      */
     public void publishArtifact(String key, Object value) {
         if (key == null) return;
-        Platform.runLater(() -> artifacts.put(key, value));
+        runOnFx(() -> artifacts.put(key, value));
     }
 
     /** Remove a single artifact (e.g. before retry so stale data doesn't bleed through). */
     public void removeArtifact(String key) {
         if (key == null) return;
-        Platform.runLater(() -> artifacts.remove(key));
+        runOnFx(() -> artifacts.remove(key));
     }
 
     /**

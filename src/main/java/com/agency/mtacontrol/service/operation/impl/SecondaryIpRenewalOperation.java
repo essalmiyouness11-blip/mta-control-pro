@@ -61,6 +61,14 @@ public class SecondaryIpRenewalOperation
 
     private final SecondaryIPRenewalService service;
 
+    /** Set in {@link #getTargets(Input)} from the current run's input so
+     *  {@link #buildTargetTable(ExecutionState)} can hide the RDNS/PTR/SPF/DMARC
+     *  columns when the user is running the quick "IPs only" renewal (no
+     *  RDNS/SPF groups). Keeps the runner table focused on what's actually
+     *  being done instead of showing four permanently-empty columns. */
+    private volatile boolean includeRdnsColumn;
+    private volatile boolean includeSpfColumn;
+
     public SecondaryIpRenewalOperation(SecondaryIPRenewalService service) {
         this.service = service;
     }
@@ -96,6 +104,10 @@ public class SecondaryIpRenewalOperation
     @Override
     public List<Target> getTargets(Input input) {
         if (input == null || input.ips == null || input.ips.isEmpty()) return List.of();
+        // Capture whether this run includes DNS work so buildTargetTable can
+        // drop the irrelevant columns.
+        includeRdnsColumn = input.rdnsGroups != null && !input.rdnsGroups.isEmpty();
+        includeSpfColumn = input.spfGroups != null && !input.spfGroups.isEmpty();
         List<Target> out = new ArrayList<>(input.ips.size());
         for (SecondaryIPInfo ip : input.ips) {
             String id = targetIdFor(ip);
@@ -143,6 +155,7 @@ public class SecondaryIpRenewalOperation
     public RenewalResult execute(Input input, JobContext ctx) throws Exception {
         ExecutionState s = ctx.getState();
         s.setCurrentPhase(0);
+        long startedAt = System.currentTimeMillis();
 
         // Build a privateIp → target lookup so we can update targets live
         // from text-based progress messages. The renewal service emits well-
@@ -164,6 +177,12 @@ public class SecondaryIpRenewalOperation
         }
 
         SecondaryIPRenewalService.ProgressCallback bridge = (pct, message) -> {
+            // Cooperative pause/cancel at every progress tick — the service calls
+            // the callback between natural boundaries (each IP, each phase) so
+            // blocking here blocks the service worker without mid-API-call
+            // interruption.
+            try { ctx.awaitResume(); ctx.checkCancelled(); }
+            catch (com.agency.mtacontrol.service.job.CancelledException ce) { throw ce; }
             if (message != null) {
                 // Phase advancement via message-text sniffing. The service's
                 // own phase markers are tagged "📋 PHASE N/M" so we match those
@@ -196,7 +215,51 @@ public class SecondaryIpRenewalOperation
         // back onto the targets so any target that the text parser missed
         // lands on the correct terminal state + attributes.
         applyDetails(s, result);
+        writeOperationAudit(input, result, startedAt);
         return result;
+    }
+
+    /** Record this renewal in OperationAuditLog with target IPs + instances so
+     *  admins can query "who renewed IP X" via the resource-level index. */
+    private void writeOperationAudit(Input input, RenewalResult result, long startedAt) {
+        try {
+            java.util.List<String> ips = new java.util.ArrayList<>();
+            java.util.Set<String> instances = new java.util.LinkedHashSet<>();
+            if (input != null && input.ips != null) {
+                for (SecondaryIPInfo ip : input.ips) {
+                    if (ip.publicIp != null) ips.add(ip.publicIp);
+                    if (ip.privateIp != null) ips.add(ip.privateIp);
+                    if (ip.instanceId != null && !ip.instanceId.isBlank()) instances.add(ip.instanceId);
+                }
+            }
+            long duration = System.currentTimeMillis() - startedAt;
+            String status = result == null ? "FAILURE"
+                    : (result.successCount == 0 && result.failedCount > 0) ? "FAILURE"
+                    : (result.failedCount > 0) ? "PARTIAL"
+                    : "SUCCESS";
+            String summary = result == null ? "no result"
+                    : "Renewed " + result.successCount + "/" + result.totalIps
+                            + (result.failedCount > 0 ? " (" + result.failedCount + " failed)" : "");
+            java.util.Map<String, Object> params = new java.util.HashMap<>();
+            if (input != null) {
+                params.put("rdnsGroups", input.rdnsGroups == null ? 0 : input.rdnsGroups.size());
+                params.put("spfGroups", input.spfGroups == null ? 0 : input.spfGroups.size());
+            }
+            java.util.List<String> errors = new java.util.ArrayList<>();
+            if (result != null && result.details != null) {
+                for (com.agency.mtacontrol.service.cloud.SecondaryIPRenewalService.IPRenewalDetail d : result.details) {
+                    if (d != null && d.error != null && !d.error.isBlank()) {
+                        errors.add((d.privateIp != null ? d.privateIp : "(ip)") + ": " + d.error);
+                    }
+                }
+            }
+            com.agency.mtacontrol.service.OperationAuditLog.getInstance().log(
+                    "Renew Secondary IPs",
+                    "Renew " + ips.size() + " IP(s) across " + instances.size() + " instance(s)",
+                    status, duration,
+                    new java.util.ArrayList<>(instances), ips, params, summary,
+                    errors);
+        } catch (Exception ignored) { /* audit must not break the op */ }
     }
 
     /**
@@ -349,10 +412,19 @@ public class SecondaryIpRenewalOperation
     // ==================== Custom before/after target table ====================
 
     @Override
+    public boolean wantsLogInSplit() {
+        // Full-width 9-column table; log moves to the bottom drawer.
+        return false;
+    }
+
+    @Override
     public Node buildTargetTable(ExecutionState state) {
         if (state == null) return null;
         TableView<Target> table = new TableView<>(state.getTargets());
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        // UNCONSTRAINED so columns keep their pref widths even when the pane
+        // is narrow — users get horizontal scrollbar instead of 9 columns
+        // squished down to "..." ellipses they can't read or copy.
+        table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
         table.setPlaceholder(new Label("No targets"));
         table.getStyleClass().addAll("live-target-table", "renewal-target-table");
 
@@ -375,70 +447,61 @@ public class SecondaryIpRenewalOperation
         newIp.setCellFactory(col -> com.agency.mtacontrol.service.operation.view.CellFactories.copyableCell());
         newIp.setPrefWidth(125);
 
-        // RDNS — copyable
-        TableColumn<Target, String> rdns = attributeColumn("RDNS", ATTR_RDNS);
-        rdns.setCellFactory(col -> com.agency.mtacontrol.service.operation.view.CellFactories.copyableCell());
-        rdns.setPrefWidth(180);
-
-        // DNS status pills: PTR, SPF, DMARC
-        TableColumn<Target, String> ptrStatus = attributeColumn("PTR", ATTR_PTR_STATUS);
-        ptrStatus.setCellFactory(col -> com.agency.mtacontrol.service.operation.view.CellFactories.dnsPillCell());
-        ptrStatus.setPrefWidth(70);
-
-        TableColumn<Target, String> spfStatus = attributeColumn("SPF", ATTR_SPF_STATUS);
-        spfStatus.setCellFactory(col -> com.agency.mtacontrol.service.operation.view.CellFactories.dnsPillCell());
-        spfStatus.setPrefWidth(70);
-
-        TableColumn<Target, String> dmarcStatus = attributeColumn("DMARC", ATTR_DMARC_STATUS);
-        dmarcStatus.setCellFactory(col -> com.agency.mtacontrol.service.operation.view.CellFactories.dnsPillCell());
-        dmarcStatus.setPrefWidth(70);
-
-        // Status pill
+        // Status pill (always shown)
         TableColumn<Target, Target.State> status = new TableColumn<>("Status");
         status.setCellValueFactory(c -> c.getValue().stateProperty());
         status.setCellFactory(col -> com.agency.mtacontrol.service.operation.view.CellFactories.statusPillCell());
         status.setPrefWidth(95);
 
-        table.getColumns().addAll(instance, privateIp, oldIp, newIp, rdns, ptrStatus, spfStatus, dmarcStatus, status);
+        // Base columns every renewal shows.
+        table.getColumns().addAll(instance, privateIp, oldIp, newIp);
+
+        // RDNS/PTR columns only when this run includes RDNS groups.
+        if (includeRdnsColumn) {
+            TableColumn<Target, String> rdns = attributeColumn("RDNS", ATTR_RDNS);
+            rdns.setCellFactory(col -> com.agency.mtacontrol.service.operation.view.CellFactories.copyableCell());
+            rdns.setPrefWidth(180);
+
+            TableColumn<Target, String> ptrStatus = attributeColumn("PTR", ATTR_PTR_STATUS);
+            ptrStatus.setCellFactory(col -> com.agency.mtacontrol.service.operation.view.CellFactories.dnsPillCell());
+            ptrStatus.setPrefWidth(70);
+
+            table.getColumns().addAll(rdns, ptrStatus);
+        }
+
+        // SPF + DMARC columns only when this run includes SPF groups.
+        if (includeSpfColumn) {
+            TableColumn<Target, String> spfStatus = attributeColumn("SPF", ATTR_SPF_STATUS);
+            spfStatus.setCellFactory(col -> com.agency.mtacontrol.service.operation.view.CellFactories.dnsPillCell());
+            spfStatus.setPrefWidth(70);
+
+            TableColumn<Target, String> dmarcStatus = attributeColumn("DMARC", ATTR_DMARC_STATUS);
+            dmarcStatus.setCellFactory(col -> com.agency.mtacontrol.service.operation.view.CellFactories.dnsPillCell());
+            dmarcStatus.setPrefWidth(70);
+
+            table.getColumns().addAll(spfStatus, dmarcStatus);
+        }
+
+        table.getColumns().add(status);
         return table;
     }
 
     /**
      * Build a TableColumn whose value is pulled from the target's attribute
-     * map under {@code key}. Binds the cell value to a property that refreshes
-     * whenever the target's attribute map changes — this is what makes the
-     * before/after column live-update as the operation progresses.
+     * map under {@code key}. Uses JavaFX's built-in {@link javafx.beans.binding.Bindings#valueAt}
+     * which binds directly to the observable map with no per-row listener
+     * bookkeeping — critical for the Stage-open freeze when the runner shows
+     * a 60-row × 9-column table (the old custom-listener approach stalled
+     * the FX thread ~1s during Stage.show()).
      */
+    @SuppressWarnings("unchecked")
     private static TableColumn<Target, String> attributeColumn(String title, String key) {
         TableColumn<Target, String> col = new TableColumn<>(title);
-        col.setCellFactory(c -> new TableCell<>() {
-            private MapChangeListener<String, String> listener;
-            private Target bound;
-
-            @Override
-            protected void updateItem(String ignored, boolean empty) {
-                super.updateItem(ignored, empty);
-                Target row = getTableRow() != null ? getTableRow().getItem() : null;
-                if (empty || row == null) {
-                    if (bound != null && listener != null) bound.getAttributes().removeListener(listener);
-                    bound = null; listener = null;
-                    setText(null);
-                    return;
-                }
-                if (row != bound) {
-                    if (bound != null && listener != null) bound.getAttributes().removeListener(listener);
-                    bound = row;
-                    listener = change -> {
-                        if (!key.equals(change.getKey())) return;
-                        Platform.runLater(() -> setText(change.getValueAdded()));
-                    };
-                    row.getAttributes().addListener(listener);
-                }
-                setText(row.getAttribute(key));
-            }
+        col.setCellValueFactory(c -> {
+            javafx.beans.binding.ObjectBinding<String> binding =
+                    javafx.beans.binding.Bindings.valueAt(c.getValue().getAttributes(), key);
+            return (javafx.beans.value.ObservableValue<String>) (javafx.beans.value.ObservableValue<?>) binding;
         });
-        // Dummy value factory — cell factory owns rendering via the listener.
-        col.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(""));
         return col;
     }
 

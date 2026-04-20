@@ -375,7 +375,7 @@ public class IPCleanupDialog extends Dialog<Void> {
                     new com.agency.mtacontrol.service.operation.impl.CleanupByPtrPatternOperation.Input();
             input.ptrPattern = pattern;
             input.dryRun = dryRunCheckBox.isSelected();
-            com.agency.mtacontrol.service.operation.view.OperationLaunchSupport.launch(cleanupButton, op, input);
+            com.agency.mtacontrol.service.operation.view.OperationLaunchSupport.launchAndExecute(cleanupButton, op, input);
             return;
         }
 
@@ -387,7 +387,7 @@ public class IPCleanupDialog extends Dialog<Void> {
         input.whitelist = parseWhitelist(whitelistArea.getText());
         input.resetPtrFirst = resetPtrCheckBox.isSelected();
         input.dryRun = dryRunCheckBox.isSelected();
-        com.agency.mtacontrol.service.operation.view.OperationLaunchSupport.launch(cleanupButton, op, input);
+        com.agency.mtacontrol.service.operation.view.OperationLaunchSupport.launchAndExecute(cleanupButton, op, input);
     }
 
     private VBox buildResultSection() {

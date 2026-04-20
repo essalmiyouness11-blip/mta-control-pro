@@ -179,8 +179,12 @@ public class GlobalStatusBar extends HBox {
                 memoryBox, sep2, connectionBox, sep3a, sessionBox, sep3, timeBox
         );
 
-        // Setup update timeline
-        updateTimeline = new Timeline(new KeyFrame(javafx.util.Duration.seconds(1), e -> updateStatus()));
+        // Setup update timeline — 5s instead of 1s. The clock label, memory
+        // readout and operation counts don't need per-second precision for a
+        // status strip; dropping 1s→5s cuts status-bar wake-ups by 80%.
+        // Operation counts also come in through setupOperationListeners() so
+        // the visible numbers react to events, not just the poll.
+        updateTimeline = new Timeline(new KeyFrame(javafx.util.Duration.seconds(5), e -> updateStatus()));
         updateTimeline.setCycleCount(Animation.INDEFINITE);
         updateTimeline.play();
 

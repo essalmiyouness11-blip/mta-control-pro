@@ -12,11 +12,14 @@ import java.util.List;
  * Converts to/from the runtime CloudAccount object.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
-public class CloudAccountData {
+public class CloudAccountData implements RevisionInfo {
 
     private String id;
     private String alias;
     private String provider;       // "AWS", "AZURE", "GCP"
+    private String lastModifiedBy;
+    private java.time.Instant lastModifiedAt;
+    private long revision = 0;
     private String accountId;
     private String region;         // AWS region string (e.g., "eu-west-1")
     private String roleArn;
@@ -181,4 +184,15 @@ public class CloudAccountData {
 
     public String getActiveRoleId() { return activeRoleId; }
     public void setActiveRoleId(String activeRoleId) { this.activeRoleId = activeRoleId; }
+
+    // ==================== RevisionInfo ====================
+
+    @Override public String getLastModifiedBy() { return lastModifiedBy; }
+    @Override public void setLastModifiedBy(String lastModifiedBy) { this.lastModifiedBy = lastModifiedBy; }
+
+    @Override public java.time.Instant getLastModifiedAt() { return lastModifiedAt; }
+    @Override public void setLastModifiedAt(java.time.Instant lastModifiedAt) { this.lastModifiedAt = lastModifiedAt; }
+
+    @Override public long getRevision() { return revision; }
+    @Override public void setRevision(long revision) { this.revision = revision; }
 }

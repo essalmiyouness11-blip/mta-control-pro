@@ -785,7 +785,7 @@ public class BulkIPManagementDialog extends Dialog<Void> {
 
         com.agency.mtacontrol.service.operation.impl.BulkIpManagementOperation op =
                 new com.agency.mtacontrol.service.operation.impl.BulkIpManagementOperation(workflow, variant);
-        com.agency.mtacontrol.service.operation.view.OperationLaunchSupport.launch(executeButton, op, input);
+        com.agency.mtacontrol.service.operation.view.OperationLaunchSupport.launchAndExecute(executeButton, op, input);
     }
 
     private VBox buildResultSection() {

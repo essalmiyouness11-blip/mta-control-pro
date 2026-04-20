@@ -19,6 +19,13 @@
         </encoder>
     </appender>
 
+    <!-- In-app issue tracker (WARN+ERROR shown in the Issues panel) -->
+    <appender name="ISSUES" class="com.agency.mtacontrol.service.diagnostics.IssueTrackerAppender">
+        <filter class="ch.qos.logback.classic.filter.ThresholdFilter">
+            <level>WARN</level>
+        </filter>
+    </appender>
+
     <!-- Audit log for sensitive operations -->
     <appender name="AUDIT" class="ch.qos.logback.core.rolling.RollingFileAppender">
         <file>${user.home}/.config/mta-control-center/logs/audit.log</file>
@@ -47,5 +54,6 @@
     <root level="INFO">
         <appender-ref ref="CONSOLE"/>
         <appender-ref ref="FILE"/>
+        <appender-ref ref="ISSUES"/>
     </root>
 </configuration>

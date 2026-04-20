@@ -184,6 +184,7 @@ public class SetPtrOperation
     public Result execute(Input input, JobContext ctx) throws Exception {
         ExecutionState s = ctx.getState();
         Result result = new Result();
+        long startedAt = System.currentTimeMillis();
 
         // Seed the view-model so the artifact pane shows the groups + IPs as
         // soon as the runner binds, before the orchestrator actually starts.
@@ -194,6 +195,9 @@ public class SetPtrOperation
 
         SetPtrOrchestrator.ProgressCallback cb = new SetPtrOrchestrator.ProgressCallback() {
             @Override public void onMessage(Level level, String message) {
+                // Cooperative pause/cancel between orchestrator log emissions.
+                try { ctx.awaitResume(); ctx.checkCancelled(); }
+                catch (com.agency.mtacontrol.service.job.CancelledException ce) { throw ce; }
                 switch (level) {
                     case SUCCESS -> s.logSuccess(message);
                     case WARN    -> s.logWarn(message);
@@ -282,7 +286,40 @@ public class SetPtrOperation
         s.logSuccess("PTR setup complete: " + result.groupsCompleted + " / "
                 + input.groups.size() + " group(s), " + result.ptrSet + " / "
                 + result.totalIps + " PTR record(s)");
+        writeOperationAudit(input, result, startedAt);
         return result;
+    }
+
+    /** Record PTR set in OperationAuditLog with target IPs for resource-level search. */
+    private void writeOperationAudit(Input input, Result result, long startedAt) {
+        try {
+            java.util.List<String> ips = new java.util.ArrayList<>();
+            java.util.Set<String> domains = new java.util.LinkedHashSet<>();
+            if (input != null && input.groups != null) {
+                for (var g : input.groups) {
+                    if (g.ips != null) {
+                        for (var ip : g.ips) {
+                            if (ip != null && ip.getPublicIp() != null) ips.add(ip.getPublicIp());
+                        }
+                    }
+                    if (g.dnsDomain != null) domains.add(g.dnsDomain);
+                }
+            }
+            long duration = System.currentTimeMillis() - startedAt;
+            String status = result.groupsFailed > 0 && result.groupsCompleted == 0 ? "FAILURE"
+                    : result.groupsFailed > 0 ? "PARTIAL" : "SUCCESS";
+            String summary = "Set PTR on " + result.ptrSet + "/" + result.totalIps
+                    + " IP(s) across " + result.groupsCompleted + "/" + (input == null ? 0 : input.groups.size())
+                    + " group(s)";
+            java.util.Map<String, Object> params = new java.util.HashMap<>();
+            params.put("domains", new java.util.ArrayList<>(domains));
+            if (input != null) params.put("maxConcurrent", input.maxConcurrent);
+            com.agency.mtacontrol.service.OperationAuditLog.getInstance().log(
+                    "Set PTR",
+                    "Set PTR for " + ips.size() + " IP(s)",
+                    status, duration,
+                    null, ips, params, summary, null);
+        } catch (Exception ignored) { /* audit must not break op */ }
     }
 
     private void seedViewModel(Input input) {

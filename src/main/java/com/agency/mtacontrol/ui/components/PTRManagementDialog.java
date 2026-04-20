@@ -514,7 +514,7 @@ public class PTRManagementDialog extends Dialog<Void> {
 
         com.agency.mtacontrol.service.operation.impl.PtrManagementOperation op =
                 new com.agency.mtacontrol.service.operation.impl.PtrManagementOperation(workflow, variant);
-        com.agency.mtacontrol.service.operation.view.OperationLaunchSupport.launch(executeButton, op, input);
+        com.agency.mtacontrol.service.operation.view.OperationLaunchSupport.launchAndExecute(executeButton, op, input);
     }
 
     private VBox buildProgressSection() {

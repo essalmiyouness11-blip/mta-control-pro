@@ -167,8 +167,18 @@ public class Target {
             eventSink.accept(OperationEvent.of(id, oldState, newState, msg));
         }
 
-        if (msg != null) message.set(msg);
-        state.set(newState);
+        // Property writes fire listeners synchronously — if callers are on a
+        // background thread, those listeners can touch the scene graph and
+        // throw "Not on FX application thread". Hop to FX when needed.
+        if (Platform.isFxApplicationThread()) {
+            if (msg != null) message.set(msg);
+            state.set(newState);
+        } else {
+            Platform.runLater(() -> {
+                if (msg != null) message.set(msg);
+                state.set(newState);
+            });
+        }
     }
 
     // ==================== Transitions (public API, unchanged signatures) ====================
@@ -182,12 +192,12 @@ public class Target {
     }
 
     public void markSuccess() {
-        progress.set(1.0);
+        setProgress(1.0);
         transition(State.SUCCESS, null);
     }
 
     public void markSuccess(String msg) {
-        progress.set(1.0);
+        setProgress(1.0);
         transition(State.SUCCESS, msg);
     }
 
@@ -196,7 +206,7 @@ public class Target {
     }
 
     public void markFailed(Throwable t) {
-        error.set(t);
+        setError(t);
         String msg = t != null ? t.getClass().getSimpleName() + ": " + t.getMessage() : "failed";
         transition(State.FAILED, msg);
     }
@@ -209,8 +219,21 @@ public class Target {
         transition(State.RETRYING, null);
     }
 
+    /** Reset a target back to the QUEUED state — used when the user re-queues
+     *  a failed row from the row context menu so the next Retry Failed picks it up. */
+    public void markQueued() {
+        setProgress(0);
+        transition(State.QUEUED, "Re-queued");
+    }
+
     public void setProgress(double p) {
-        progress.set(p);
+        if (Platform.isFxApplicationThread()) progress.set(p);
+        else Platform.runLater(() -> progress.set(p));
+    }
+
+    private void setError(Throwable t) {
+        if (Platform.isFxApplicationThread()) error.set(t);
+        else Platform.runLater(() -> error.set(t));
     }
 
     public boolean isTerminal() {

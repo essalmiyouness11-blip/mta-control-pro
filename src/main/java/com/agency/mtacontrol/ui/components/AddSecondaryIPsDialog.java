@@ -392,7 +392,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
         com.agency.mtacontrol.service.operation.impl.AddSecondaryIpsOperation op =
                 new com.agency.mtacontrol.service.operation.impl.AddSecondaryIpsOperation(networkService);
 
-        com.agency.mtacontrol.service.operation.view.OperationLaunchSupport.launch(executeBtn, op, input);
+        com.agency.mtacontrol.service.operation.view.OperationLaunchSupport.launchAndExecute(executeBtn, op, input);
     }
 
     /**

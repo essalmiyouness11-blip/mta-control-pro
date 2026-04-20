@@ -124,8 +124,11 @@ public class BulkInstanceStateOperation
     public InstanceOperationResult execute(Input input, JobContext ctx) throws Exception {
         ExecutionState s = ctx.getState();
         s.setCurrentPhase(0);
+        long startedAt = System.currentTimeMillis();
 
         BulkInstanceManagementWorkflow.ProgressCallback progressBridge = (message, current, total) -> {
+            try { ctx.awaitResume(); ctx.checkCancelled(); }
+            catch (com.agency.mtacontrol.service.job.CancelledException ce) { throw ce; }
             if (total > 0) s.pushProgress(current, total);
             s.logInfo(message);
             if (input.instanceIds == null) return;
@@ -164,7 +167,33 @@ public class BulkInstanceStateOperation
                     + (r.failedCount > 0 ? " (" + r.failedCount + " failed)" : ""));
         }
         markRemaining(s, input.instanceIds, r);
+        writeOperationAudit(input, r, startedAt);
         return r;
+    }
+
+    /** Record instance state change (terminate/stop/start/reboot) in OperationAuditLog
+     *  with target instance IDs so the team dashboard and resource drill-down can find it. */
+    private void writeOperationAudit(Input input, InstanceOperationResult r, long startedAt) {
+        try {
+            java.util.List<String> instances = input != null && input.instanceIds != null
+                    ? new java.util.ArrayList<>(input.instanceIds) : new java.util.ArrayList<>();
+            long duration = System.currentTimeMillis() - startedAt;
+            String status = r == null ? "FAILURE"
+                    : (r.successCount == 0 && r.failedCount > 0) ? "FAILURE"
+                    : (r.failedCount > 0) ? "PARTIAL"
+                    : "SUCCESS";
+            String summary = r == null ? "no result"
+                    : variant.title + " " + r.successCount + "/" + r.totalInstances
+                            + (r.failedCount > 0 ? " (" + r.failedCount + " failed)" : "");
+            java.util.Map<String, Object> params = new java.util.HashMap<>();
+            params.put("variant", variant.name());
+            if (input != null) params.put("force", input.force);
+            com.agency.mtacontrol.service.OperationAuditLog.getInstance().log(
+                    "EC2 " + variant.title,
+                    variant.title + " " + instances.size() + " instance(s)",
+                    status, duration,
+                    instances, null, params, summary, null);
+        } catch (Exception ignored) { /* audit must not break op */ }
     }
 
     private void markRemaining(ExecutionState s, List<String> ids, InstanceOperationResult r) {

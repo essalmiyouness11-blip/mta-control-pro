@@ -18,12 +18,15 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
     @JsonSubTypes.Type(value = Credentials.SshCredentials.class, name = "ssh")
 })
 @JsonIgnoreProperties(ignoreUnknown = true)
-public abstract class Credentials {
+public abstract class Credentials implements RevisionInfo {
 
     private String id;
     private String label;
     private String description;
     private String cloudAccountId;  // null = shared/global (backward compatible)
+    private String lastModifiedBy;
+    private java.time.Instant lastModifiedAt;
+    private long revision = 0;
 
     public String getId() {
         return id;
@@ -56,6 +59,17 @@ public abstract class Credentials {
     public void setCloudAccountId(String cloudAccountId) {
         this.cloudAccountId = cloudAccountId;
     }
+
+    // ==================== RevisionInfo ====================
+
+    @Override public String getLastModifiedBy() { return lastModifiedBy; }
+    @Override public void setLastModifiedBy(String lastModifiedBy) { this.lastModifiedBy = lastModifiedBy; }
+
+    @Override public java.time.Instant getLastModifiedAt() { return lastModifiedAt; }
+    @Override public void setLastModifiedAt(java.time.Instant lastModifiedAt) { this.lastModifiedAt = lastModifiedAt; }
+
+    @Override public long getRevision() { return revision; }
+    @Override public void setRevision(long revision) { this.revision = revision; }
 
     /**
      * AWS IAM credentials.

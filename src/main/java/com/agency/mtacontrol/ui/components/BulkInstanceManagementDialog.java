@@ -409,7 +409,7 @@ public class BulkInstanceManagementDialog extends Dialog<Void> {
 
         com.agency.mtacontrol.service.operation.impl.BulkInstanceStateOperation op =
                 new com.agency.mtacontrol.service.operation.impl.BulkInstanceStateOperation(workflow, variant);
-        com.agency.mtacontrol.service.operation.view.OperationLaunchSupport.launch(executeButton, op, input);
+        com.agency.mtacontrol.service.operation.view.OperationLaunchSupport.launchAndExecute(executeButton, op, input);
     }
 
     private VBox buildResultSection() {

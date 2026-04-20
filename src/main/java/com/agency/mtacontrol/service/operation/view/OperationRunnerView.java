@@ -112,6 +112,8 @@ public class OperationRunnerView<I, O> extends VBox {
     private final Button planBtn;
     private final Button executeBtn;
     private final Button cancelBtn;
+    private final Button pauseBtn;
+    private final Button resumeBtn;
     private final Button retryFailedBtn;
     private final Button closeBtn;
 
@@ -179,7 +181,11 @@ public class OperationRunnerView<I, O> extends VBox {
         SplitPane bodySplit = new SplitPane();
         bodySplit.getStyleClass().add("operation-runner-body");
         bodySplit.getItems().addAll(targetTable, logConsole);
-        bodySplit.setDividerPositions(0.48);
+        // Give the table the majority of the space — it's the primary surface
+        // users scan while work runs. 0.48 left too many columns cramped when
+        // ops declare 8+ columns (Renew IPs has Instance/Private/Old/New/RDNS/
+        // PTR/SPF/DMARC/Status).
+        bodySplit.setDividerPositions(0.70);
         VBox.setVgrow(bodySplit, Priority.ALWAYS);
         this.bodySplit = bodySplit;
 
@@ -206,6 +212,13 @@ public class OperationRunnerView<I, O> extends VBox {
             contentSwap.setManaged(false);
             logDrawer.setVisible(true);
             logDrawer.setManaged(true);
+        } else if (!operation.wantsLogInSplit()) {
+            // Table-only mode: keep the split body visible but remove the log
+            // from it, so the target table gets the full dialog width. Log
+            // goes into the bottom drawer instead.
+            bodySplit.getItems().remove(logConsole);
+            logDrawer.setVisible(true);
+            logDrawer.setManaged(true);
         }
 
         // ========== Result slot holder ==========
@@ -226,6 +239,8 @@ public class OperationRunnerView<I, O> extends VBox {
                 metadata.getDanger() == OperationMetadata.Danger.DESTRUCTIVE
                         ? FontAwesomeSolid.EXCLAMATION_TRIANGLE : FontAwesomeSolid.PLAY);
         cancelBtn = buildGhostButton("Cancel", FontAwesomeSolid.BAN);
+        pauseBtn = buildGhostButton("Pause", FontAwesomeSolid.PAUSE);
+        resumeBtn = buildGhostButton("Resume", FontAwesomeSolid.PLAY);
         retryFailedBtn = buildGhostButton("Retry Failed Targets", FontAwesomeSolid.REDO);
         Button runAgainBtn = buildGhostButton("Run Again", FontAwesomeSolid.SYNC);
         Button exportBtn = buildGhostButton("Export CSV", FontAwesomeSolid.FILE_EXPORT);
@@ -238,12 +253,27 @@ public class OperationRunnerView<I, O> extends VBox {
         cancelBtn.setOnAction(e -> {
             if (currentJob != null) currentJob.cancel();
         });
+        pauseBtn.setOnAction(e -> {
+            if (currentJob != null) currentJob.pause();
+            refreshControlVisibility();
+        });
+        resumeBtn.setOnAction(e -> {
+            if (currentJob != null) currentJob.resume();
+            refreshControlVisibility();
+        });
         retryFailedBtn.setOnAction(e -> runRetryFailed());
         runAgainBtn.setOnAction(e -> runExecute());
         exportBtn.setOnAction(e -> exportResults());
         closeBtn.setOnAction(e -> {
             if (getScene() != null && getScene().getWindow() instanceof javafx.stage.Stage s) s.close();
         });
+
+        // Hide pause/resume by default — they toggle based on current job state.
+        pauseBtn.setVisible(false); pauseBtn.setManaged(false);
+        resumeBtn.setVisible(false); resumeBtn.setManaged(false);
+        pauseBtn.setTooltip(new javafx.scene.control.Tooltip(
+                "Pause the operation — worker stops at the next safe checkpoint"));
+        resumeBtn.setTooltip(new javafx.scene.control.Tooltip("Resume a paused operation"));
 
         // Tooltips for clarity
         retryFailedBtn.setTooltip(new javafx.scene.control.Tooltip(
@@ -260,7 +290,7 @@ public class OperationRunnerView<I, O> extends VBox {
         Region actionSpacer = new Region();
         HBox.setHgrow(actionSpacer, Priority.ALWAYS);
         actionBar.getChildren().addAll(actionSpacer, exportBtn, retryFailedBtn,
-                runAgainBtn, cancelBtn, planBtn, executeBtn, closeBtn);
+                runAgainBtn, pauseBtn, resumeBtn, cancelBtn, planBtn, executeBtn, closeBtn);
 
         // Final layout order:
         //   header → (input slot) → phase stepper → stats bar → (artifact slot)
@@ -429,6 +459,20 @@ public class OperationRunnerView<I, O> extends VBox {
                 }
             }
         }
+
+        refreshControlVisibility();
+    }
+
+    /** Reconcile Pause/Resume visibility with the job's current canPause/canResume state.
+     *  Called after user clicks Pause or Resume, and on every applyMode(...) transition. */
+    private void refreshControlVisibility() {
+        boolean canPause = currentJob != null && currentJob.canPause();
+        boolean canResume = currentJob != null && currentJob.canResume();
+        boolean isExecuting = mode == Mode.EXECUTE;
+        pauseBtn.setVisible(isExecuting && canPause);
+        pauseBtn.setManaged(isExecuting && canPause);
+        resumeBtn.setVisible(isExecuting && canResume);
+        resumeBtn.setManaged(isExecuting && canResume);
     }
 
     // ==================== Plan ====================
@@ -777,6 +821,12 @@ public class OperationRunnerView<I, O> extends VBox {
     public void bindToJob(BackgroundJob job) {
         this.currentJob = job;
         bindState(job != null ? job.getState() : null);
+        // Flip Pause/Resume as the Operation's status transitions.
+        if (job != null) {
+            job.statusProperty().addListener((obs, o, n) ->
+                    Platform.runLater(this::refreshControlVisibility));
+        }
+        refreshControlVisibility();
     }
 
     /** Bind sub-views directly to an ExecutionState (for history replay). */

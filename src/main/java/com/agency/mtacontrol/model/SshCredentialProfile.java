@@ -16,7 +16,12 @@ import java.util.UUID;
  * - CUSTOM: manually assigned to specific servers
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
-public class SshCredentialProfile {
+public class SshCredentialProfile implements RevisionInfo {
+
+    // Attribution — see RevisionInfo
+    private String lastModifiedBy;
+    private Instant lastModifiedAt;
+    private long revision = 0;
 
     /** Determines the scope at which a profile applies. */
     public enum ProfileScope {
@@ -139,4 +144,15 @@ public class SshCredentialProfile {
     public String toString() {
         return name != null ? name : "Unnamed Profile";
     }
+
+    // ==================== RevisionInfo ====================
+
+    @Override public String getLastModifiedBy() { return lastModifiedBy; }
+    @Override public void setLastModifiedBy(String lastModifiedBy) { this.lastModifiedBy = lastModifiedBy; }
+
+    @Override public Instant getLastModifiedAt() { return lastModifiedAt; }
+    @Override public void setLastModifiedAt(Instant lastModifiedAt) { this.lastModifiedAt = lastModifiedAt; }
+
+    @Override public long getRevision() { return revision; }
+    @Override public void setRevision(long revision) { this.revision = revision; }
 }

@@ -483,6 +483,11 @@ public class DnsCredentialsDialog extends Dialog<Boolean> {
                 showError("No vault available");
                 return false;
             }
+            // Conflict check — refuse to overwrite if another admin saved first
+            if (!com.agency.mtacontrol.ui.components.diagnostics.VaultConflictPrompt
+                    .checkAndWarnIfStale(vaultService, "save " + provider.getDisplayName() + " credentials")) {
+                return false;
+            }
 
             // Remove existing credentials of this type (scoped to active account)
             String activeAccountId = com.agency.mtacontrol.model.AccountScope.getActiveCloudAccountId();

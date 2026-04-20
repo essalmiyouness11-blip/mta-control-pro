@@ -31,6 +31,8 @@ public class SessionManager {
     private Timer autoLockTimer;
     private Consumer<Void> onSessionLocked;
     private boolean sessionActive = false;
+    /** Present-client heartbeat + revocation watcher. Null until a session starts. */
+    private SessionHeartbeatService heartbeat;
 
     public SessionManager(VaultService vaultService, int autoLockMinutes) {
         this.vaultService = vaultService;
@@ -50,6 +52,30 @@ public class SessionManager {
 
         // Start auto-lock timer
         startAutoLockTimer();
+
+        // Start heartbeat — writes this user's presence every 30s so the
+        // Team Dashboard can show them as online, and polls for admin
+        // revocation every tick. On revocation, force logout.
+        try {
+            java.nio.file.Path vaultDir = vaultService.getVaultPath().getParent();
+            String sessionId = java.util.UUID.randomUUID().toString();
+            String machineId = UserSession.getInstance().getMachineId();
+            heartbeat = new SessionHeartbeatService(vaultDir, () -> {
+                // Revocation callback runs on the heartbeat thread — defer to FX
+                Platform.runLater(() -> {
+                    log.warn("Session was forcibly revoked by an admin");
+                    try {
+                        com.agency.mtacontrol.ui.components.ToastNotification.error(
+                                "Your session was revoked by an admin.");
+                    } catch (Throwable ignored) {}
+                    lockSession();
+                });
+            });
+            heartbeat.start(user.getUsername(), sessionId,
+                    machineId != null ? machineId : "unknown");
+        } catch (Exception e) {
+            log.warn("Could not start session heartbeat: {}", e.getMessage());
+        }
 
         log.info("Session started for user: {}", user.getUsername());
     }
@@ -91,6 +117,13 @@ public class SessionManager {
 
         // Stop auto-lock timer
         stopAutoLockTimer();
+
+        // Stop heartbeat + delete our presence file so admins see us offline
+        if (heartbeat != null) {
+            try { heartbeat.stop(); }
+            catch (Exception e) { log.debug("heartbeat stop: {}", e.getMessage()); }
+            heartbeat = null;
+        }
 
         // Notify listeners
         if (onSessionLocked != null) {

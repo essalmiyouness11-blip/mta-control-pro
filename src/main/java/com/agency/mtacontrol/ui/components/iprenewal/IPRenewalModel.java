@@ -8,6 +8,7 @@ import com.agency.mtacontrol.service.cloud.SecondaryIPRenewalService.SecondaryIP
 import com.agency.mtacontrol.service.cloud.SecondaryIPRenewalService.SpfGroupConfiguration;
 import com.agency.mtacontrol.service.dns.DnsProvider;
 import com.agency.mtacontrol.service.dns.SpfDmarcService;
+import javafx.application.Platform;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import javafx.beans.property.BooleanProperty;
@@ -150,9 +151,12 @@ public class IPRenewalModel {
                 }
             }
 
-            instancesData.setAll(rows);
-            // Auto-select all running instances
-            instancesData.forEach(r -> r.setSelected(true));
+            // Must update ObservableList on FX thread — it's bound to the TableView
+            Platform.runLater(() -> {
+                instancesData.setAll(rows);
+                // Auto-select all running instances
+                instancesData.forEach(r -> r.setSelected(true));
+            });
             log.info("Loaded {} instances with {} total secondary IPs",
                     rows.size(), allIps.size());
         } catch (Exception e) {
@@ -162,101 +166,392 @@ public class IPRenewalModel {
 
     // ==================== Vault persistence ====================
 
-    public void loadDefaults(VaultService vaultService) {
-        if (vaultService == null) return;
-        Vault vault = vaultService.getCurrentVault();
-        if (vault == null || vault.getSettings() == null) return;
-        Vault.Settings s = vault.getSettings();
+    /**
+     * Return the "effective" username whose workspace we should read/write.
+     * Normally this is the logged-in user, but when the admin is acting on
+     * behalf of another user via {@link com.agency.mtacontrol.security.ImpersonationContext},
+     * it's the impersonated user — all workspace reads/writes happen
+     * against that user's file so the admin sees their state.
+     *
+     * <p>Returns null if there's no session (tests, bootstrap). In that
+     * case per-user workspace storage is skipped entirely — we never
+     * silently write to a wrong file.
+     */
+    private static String currentUsername() {
+        try {
+            return com.agency.mtacontrol.security.ImpersonationContext.effectiveUsername();
+        } catch (Throwable t) {
+            return null;
+        }
+    }
 
-        maxConcurrent.set(s.getRenewalMaxConcurrentOps());
-        batchDelay.set(s.getRenewalBatchDelaySeconds());
-        releaseWait.set(s.getRenewalReleaseWaitSeconds());
-        dnsPropagation.set(s.getRenewalDnsPropagationSeconds());
-        retryAttempts.set(s.getRenewalRetryAttempts());
-        retryDelay.set(s.getRenewalRetryDelaySeconds());
+    /**
+     * Load the current user's workspace, running a one-time migration from
+     * the shared {@link Vault.Settings} wizard state if the user's workspace
+     * file doesn't exist yet. Legacy shared state is cleared after migration
+     * so it can't be restored twice.
+     */
+    private com.agency.mtacontrol.model.UserWorkspace loadOrMigrateWorkspace(VaultService vaultService) {
+        String username = currentUsername();
+        if (vaultService == null || username == null) return null;
+
+        java.nio.file.Path wsPath = vaultService.getUserWorkspacePath(username);
+        boolean existed = java.nio.file.Files.exists(wsPath);
+        com.agency.mtacontrol.model.UserWorkspace ws = vaultService.loadUserWorkspace(username);
+        if (ws == null) return null;
+
+        if (!existed) {
+            // First-time migration — move legacy shared wizard state into this user's workspace
+            Vault vault = vaultService.getCurrentVault();
+            if (vault != null && vault.getSettings() != null) {
+                Vault.Settings s = vault.getSettings();
+                boolean migrated = false;
+                if (s.getSavedRdnsGroups() != null && !s.getSavedRdnsGroups().isBlank()) {
+                    ws.setSavedRdnsGroups(s.getSavedRdnsGroups());
+                    s.setSavedRdnsGroups(null);
+                    migrated = true;
+                }
+                if (s.getSavedSpfGroups() != null && !s.getSavedSpfGroups().isBlank()) {
+                    ws.setSavedSpfGroups(s.getSavedSpfGroups());
+                    s.setSavedSpfGroups(null);
+                    migrated = true;
+                }
+                // Timing defaults — only migrate if the workspace is still at factory values
+                if (s.getRenewalMaxConcurrentOps() > 0) {
+                    ws.setRenewalMaxConcurrentOps(s.getRenewalMaxConcurrentOps());
+                    ws.setRenewalBatchDelaySeconds(s.getRenewalBatchDelaySeconds());
+                    ws.setRenewalReleaseWaitSeconds(s.getRenewalReleaseWaitSeconds());
+                    ws.setRenewalDnsPropagationSeconds(s.getRenewalDnsPropagationSeconds());
+                    ws.setRenewalRetryAttempts(s.getRenewalRetryAttempts());
+                    ws.setRenewalRetryDelaySeconds(s.getRenewalRetryDelaySeconds());
+                    migrated = true;
+                }
+                if (migrated) {
+                    try {
+                        vaultService.saveUserWorkspace(username, ws);
+                        vaultService.saveCurrentVaultAsync();
+                        log.info("Migrated legacy wizard state from shared vault to workspace for user '{}'", username);
+                    } catch (Exception e) {
+                        log.warn("Migration save failed for user '{}'", username, e);
+                    }
+                }
+            }
+        }
+        return ws;
+    }
+
+    public void loadDefaults(VaultService vaultService) {
+        com.agency.mtacontrol.model.UserWorkspace ws = loadOrMigrateWorkspace(vaultService);
+        if (ws == null) return;
+        maxConcurrent.set(ws.getRenewalMaxConcurrentOps());
+        batchDelay.set(ws.getRenewalBatchDelaySeconds());
+        releaseWait.set(ws.getRenewalReleaseWaitSeconds());
+        dnsPropagation.set(ws.getRenewalDnsPropagationSeconds());
+        retryAttempts.set(ws.getRenewalRetryAttempts());
+        retryDelay.set(ws.getRenewalRetryDelaySeconds());
     }
 
     public void saveTimingDefaults(VaultService vaultService) {
-        if (vaultService == null) return;
-        Vault vault = vaultService.getCurrentVault();
-        if (vault == null) return;
-        Vault.Settings s = vault.getSettings();
-        if (s == null) { s = new Vault.Settings(); vault.setSettings(s); }
-
-        s.setRenewalMaxConcurrentOps(maxConcurrent.get());
-        s.setRenewalBatchDelaySeconds(batchDelay.get());
-        s.setRenewalReleaseWaitSeconds(releaseWait.get());
-        s.setRenewalDnsPropagationSeconds(dnsPropagation.get());
-        s.setRenewalRetryAttempts(retryAttempts.get());
-        s.setRenewalRetryDelaySeconds(retryDelay.get());
-        vaultService.saveCurrentVaultAsync();
-        log.info("Saved timing defaults to vault");
+        String username = currentUsername();
+        if (vaultService == null || username == null) return;
+        com.agency.mtacontrol.model.UserWorkspace ws = vaultService.loadUserWorkspace(username);
+        if (ws == null) return;
+        ws.setRenewalMaxConcurrentOps(maxConcurrent.get());
+        ws.setRenewalBatchDelaySeconds(batchDelay.get());
+        ws.setRenewalReleaseWaitSeconds(releaseWait.get());
+        ws.setRenewalDnsPropagationSeconds(dnsPropagation.get());
+        ws.setRenewalRetryAttempts(retryAttempts.get());
+        ws.setRenewalRetryDelaySeconds(retryDelay.get());
+        vaultService.saveUserWorkspaceAsync(username, ws);
+        log.info("Saved timing defaults for user '{}'", username);
     }
 
     public void saveRdnsGroupsToVault(VaultService vaultService) {
-        if (vaultService == null) return;
-        Vault vault = vaultService.getCurrentVault();
-        if (vault == null) return;
-        Vault.Settings s = vault.getSettings();
-        if (s == null) { s = new Vault.Settings(); vault.setSettings(s); }
-
+        String username = currentUsername();
+        if (vaultService == null || username == null) return;
+        com.agency.mtacontrol.model.UserWorkspace ws = vaultService.loadUserWorkspace(username);
+        if (ws == null) return;
         try {
-            s.setSavedRdnsGroups(JSON.writeValueAsString(rdnsGroups));
-            vaultService.saveCurrentVaultAsync();
-            log.info("Saved {} RDNS groups to vault", rdnsGroups.size());
+            ws.setSavedRdnsGroups(JSON.writeValueAsString(rdnsGroups));
+            vaultService.saveUserWorkspaceAsync(username, ws);
+            log.info("Saved {} RDNS groups for user '{}'", rdnsGroups.size(), username);
         } catch (Exception e) {
-            log.warn("Failed to save RDNS groups", e);
+            log.warn("Failed to save RDNS groups for user '{}'", username, e);
         }
     }
 
     public void restoreRdnsGroupsFromVault(VaultService vaultService) {
-        if (vaultService == null) return;
-        Vault vault = vaultService.getCurrentVault();
-        if (vault == null || vault.getSettings() == null) return;
-        String json = vault.getSettings().getSavedRdnsGroups();
+        com.agency.mtacontrol.model.UserWorkspace ws = loadOrMigrateWorkspace(vaultService);
+        if (ws == null) return;
+        String json = ws.getSavedRdnsGroups();
         if (json == null || json.isBlank()) return;
-
         try {
             List<RdnsGroupConfig> saved = JSON.readValue(json,
                     new TypeReference<List<RdnsGroupConfig>>() {});
             rdnsGroups.setAll(saved);
-            log.info("Restored {} RDNS groups from vault", saved.size());
+            log.info("Restored {} RDNS groups from workspace", saved.size());
         } catch (Exception e) {
             log.warn("Failed to restore RDNS groups", e);
         }
     }
 
     public void saveSpfGroupsToVault(VaultService vaultService) {
-        if (vaultService == null) return;
-        Vault vault = vaultService.getCurrentVault();
-        if (vault == null) return;
-        Vault.Settings s = vault.getSettings();
-        if (s == null) { s = new Vault.Settings(); vault.setSettings(s); }
-
+        String username = currentUsername();
+        if (vaultService == null || username == null) return;
+        com.agency.mtacontrol.model.UserWorkspace ws = vaultService.loadUserWorkspace(username);
+        if (ws == null) return;
         try {
-            s.setSavedSpfGroups(JSON.writeValueAsString(spfGroups));
-            vaultService.saveCurrentVaultAsync();
-            log.info("Saved {} SPF groups to vault", spfGroups.size());
+            ws.setSavedSpfGroups(JSON.writeValueAsString(spfGroups));
+            vaultService.saveUserWorkspaceAsync(username, ws);
+            log.info("Saved {} SPF groups for user '{}'", spfGroups.size(), username);
         } catch (Exception e) {
-            log.warn("Failed to save SPF groups", e);
+            log.warn("Failed to save SPF groups for user '{}'", username, e);
         }
     }
 
     public void restoreSpfGroupsFromVault(VaultService vaultService) {
-        if (vaultService == null) return;
-        Vault vault = vaultService.getCurrentVault();
-        if (vault == null || vault.getSettings() == null) return;
-        String json = vault.getSettings().getSavedSpfGroups();
+        com.agency.mtacontrol.model.UserWorkspace ws = loadOrMigrateWorkspace(vaultService);
+        if (ws == null) return;
+        String json = ws.getSavedSpfGroups();
         if (json == null || json.isBlank()) return;
-
         try {
             List<SpfGroupConfig> saved = JSON.readValue(json,
                     new TypeReference<List<SpfGroupConfig>>() {});
             spfGroups.setAll(saved);
-            log.info("Restored {} SPF groups from vault", saved.size());
+            log.info("Restored {} SPF groups from workspace", saved.size());
         } catch (Exception e) {
             log.warn("Failed to restore SPF groups", e);
         }
+    }
+
+    // ==================== Named preset API ====================
+
+    /** Save current SPF groups under a named preset. Overwrites if name exists. */
+    public boolean saveSpfPreset(VaultService vaultService, String presetName) {
+        String username = currentUsername();
+        if (vaultService == null || username == null || presetName == null || presetName.isBlank()) return false;
+        com.agency.mtacontrol.model.UserWorkspace ws = vaultService.loadUserWorkspace(username);
+        if (ws == null) return false;
+        try {
+            ws.getSpfGroupPresets().put(presetName.trim(), JSON.writeValueAsString(spfGroups));
+            vaultService.saveUserWorkspaceAsync(username, ws);
+            log.info("Saved SPF preset '{}' ({} groups)", presetName, spfGroups.size());
+            auditPreset(com.agency.mtacontrol.security.UserSession.AuditAction.PRESET_SAVE,
+                    "SPF", presetName);
+            return true;
+        } catch (Exception e) {
+            log.warn("Failed to save SPF preset '{}'", presetName, e);
+            return false;
+        }
+    }
+
+    private static void auditPreset(com.agency.mtacontrol.security.UserSession.AuditAction action,
+                                    String kind, String presetName) {
+        try {
+            com.agency.mtacontrol.security.AuditLogger.getInstance()
+                    .log(action, kind + " preset: " + presetName);
+        } catch (Exception ignored) { /* audit must not break workspace ops */ }
+    }
+
+    /** Load a named SPF preset into the model, replacing current groups. */
+    public boolean loadSpfPreset(VaultService vaultService, String presetName) {
+        com.agency.mtacontrol.model.UserWorkspace ws = loadOrMigrateWorkspace(vaultService);
+        if (ws == null || presetName == null) return false;
+        String json = ws.getSpfGroupPresets().get(presetName);
+        if (json == null || json.isBlank()) return false;
+        try {
+            List<SpfGroupConfig> loaded = JSON.readValue(json,
+                    new TypeReference<List<SpfGroupConfig>>() {});
+            spfGroups.setAll(loaded);
+            log.info("Loaded SPF preset '{}' ({} groups)", presetName, loaded.size());
+            auditPreset(com.agency.mtacontrol.security.UserSession.AuditAction.PRESET_LOAD,
+                    "SPF", presetName);
+            return true;
+        } catch (Exception e) {
+            log.warn("Failed to load SPF preset '{}'", presetName, e);
+            return false;
+        }
+    }
+
+    /** Delete a named SPF preset. */
+    public boolean deleteSpfPreset(VaultService vaultService, String presetName) {
+        String username = currentUsername();
+        if (vaultService == null || username == null || presetName == null) return false;
+        com.agency.mtacontrol.model.UserWorkspace ws = vaultService.loadUserWorkspace(username);
+        if (ws == null) return false;
+        if (ws.getSpfGroupPresets().remove(presetName) == null) return false;
+        vaultService.saveUserWorkspaceAsync(username, ws);
+        log.info("Deleted SPF preset '{}'", presetName);
+        auditPreset(com.agency.mtacontrol.security.UserSession.AuditAction.PRESET_DELETE,
+                "SPF", presetName);
+        return true;
+    }
+
+    /** Names of all saved SPF presets, ordered as stored. */
+    public List<String> listSpfPresetNames(VaultService vaultService) {
+        com.agency.mtacontrol.model.UserWorkspace ws = loadOrMigrateWorkspace(vaultService);
+        if (ws == null) return List.of();
+        return new java.util.ArrayList<>(ws.getSpfGroupPresets().keySet());
+    }
+
+    // Same four operations for RDNS groups.
+
+    public boolean saveRdnsPreset(VaultService vaultService, String presetName) {
+        String username = currentUsername();
+        if (vaultService == null || username == null || presetName == null || presetName.isBlank()) return false;
+        com.agency.mtacontrol.model.UserWorkspace ws = vaultService.loadUserWorkspace(username);
+        if (ws == null) return false;
+        try {
+            ws.getRdnsGroupPresets().put(presetName.trim(), JSON.writeValueAsString(rdnsGroups));
+            vaultService.saveUserWorkspaceAsync(username, ws);
+            log.info("Saved RDNS preset '{}' ({} groups)", presetName, rdnsGroups.size());
+            auditPreset(com.agency.mtacontrol.security.UserSession.AuditAction.PRESET_SAVE,
+                    "RDNS", presetName);
+            return true;
+        } catch (Exception e) {
+            log.warn("Failed to save RDNS preset '{}'", presetName, e);
+            return false;
+        }
+    }
+
+    public boolean loadRdnsPreset(VaultService vaultService, String presetName) {
+        com.agency.mtacontrol.model.UserWorkspace ws = loadOrMigrateWorkspace(vaultService);
+        if (ws == null || presetName == null) return false;
+        String json = ws.getRdnsGroupPresets().get(presetName);
+        if (json == null || json.isBlank()) return false;
+        try {
+            List<RdnsGroupConfig> loaded = JSON.readValue(json,
+                    new TypeReference<List<RdnsGroupConfig>>() {});
+            rdnsGroups.setAll(loaded);
+            log.info("Loaded RDNS preset '{}' ({} groups)", presetName, loaded.size());
+            auditPreset(com.agency.mtacontrol.security.UserSession.AuditAction.PRESET_LOAD,
+                    "RDNS", presetName);
+            return true;
+        } catch (Exception e) {
+            log.warn("Failed to load RDNS preset '{}'", presetName, e);
+            return false;
+        }
+    }
+
+    public boolean deleteRdnsPreset(VaultService vaultService, String presetName) {
+        String username = currentUsername();
+        if (vaultService == null || username == null || presetName == null) return false;
+        com.agency.mtacontrol.model.UserWorkspace ws = vaultService.loadUserWorkspace(username);
+        if (ws == null) return false;
+        if (ws.getRdnsGroupPresets().remove(presetName) == null) return false;
+        vaultService.saveUserWorkspaceAsync(username, ws);
+        log.info("Deleted RDNS preset '{}'", presetName);
+        auditPreset(com.agency.mtacontrol.security.UserSession.AuditAction.PRESET_DELETE,
+                "RDNS", presetName);
+        return true;
+    }
+
+    public List<String> listRdnsPresetNames(VaultService vaultService) {
+        com.agency.mtacontrol.model.UserWorkspace ws = loadOrMigrateWorkspace(vaultService);
+        if (ws == null) return List.of();
+        return new java.util.ArrayList<>(ws.getRdnsGroupPresets().keySet());
+    }
+
+    // ==================== Autosave draft ====================
+
+    private java.util.concurrent.ScheduledExecutorService autosaveExecutor;
+
+    /**
+     * Start autosaving RDNS + SPF groups to vault every {@code intervalSeconds} seconds.
+     * Runs off the FX thread — vault decrypt/encrypt are CPU-heavy and must not
+     * block user interactions. Snapshots the lists on the FX thread so the
+     * background save sees a stable copy. Idempotent.
+     */
+    public void startAutosave(VaultService vaultService, int intervalSeconds) {
+        if (vaultService == null) return;
+        stopAutosave();
+        autosaveExecutor = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "wizard-autosave");
+            t.setDaemon(true);
+            t.setPriority(Thread.MIN_PRIORITY);
+            return t;
+        });
+        autosaveExecutor.scheduleAtFixedRate(() -> {
+            try {
+                // Snapshot on FX thread to avoid ConcurrentModificationException
+                java.util.concurrent.CompletableFuture<List<RdnsGroupConfig>> rdnsFuture = new java.util.concurrent.CompletableFuture<>();
+                java.util.concurrent.CompletableFuture<List<SpfGroupConfig>> spfFuture = new java.util.concurrent.CompletableFuture<>();
+                Platform.runLater(() -> {
+                    rdnsFuture.complete(new java.util.ArrayList<>(rdnsGroups));
+                    spfFuture.complete(new java.util.ArrayList<>(spfGroups));
+                });
+                List<RdnsGroupConfig> rdnsSnap = rdnsFuture.get(2, java.util.concurrent.TimeUnit.SECONDS);
+                List<SpfGroupConfig> spfSnap = spfFuture.get(2, java.util.concurrent.TimeUnit.SECONDS);
+                saveRdnsGroupsToVaultRaw(vaultService, rdnsSnap);
+                saveSpfGroupsToVaultRaw(vaultService, spfSnap);
+                log.debug("Wizard draft autosaved");
+            } catch (Exception ex) {
+                log.warn("Autosave failed: {}", ex.getMessage());
+            }
+        }, intervalSeconds, intervalSeconds, java.util.concurrent.TimeUnit.SECONDS);
+        log.info("Autosave enabled (every {}s, background thread)", intervalSeconds);
+    }
+
+    /** Stop the autosave scheduler. Call on wizard close. */
+    public void stopAutosave() {
+        if (autosaveExecutor != null) {
+            autosaveExecutor.shutdownNow();
+            autosaveExecutor = null;
+        }
+    }
+
+    /** Background-thread-safe save with a pre-snapshotted list. */
+    private void saveRdnsGroupsToVaultRaw(VaultService vaultService, List<RdnsGroupConfig> snap) {
+        String username = currentUsername();
+        if (vaultService == null || username == null) return;
+        com.agency.mtacontrol.model.UserWorkspace ws = vaultService.loadUserWorkspace(username);
+        if (ws == null) return;
+        try {
+            ws.setSavedRdnsGroups(JSON.writeValueAsString(snap));
+            vaultService.saveUserWorkspaceAsync(username, ws);
+        } catch (Exception e) {
+            log.warn("Failed to save RDNS groups for user '{}'", username, e);
+        }
+    }
+
+    private void saveSpfGroupsToVaultRaw(VaultService vaultService, List<SpfGroupConfig> snap) {
+        String username = currentUsername();
+        if (vaultService == null || username == null) return;
+        com.agency.mtacontrol.model.UserWorkspace ws = vaultService.loadUserWorkspace(username);
+        if (ws == null) return;
+        try {
+            ws.setSavedSpfGroups(JSON.writeValueAsString(snap));
+            vaultService.saveUserWorkspaceAsync(username, ws);
+        } catch (Exception e) {
+            log.warn("Failed to save SPF groups for user '{}'", username, e);
+        }
+    }
+
+    /** Returns true if there's a previous draft available to resume. */
+    public boolean hasDraft(VaultService vaultService) {
+        if (vaultService == null) return false;
+        // Read from the UserWorkspace — same location where save/restore store
+        // the draft. Previously this checked vault.getSettings() but save writes
+        // to the workspace, so the check always returned false and the "Resume?"
+        // prompt never fired.
+        com.agency.mtacontrol.model.UserWorkspace ws = loadOrMigrateWorkspace(vaultService);
+        if (ws == null) return false;
+        String rdns = ws.getSavedRdnsGroups();
+        String spf = ws.getSavedSpfGroups();
+        return (rdns != null && !rdns.isBlank() && !rdns.equals("[]"))
+                || (spf != null && !spf.isBlank() && !spf.equals("[]"));
+    }
+
+    /** Clear the saved draft — call after successful execution. */
+    public void clearDraft(VaultService vaultService) {
+        String username = currentUsername();
+        if (vaultService == null || username == null) return;
+        com.agency.mtacontrol.model.UserWorkspace ws = vaultService.loadUserWorkspace(username);
+        if (ws == null) return;
+        ws.setSavedRdnsGroups("[]");
+        ws.setSavedSpfGroups("[]");
+        vaultService.saveUserWorkspaceAsync(username, ws);
+        log.info("Draft cleared");
     }
 
     // ==================== Service timing ====================
@@ -429,6 +724,12 @@ public class IPRenewalModel {
         public String hostnamePattern = "mail-{ip_last}";
         public int startIndex = 1;
         public List<String> instanceIds = new ArrayList<>();
+        /** Last-known display name for each instance id — captured when the user
+         *  saves the group, rendered as a fallback when the current session's
+         *  {@code instancesData()} hasn't loaded those instances yet. Keeps the
+         *  chips showing "CBS_3" / "BBS_1" instead of raw "i-0284c…" across
+         *  presets, restarts and multi-machine workspaces. */
+        public java.util.Map<String, String> instanceLabels = new java.util.LinkedHashMap<>();
         public String dnsProvider = "DeSec";
         public String dnsAccount;
         public String dnsDomain;
@@ -449,6 +750,8 @@ public class IPRenewalModel {
         public String dmarcPolicy = "quarantine";
         public String dmarcEmail;
         public List<String> instanceIds = new ArrayList<>();
+        /** Last-known display name per instance id — see RdnsGroupConfig for rationale. */
+        public java.util.Map<String, String> instanceLabels = new java.util.LinkedHashMap<>();
         public String dnsProvider = "DeSec";
         public String dnsAccount;
         public String dnsDomain;

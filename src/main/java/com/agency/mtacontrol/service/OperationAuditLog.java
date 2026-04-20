@@ -191,6 +191,8 @@ public class OperationAuditLog {
         private String operationType;
         private String status;
         private String searchText;
+        /** Exact or substring match against any entry in targetServers / targetIps. */
+        private String resource;
         private int limit = 100;
         private int offset = 0;
 
@@ -202,6 +204,7 @@ public class OperationAuditLog {
         public AuditQuery operationType(String type) { this.operationType = type; return this; }
         public AuditQuery status(String status) { this.status = status; return this; }
         public AuditQuery searchText(String text) { this.searchText = text; return this; }
+        public AuditQuery resource(String resource) { this.resource = resource; return this; }
         public AuditQuery limit(int limit) { this.limit = limit; return this; }
         public AuditQuery offset(int offset) { this.offset = offset; return this; }
 
@@ -211,6 +214,7 @@ public class OperationAuditLog {
         public String getOperationType() { return operationType; }
         public String getStatus() { return status; }
         public String getSearchText() { return searchText; }
+        public String getResource() { return resource; }
         public int getLimit() { return limit; }
         public int getOffset() { return offset; }
     }
@@ -350,6 +354,7 @@ public class OperationAuditLog {
                 .filter(e -> query.getStatus() == null ||
                         (e.getStatus() != null && e.getStatus().equals(query.getStatus())))
                 .filter(e -> query.getSearchText() == null || matchesSearch(e, query.getSearchText()))
+                .filter(e -> query.getResource() == null || matchesResource(e, query.getResource()))
                 .sorted(Comparator.comparing(AuditEntry::getTimestamp).reversed())
                 .collect(Collectors.toList());
 
@@ -537,7 +542,39 @@ public class OperationAuditLog {
         return (entry.getOperationName() != null && entry.getOperationName().toLowerCase().contains(lower)) ||
                (entry.getOperationType() != null && entry.getOperationType().toLowerCase().contains(lower)) ||
                (entry.getResult() != null && entry.getResult().toLowerCase().contains(lower)) ||
-               (entry.getUsername() != null && entry.getUsername().toLowerCase().contains(lower));
+               (entry.getUsername() != null && entry.getUsername().toLowerCase().contains(lower)) ||
+               matchesResource(entry, lower);
+    }
+
+    /** Case-insensitive substring match against any targetServer or targetIp entry. */
+    private boolean matchesResource(AuditEntry entry, String resource) {
+        if (resource == null || resource.isBlank()) return true;
+        String needle = resource.toLowerCase();
+        if (entry.getTargetServers() != null) {
+            for (String s : entry.getTargetServers()) {
+                if (s != null && s.toLowerCase().contains(needle)) return true;
+            }
+        }
+        if (entry.getTargetIps() != null) {
+            for (String s : entry.getTargetIps()) {
+                if (s != null && s.toLowerCase().contains(needle)) return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Return all audit entries that mention the given resource (IP, allocation ID,
+     * server ID, etc.) across the last {@code daysBack} days, newest first.
+     */
+    public List<AuditEntry> getEntriesForResource(String resource, int daysBack) {
+        if (resource == null || resource.isBlank()) return List.of();
+        AuditQueryResult r = query(AuditQuery.builder()
+                .startDate(LocalDate.now().minusDays(Math.max(0, daysBack)))
+                .endDate(LocalDate.now())
+                .resource(resource)
+                .limit(1000));
+        return r.entries;
     }
 
     private volatile String currentUsername = null;

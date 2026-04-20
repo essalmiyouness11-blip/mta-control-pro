@@ -25,6 +25,8 @@
         <app.copyright>Copyright © 2024 Agency</app.copyright>
         <app.identifier>com.agency.mtacontrol</app.identifier>
         <main.class>com.agency.mtacontrol.Launcher</main.class>
+        <!-- Diagnostic kill-switch: override on CLI with -Dmtacontrol.disableTeamFeatures=true -->
+        <mtacontrol.disableTeamFeatures>false</mtacontrol.disableTeamFeatures>
     </properties>
 
     <dependencyManagement>
@@ -243,6 +245,7 @@
                     <mainClass>com.agency.mtacontrol.MtaControlApp</mainClass>
                     <options>
                         <option>--add-opens=javafx.graphics/javafx.scene=ALL-UNNAMED</option>
+                        <option>-Dmtacontrol.disableTeamFeatures=${mtacontrol.disableTeamFeatures}</option>
                     </options>
                 </configuration>
             </plugin>

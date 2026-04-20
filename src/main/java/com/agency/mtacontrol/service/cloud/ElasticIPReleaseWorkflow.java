@@ -268,7 +268,17 @@ public class ElasticIPReleaseWorkflow {
      * Executes the release workflow with progress callbacks using default PTR check delay.
      */
     public ReleaseResult executeRelease(List<IpReleaseInfo> ips, ProgressCallback progressCallback) {
-        return executeRelease(ips, progressCallback, DEFAULT_PTR_CHECK_DELAY_SECONDS);
+        return executeRelease(ips, progressCallback, DEFAULT_PTR_CHECK_DELAY_SECONDS, null);
+    }
+
+    /**
+     * Execute release with a cooperation hook invoked before every per-IP
+     * operation. Workers plumb this to {@link com.agency.mtacontrol.service.job.JobContext#awaitResume()}
+     * + {@code checkCancelled()} so the user can pause/cancel long runs.
+     */
+    public ReleaseResult executeRelease(List<IpReleaseInfo> ips, ProgressCallback progressCallback,
+                                        int ptrCheckDelaySeconds) {
+        return executeRelease(ips, progressCallback, ptrCheckDelaySeconds, null);
     }
 
     /**
@@ -279,9 +289,11 @@ public class ElasticIPReleaseWorkflow {
      * @param progressCallback Progress callback
      * @param ptrCheckDelaySeconds Delay between PTR status checks (0 to skip waiting)
      */
-    public ReleaseResult executeRelease(List<IpReleaseInfo> ips, ProgressCallback progressCallback, int ptrCheckDelaySeconds) {
+    public ReleaseResult executeRelease(List<IpReleaseInfo> ips, ProgressCallback progressCallback,
+                                        int ptrCheckDelaySeconds, Runnable cooperationHook) {
         ReleaseResult result = new ReleaseResult();
         int total = ips.size();
+        Runnable hook = cooperationHook != null ? cooperationHook : () -> { /* no-op */ };
 
         try { Ec2Client ec2 = clientFactory.createEc2Client();
 
@@ -289,7 +301,12 @@ public class ElasticIPReleaseWorkflow {
             progressCallback.onProgress("Phase 1/4: Resetting PTR for all " + total + " IP(s)...", 0, 4);
 
             int ptrResetCount = 0;
+            int ptrIndex = 0;
             for (IpReleaseInfo ip : ips) {
+                hook.run();
+                ptrIndex++;
+                progressCallback.onProgress("Resetting PTR for " + ip.publicIp
+                        + " (" + ip.allocationId + ")", ptrIndex, total);
                 try {
                     // Always try to reset PTR - it's safe even if no PTR exists
                     ClearPtrResult ptrResult = clearPtrRecord(ec2, ip.allocationId, ip.publicIp);
@@ -297,14 +314,20 @@ public class ElasticIPReleaseWorkflow {
                         ip.ptrCleared = true;
                         result.ptrClearedCount++;
                         ptrResetCount++;
+                        progressCallback.onProgress("PTR reset initiated for " + ip.publicIp, ptrIndex, total);
                     } else if (ptrResult.isExternal) {
                         // External PTR (DNS provider) - log but continue
                         log.info("External PTR detected for {}: {}", ip.publicIp, ptrResult.error);
+                        progressCallback.onProgress("External PTR detected for " + ip.publicIp
+                                + " — continuing", ptrIndex, total);
+                    } else {
+                        progressCallback.onProgress("No PTR to reset for " + ip.publicIp, ptrIndex, total);
                     }
                     // No error - continue with release even if reset didn't apply
                 } catch (Exception e) {
                     log.debug("PTR reset skipped for {}: {}", ip.publicIp, e.getMessage());
-                    // Not a critical error - continue
+                    progressCallback.onProgress("PTR reset skipped for " + ip.publicIp + ": "
+                            + e.getMessage(), ptrIndex, total);
                 }
             }
             progressCallback.onProgress("Phase 1/4: PTR reset initiated for " + ptrResetCount + " IP(s)", 0, 4);
@@ -319,7 +342,13 @@ public class ElasticIPReleaseWorkflow {
                 progressCallback.onProgress("Phase 2/4: Disassociating " + associatedIps.size() + " IP(s)...", 1, 4);
 
                 int disassociatedCount = 0;
+                int disIndex = 0;
+                int totalAssoc = associatedIps.size();
                 for (IpReleaseInfo ip : associatedIps) {
+                    hook.run();
+                    disIndex++;
+                    progressCallback.onProgress("Disassociating " + ip.publicIp
+                            + " from " + ip.instanceId, disIndex, totalAssoc);
                     try {
                         DisassociateAddressRequest request = DisassociateAddressRequest.builder()
                                 .associationId(ip.associationId)
@@ -331,12 +360,16 @@ public class ElasticIPReleaseWorkflow {
                         result.disassociatedCount++;
                         disassociatedCount++;
                         log.info("Disassociated {} from {}", ip.publicIp, ip.instanceId);
+                        progressCallback.onProgress("Disassociated " + ip.publicIp
+                                + " from " + ip.instanceId, disIndex, totalAssoc);
 
                     } catch (Ec2Exception e) {
                         ip.error = "Disassociate failed: " + e.awsErrorDetails().errorMessage();
                         result.errors.add(ip.publicIp + ": " + ip.error);
                         result.failedCount++;
                         log.error("Failed to disassociate {}: {}", ip.publicIp, e.getMessage());
+                        progressCallback.onProgress("Failed to disassociate " + ip.publicIp
+                                + ": " + e.awsErrorDetails().errorMessage(), disIndex, totalAssoc);
                     }
                 }
 
@@ -387,7 +420,13 @@ public class ElasticIPReleaseWorkflow {
                         progressCallback.onProgress(
                                 "Phase 3/4: Releasing " + readyNow.size() + " IP(s) with cleared PTR...", 2, 4);
 
+                        int relIdx = 0;
+                        int totalReady = readyNow.size();
                         for (IpReleaseInfo ip : readyNow) {
+                            hook.run();
+                            relIdx++;
+                            progressCallback.onProgress("Releasing " + ip.publicIp
+                                    + " (" + ip.allocationId + ")", relIdx, totalReady);
                             try {
                                 ReleaseAddressRequest request = ReleaseAddressRequest.builder()
                                         .allocationId(ip.allocationId)
@@ -397,6 +436,8 @@ public class ElasticIPReleaseWorkflow {
                                 ip.released = true;
                                 result.releasedCount++;
                                 log.info("Released {} ({})", ip.publicIp, ip.allocationId);
+                                progressCallback.onProgress("Released " + ip.publicIp
+                                        + " (" + ip.allocationId + ")", relIdx, totalReady);
 
                             } catch (Ec2Exception e) {
                                 String errorMsg = e.awsErrorDetails().errorMessage();
@@ -404,6 +445,8 @@ public class ElasticIPReleaseWorkflow {
                                 result.errors.add(ip.publicIp + ": " + ip.error);
                                 result.failedCount++;
                                 log.error("Failed to release {}: {}", ip.publicIp, errorMsg);
+                                progressCallback.onProgress("Failed to release " + ip.publicIp
+                                        + ": " + errorMsg, relIdx, totalReady);
                             }
                         }
 

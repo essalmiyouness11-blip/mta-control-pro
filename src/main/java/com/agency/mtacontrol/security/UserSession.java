@@ -104,6 +104,18 @@ public class UserSession {
 
         audit(AuditAction.LOGIN, "Session started for user: " + license.getUsername());
         log.info("Session started for user: {} with role: {}", license.getUsername(), license.getRole());
+
+        // Pull any remote notifications first, then capture unread count for
+        // the login banner. Fire-and-forget; the banner's visibility is bound
+        // to the resulting count so late-arriving pulls also wake it up.
+        try {
+            com.agency.mtacontrol.service.notifications.CrossMachineNotificationSync
+                    .get().pullNow();
+        } catch (Throwable ignored) {}
+        try {
+            com.agency.mtacontrol.ui.components.notifications.UnreadNotificationBanner
+                    .refreshForCurrentSession();
+        } catch (Throwable ignored) {}
     }
 
     /**
@@ -126,6 +138,12 @@ public class UserSession {
         this.sessionStart = null;
         this.sessionId = null;
         this.expiryWarningShown = false;
+
+        // Reset per-session banner state so the next login re-evaluates unread count
+        try {
+            com.agency.mtacontrol.ui.components.notifications.UnreadNotificationBanner
+                    .resetSessionState();
+        } catch (Throwable ignored) {}
     }
 
     // ==================== Session Monitoring ====================
@@ -534,7 +552,20 @@ public class UserSession {
         USER_CREATE("User Create"),
         USER_DELETE("User Delete"),
         USER_EDIT("User Edit"),
-        PASSWORD_RESET("Password Reset");
+        USER_SUSPEND("User Suspend"),
+        USER_REACTIVATE("User Reactivate"),
+        USER_PASSWORD_RESET("User Password Reset"),
+        PASSWORD_RESET("Password Reset"),
+        // Admin oversight actions
+        VIEW_TEAM("View Team Dashboard"),
+        VIEW_OTHER_WORKSPACE("View Other's Workspace"),
+        IMPERSONATION_START("Impersonation Start"),
+        IMPERSONATION_END("Impersonation End"),
+        IMPERSONATED_ACTION("Impersonated Action"),
+        // Per-user workspace actions
+        PRESET_SAVE("Preset Saved"),
+        PRESET_LOAD("Preset Loaded"),
+        PRESET_DELETE("Preset Deleted");
 
         private final String displayName;
 

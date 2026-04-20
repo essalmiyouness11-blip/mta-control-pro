@@ -39,6 +39,9 @@ public class SpfGroupViewModel {
 
     private final ObservableList<String> selectedInstanceIds = FXCollections.observableArrayList();
 
+    /** Persisted label cache for restored groups — "i-0284…" → "CBS_3". */
+    private final java.util.Map<String, String> instanceLabelCache = new java.util.LinkedHashMap<>();
+
     // ==================== Constructor ====================
 
     public SpfGroupViewModel(String name, String subdomain, VaultService vaultService) {
@@ -68,6 +71,10 @@ public class SpfGroupViewModel {
 
     public ObservableList<String> selectedInstanceIds() { return selectedInstanceIds; }
 
+    /** Read-only view of the persisted label cache (id → name). Passed to the
+     *  chip renderer as a fallback when instancesData() hasn't loaded the id yet. */
+    public java.util.Map<String, String> instanceLabelCache() { return instanceLabelCache; }
+
     public javafx.beans.property.BooleanProperty wipeOldRecordsProperty() { return wipeOldRecords; }
     public javafx.beans.property.BooleanProperty addARecordsProperty() { return addARecords; }
     public javafx.beans.property.BooleanProperty allIpsForARecordsProperty() { return allIpsForARecords; }
@@ -92,6 +99,10 @@ public class SpfGroupViewModel {
         if (config.instanceIds != null) {
             selectedInstanceIds.setAll(config.instanceIds);
         }
+        // Restore persisted labels so chips show server names immediately,
+        // even if the AWS session hasn't enumerated instances yet.
+        instanceLabelCache.clear();
+        if (config.instanceLabels != null) instanceLabelCache.putAll(config.instanceLabels);
 
         if (config.dnsProvider != null) {
             dnsProvider.restoreState(config.dnsProvider, config.dnsAccount, config.dnsDomain);
@@ -113,7 +124,30 @@ public class SpfGroupViewModel {
         config.dnsAccount = dnsProvider.getSelectedAccount();
         config.dnsDomain = dnsProvider.getSelectedDomain();
         config.instanceIds = new ArrayList<>(selectedInstanceIds);
+        // Persist the current label cache so a reload + offline-session still
+        // shows friendly names in chips.
+        config.instanceLabels = new java.util.LinkedHashMap<>(instanceLabelCache);
         return config;
+    }
+
+    /**
+     * Refresh the label cache from a fresh source-of-truth (the wizard's
+     * {@link IPRenewalModel#instancesData()}). Called from the panel whenever
+     * the instance list updates so presets we save next capture the latest
+     * labels, and chips render with live names rather than stale cached ones.
+     */
+    public void refreshLabelCache(IPRenewalModel renewalModel) {
+        if (renewalModel == null) return;
+        for (String id : selectedInstanceIds) {
+            if (id == null) continue;
+            for (IPRenewalModel.InstanceRowData row : renewalModel.instancesData()) {
+                if (id.equals(row.getInstanceId())) {
+                    String name = row.getInstanceName();
+                    if (name != null && !name.isBlank()) instanceLabelCache.put(id, name);
+                    break;
+                }
+            }
+        }
     }
 
     // ==================== Instance management ====================

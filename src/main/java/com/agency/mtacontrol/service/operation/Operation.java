@@ -197,4 +197,17 @@ public interface Operation<I, O> {
     default boolean wantsSplitBody() {
         return true;
     }
+
+    /**
+     * If {@code false}, the log console is moved from the split-pane's right
+     * side into the bottom collapsible drawer, and the target table gets the
+     * full dialog width. Useful when the operation provides a rich custom
+     * target table with many columns (renewal, SPF/DMARC) where a 30%
+     * horizontal strip isn't enough.
+     *
+     * <p>Default {@code true} — the log stays in the side split pane.
+     */
+    default boolean wantsLogInSplit() {
+        return true;
+    }
 }

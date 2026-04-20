@@ -2577,8 +2577,8 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
                 new com.agency.mtacontrol.service.operation.impl.SecondaryIpRenewalOperation(renewalService);
 
         javafx.scene.Node owner = getDialogPane();
-        com.agency.mtacontrol.service.operation.view.OperationLaunchSupport.launch(owner, op, input);
-        close();
+        com.agency.mtacontrol.service.operation.view.OperationLaunchSupport.launchAndExecute(owner, op, input);
+        javafx.application.Platform.runLater(this::close);
     }
 
     // ==================== Helper Methods ====================

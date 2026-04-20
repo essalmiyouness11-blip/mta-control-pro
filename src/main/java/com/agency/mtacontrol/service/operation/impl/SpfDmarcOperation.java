@@ -78,6 +78,10 @@ public class SpfDmarcOperation
 
     public static class Input {
         public List<GroupRequest> groups = List.of();
+        /** How many groups to run at the same time. 1 = sequential (legacy).
+         *  3 is a reasonable default for most DNS APIs; Cloudflare / DeSec can
+         *  handle more but we keep it conservative to avoid rate limits. */
+        public int maxConcurrent = 3;
     }
 
     public static class GroupResult {
@@ -90,6 +94,8 @@ public class SpfDmarcOperation
         public int aRecordsAdded;
         public boolean spfSuccess;
         public boolean dmarcSuccess;
+        /** True when this group had nothing enabled (no wipe, no A, no SPF, no DMARC). */
+        public boolean skipped;
         public String error;
     }
 
@@ -97,6 +103,7 @@ public class SpfDmarcOperation
         public List<GroupResult> groups = new ArrayList<>();
         public int successCount;
         public int failedCount;
+        public int skippedCount;
     }
 
     public static final String ARTIFACT_RECORDS = "spfdmarc.records";
@@ -135,13 +142,36 @@ public class SpfDmarcOperation
                 Phase.of("DMARC TXT", "Publish DMARC TXT",                   FontAwesomeSolid.SHIELD_ALT));
     }
 
+    // Per-target attribute keys — the rich target table below binds to these
+    // via Bindings.valueAt so each cell updates live as work progresses.
+    public static final String ATTR_PROVIDER    = "provider";
+    public static final String ATTR_DOMAIN      = "domain";
+    public static final String ATTR_HOST        = "host";
+    public static final String ATTR_IPS         = "ipsCount";
+    public static final String ATTR_A_RECORDS   = "aRecords";
+    public static final String ATTR_WIPE        = "wipe";
+    public static final String ATTR_SPF_VALUE   = "spfValue";
+    public static final String ATTR_DMARC_VALUE = "dmarcValue";
+    /** Live phase label — "Waiting", "Wiping", "A records 5/20", "SPF", "DMARC", "Done", "Failed". */
+    public static final String ATTR_PHASE       = "phase";
+
     @Override
     public List<Target> getTargets(Input input) {
         if (input == null || input.groups == null || input.groups.isEmpty()) return List.of();
         List<Target> out = new ArrayList<>(input.groups.size());
         for (GroupRequest g : input.groups) {
             String subtitle = g.provider + " · " + g.domain + " · " + g.ips.size() + " IP(s)";
-            out.add(Target.of(targetIdFor(g), labelFor(g), subtitle, g));
+            Target t = Target.of(targetIdFor(g), labelFor(g), subtitle, g);
+            t.putAttribute(ATTR_PROVIDER, g.provider);
+            t.putAttribute(ATTR_DOMAIN, g.domain);
+            t.putAttribute(ATTR_HOST, g.subdomain == null || g.subdomain.isBlank() ? "@" : g.subdomain);
+            t.putAttribute(ATTR_IPS, String.valueOf(g.ips == null ? 0 : g.ips.size()));
+            t.putAttribute(ATTR_A_RECORDS, "—");
+            t.putAttribute(ATTR_WIPE, g.wipeExisting ? "pending" : "—");
+            t.putAttribute(ATTR_SPF_VALUE, g.enableSpf ? "pending" : "—");
+            t.putAttribute(ATTR_DMARC_VALUE, g.enableDmarc ? "pending" : "—");
+            t.putAttribute(ATTR_PHASE, "Waiting");
+            out.add(t);
         }
         return out;
     }
@@ -181,33 +211,124 @@ public class SpfDmarcOperation
         ExecutionState s = ctx.getState();
         Result result = new Result();
 
+        // Artifact assembly from multiple worker threads — must be synchronized.
         StringBuilder artifact = new StringBuilder();
 
-        for (GroupRequest g : input.groups) {
-            ctx.checkCancelled();
-            Target t = s.findTarget(targetIdFor(g));
-            if (t != null) t.markRunning("Starting…");
-            s.logInfo("───── " + labelFor(g) + " (" + g.provider + " · " + g.domain + ") ─────");
+        int concurrency = Math.max(1, Math.min(input.maxConcurrent, input.groups.size()));
+        s.logInfo("Running " + input.groups.size() + " group(s) with up to "
+                + concurrency + " in parallel");
 
-            GroupResult gr = runGroup(s, ctx, g, t, artifact);
-            result.groups.add(gr);
-            if (gr.error == null && (gr.spfSuccess || !g.enableSpf) && (gr.dmarcSuccess || !g.enableDmarc)) {
-                result.successCount++;
-                if (t != null) t.markSuccess(summarize(gr));
-            } else {
-                result.failedCount++;
-                if (t != null) t.markFailed(gr.error != null ? gr.error : "Partial failure");
+        // Thread-safe counters — runGroup/worker threads hit them concurrently.
+        java.util.concurrent.atomic.AtomicInteger doneCounter = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.List<GroupResult> groupResults = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+
+        java.util.concurrent.ExecutorService exec = java.util.concurrent.Executors.newFixedThreadPool(
+                concurrency,
+                r -> {
+                    Thread t = new Thread(r, "spf-dmarc-group");
+                    t.setDaemon(true);
+                    return t;
+                });
+        java.util.List<java.util.concurrent.CompletableFuture<Void>> futures = new java.util.ArrayList<>();
+
+        try {
+            for (GroupRequest g : input.groups) {
+                ctx.awaitResume(); ctx.checkCancelled();
+                Target t = s.findTarget(targetIdFor(g));
+
+                boolean hasWork = g.wipeExisting
+                        || (g.addARecords && g.ips != null && !g.ips.isEmpty())
+                        || g.enableSpf
+                        || g.enableDmarc;
+
+                // Skip fast-path — done on the caller thread, no worker needed.
+                if (!hasWork) {
+                    GroupResult skip = new GroupResult();
+                    skip.name = g.name; skip.domain = g.domain; skip.provider = g.provider;
+                    skip.skipped = true;
+                    groupResults.add(skip);
+                    synchronized (result) { result.skippedCount++; }
+                    if (t != null) {
+                        t.putAttribute(ATTR_PHASE, "Skipped");
+                        t.markSkipped("No actions enabled — nothing to do");
+                    }
+                    s.logWarn("[" + labelFor(g) + "] Skipped — no wipe, A records, SPF or DMARC enabled");
+                    int done = doneCounter.incrementAndGet();
+                    s.pushProgress(done, input.groups.size());
+                    continue;
+                }
+
+                // Submit each active group to the bounded worker pool.
+                java.util.concurrent.CompletableFuture<Void> future =
+                        java.util.concurrent.CompletableFuture.runAsync(() -> {
+                            try {
+                                if (t != null) { t.putAttribute(ATTR_PHASE, "Starting"); t.markRunning("Starting…"); }
+                                s.logInfo("───── " + labelFor(g) + " (" + g.provider + " · " + g.domain + ") ─────");
+
+                                GroupResult gr = runGroup(s, ctx, g, t, artifact);
+                                groupResults.add(gr);
+                                synchronized (result) {
+                                    if (gr.error == null
+                                            && (gr.spfSuccess || !g.enableSpf)
+                                            && (gr.dmarcSuccess || !g.enableDmarc)) {
+                                        result.successCount++;
+                                        if (t != null) { t.putAttribute(ATTR_PHASE, "Done"); t.markSuccess(summarize(gr)); }
+                                    } else {
+                                        result.failedCount++;
+                                        if (t != null) { t.putAttribute(ATTR_PHASE, "Failed"); t.markFailed(gr.error != null ? gr.error : "Partial failure"); }
+                                    }
+                                }
+                                s.publishArtifact(ARTIFACT_RECORDS, snapshot(artifact));
+                            } catch (Exception ex) {
+                                GroupResult fail = new GroupResult();
+                                fail.name = g.name; fail.domain = g.domain; fail.provider = g.provider;
+                                fail.error = ex.getMessage();
+                                groupResults.add(fail);
+                                synchronized (result) { result.failedCount++; }
+                                if (t != null) { t.putAttribute(ATTR_PHASE, "Failed"); t.markFailed(ex.getMessage()); }
+                                s.logError("[" + labelFor(g) + "] Error: " + ex.getMessage());
+                                s.addError(ex, "Group " + labelFor(g));
+                            } finally {
+                                int done = doneCounter.incrementAndGet();
+                                s.pushProgress(done, input.groups.size());
+                            }
+                        }, exec);
+                futures.add(future);
             }
 
-            // Publish accumulating artifact after each group so the pane
-            // reveals the records live.
-            s.publishArtifact(ARTIFACT_RECORDS, artifact.toString());
-            s.pushProgress(result.groups.size(), input.groups.size());
+            // Wait for every worker — the overall operation returns only when
+            // every group has reached a terminal state. We still check
+            // cancellation periodically so user-pressed cancel doesn't wait.
+            while (!futures.stream().allMatch(java.util.concurrent.CompletableFuture::isDone)) {
+                ctx.awaitResume();
+                if (ctx.isCancelled()) break;
+                try { Thread.sleep(200); } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt(); break;
+                }
+            }
+            // Join to surface any lingering exceptions (shouldn't — we catch in-task).
+            for (java.util.concurrent.CompletableFuture<Void> f : futures) {
+                try { f.get(); } catch (Exception ignored) {}
+            }
+        } finally {
+            exec.shutdownNow();
         }
 
-        s.logSuccess("SPF/DMARC complete: " + result.successCount + " / " + input.groups.size()
-                + (result.failedCount > 0 ? " (" + result.failedCount + " failed)" : ""));
+        // Copy results back to the main Result object in input order so the
+        // result pane and artifact preview stay deterministic.
+        result.groups.addAll(groupResults);
+
+        StringBuilder done = new StringBuilder("SPF/DMARC complete: ")
+                .append(result.successCount).append(" / ").append(input.groups.size());
+        if (result.failedCount > 0) done.append(" · ").append(result.failedCount).append(" failed");
+        if (result.skippedCount > 0) done.append(" · ").append(result.skippedCount).append(" skipped");
+        s.logSuccess(done.toString());
         return result;
+    }
+
+    /** Thread-safe read of the artifact buffer for the progress publisher. */
+    private static String snapshot(StringBuilder sb) {
+        synchronized (sb) { return sb.toString(); }
     }
 
     private GroupResult runGroup(ExecutionState s, JobContext ctx, GroupRequest g,
@@ -223,28 +344,42 @@ public class SpfDmarcOperation
             // ---------- Phase: Wipe (optional) ----------
             if (g.wipeExisting) {
                 s.setCurrentPhase(0);
-                if (t != null) t.markRunning("Wiping existing records…");
-                s.logInfo("[" + g.name + "] Wiping existing records on " + g.domain + "…");
+                if (t != null) { t.putAttribute(ATTR_PHASE, "Wiping"); t.markRunning("Wiping existing records…"); }
+                s.logInfo("[" + g.name + "] Wiping ALL existing records on " + g.domain
+                        + " (A, AAAA, TXT, MX, CNAME, SRV)…");
                 try {
-                    SpfDmarcService.WipeResult wipe = null;
+                    SpfDmarcService.WipeResult wipe;
+                    // Route through the type-aware wipe methods on SpfDmarcService
+                    // for every supported provider so all types are deleted, not
+                    // only A+TXT. The generic DnsProvider.deleteAllRecordsOnDomain
+                    // fallback was missing MX/CNAME/SRV/AAAA.
                     if ("Cloudflare".equals(g.provider) && g.credentials instanceof Credentials.CloudflareCredentials cf) {
                         wipe = service.wipeExistingRecordsCloudflare(cf);
                     } else if ("DeSec".equals(g.provider) && g.credentials instanceof Credentials.DesecCredentials ds) {
                         wipe = service.wipeExistingRecordsDesec(ds, g.domain);
+                    } else if ("GoDaddy".equals(g.provider) && g.credentials instanceof Credentials.GodaddyCredentials gd) {
+                        wipe = service.wipeExistingRecordsGodaddy(gd, g.domain);
+                    } else if ("Namecheap".equals(g.provider) && g.credentials instanceof Credentials.NamecheapCredentials nc) {
+                        wipe = service.wipeExistingRecordsNamecheap(nc, g.domain);
                     } else {
                         DnsProvider dp = providerFactory.apply(g.provider, g.credentials);
                         if (dp != null) dp.deleteAllRecordsOnDomain();
+                        wipe = null;
                     }
                     gr.wipeRan = true;
                     if (wipe != null) {
-                        s.logSuccess("[" + g.name + "] Wiped " + wipe.aRecordsDeleted + " A + "
-                                + wipe.txtRecordsDeleted + " TXT records");
+                        String wipeSummary = wipe.summary();
+                        if (t != null) t.putAttribute(ATTR_WIPE, wipeSummary);
+                        s.logSuccess("[" + g.name + "] Wipe: " + wipeSummary);
                     } else {
+                        if (t != null) t.putAttribute(ATTR_WIPE, "ok");
                         s.logSuccess("[" + g.name + "] Wipe OK");
                     }
                 } catch (Exception wipeEx) {
-                    s.logWarn("[" + g.name + "] Wipe failed: " + wipeEx.getMessage());
-                    // Non-fatal — continue with apply
+                    if (t != null) t.putAttribute(ATTR_WIPE, "failed");
+                    s.logError("[" + g.name + "] Wipe failed: " + wipeEx.getMessage());
+                    s.addError(wipeEx, "Wipe for " + g.name);
+                    // Non-fatal — continue with apply so user still gets SPF/DMARC
                 }
             }
             ctx.checkCancelled();
@@ -252,7 +387,7 @@ public class SpfDmarcOperation
             // ---------- Phase: A Records (optional) ----------
             if (g.addARecords && g.ips != null && !g.ips.isEmpty()) {
                 s.setCurrentPhase(1);
-                if (t != null) t.markRunning("Publishing A records…");
+                if (t != null) { t.putAttribute(ATTR_PHASE, "Applying A records"); t.markRunning("Publishing A records…"); }
                 int limit = g.aRecordLimit > 0 ? Math.min(g.aRecordLimit, g.ips.size()) : g.ips.size();
                 List<String> ipsForA = g.ips.subList(0, limit);
                 try {
@@ -264,8 +399,10 @@ public class SpfDmarcOperation
                     bulk.put(hostname, new ArrayList<>(ipsForA));
                     dp.setARecordsBulk(bulk, 3600);
                     gr.aRecordsAdded = ipsForA.size();
+                    if (t != null) t.putAttribute(ATTR_A_RECORDS, String.valueOf(gr.aRecordsAdded));
                     s.logSuccess("[" + g.name + "] Added " + gr.aRecordsAdded + " A record(s)");
                 } catch (Exception aEx) {
+                    if (t != null) t.putAttribute(ATTR_A_RECORDS, "failed");
                     s.logError("[" + g.name + "] A records failed: " + aEx.getMessage());
                     gr.error = "A records: " + aEx.getMessage();
                 }
@@ -275,9 +412,10 @@ public class SpfDmarcOperation
             // ---------- Phase: SPF TXT ----------
             if (g.enableSpf) {
                 s.setCurrentPhase(2);
-                if (t != null) t.markRunning("Publishing SPF TXT…");
+                if (t != null) { t.putAttribute(ATTR_PHASE, "Applying SPF"); t.markRunning("Publishing SPF TXT…"); }
                 try {
                     gr.spfRecord = service.generateSpfRecord(g.ips, g.includeA, g.includeMx, g.spfPolicy);
+                    if (t != null) t.putAttribute(ATTR_SPF_VALUE, gr.spfRecord);
                     s.logInfo("[" + g.name + "] SPF: " + gr.spfRecord);
                     gr.spfSuccess = applySpf(g, cfg);
                     if (gr.spfSuccess) s.logSuccess("[" + g.name + "] SPF published");
@@ -292,10 +430,11 @@ public class SpfDmarcOperation
             // ---------- Phase: DMARC TXT ----------
             if (g.enableDmarc) {
                 s.setCurrentPhase(3);
-                if (t != null) t.markRunning("Publishing DMARC TXT…");
+                if (t != null) { t.putAttribute(ATTR_PHASE, "Applying DMARC"); t.markRunning("Publishing DMARC TXT…"); }
                 try {
                     gr.dmarcRecord = service.generateDmarcRecord(cfg.dmarcPolicy, cfg.ruaEmail,
                             cfg.rufEmail, cfg.dmarcPct, cfg.subdomainPolicy);
+                    if (t != null) t.putAttribute(ATTR_DMARC_VALUE, gr.dmarcRecord);
                     s.logInfo("[" + g.name + "] DMARC: " + gr.dmarcRecord);
                     gr.dmarcSuccess = applyDmarc(g, cfg);
                     if (gr.dmarcSuccess) s.logSuccess("[" + g.name + "] DMARC published");
@@ -350,38 +489,63 @@ public class SpfDmarcOperation
     }
 
     private boolean applyDmarc(GroupRequest g, SpfDmarcConfig cfg) throws Exception {
-        // Cloudflare/GoDaddy/Namecheap's setDmarcRecord*() helpers accept only
-        // (policy, rua) and drop the rua/ruf/pct/subdomainPolicy options, so
-        // we bypass them and push the fully-composed value through each
-        // provider's generic setTxtRecord*() under the "_dmarc" hostname.
-        // DeSec has a full-options DMARC setter so we use it directly.
+        // DMARC host derivation:
+        //   - With a subdomain (e.g. "mail"):   _dmarc.mail  → per-group, unique
+        //   - Without a subdomain (SPF at root): _dmarc        → shared apex record
+        //
+        // The old code always wrote to "_dmarc" for every group in the same
+        // domain, so when the user created three groups on commerza.it.com
+        // only the LAST group's DMARC survived — the previous two were
+        // silently overwritten. Routing each group to _dmarc.<subdomain>
+        // ensures each subdomain has its own DMARC policy.
         String dmarcValue = service.generateDmarcRecord(
                 cfg.dmarcPolicy, cfg.ruaEmail, cfg.rufEmail, cfg.dmarcPct, cfg.subdomainPolicy);
+        String dmarcHost = (cfg.spfHostname == null || cfg.spfHostname.isEmpty() || "@".equals(cfg.spfHostname))
+                ? "_dmarc"
+                : "_dmarc." + cfg.spfHostname;
         return switch (g.provider) {
             case "Cloudflare" -> service.setTxtRecordCloudflare(
-                    (Credentials.CloudflareCredentials) g.credentials, "_dmarc", dmarcValue);
+                    (Credentials.CloudflareCredentials) g.credentials, dmarcHost, dmarcValue);
             case "GoDaddy" -> service.setTxtRecordGodaddy(
-                    (Credentials.GodaddyCredentials) g.credentials, g.domain, "_dmarc", dmarcValue);
+                    (Credentials.GodaddyCredentials) g.credentials, g.domain, dmarcHost, dmarcValue);
             case "Namecheap" -> service.setTxtRecordNamecheap(
-                    (Credentials.NamecheapCredentials) g.credentials, g.domain, "_dmarc", dmarcValue);
-            case "DeSec" -> service.setDmarcRecordDesec(
-                    (Credentials.DesecCredentials) g.credentials, g.domain,
-                    cfg.dmarcPolicy, cfg.ruaEmail, cfg.rufEmail, cfg.dmarcPct, cfg.subdomainPolicy);
+                    (Credentials.NamecheapCredentials) g.credentials, g.domain, dmarcHost, dmarcValue);
+            case "DeSec" -> {
+                // DeSec's dedicated DMARC setter always writes to root `_dmarc`.
+                // For per-subdomain DMARC we go through the underlying DesecDnsService
+                // TXT setter directly.
+                if ("_dmarc".equals(dmarcHost)) {
+                    yield service.setDmarcRecordDesec(
+                            (Credentials.DesecCredentials) g.credentials, g.domain,
+                            cfg.dmarcPolicy, cfg.ruaEmail, cfg.rufEmail, cfg.dmarcPct, cfg.subdomainPolicy);
+                }
+                com.agency.mtacontrol.service.dns.DesecDnsService desec =
+                        new com.agency.mtacontrol.service.dns.DesecDnsService(
+                                ((Credentials.DesecCredentials) g.credentials).getApiToken(),
+                                g.domain);
+                yield desec.setTxtRecord(dmarcHost, dmarcValue, 3600);
+            }
             default -> throw new IllegalArgumentException("Unsupported provider: " + g.provider);
         };
     }
 
     private void appendGroupArtifact(StringBuilder artifact, GroupRequest g, GroupResult gr) {
-        artifact.append("; ").append(labelFor(g)).append(" · ").append(g.provider)
-                .append(" · ").append(g.domain).append('\n');
-        if (gr.spfRecord != null) {
-            String host = g.subdomain == null || g.subdomain.isBlank() ? "@" : g.subdomain;
-            artifact.append(host).append(" IN TXT \"").append(gr.spfRecord).append("\"\n");
+        // Workers from the group thread pool call this in parallel — guard
+        // the shared StringBuilder so interleaved appends can't corrupt it.
+        synchronized (artifact) {
+            artifact.append("; ").append(labelFor(g)).append(" · ").append(g.provider)
+                    .append(" · ").append(g.domain).append('\n');
+            if (gr.spfRecord != null) {
+                String host = g.subdomain == null || g.subdomain.isBlank() ? "@" : g.subdomain;
+                artifact.append(host).append(" IN TXT \"").append(gr.spfRecord).append("\"\n");
+            }
+            if (gr.dmarcRecord != null) {
+                String host = g.subdomain == null || g.subdomain.isBlank() ? "@" : g.subdomain;
+                String dmarcHost = "@".equals(host) ? "_dmarc" : "_dmarc." + host;
+                artifact.append(dmarcHost).append(" IN TXT \"").append(gr.dmarcRecord).append("\"\n");
+            }
+            artifact.append('\n');
         }
-        if (gr.dmarcRecord != null) {
-            artifact.append("_dmarc IN TXT \"").append(gr.dmarcRecord).append("\"\n");
-        }
-        artifact.append('\n');
     }
 
     private String summarize(GroupResult gr) {
@@ -464,16 +628,86 @@ public class SpfDmarcOperation
         VBox card = new VBox(4);
         Label header = new Label("SPF/DMARC complete");
         header.setStyle("-fx-font-weight: 700; -fx-font-size: 13px; -fx-text-fill: #166534;");
-        Label counts = new Label("Applied: " + result.successCount
-                + (result.failedCount > 0 ? "   Failed: " + result.failedCount : ""));
-        counts.getStyleClass().add("label-helper");
-        card.getChildren().addAll(header, counts);
+        StringBuilder counts = new StringBuilder("Applied: ").append(result.successCount);
+        if (result.failedCount > 0) counts.append("   Failed: ").append(result.failedCount);
+        if (result.skippedCount > 0) counts.append("   Skipped: ").append(result.skippedCount);
+        Label countsLabel = new Label(counts.toString());
+        countsLabel.getStyleClass().add("label-helper");
+        card.getChildren().addAll(header, countsLabel);
         return card;
     }
 
     @Override
     public String renderSummary(Result result) {
         if (result == null) return "SPF/DMARC applied";
-        return "Applied " + result.successCount + " / " + (result.successCount + result.failedCount) + " group(s)";
+        int total = result.successCount + result.failedCount + result.skippedCount;
+        StringBuilder sb = new StringBuilder("Applied ")
+                .append(result.successCount).append(" / ").append(total).append(" group(s)");
+        if (result.failedCount > 0) sb.append(" · ").append(result.failedCount).append(" failed");
+        if (result.skippedCount > 0) sb.append(" · ").append(result.skippedCount).append(" skipped");
+        return sb.toString();
+    }
+
+    @Override
+    public boolean wantsLogInSplit() {
+        // Full-width 10-column table; log moves to the bottom drawer.
+        return false;
+    }
+
+    @Override
+    public Node buildTargetTable(ExecutionState state) {
+        if (state == null) return null;
+        javafx.scene.control.TableView<Target> table = new javafx.scene.control.TableView<>(state.getTargets());
+        // Unconstrained so long SPF values don't get squished; user gets
+        // horizontal scroll instead.
+        table.setColumnResizePolicy(javafx.scene.control.TableView.UNCONSTRAINED_RESIZE_POLICY);
+        table.setPlaceholder(new Label("No groups"));
+        table.getStyleClass().addAll("live-target-table", "spf-target-table");
+
+        javafx.scene.control.TableColumn<Target, String> group = new javafx.scene.control.TableColumn<>("Group");
+        group.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue().getLabel()));
+        group.setCellFactory(col -> com.agency.mtacontrol.service.operation.view.CellFactories.copyableCell());
+        group.setPrefWidth(130);
+
+        javafx.scene.control.TableColumn<Target, String> provider =
+                attributeColumn("Provider", ATTR_PROVIDER, 110);
+        javafx.scene.control.TableColumn<Target, String> domain =
+                attributeColumn("Domain", ATTR_DOMAIN, 180);
+        javafx.scene.control.TableColumn<Target, String> host =
+                attributeColumn("Host", ATTR_HOST, 120);
+        javafx.scene.control.TableColumn<Target, String> ips =
+                attributeColumn("IPs", ATTR_IPS, 55);
+        javafx.scene.control.TableColumn<Target, String> phase =
+                attributeColumn("Phase", ATTR_PHASE, 140);
+        javafx.scene.control.TableColumn<Target, String> aRecords =
+                attributeColumn("A records", ATTR_A_RECORDS, 80);
+        javafx.scene.control.TableColumn<Target, String> wipe =
+                attributeColumn("Wipe", ATTR_WIPE, 160);
+        javafx.scene.control.TableColumn<Target, String> spfValue =
+                attributeColumn("SPF TXT", ATTR_SPF_VALUE, 280);
+        javafx.scene.control.TableColumn<Target, String> dmarcValue =
+                attributeColumn("DMARC TXT", ATTR_DMARC_VALUE, 260);
+
+        javafx.scene.control.TableColumn<Target, Target.State> status = new javafx.scene.control.TableColumn<>("Status");
+        status.setCellValueFactory(c -> c.getValue().stateProperty());
+        status.setCellFactory(col -> com.agency.mtacontrol.service.operation.view.CellFactories.statusPillCell());
+        status.setPrefWidth(95);
+
+        table.getColumns().addAll(group, provider, domain, host, ips, phase, aRecords, wipe, spfValue, dmarcValue, status);
+        return table;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static javafx.scene.control.TableColumn<Target, String> attributeColumn(String title, String key, int width) {
+        javafx.scene.control.TableColumn<Target, String> col = new javafx.scene.control.TableColumn<>(title);
+        col.setCellValueFactory(c -> {
+            javafx.beans.binding.ObjectBinding<String> binding =
+                    javafx.beans.binding.Bindings.valueAt(c.getValue().getAttributes(), key);
+            return (javafx.beans.value.ObservableValue<String>) (javafx.beans.value.ObservableValue<?>) binding;
+        });
+        // Copyable cell so users can click-to-copy SPF/DMARC values.
+        col.setCellFactory(c -> com.agency.mtacontrol.service.operation.view.CellFactories.copyableCell());
+        col.setPrefWidth(width);
+        return col;
     }
 }

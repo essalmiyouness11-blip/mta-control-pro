@@ -112,6 +112,14 @@ public abstract class BaseDialog<R> extends Dialog<R> {
             closeButtonNode.setVisible(false);
         }
 
+        // Neutralise JavaFX's default result converter so it never tries to
+        // cast the pressed ButtonType to R. Subclasses call setResult(...) +
+        // close() directly — Dialog.getResult() is authoritative. Without
+        // this, clicking any non-CANCEL_CLOSE button raised
+        //   ClassCastException: ButtonType cannot be cast to <R>
+        // for every BaseDialog subclass whose R wasn't Void.
+        setResultConverter(bt -> getResult());
+
         // Apply standard dialog styling
         applyStandardStyling();
 

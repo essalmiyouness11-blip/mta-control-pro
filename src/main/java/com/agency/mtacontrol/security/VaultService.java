@@ -1,5 +1,6 @@
 package com.agency.mtacontrol.security;
 
+import com.agency.mtacontrol.model.UserWorkspace;
 import com.agency.mtacontrol.model.Vault;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.MapperFeature;
@@ -148,6 +149,20 @@ public class VaultService {
      */
     public void saveVault(Vault vault, char[] masterPassword) throws IOException {
         vault.markModified();
+        // Stamp the vault-level attribution — use the admin's real identity
+        // even when impersonating, but include the impersonated user so an
+        // audit reviewer sees "alice (on behalf of bob)" rather than either
+        // identity alone. This is critical for accountable oversight.
+        try {
+            String user = com.agency.mtacontrol.security.UserSession.getInstance().getUsername();
+            ImpersonationContext imp = ImpersonationContext.get();
+            if (user != null && !user.isBlank()) {
+                String stamp = imp.isActive()
+                        ? user + " (on behalf of " + imp.getImpersonatedUsername() + ")"
+                        : user;
+                vault.setLastModifiedBy(stamp);
+            }
+        } catch (Throwable ignored) { /* no session (tests, bootstrap) */ }
 
         // Serialize to YAML
         byte[] yamlData = yamlMapper.writeValueAsBytes(vault);
@@ -219,6 +234,56 @@ public class VaultService {
     }
 
     /**
+     * Stamp a {@link com.agency.mtacontrol.model.RevisionInfo} resource with
+     * the current user + timestamp and bump its per-resource revision. Call
+     * this from UI code right before {@link #saveCurrentVaultAsync()} when
+     * adding or editing a specific resource (AWS account, credential, etc.)
+     * so the "last changed by X" attribution stays accurate.
+     *
+     * <p>Does nothing if there's no current user session (e.g. during tests).
+     */
+    public void stampResource(com.agency.mtacontrol.model.RevisionInfo resource) {
+        if (resource == null) return;
+        try {
+            String user = com.agency.mtacontrol.security.UserSession.getInstance().getUsername();
+            ImpersonationContext imp = ImpersonationContext.get();
+            if (user != null && !user.isBlank()) {
+                String stamp = imp.isActive()
+                        ? user + " (on behalf of " + imp.getImpersonatedUsername() + ")"
+                        : user;
+                resource.stamp(stamp);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    /**
+     * Check if the vault file on disk has a newer revision than the one we
+     * currently hold in memory. True means another process (or S3 sync) saved
+     * between our load and now — the UI should prompt the user to reload
+     * before allowing further edits.
+     *
+     * <p>Fast path: reads the encrypted file, decrypts, and compares the
+     * {@code revisionNumber} field. Typical cost is a few milliseconds.
+     */
+    public boolean isVaultStale() {
+        if (currentVault == null || currentPassword == null) return false;
+        if (!Files.exists(getVaultPath())) return false;
+        try {
+            byte[] encrypted = Files.readAllBytes(getVaultPath());
+            byte[] decrypted = cryptoEngine.decrypt(encrypted, currentPassword);
+            try {
+                Vault diskCopy = yamlMapper.readValue(decrypted, Vault.class);
+                return diskCopy.getRevisionNumber() > currentVault.getRevisionNumber();
+            } finally {
+                SecureMemory.wipe(decrypted);
+            }
+        } catch (Exception e) {
+            log.debug("isVaultStale check failed (treating as not stale): {}", e.getMessage());
+            return false;
+        }
+    }
+
+    /**
      * Saves the current vault asynchronously on a background thread.
      * Safe to call from the FX thread — will not block the UI.
      * Errors are logged but not thrown (fire-and-forget for non-critical saves).
@@ -272,6 +337,124 @@ public class VaultService {
         }
         currentVault = null;
         log.info("Vault locked");
+    }
+
+    // ==================== Per-user workspace ====================
+    //
+    // Each user gets their own encrypted workspace file at
+    //   <vaultDir>/users/<username>/workspace.enc
+    // This stores wizard drafts and personal timing defaults so that two
+    // admins logged into the same app never overwrite each other's state.
+    // Org-level data (credentials, accounts, server registry) stays in the
+    // main vault and is shared.
+
+    private static final String WORKSPACE_FILENAME = "workspace.enc";
+
+    /** Path to a specific user's workspace file (not necessarily existing). */
+    public Path getUserWorkspacePath(String username) {
+        if (username == null || username.isBlank()) {
+            throw new IllegalArgumentException("username required");
+        }
+        // Sanitize: only allow safe filename characters
+        String safe = username.replaceAll("[^A-Za-z0-9._-]", "_");
+        return vaultDirectory.resolve("users").resolve(safe).resolve(WORKSPACE_FILENAME);
+    }
+
+    /**
+     * Load a user's workspace from disk, or return a fresh empty one if none
+     * exists yet. Returns null only if the vault is locked (no password).
+     */
+    public UserWorkspace loadUserWorkspace(String username) {
+        if (currentPassword == null) return null;
+        Path path = getUserWorkspacePath(username);
+        if (!Files.exists(path)) {
+            UserWorkspace empty = new UserWorkspace();
+            empty.setUsername(username);
+            return empty;
+        }
+        try {
+            byte[] encrypted = Files.readAllBytes(path);
+            byte[] decrypted = cryptoEngine.decrypt(encrypted, currentPassword);
+            try {
+                UserWorkspace ws = yamlMapper.readValue(decrypted, UserWorkspace.class);
+                // Safety: filename→content mismatch should never silently succeed
+                if (ws.getUsername() != null && !ws.getUsername().equals(username)) {
+                    log.warn("Workspace file for '{}' contains username '{}' — ignoring and creating fresh",
+                            username, ws.getUsername());
+                    UserWorkspace fresh = new UserWorkspace();
+                    fresh.setUsername(username);
+                    return fresh;
+                }
+                return ws;
+            } finally {
+                SecureMemory.wipe(decrypted);
+            }
+        } catch (Exception e) {
+            log.warn("Failed to load workspace for user '{}' — returning empty", username, e);
+            UserWorkspace empty = new UserWorkspace();
+            empty.setUsername(username);
+            return empty;
+        }
+    }
+
+    /**
+     * Save a user's workspace atomically. Called from the background IO pool
+     * by {@link #saveUserWorkspaceAsync}.
+     */
+    public synchronized void saveUserWorkspace(String username, UserWorkspace workspace) throws IOException {
+        if (currentPassword == null) {
+            throw new IllegalStateException("Vault is locked");
+        }
+        if (workspace == null) throw new IllegalArgumentException("workspace is null");
+
+        workspace.setUsername(username);
+        workspace.markModified();
+
+        Path path = getUserWorkspacePath(username);
+        Files.createDirectories(path.getParent());
+
+        byte[] yamlData = yamlMapper.writeValueAsBytes(workspace);
+        byte[] encrypted = cryptoEngine.encrypt(yamlData, currentPassword);
+
+        Path tempPath = path.resolveSibling(WORKSPACE_FILENAME + ".tmp");
+        try {
+            Files.write(tempPath, encrypted,
+                    StandardOpenOption.CREATE,
+                    StandardOpenOption.TRUNCATE_EXISTING,
+                    StandardOpenOption.SYNC);
+            try {
+                Files.setPosixFilePermissions(tempPath, SECURE_FILE_PERMISSIONS);
+            } catch (UnsupportedOperationException ignored) { /* Windows */ }
+
+            Files.move(tempPath, path,
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE);
+
+            try {
+                Files.setPosixFilePermissions(path, SECURE_FILE_PERMISSIONS);
+            } catch (UnsupportedOperationException ignored) { /* Windows */ }
+
+            log.debug("Workspace saved for user '{}' (revision={})", username, workspace.getRevision());
+        } catch (Exception e) {
+            Files.deleteIfExists(tempPath);
+            throw e;
+        } finally {
+            SecureMemory.wipe(yamlData);
+        }
+    }
+
+    /**
+     * Fire-and-forget async workspace save. Safe to call from the FX thread.
+     */
+    public void saveUserWorkspaceAsync(String username, UserWorkspace workspace) {
+        if (currentPassword == null || workspace == null) return;
+        com.agency.mtacontrol.service.ThreadPoolManager.get().ioPool().execute(() -> {
+            try {
+                saveUserWorkspace(username, workspace);
+            } catch (Exception e) {
+                log.error("Async workspace save failed for user '{}'", username, e);
+            }
+        });
     }
 
     /**

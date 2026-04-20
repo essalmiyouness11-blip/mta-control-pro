@@ -66,8 +66,15 @@ public final class OperationLaunchSupport {
 
         stage.setScene(scene);
         stage.show();
+        // Force to front on window managers that steal focus (Linux/X11 especially).
+        // setAlwaysOnTop for one pulse — just long enough for the WM to raise the
+        // window, then released so it behaves like a normal top-level window.
+        stage.setAlwaysOnTop(true);
         stage.toFront();
         stage.requestFocus();
+        javafx.application.Platform.runLater(() -> {
+            if (stage.isShowing()) stage.setAlwaysOnTop(false);
+        });
         return stage;
     }
 

@@ -592,6 +592,54 @@ public class InstanceDetailsDialog extends Dialog<Void> {
                 EmailDeliverabilityService.SpfCoverageResult spfResult = userDomain != null ?
                     svc.checkSpfCoverage(userDomain, ipAddresses) : null;
 
+                // Blacklist check — OFF the FX thread. Each InetAddress.getByName
+                // can block up to 30s on UnknownHostException, so up to 30 DNS
+                // lookups happening inside the Platform.runLater below used to
+                // freeze the whole app. Do them here, on the bg thread, and
+                // build a ready-to-render result map.
+                String[] blacklists = {"zen.spamhaus.org", "bl.spamcop.net", "b.barracudacentral.org"};
+                java.util.Map<String, String[]> blacklistResults = new java.util.LinkedHashMap<>();
+                for (String ip : ipAddresses) {
+                    boolean clean = true;
+                    StringBuilder listings = new StringBuilder();
+                    for (String bl : blacklists) {
+                        try {
+                            String reversedIp = reverseIp(ip);
+                            String lookup = reversedIp + "." + bl;
+                            java.net.InetAddress.getByName(lookup);
+                            clean = false;
+                            listings.append(bl).append(", ");
+                        } catch (java.net.UnknownHostException ex) {
+                            // Not listed — good
+                        } catch (Exception ex) {
+                            // Swallow — blacklist lookup is best-effort
+                        }
+                    }
+                    String status = clean ? "CLEAN" : "LISTED";
+                    String detail = clean ? "Not listed on checked blacklists"
+                            : "Listed on: " + listings.toString().replaceAll(", $", "");
+                    blacklistResults.put(ip, new String[] { status, detail });
+                }
+
+                // DKIM check — also OFF the FX thread. queryDnsTxt() makes DNS
+                // calls; with 6 selectors × per-domain lookup that can stall
+                // the UI 30–180s if DNS is slow.
+                String dkimRecord = null;
+                String dkimSelector = null;
+                String[] commonSelectors = {"mail", "dkim", "default", "selector1", "selector2", "k1"};
+                if (finalDomain != null) {
+                    for (String sel : commonSelectors) {
+                        String rec = queryDnsTxt(sel + "._domainkey." + finalDomain);
+                        if (rec != null && rec.contains("p=")) {
+                            dkimRecord = rec; dkimSelector = sel; break;
+                        }
+                    }
+                }
+                final String finalDkimRecord = dkimRecord;
+                final String finalDkimSelector = dkimSelector;
+                final String[] finalCommonSelectors = commonSelectors;
+                final java.util.Map<String, String[]> finalBlacklistResults = blacklistResults;
+
                 Platform.runLater(() -> {
                     content.getChildren().clear();
 
@@ -725,58 +773,32 @@ public class InstanceDetailsDialog extends Dialog<Void> {
                     }
                     content.getChildren().add(dmarcSection);
 
-                    // Blacklist check section
+                    // Blacklist section — use the pre-computed results so the
+                    // FX thread only renders; no DNS lookups happen here.
                     VBox rblSection = createSection("Blacklist Status", "Checking IPs against major blacklists");
-                    for (String ip : ipAddresses) {
-                        boolean clean = true;
-                        StringBuilder listings = new StringBuilder();
-                        String[] blacklists = {"zen.spamhaus.org", "bl.spamcop.net", "b.barracudacentral.org"};
-                        for (String bl : blacklists) {
-                            try {
-                                String reversedIp = reverseIp(ip);
-                                String lookup = reversedIp + "." + bl;
-                                java.net.InetAddress.getByName(lookup);
-                                // If resolve succeeds, IP is listed
-                                clean = false;
-                                listings.append(bl).append(", ");
-                            } catch (java.net.UnknownHostException ex) {
-                                // Not listed — good
-                            }
-                        }
-                        String rblStatus = clean ? "CLEAN" : "LISTED";
-                        String rblColor = clean ? AppTheme.SUCCESS : AppTheme.DANGER;
-                        String detail = clean ? "Not listed on checked blacklists" :
-                            "Listed on: " + listings.toString().replaceAll(", $", "");
-                        rblSection.getChildren().add(createAuthRow(ip, detail, rblStatus, rblColor));
+                    for (java.util.Map.Entry<String, String[]> entry : finalBlacklistResults.entrySet()) {
+                        String rblStatus = entry.getValue()[0];
+                        String detail = entry.getValue()[1];
+                        String rblColor = "CLEAN".equals(rblStatus) ? AppTheme.SUCCESS : AppTheme.DANGER;
+                        rblSection.getChildren().add(createAuthRow(entry.getKey(), detail, rblStatus, rblColor));
                     }
                     content.getChildren().add(rblSection);
 
-                    // DKIM check — try common selectors
+                    // DKIM section — pre-computed off the FX thread too.
                     VBox dkimSection = createSection("DKIM Record", null);
-                    String[] commonSelectors = {"mail", "dkim", "default", "selector1", "selector2", "k1"};
-                    boolean dkimFound = false;
-
-                    if (finalDomain != null) {
-                        for (String sel : commonSelectors) {
-                            String dkimRecord = queryDnsTxt(sel + "._domainkey." + finalDomain);
-                            if (dkimRecord != null && dkimRecord.contains("p=")) {
-                                dkimFound = true;
-                                dkimSection.getChildren().addAll(
-                                    createStatusRow("Status", "Found", AppTheme.SUCCESS),
-                                    createInfoRow("Selector", sel),
-                                    createInfoRow("Record", dkimRecord.length() > 80 ?
-                                        dkimRecord.substring(0, 80) + "..." : dkimRecord)
-                                );
-                                break;
-                            }
-                        }
-                        if (!dkimFound) {
-                            dkimSection.getChildren().add(
-                                createStatusRow("Status", "Not found (checked: " + String.join(", ", commonSelectors) + ")", AppTheme.DANGER));
-                        }
+                    if (finalDomain == null) {
+                        dkimSection.getChildren().add(
+                                createStatusRow("Status", "Cannot check (no domain)", AppTheme.textTertiary()));
+                    } else if (finalDkimRecord != null) {
+                        dkimSection.getChildren().addAll(
+                                createStatusRow("Status", "Found", AppTheme.SUCCESS),
+                                createInfoRow("Selector", finalDkimSelector),
+                                createInfoRow("Record", finalDkimRecord.length() > 80
+                                        ? finalDkimRecord.substring(0, 80) + "..." : finalDkimRecord));
                     } else {
                         dkimSection.getChildren().add(
-                            createStatusRow("Status", "Cannot check (no domain)", AppTheme.textTertiary()));
+                                createStatusRow("Status", "Not found (checked: "
+                                        + String.join(", ", finalCommonSelectors) + ")", AppTheme.DANGER));
                     }
                     content.getChildren().add(dkimSection);
                 });

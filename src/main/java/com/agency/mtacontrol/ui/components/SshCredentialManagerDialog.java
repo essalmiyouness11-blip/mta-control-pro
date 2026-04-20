@@ -246,6 +246,9 @@ public class SshCredentialManagerDialog extends BaseDialog<Void> {
     }
 
     private void saveGlobalCredentials() {
+        if (!com.agency.mtacontrol.ui.components.diagnostics.VaultConflictPrompt
+                .checkAndWarnIfStale(vaultService, "save global SSH credentials")) return;
+
         Credentials.SshCredentials creds = new Credentials.SshCredentials();
         creds.setUsername(globalUsernameField.getText().trim());
         creds.setPort(parsePort(globalPortField.getText()));
@@ -437,6 +440,9 @@ public class SshCredentialManagerDialog extends BaseDialog<Void> {
     private void saveProviderDefault(CloudProvider provider, TextField usernameField, TextField portField,
                                      ComboBox<String> authTypeCombo, TextArea keyArea,
                                      PasswordField passphraseField, PasswordField passwordField) {
+        if (!com.agency.mtacontrol.ui.components.diagnostics.VaultConflictPrompt
+                .checkAndWarnIfStale(vaultService, "save provider SSH defaults")) return;
+
         Credentials.SshCredentials creds = new Credentials.SshCredentials();
         creds.setUsername(usernameField.getText().trim());
         creds.setPort(parsePort(portField.getText()));
@@ -769,6 +775,8 @@ public class SshCredentialManagerDialog extends BaseDialog<Void> {
 
     private void saveServerOverride() {
         if (selectedServer == null) return;
+        if (!com.agency.mtacontrol.ui.components.diagnostics.VaultConflictPrompt
+                .checkAndWarnIfStale(vaultService, "save server-specific SSH credentials")) return;
 
         Credentials.SshCredentials creds = new Credentials.SshCredentials();
         creds.setServerId(selectedServer.getId());

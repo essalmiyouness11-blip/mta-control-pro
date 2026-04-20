@@ -1039,6 +1039,21 @@ public class SecondaryIPRenewalService {
                     }
                     if (spfGroupIps.isEmpty()) continue;
 
+                    // Tag each detail in this group so the runner's target table
+                    // can show which SPF group / domain the IP landed in. Without
+                    // this the SPF/DMARC columns stay at "—" forever even though
+                    // the records were actually published.
+                    String spfDomainName = spfGroup.dnsProvider.getDomain();
+                    Set<String> groupInstanceIds = new HashSet<>(spfGroup.instanceIds);
+                    for (SecondaryIPInfo ip : ipsToRenew) {
+                        if (!groupInstanceIds.contains(ip.instanceId)) continue;
+                        IPRenewalDetail det = detailMap.get(ip.privateIp);
+                        if (det != null) {
+                            det.spfGroupName = spfGroup.name;
+                            det.spfDomain = spfDomainName;
+                        }
+                    }
+
                     final List<String> finalSpfIps = spfGroupIps;
                     spfFutures.add(CompletableFuture.runAsync(() -> {
                         if (stopRequested) return;
@@ -1329,6 +1344,8 @@ public class SecondaryIPRenewalService {
                             spfGroup.dnsProvider.setTxtRecord(spfGroup.subdomain, spfRecord, 3600);
                             notifyProgress(progressCallback, -1,
                                     "✅ SPF " + spfGroup.name + " | SPF TXT set at " + spfGroup.subdomain);
+                            recordDnsAudit(spfGroup.dnsProvider.getDomain(), spfGroup.subdomain,
+                                    spfRecord, spfGroup.dnsProvider.getProviderName());
 
                             // Generate and set DMARC TXT record
                             String dmarcRecord = spfDmarcService.generateDmarcRecord(
@@ -1336,6 +1353,9 @@ public class SecondaryIPRenewalService {
                             spfGroup.dnsProvider.setTxtRecord("_dmarc." + spfGroup.subdomain, dmarcRecord, 3600);
                             notifyProgress(progressCallback, -1,
                                     "✅ SPF " + spfGroup.name + " | DMARC TXT set at _dmarc." + spfGroup.subdomain);
+                            recordDnsAudit(spfGroup.dnsProvider.getDomain(),
+                                    "_dmarc." + spfGroup.subdomain,
+                                    dmarcRecord, spfGroup.dnsProvider.getProviderName());
 
                             spfTxtSuccess.incrementAndGet();
                         } catch (Exception e) {
@@ -2063,6 +2083,28 @@ public class SecondaryIPRenewalService {
     private void notifyProgress(ProgressCallback callback, int progress, String message) {
         if (callback != null) {
             callback.onProgress(progress, message);
+        }
+    }
+
+    /**
+     * Record a successful SPF/DMARC TXT record write to the DNS audit log.
+     * The Instance Details dialog reads this table to display SPF/DMARC
+     * configuration; without this write, those sections stay "Not found"
+     * even after a successful renewal.
+     */
+    private void recordDnsAudit(String domain, String recordName, String newValue, String provider) {
+        try {
+            com.agency.mtacontrol.service.dns.DnsAuditService auditService =
+                    new com.agency.mtacontrol.service.dns.DnsAuditService();
+            String user = null;
+            try { user = com.agency.mtacontrol.security.UserSession.getInstance().getUsername(); }
+            catch (Throwable ignored) {}
+            auditService.recordSuccess(
+                    domain, "TXT", recordName,
+                    com.agency.mtacontrol.service.dns.DnsAuditService.DnsOperation.CREATE,
+                    null, newValue, provider, user);
+        } catch (Exception e) {
+            log.debug("DNS audit write failed (non-fatal): {}", e.getMessage());
         }
     }
 

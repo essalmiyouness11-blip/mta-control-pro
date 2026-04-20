@@ -21,6 +21,10 @@ public class Vault {
     private String version = "1.0";
     private Instant createdAt;
     private Instant lastModifiedAt;
+    /** Monotonic revision counter — bumped on every save. Used for in-app OCC. */
+    private long revisionNumber = 0;
+    /** User who last saved the vault. */
+    private String lastModifiedBy;
 
     // Credentials (all types)
     private List<Credentials> credentials = new ArrayList<>();
@@ -438,7 +442,14 @@ public class Vault {
 
     public void markModified() {
         this.lastModifiedAt = Instant.now();
+        this.revisionNumber++;
     }
+
+    public long getRevisionNumber() { return revisionNumber; }
+    public void setRevisionNumber(long revisionNumber) { this.revisionNumber = revisionNumber; }
+
+    public String getLastModifiedBy() { return lastModifiedBy; }
+    public void setLastModifiedBy(String lastModifiedBy) { this.lastModifiedBy = lastModifiedBy; }
 
     /**
      * Finds AWS credentials.
@@ -595,6 +606,10 @@ public class Vault {
 
         // Saved PTR Group configurations for Set PTR dialog (JSON string)
         private String savedPtrGroups = "";
+
+        // Named presets for SpfDmarcDialog (legacy). Key = preset name,
+        // Value = JSON-serialized List<SpfGroupData>.
+        private java.util.Map<String, String> spfDmarcDialogPresets = new java.util.LinkedHashMap<>();
 
         // License revocation
         private String revokedLicenseIds = "[]";
@@ -791,6 +806,20 @@ public class Vault {
 
         public void setSavedPtrGroups(String savedPtrGroups) {
             this.savedPtrGroups = savedPtrGroups;
+        }
+
+        /** @deprecated Presets are now stored per-user in {@link UserWorkspace#getSpfDmarcDialogPresets()}.
+         *  This field is retained only so SpfDmarcDialog can one-time migrate
+         *  legacy entries to the active user's workspace on first access. */
+        @Deprecated
+        public java.util.Map<String, String> getSpfDmarcDialogPresets() {
+            if (spfDmarcDialogPresets == null) spfDmarcDialogPresets = new java.util.LinkedHashMap<>();
+            return spfDmarcDialogPresets;
+        }
+
+        @Deprecated
+        public void setSpfDmarcDialogPresets(java.util.Map<String, String> m) {
+            this.spfDmarcDialogPresets = m;
         }
 
         public String getRevokedLicenseIds() {

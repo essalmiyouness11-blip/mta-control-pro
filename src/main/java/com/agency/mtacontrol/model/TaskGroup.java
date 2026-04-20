@@ -11,11 +11,14 @@ import java.util.List;
  * Example: NEXT_Servers group with ABS1-4 sharing oversystematicalnessa.dedyn.io
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
-public class TaskGroup {
+public class TaskGroup implements RevisionInfo {
 
     private String name;                        // e.g., "NEXT_Servers"
     private String cloudAccountId;              // null = shared/global (backward compatible)
     private List<String> serverLabels;          // e.g., ["ABS1", "ABS2", "ABS3", "ABS4"]
+    private String lastModifiedBy;
+    private java.time.Instant lastModifiedAt;
+    private long revision = 0;
 
     // DeSec configuration
     private String desecDomain;                 // e.g., "oversystematicalnessa"
@@ -186,4 +189,15 @@ public class TaskGroup {
                 ", desec='" + desecDomain + '\'' +
                 '}';
     }
+
+    // ==================== RevisionInfo ====================
+
+    @Override public String getLastModifiedBy() { return lastModifiedBy; }
+    @Override public void setLastModifiedBy(String lastModifiedBy) { this.lastModifiedBy = lastModifiedBy; }
+
+    @Override public java.time.Instant getLastModifiedAt() { return lastModifiedAt; }
+    @Override public void setLastModifiedAt(java.time.Instant lastModifiedAt) { this.lastModifiedAt = lastModifiedAt; }
+
+    @Override public long getRevision() { return revision; }
+    @Override public void setRevision(long revision) { this.revision = revision; }
 }

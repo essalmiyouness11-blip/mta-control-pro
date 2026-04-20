@@ -37,8 +37,7 @@ public class AuditLogger {
 
     private static final ObjectMapper MAPPER = new ObjectMapper()
             .registerModule(new JavaTimeModule())
-            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-            .enable(SerializationFeature.INDENT_OUTPUT);
+            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
 
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
     private static final int MAX_LOG_DAYS = 30;
@@ -53,6 +52,12 @@ public class AuditLogger {
     private Path currentLogFile;
     private String currentLogDate;
     private BufferedWriter writer;
+
+    /** HMAC-chain signer. Lazy-initialized on first write. */
+    private volatile AuditChainSigner chainSigner;
+
+    /** The hmac of the most-recently-written entry — forms the prevHmac of the next one. */
+    private volatile String lastHmac = AuditChainSigner.GENESIS_HMAC;
 
     private AuditLogger(Path dataDirectory) {
         this.logDirectory = dataDirectory.resolve("audit");
@@ -168,11 +173,28 @@ public class AuditLogger {
             currentLogDate = today;
             currentLogFile = logDirectory.resolve("audit-" + today + ".jsonl");
 
+            // Before opening the new file: recover the most recent hmac so the
+            // chain is continuous across app restarts and log rotations.
+            recoverLastHmac();
+
             writer = Files.newBufferedWriter(currentLogFile,
                     StandardOpenOption.CREATE,
                     StandardOpenOption.APPEND);
 
             log.debug("Rotated to new audit log: {}", currentLogFile);
+        }
+
+        // Chain-sign the entry — prevHmac links to the previous row, hmac covers this row
+        AuditChainSigner signer = getOrInitSigner();
+        if (signer != null) {
+            byte[] canon = AuditChainSigner.canonicalize(
+                    entry.getTimestamp() != null ? entry.getTimestamp().toString() : "",
+                    entry.getAction(), entry.getDetails(), entry.getAdditionalData(),
+                    entry.getUsername(), entry.getSessionId(),
+                    entry.getMachineId(), entry.getRole());
+            entry.setPrevHmac(lastHmac);
+            entry.setHmac(signer.sign(lastHmac, canon));
+            lastHmac = entry.getHmac();
         }
 
         // Write entry as JSON line
@@ -183,6 +205,62 @@ public class AuditLogger {
 
         // Persist to H2 database
         persistToDatabase(entry);
+    }
+
+    /**
+     * Create a verifier for this logger's audit files. Returns a verifier
+     * that can walk every audit-YYYY-MM-DD.jsonl and validate the chain.
+     */
+    public AuditChainVerifier createVerifier() {
+        return new AuditChainVerifier(getOrInitSigner(), logDirectory);
+    }
+
+    private AuditChainSigner getOrInitSigner() {
+        if (chainSigner == null) {
+            try {
+                chainSigner = new AuditChainSigner();
+            } catch (Exception e) {
+                log.warn("Audit chain signer unavailable — entries will be unsigned: {}", e.getMessage());
+            }
+        }
+        return chainSigner;
+    }
+
+    /**
+     * Walk the most recent audit log file and set {@link #lastHmac} from its
+     * tail entry, so the next write chains correctly. Called on rotation and
+     * at first-write. Silent no-op if no prior log exists.
+     */
+    private void recoverLastHmac() {
+        try {
+            // Find most recent audit-YYYY-MM-DD.jsonl
+            java.util.Optional<Path> latest = Files.list(logDirectory)
+                    .filter(p -> p.getFileName().toString().startsWith("audit-"))
+                    .filter(p -> p.getFileName().toString().endsWith(".jsonl"))
+                    .max(java.util.Comparator.comparing(p -> p.getFileName().toString()));
+            if (latest.isEmpty()) {
+                lastHmac = AuditChainSigner.GENESIS_HMAC;
+                return;
+            }
+            // Read tail — JSONL means last non-empty line is the most recent entry
+            java.util.List<String> lines = Files.readAllLines(latest.get());
+            for (int i = lines.size() - 1; i >= 0; i--) {
+                String line = lines.get(i).trim();
+                if (line.isEmpty()) continue;
+                try {
+                    AuditEntry tail = MAPPER.readValue(line, AuditEntry.class);
+                    if (tail.getHmac() != null && !tail.getHmac().isBlank()) {
+                        lastHmac = tail.getHmac();
+                        return;
+                    }
+                } catch (Exception ignored) {}
+                break; // Found a line but it had no hmac (legacy) — start fresh chain
+            }
+            lastHmac = AuditChainSigner.GENESIS_HMAC;
+        } catch (Exception e) {
+            log.warn("Could not recover last audit hmac — starting new chain: {}", e.getMessage());
+            lastHmac = AuditChainSigner.GENESIS_HMAC;
+        }
     }
 
     /**
@@ -331,14 +409,39 @@ public class AuditLogger {
     }
 
     /**
-     * Get the most recent N audit entries from today's JSONL file.
+     * Get the most recent N audit entries, looking back up to 7 days.
+     * Returns entries sorted newest-first.
+     *
+     * <p>Previously read only today's file, which silently hid any activity
+     * from earlier in the week — including yesterday's. Now walks back day
+     * by day (from today) and stops once it has enough entries or exhausts
+     * the 7-day window.
      */
     public List<AuditEntry> getRecentEntries(int limit) {
-        List<AuditEntry> entries = readEntries(LocalDateTime.now());
-        if (entries.size() <= limit) {
-            return entries;
+        return getRecentEntries(limit, 7);
+    }
+
+    /**
+     * Get the most recent N entries looking back up to {@code maxDaysBack} days.
+     * Exposed for callers that need a wider window (e.g. per-user dashboards
+     * where a specific user may not have been active today).
+     */
+    public List<AuditEntry> getRecentEntries(int limit, int maxDaysBack) {
+        List<AuditEntry> collected = new ArrayList<>(Math.max(limit, 16));
+        LocalDateTime today = LocalDateTime.now();
+        for (int daysBack = 0; daysBack <= maxDaysBack && collected.size() < limit; daysBack++) {
+            List<AuditEntry> dayEntries = readEntries(today.minusDays(daysBack));
+            collected.addAll(dayEntries);
         }
-        return entries.subList(entries.size() - limit, entries.size());
+        // Sort newest-first (files are written in ascending time order per-day)
+        collected.sort((a, b) -> {
+            if (a.getTimestamp() == null && b.getTimestamp() == null) return 0;
+            if (a.getTimestamp() == null) return 1;
+            if (b.getTimestamp() == null) return -1;
+            return b.getTimestamp().compareTo(a.getTimestamp());
+        });
+        if (collected.size() <= limit) return collected;
+        return new ArrayList<>(collected.subList(0, limit));
     }
 
     /**
@@ -453,6 +556,12 @@ public class AuditLogger {
         private String machineId;
         private String role;
 
+        /** Hex-encoded HMAC-SHA256 of the previous entry — the chain link. */
+        private String prevHmac;
+
+        /** Hex-encoded HMAC-SHA256 of this entry. Breaks on any field mutation. */
+        private String hmac;
+
         public Instant getTimestamp() {
             return timestamp;
         }
@@ -525,6 +634,13 @@ public class AuditLogger {
             this.role = role;
         }
 
+        public String getPrevHmac() { return prevHmac; }
+        public void setPrevHmac(String prevHmac) { this.prevHmac = prevHmac; }
+
+        public String getHmac() { return hmac; }
+        public void setHmac(String hmac) { this.hmac = hmac; }
+
+        @com.fasterxml.jackson.annotation.JsonIgnore
         public String getTimestampFormatted() {
             return LocalDateTime.ofInstant(timestamp, ZoneId.systemDefault())
                     .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));

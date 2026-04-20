@@ -177,6 +177,7 @@ public class DkimConfigOperation
     public Result execute(Input input, JobContext ctx) throws Exception {
         ExecutionState s = ctx.getState();
         Result result = new Result();
+        long startedAt = System.currentTimeMillis();
 
         // ---------- Phase 1: SSH test (parallel) ----------
         s.setCurrentPhase(0);
@@ -191,7 +192,7 @@ public class DkimConfigOperation
             throw new RuntimeException(msg);
         }
         s.logSuccess("Reachable: " + reachable.size() + " / " + input.servers.size());
-        ctx.checkCancelled();
+        ctx.awaitResume(); ctx.checkCancelled();
 
         // ---------- Phase 2: Generate shared DKIM key ----------
         s.setCurrentPhase(1);
@@ -208,7 +209,7 @@ public class DkimConfigOperation
         // mid-execution. This is the keystone of the Phase-1 slot mechanism
         // — domain output surfaced live without coupling the runner to DKIM.
         s.publishArtifact(ARTIFACT_DNS_RECORDS, renderDnsRecords(sharedKey, input.config.domain));
-        ctx.checkCancelled();
+        ctx.awaitResume(); ctx.checkCancelled();
 
         // ---------- Phase 3: Deploy to reachable servers in parallel ----------
         s.setCurrentPhase(2);
@@ -246,7 +247,40 @@ public class DkimConfigOperation
         s.logSuccess("DKIM configuration complete: " + result.successCount + " / "
                 + reachable.size() + " server(s) deployed"
                 + (result.failedCount > 0 ? " (" + result.failedCount + " failed)" : ""));
+        writeOperationAudit(input, result, startedAt);
         return result;
+    }
+
+    /** Record DKIM config in OperationAuditLog with target servers + domain for search. */
+    private void writeOperationAudit(Input input, Result result, long startedAt) {
+        try {
+            java.util.List<String> instances = new java.util.ArrayList<>();
+            if (input != null && input.servers != null) {
+                for (com.agency.mtacontrol.model.Server sv : input.servers) {
+                    if (sv != null && sv.getId() != null) instances.add(sv.getId());
+                }
+            }
+            long duration = System.currentTimeMillis() - startedAt;
+            String status = result == null ? "FAILURE"
+                    : (result.successCount == 0 && result.failedCount > 0) ? "FAILURE"
+                    : (result.failedCount > 0) ? "PARTIAL"
+                    : "SUCCESS";
+            String summary = result == null ? "no result"
+                    : "Deployed DKIM to " + result.successCount + "/" + instances.size() + " server(s)"
+                            + (result.failedCount > 0 ? " (" + result.failedCount + " failed)" : "");
+            java.util.Map<String, Object> params = new java.util.HashMap<>();
+            if (input != null && input.config != null) {
+                params.put("domain", input.config.domain);
+                params.put("selector", input.config.selector);
+                params.put("keySize", input.config.keySize);
+            }
+            com.agency.mtacontrol.service.OperationAuditLog.getInstance().log(
+                    "DKIM Configure",
+                    "DKIM " + (input != null && input.config != null ? input.config.domain : "")
+                            + " → " + instances.size() + " server(s)",
+                    status, duration,
+                    instances, null, params, summary, null);
+        } catch (Exception ignored) { /* audit must not break op */ }
     }
 
     // ==================== Phase helpers ====================

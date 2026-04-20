@@ -444,6 +444,31 @@ public class MainController {
             log.warn("Failed to wire sidebar badge counts: {}", ex.getMessage());
         }
 
+        // Defer non-critical inits to after the first paint so the main window
+        // appears instantly. A 300ms PauseTransition lets the initial scene
+        // render before we start Timelines, schedulers, BackgroundJobManager,
+        // etc. — measurable startup-latency reduction, no functional change.
+        javafx.animation.PauseTransition deferredInit =
+                new javafx.animation.PauseTransition(javafx.util.Duration.millis(300));
+        deferredInit.setOnFinished(deferredEvent -> startDeferredInitialization());
+        deferredInit.play();
+
+        log.info("MainController constructor completed");
+    }
+
+    /**
+     * Kick off initialization that isn't needed to render the first frame:
+     * - Dashboard heatmap polling Timeline
+     * - Sparkline sampling
+     * - ScheduledOperationService
+     * - TaskTrayService attachment
+     * - BackgroundJobManager boot + crash-recovery prompt
+     * - Welcome tour first-launch check
+     *
+     * Called ~300ms after the constructor finishes, so the main window has
+     * already appeared to the user before any of this runs.
+     */
+    private void startDeferredInitialization() {
         // Start dashboard heatmap auto-refresh (every 30s)
         try {
             javafx.animation.Timeline heatmapPoll = new javafx.animation.Timeline(
@@ -523,7 +548,7 @@ public class MainController {
             log.warn("Welcome tour check failed: {}", e.getMessage());
         }
 
-        log.info("MainController constructor completed");
+        log.info("Deferred initialization complete");
     }
 
     /**
@@ -910,7 +935,14 @@ public class MainController {
         // Slim multi-stop gradient accent at the very top (blue → purple → pink → amber)
         Region topAccent = new Region();
         topAccent.getStyleClass().add("top-bar-accent");
-        topSection.getChildren().addAll(topAccent, progressBar, buildTopNav());
+        // Admin impersonation banner — hidden unless an admin is acting on behalf of a user
+        com.agency.mtacontrol.ui.components.diagnostics.ImpersonationBanner impBanner =
+                new com.agency.mtacontrol.ui.components.diagnostics.ImpersonationBanner();
+        // Unread notification banner — shown once per login when user has
+        // unread admin-action notifications, hidden once dismissed or marked read
+        com.agency.mtacontrol.ui.components.notifications.UnreadNotificationBanner unreadBanner =
+                new com.agency.mtacontrol.ui.components.notifications.UnreadNotificationBanner();
+        topSection.getChildren().addAll(topAccent, impBanner, unreadBanner, progressBar, buildTopNav());
         root.setTop(topSection);
 
         // Left sidebar - wrapped in ScrollPane to handle overflow
@@ -1546,13 +1578,25 @@ public class MainController {
         StackPane bellBtn = new StackPane(bellIcon);
         bellBtn.setPadding(new Insets(6));
         bellBtn.getStyleClass().add("button-icon");
-        Tooltip.install(bellBtn, new Tooltip("Notification History"));
+        Tooltip.install(bellBtn, new Tooltip("Your notifications — admin actions on your account"));
+
+        // Shared popup instance — refreshes on each show
+        com.agency.mtacontrol.ui.components.notifications.UserNotificationPopup userPopup =
+                new com.agency.mtacontrol.ui.components.notifications.UserNotificationPopup();
+
         bellBtn.setOnMouseClicked(e -> {
+            if (userPopup.isShowing()) {
+                userPopup.hide();
+                return;
+            }
+            userPopup.refresh();
+            javafx.geometry.Bounds bounds = bellBtn.localToScreen(bellBtn.getBoundsInLocal());
+            userPopup.show(bellBtn, bounds.getMinX() - 300, bounds.getMaxY() + 4);
+            // Also mark toasts read — legacy behavior preserved
             ToastNotification.markAllRead();
-            showNotificationHistory();
         });
 
-        // Unread badge
+        // Unread badge — combines toast unread + per-user notification unread
         Label bellBadge = new Label();
         bellBadge.setStyle("-fx-background-color: " + AppTheme.DANGER + "; -fx-text-fill: white; -fx-font-size: 9px; " +
             "-fx-min-width: 16; -fx-min-height: 16; -fx-max-width: 20; -fx-max-height: 16; " +
@@ -1563,17 +1607,37 @@ public class MainController {
         StackPane bellContainer = new StackPane(bellBtn, bellBadge);
         StackPane.setAlignment(bellBadge, javafx.geometry.Pos.TOP_RIGHT);
 
-        ToastNotification.unreadCountProperty().addListener((obs, old, val) -> {
-            int count = val.intValue();
-            if (count > 0) {
-                bellBadge.setText(count > 99 ? "99+" : String.valueOf(count));
+        // Update badge from both sources
+        Runnable updateBellBadge = () -> {
+            int toasts = ToastNotification.unreadCountProperty().get();
+            long userNotifs = 0;
+            try {
+                String uname = UserSession.getInstance().getUsername();
+                if (uname != null) {
+                    userNotifs = com.agency.mtacontrol.service.notifications.UserNotificationService
+                            .get().countUnread(uname);
+                }
+            } catch (Throwable ignored) {}
+            int total = toasts + (int) userNotifs;
+            if (total > 0) {
+                bellBadge.setText(total > 99 ? "99+" : String.valueOf(total));
                 bellBadge.setVisible(true);
                 bellBadge.setManaged(true);
             } else {
                 bellBadge.setVisible(false);
                 bellBadge.setManaged(false);
             }
-        });
+        };
+        ToastNotification.unreadCountProperty().addListener((obs, old, val) -> updateBellBadge.run());
+
+        // Poll per-user notifications periodically — writes can happen from
+        // another session pushing to the same local file (e.g. after S3 sync)
+        javafx.animation.Timeline userNotifPoll = new javafx.animation.Timeline(
+                new javafx.animation.KeyFrame(javafx.util.Duration.seconds(20),
+                        ev -> updateBellBadge.run()));
+        userNotifPoll.setCycleCount(javafx.animation.Timeline.INDEFINITE);
+        userNotifPoll.play();
+        updateBellBadge.run();
 
         HBox bellWrap = new HBox(bellContainer);
         bellWrap.setAlignment(Pos.CENTER);
@@ -2008,6 +2072,9 @@ public class MainController {
      */
     private void openAddAccountDialog() {
         if (!PermissionGuard.executeIfPermitted(Permission.CREDENTIALS_MANAGE, "add cloud accounts", () -> {})) return;
+        // Conflict check: make sure we're not editing on top of a stale view
+        if (!com.agency.mtacontrol.ui.components.diagnostics.VaultConflictPrompt
+                .checkAndWarnIfStale(vaultService, "add a cloud account")) return;
         List<String> profiles = getAwsProfiles();
         AddCloudAccountDialog dialog = new AddCloudAccountDialog(profiles);
 
@@ -2029,6 +2096,8 @@ public class MainController {
      */
     private void openEditAccountDialog(CloudAccount account) {
         if (!PermissionGuard.executeIfPermitted(Permission.CREDENTIALS_MANAGE, "edit cloud accounts", () -> {})) return;
+        if (!com.agency.mtacontrol.ui.components.diagnostics.VaultConflictPrompt
+                .checkAndWarnIfStale(vaultService, "edit this cloud account")) return;
         List<String> profiles = getAwsProfiles();
         AddCloudAccountDialog dialog = new AddCloudAccountDialog(account, profiles);
 
@@ -2048,6 +2117,8 @@ public class MainController {
      */
     private void deleteAccountWithConfirmation(CloudAccount account) {
         if (!PermissionGuard.executeIfPermitted(Permission.CREDENTIALS_MANAGE, "delete cloud accounts", () -> {})) return;
+        if (!com.agency.mtacontrol.ui.components.diagnostics.VaultConflictPrompt
+                .checkAndWarnIfStale(vaultService, "delete cloud account '" + account.getAlias() + "'")) return;
         if (ConfirmationDialog.showDanger("Remove Account",
                 "Remove '" + account.getAlias() + "'?\n\n" +
                 "This will:\n" +
@@ -2503,8 +2574,12 @@ public class MainController {
         NavigationItem usersNav = new NavigationItem("User Management", FontAwesomeSolid.USERS);
         usersNav.setOnAction(e -> { showUserManagement(); highlightSection(adminSection); });
 
+        NavigationItem teamActivityNav = new NavigationItem("Team Activity", FontAwesomeSolid.USERS_COG);
+        teamActivityNav.setOnAction(e -> { showTeamActivity(); highlightSection(adminSection); });
+
         adminSection.addNavItem(settingsNav);
         adminSection.addNavItem(usersNav);
+        adminSection.addNavItem(teamActivityNav);
 
         sideNav.getChildren().add(adminSection);
 
@@ -4499,6 +4574,8 @@ public class MainController {
         deleteBtn.setGraphic(delIcon);
         deleteBtn.getStyleClass().addAll("button", "button-danger");
         PermissionGuard.guard(deleteBtn, Permission.SSH_MANAGE, "delete SSH profile", () -> {
+            if (!com.agency.mtacontrol.ui.components.diagnostics.VaultConflictPrompt
+                    .checkAndWarnIfStale(vaultService, "delete SSH profile '" + profile.getName() + "'")) return;
             vault.removeSshProfile(profile.getId());
             vaultService.saveCurrentVaultAsync();
             ToastNotification.success("Profile '" + profile.getName() + "' deleted");
@@ -5080,18 +5157,23 @@ public class MainController {
             return;
         }
 
-        long count = selected.size();
-        ConfirmationDialog releaseDialog = new ConfirmationDialog(
-                "Release ALL Elastic IPs from " + count + " instance(s)?",
-                "This will RELEASE all Elastic IPs from the selected instances' secondary private IPs.",
-                ConfirmationDialog.ConfirmationType.DANGER, "Release IPs", "Cancel");
-        releaseDialog.addWarning("The instances will lose public connectivity on those IPs. No new IPs will be allocated.");
-        releaseDialog.requireConfirmation("I understand this action cannot be undone");
-
-        releaseDialog.showAndWait().ifPresent(confirmed -> {
-            if (!confirmed) return;
-            launchPerInstanceReleaseInRunner(selected);
+        AWSClientFactory factory = createActiveClientFactory();
+        com.agency.mtacontrol.ui.components.ElasticIpReleaseConfigDialog dialog =
+                new com.agency.mtacontrol.ui.components.ElasticIpReleaseConfigDialog(selected, factory);
+        dialog.showAndWait().ifPresent(input -> {
+            if (input == null || input.ips == null || input.ips.isEmpty()) return;
+            launchConfiguredReleaseInRunner(factory, input);
         });
+    }
+
+    private void launchConfiguredReleaseInRunner(AWSClientFactory factory,
+            com.agency.mtacontrol.service.operation.impl.ElasticIpReleaseOperation.Input input) {
+        com.agency.mtacontrol.service.cloud.ElasticIPReleaseWorkflow workflow =
+                new com.agency.mtacontrol.service.cloud.ElasticIPReleaseWorkflow(factory);
+        com.agency.mtacontrol.service.operation.impl.ElasticIpReleaseOperation op =
+                new com.agency.mtacontrol.service.operation.impl.ElasticIpReleaseOperation(workflow);
+        com.agency.mtacontrol.service.operation.view.OperationLaunchSupport
+                .launchAndExecute(contentArea, op, input);
     }
 
     /**
@@ -7526,11 +7608,25 @@ public class MainController {
         ctxDkimConfig.setGraphic(dkimIcon);
         ctxDkimConfig.setOnAction(e -> showDkimConfigDialog(table));
 
+        MenuItem ctxShowInstanceActivity = new MenuItem("Show team activity");
+        FontIcon teamActivityIcon = new FontIcon(FontAwesomeSolid.USERS);
+        teamActivityIcon.setIconSize(14);
+        teamActivityIcon.setIconColor(Color.web(AppTheme.PRIMARY));
+        ctxShowInstanceActivity.setGraphic(teamActivityIcon);
+        ctxShowInstanceActivity.setOnAction(e -> {
+            Server sel = table.getSelectionModel().getSelectedItem();
+            if (sel != null && sel.getId() != null && !sel.getId().isBlank()) {
+                new com.agency.mtacontrol.ui.components.diagnostics.ResourceActivityDialog(sel.getId())
+                        .showAndWait();
+            }
+        });
+
         contextMenu.getItems().addAll(
             copyMenu, sep3,
             startMenuItem, stopMenuItem, rebootMenuItem, sep1,
             renewIpsMenuItem, sep2, terminateMenuItem,
-            sep4, ctxSpfDmarc, ctxSetPtr, ctxDkimConfig
+            sep4, ctxSpfDmarc, ctxSetPtr, ctxDkimConfig,
+            new SeparatorMenuItem(), ctxShowInstanceActivity
         );
         table.setContextMenu(contextMenu);
 
@@ -8197,7 +8293,14 @@ public class MainController {
 
         com.agency.mtacontrol.service.operation.impl.SecondaryIpRenewalOperation op =
                 new com.agency.mtacontrol.service.operation.impl.SecondaryIpRenewalOperation(svc);
-        com.agency.mtacontrol.service.operation.view.OperationLaunchSupport.launch(contentArea, op, input);
+        // launchAndExecute (not launch) — the user already confirmed via the
+        // ConfirmationDialog that opened this flow. Opening in configure mode
+        // asked them to hit "Renew" a second time inside the runner AND
+        // showed "No targets yet" until they did, which was confusing. With
+        // launchAndExecute the runner opens pre-populated with the 60 IPs
+        // and starts immediately, matching the Release flow's UX.
+        com.agency.mtacontrol.service.operation.view.OperationLaunchSupport
+                .launchAndExecute(contentArea, op, input);
     }
 
     /**
@@ -8221,9 +8324,59 @@ public class MainController {
      * release-only flag to SecondaryIpRenewalOperation.Input.
      */
     private void launchPerInstanceReleaseInRunner(List<Server> selected) {
-        // Reuse the same RENEW runner — release-only is a
-        // TODO variant. For now the user gets the same outcome.
-        launchPerInstanceRenewalInRunner(selected);
+        AWSClientFactory factory = createActiveClientFactory();
+        com.agency.mtacontrol.service.cloud.SecondaryIPRenewalService svc =
+                new com.agency.mtacontrol.service.cloud.SecondaryIPRenewalService(factory);
+
+        // Step 1 — discover secondary IPs on the selected instances so we can
+        // pass them to the pure-release pipeline (disassociate → reset PTR →
+        // release). Previously this method forwarded to the Renew runner,
+        // which confused users who clicked "Release IPs" expecting a release.
+        List<String> ids = selected.stream().map(Server::getId).toList();
+        List<com.agency.mtacontrol.service.cloud.SecondaryIPRenewalService.SecondaryIPInfo> ips;
+        try {
+            ips = svc.discoverSecondaryIPs(ids);
+        } catch (Exception e) {
+            ToastNotification.error("Discovery failed: " + e.getMessage());
+            return;
+        }
+        if (ips == null || ips.isEmpty()) {
+            ToastNotification.warning("No secondary IPs found on selected instances");
+            return;
+        }
+
+        // Step 2 — map to IpReleaseInfo (only those with an attached Elastic IP
+        // can actually be released; skip the rest).
+        List<com.agency.mtacontrol.service.cloud.ElasticIPReleaseWorkflow.IpReleaseInfo> releaseInfos = new ArrayList<>();
+        for (var ip : ips) {
+            if (!ip.hasPublicIp || ip.allocationId == null) continue;
+            var info = new com.agency.mtacontrol.service.cloud.ElasticIPReleaseWorkflow.IpReleaseInfo();
+            info.publicIp = ip.publicIp;
+            info.allocationId = ip.allocationId;
+            info.associationId = ip.associationId;
+            info.instanceId = ip.instanceId;
+            info.networkInterfaceId = ip.networkInterfaceId;
+            info.ptrValue = ip.currentRdns;
+            info.isAssociated = ip.associationId != null;
+            info.hasPtrRecord = ip.hasRdns;
+            releaseInfos.add(info);
+        }
+        if (releaseInfos.isEmpty()) {
+            ToastNotification.warning("No releasable Elastic IPs found (all secondary IPs are free)");
+            return;
+        }
+
+        // Step 3 — launch the proper release operation.
+        com.agency.mtacontrol.service.cloud.ElasticIPReleaseWorkflow workflow =
+                new com.agency.mtacontrol.service.cloud.ElasticIPReleaseWorkflow(factory);
+        com.agency.mtacontrol.service.operation.impl.ElasticIpReleaseOperation op =
+                new com.agency.mtacontrol.service.operation.impl.ElasticIpReleaseOperation(workflow);
+        com.agency.mtacontrol.service.operation.impl.ElasticIpReleaseOperation.Input input =
+                new com.agency.mtacontrol.service.operation.impl.ElasticIpReleaseOperation.Input();
+        input.ips = releaseInfos;
+
+        com.agency.mtacontrol.service.operation.view.OperationLaunchSupport
+                .launchAndExecute(contentArea, op, input);
     }
 
     private Pane buildAwsElasticIpsView() {
@@ -8737,7 +8890,24 @@ public class MainController {
             }
         });
 
-        contextMenu.getItems().addAll(new SeparatorMenuItem(), ctxSetPtr, ctxResetPtr, new SeparatorMenuItem(), ctxViewHistory);
+        MenuItem ctxShowActivity = new MenuItem("Show team activity");
+        FontIcon teamActivityIcon = new FontIcon(FontAwesomeSolid.USERS);
+        teamActivityIcon.setIconSize(14);
+        ctxShowActivity.setGraphic(teamActivityIcon);
+        ctxShowActivity.setOnAction(e -> {
+            IpAllocation selected = table.getSelectionModel().getSelectedItem();
+            if (selected == null) return;
+            String resource = selected.getPublicIp() != null && !selected.getPublicIp().isBlank()
+                    ? selected.getPublicIp()
+                    : selected.getAllocationId();
+            if (resource != null && !resource.isBlank()) {
+                new com.agency.mtacontrol.ui.components.diagnostics.ResourceActivityDialog(resource)
+                        .showAndWait();
+            }
+        });
+
+        contextMenu.getItems().addAll(new SeparatorMenuItem(), ctxSetPtr, ctxResetPtr,
+                new SeparatorMenuItem(), ctxViewHistory, ctxShowActivity);
 
         table.setContextMenu(contextMenu);
 
@@ -8855,7 +9025,7 @@ public class MainController {
             allocateAction.run();
         }));
 
-        // Release action - Professional dialog with background support
+        // Release action — unified modern dialog (stats + per-IP table + timing + dry-run)
         Runnable releaseAction = () -> {
             List<IpAllocation> selected = new ArrayList<>(table.getSelectionModel().getSelectedItems());
             if (selected.isEmpty()) {
@@ -8863,202 +9033,28 @@ public class MainController {
                 return;
             }
             try {
-
-            // Build release info from selected items
-            List<ElasticIPReleaseWorkflow.IpReleaseInfo> releaseInfoList = new ArrayList<>();
-            int associatedCount = 0;
-            int withPtrCount = 0;
-
-            for (IpAllocation ip : selected) {
-                ElasticIPReleaseWorkflow.IpReleaseInfo info = new ElasticIPReleaseWorkflow.IpReleaseInfo();
-                info.publicIp = ip.getPublicIp();
-                info.allocationId = ip.getAllocationId();
-                info.associationId = ip.getAssociationId();
-                info.instanceId = ip.getInstanceId();
-                info.networkInterfaceId = ip.getNetworkInterfaceId();
-                info.isAssociated = ip.getAssociationId() != null && !ip.getAssociationId().isEmpty();
-                info.hasPtrRecord = ip.getReverseDnsRecord() != null && !ip.getReverseDnsRecord().isEmpty();
-                info.ptrValue = ip.getReverseDnsRecord();
-
-                if (info.isAssociated) associatedCount++;
-                if (info.hasPtrRecord) withPtrCount++;
-
-                releaseInfoList.add(info);
-            }
-
-            final int totalCount = selected.size();
-            final int finalAssociatedCount = associatedCount;
-            final int finalWithPtrCount = withPtrCount;
-
-            // Create professional styled dialog
-            Dialog<ButtonType> dialog = new Dialog<>();
-            dialog.setTitle("Release Elastic IP Addresses");
-            dialog.initOwner(contentArea.getScene().getWindow());
-            dialog.setResizable(true);
-
-            DialogPane dialogPane = dialog.getDialogPane();
-            dialogPane.setMinWidth(600);
-            dialogPane.setMinHeight(450);
-            dialogPane.setPrefWidth(650);
-            dialogPane.setPrefHeight(520);
-            dialogPane.getStyleClass().add("no-padding");
-
-            // Main container
-            VBox mainContainer = new VBox(0);
-            mainContainer.getStyleClass().add("bg-surface");
-
-            // Professional danger-style gradient header
-            VBox header = new VBox(4);
-            header.setPadding(new Insets(20, 24, 16, 24));
-            header.setStyle("-fx-background-color: " + AppTheme.DANGER + ";");
-
-            HBox headerRow = new HBox(12);
-            headerRow.setAlignment(Pos.CENTER_LEFT);
-
-            FontIcon headerIcon = new FontIcon(FontAwesomeSolid.TRASH_ALT);
-            headerIcon.setIconSize(28);
-            headerIcon.setIconColor(Color.WHITE);
-
-            VBox headerTextBox = new VBox(2);
-            Label headerTitle = new Label("Release Elastic IP Addresses");
-            headerTitle.setStyle("-fx-text-fill: white; -fx-font-size: " + (int)AppTheme.FONT_XL + "px; -fx-font-weight: bold;");
-            Label headerSubtitle = new Label("Permanently release " + totalCount + " IP(s) back to Amazon's pool");
-            headerSubtitle.setStyle("-fx-text-fill: rgba(255,255,255,0.9); -fx-font-size: " + (int)AppTheme.FONT_MD + "px;");
-            headerTextBox.getChildren().addAll(headerTitle, headerSubtitle);
-            headerRow.getChildren().addAll(headerIcon, headerTextBox);
-            header.getChildren().add(headerRow);
-
-            // Content area
-            VBox content = new VBox(16);
-            content.setPadding(new Insets(20));
-            content.getStyleClass().add("bg-surface");
-
-            // Selected IPs card
-            VBox ipsCard = new VBox(8);
-            ipsCard.setStyle("-fx-background-color: " + AppTheme.DANGER_BG + "; -fx-background-radius: 8; -fx-padding: 12;");
-            Label ipsTitle = new Label("Selected IPs (" + totalCount + ")");
-            ipsTitle.setStyle("-fx-font-weight: bold; -fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.DANGER_DARK + ";");
-
-            StringBuilder ipsList = new StringBuilder();
-            for (int i = 0; i < Math.min(releaseInfoList.size(), 5); i++) {
-                ElasticIPReleaseWorkflow.IpReleaseInfo ip = releaseInfoList.get(i);
-                ipsList.append("  • ").append(ip.publicIp);
-                if (ip.isAssociated) ipsList.append(" [associated]");
-                if (ip.hasPtrRecord) ipsList.append(" [PTR]");
-                ipsList.append("\n");
-            }
-            if (releaseInfoList.size() > 5) {
-                ipsList.append("  ... and ").append(releaseInfoList.size() - 5).append(" more");
-            }
-
-            Label ipsListLabel = new Label(ipsList.toString().trim());
-            ipsListLabel.setStyle("-fx-font-family: monospace; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
-            ipsCard.getChildren().addAll(ipsTitle, ipsListLabel);
-
-            // Actions summary card (if any pre-release actions needed)
-            VBox actionsCard = new VBox(8);
-            actionsCard.setStyle("-fx-background-color: " + AppTheme.WARNING_BG + "; -fx-background-radius: 8; -fx-padding: 12;");
-
-            if (finalAssociatedCount > 0 || finalWithPtrCount > 0) {
-                Label actionsTitle = new Label("Pre-Release Actions");
-                actionsTitle.setStyle("-fx-font-weight: bold; -fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.WARNING_DARK + ";");
-
-                VBox actionsList = new VBox(4);
-                int step = 1;
-                if (finalAssociatedCount > 0) {
-                    Label assocAction = new Label(step + ". Disassociate " + finalAssociatedCount + " IP(s) from instances");
-                    assocAction.getStyleClass().add("label-caption");
-                    actionsList.getChildren().add(assocAction);
-                    step++;
+                List<ElasticIPReleaseWorkflow.IpReleaseInfo> releaseInfoList = new ArrayList<>();
+                for (IpAllocation ip : selected) {
+                    ElasticIPReleaseWorkflow.IpReleaseInfo info = new ElasticIPReleaseWorkflow.IpReleaseInfo();
+                    info.publicIp = ip.getPublicIp();
+                    info.allocationId = ip.getAllocationId();
+                    info.associationId = ip.getAssociationId();
+                    info.instanceId = ip.getInstanceId();
+                    info.networkInterfaceId = ip.getNetworkInterfaceId();
+                    info.isAssociated = ip.getAssociationId() != null && !ip.getAssociationId().isEmpty();
+                    info.hasPtrRecord = ip.getReverseDnsRecord() != null && !ip.getReverseDnsRecord().isEmpty();
+                    info.ptrValue = ip.getReverseDnsRecord();
+                    releaseInfoList.add(info);
                 }
-                if (finalWithPtrCount > 0) {
-                    Label ptrAction = new Label(step + ". Clear PTR records for " + finalWithPtrCount + " IP(s)");
-                    ptrAction.getStyleClass().add("label-caption");
-                    actionsList.getChildren().add(ptrAction);
-                    step++;
-                }
-                Label releaseAction2 = new Label(step + ". Release all " + totalCount + " IP(s)");
-                releaseAction2.getStyleClass().add("label-caption");
-                actionsList.getChildren().add(releaseAction2);
 
-                actionsCard.getChildren().addAll(actionsTitle, actionsList);
-            } else {
-                Label actionsTitle = new Label("Action");
-                actionsTitle.setStyle("-fx-font-weight: bold; -fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-text-fill: " + AppTheme.WARNING_DARK + ";");
-                Label releaseOnly = new Label("Release " + totalCount + " IP(s) directly (no pre-release actions needed)");
-                releaseOnly.getStyleClass().add("label-caption");
-                actionsCard.getChildren().addAll(actionsTitle, releaseOnly);
-            }
-
-            // Warning box
-            HBox warningBox = new HBox(12);
-            warningBox.setAlignment(Pos.TOP_LEFT);
-            warningBox.getStyleClass().addAll("alert-box", "alert-box-danger");
-
-            FontIcon warnIcon = new FontIcon(FontAwesomeSolid.EXCLAMATION_TRIANGLE);
-            warnIcon.setIconSize(18);
-            warnIcon.setIconColor(Color.web(AppTheme.DANGER));
-
-            Label warnText = new Label("Once released, these IP addresses will return to Amazon's pool.\n" +
-                    "You may not be able to recover the same IPs. This action cannot be undone.");
-            warnText.setWrapText(true);
-            warnText.getStyleClass().add("label-caption");
-            HBox.setHgrow(warnText, Priority.ALWAYS);
-            warningBox.getChildren().addAll(warnIcon, warnText);
-
-            // Options section
-            VBox optionsCard = new VBox(8);
-            optionsCard.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + "; -fx-background-radius: 8; -fx-padding: 12;");
-
-            Label optionsTitle = new Label("Options");
-            optionsTitle.getStyleClass().add("label-field");
-
-            HBox delayBox = new HBox(10);
-            delayBox.setAlignment(Pos.CENTER_LEFT);
-            Label delayLabel = new Label("PTR Check Delay:");
-            delayLabel.getStyleClass().add("label-caption");
-            Spinner<Integer> delaySpinner = new Spinner<>(0, 300,
-                    ElasticIPReleaseWorkflow.DEFAULT_PTR_CHECK_DELAY_SECONDS, 10);
-            delaySpinner.setEditable(true);
-            delaySpinner.setPrefWidth(80);
-            Label delayUnit = new Label("seconds");
-            delayUnit.getStyleClass().add("label-caption");
-            delayBox.getChildren().addAll(delayLabel, delaySpinner, delayUnit);
-
-            Label delayHint = new Label("Time to wait between PTR status checks. Set to 0 to skip waiting.");
-            delayHint.getStyleClass().add("label-helper");
-
-            optionsCard.getChildren().addAll(optionsTitle, delayBox, delayHint);
-
-            content.getChildren().addAll(ipsCard, actionsCard, warningBox, optionsCard);
-            mainContainer.getChildren().addAll(header, content);
-            dialogPane.setContent(mainContainer);
-
-            // Buttons with professional styling. Both "Release All" and the
-            // legacy "Run in Advanced View" now funnel through the unified
-            // operation runner — the legacy ElasticIPReleaseExecutionDialog
-            // has been retired. One button, one path.
-            ButtonType releaseType = new ButtonType("Release All", ButtonBar.ButtonData.OK_DONE);
-            ButtonType cancelType = new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE);
-            dialogPane.getButtonTypes().addAll(cancelType, releaseType);
-
-            Button releaseBtn2 = (Button) dialogPane.lookupButton(releaseType);
-            releaseBtn2.setStyle("-fx-background-color: " + AppTheme.DANGER + "; -fx-text-fill: white; -fx-font-weight: bold; " +
-                    "-fx-padding: 8 20; -fx-background-radius: 4; -fx-cursor: hand;");
-
-            dialog.showAndWait().ifPresent(confirmResult -> {
-                int delayValue;
-                try {
-                    delayValue = Integer.parseInt(delaySpinner.getEditor().getText().trim());
-                } catch (NumberFormatException ex) {
-                    delayValue = delaySpinner.getValue();
-                }
-                final int ptrDelay = delayValue;
-
-                if (confirmResult == releaseType) {
-                    launchReleaseInAdvancedRunner(releaseInfoList, ptrDelay, refreshAction);
-                }
-            });
+                com.agency.mtacontrol.ui.components.ElasticIpReleaseConfigDialog dlg =
+                        com.agency.mtacontrol.ui.components.ElasticIpReleaseConfigDialog
+                                .forPreDiscovered(releaseInfoList);
+                dlg.showAndWait().ifPresent(input -> {
+                    if (input == null || input.ips == null || input.ips.isEmpty()) return;
+                    launchConfiguredReleaseInRunner(createActiveClientFactory(), input);
+                    if (refreshAction != null) refreshAction.run();
+                });
             } catch (Exception ex) {
                 log.error("Release action failed", ex);
                 ToastNotification.error("Release failed: " + ex.getMessage());
@@ -15151,12 +15147,15 @@ public class MainController {
 
         ComboBox<String> densityCombo = new ComboBox<>();
         densityCombo.getItems().addAll("comfortable", "compact", "dense");
-        densityCombo.setValue(com.agency.mtacontrol.service.UserPreferencesService.getInstance().getDensityMode());
+        com.agency.mtacontrol.service.UserPreferencesService prefsSvc =
+                com.agency.mtacontrol.service.UserPreferencesService.getInstance();
+        densityCombo.setValue(prefsSvc != null ? prefsSvc.getDensityMode() : "comfortable");
         densityCombo.setPrefWidth(140);
         densityCombo.getStyleClass().add("styled-combo");
         densityCombo.setOnAction(e -> {
             String mode = densityCombo.getValue();
-            com.agency.mtacontrol.service.UserPreferencesService.getInstance().setDensityMode(mode);
+            var svc = com.agency.mtacontrol.service.UserPreferencesService.getInstance();
+            if (svc != null) svc.setDensityMode(mode);
             applyDensityModeToScene(mode);
         });
         densityRow.getChildren().addAll(densityIconBox, densityInfo, densityCombo);
@@ -15914,6 +15913,20 @@ public class MainController {
     /**
      * User management view (Admin only).
      */
+    /**
+     * Team Activity dashboard — admin-only full-screen monitoring view.
+     * Shows live operations + unified activity feed + productivity metrics.
+     */
+    private void showTeamActivity() {
+        if (!PermissionGuard.executeIfPermitted(Permission.USERS_MANAGE, "view team activity", () -> {})) return;
+        breadcrumbNav.setPath("Admin", "Team Activity");
+        com.agency.mtacontrol.ui.components.diagnostics.TeamActivityDashboard dash =
+                new com.agency.mtacontrol.ui.components.diagnostics.TeamActivityDashboard(
+                        com.agency.mtacontrol.service.OperationManager.getInstance(),
+                        vaultService.getVaultPath().getParent());
+        setContent(dash);
+    }
+
     private void showUserManagement() {
         if (!PermissionGuard.executeIfPermitted(Permission.USERS_MANAGE, "access user management", () -> {})) return;
         breadcrumbNav.setPath("Admin", "User Management");
@@ -15934,6 +15947,16 @@ public class MainController {
         HBox actionBar = new HBox(12);
         Button addUserBtn = new Button("Add User");
         addUserBtn.getStyleClass().addAll("button", "button-primary");
+
+        // Team Dashboard — visual oversight of all users + per-user drill-down
+        Button teamDashBtn = new Button("Team Dashboard");
+        FontIcon teamIcon = new FontIcon(FontAwesomeSolid.USERS);
+        teamIcon.setIconSize(13);
+        teamDashBtn.setGraphic(teamIcon);
+        teamDashBtn.getStyleClass().addAll("button", "button-ghost");
+        teamDashBtn.setOnAction(ev ->
+                com.agency.mtacontrol.ui.components.diagnostics.TeamDashboardDialog.open(
+                        root.getScene().getWindow(), userService, vaultService));
 
         FontIcon addIcon = new FontIcon(FontAwesomeSolid.USER_PLUS);
         addIcon.setIconSize(14);
@@ -16031,7 +16054,7 @@ public class MainController {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        actionBar.getChildren().addAll(addUserBtn, licenseManagementBtn, spacer, searchField, refreshBtn);
+        actionBar.getChildren().addAll(addUserBtn, teamDashBtn, licenseManagementBtn, spacer, searchField, refreshBtn);
 
         // Users table
         TableView<User> table = new TableView<>();
@@ -16347,6 +16370,8 @@ public class MainController {
             return;
         }
 
+        if (!com.agency.mtacontrol.ui.components.diagnostics.VaultConflictPrompt
+                .checkAndWarnIfStale(vaultService, "delete user '" + user.getUsername() + "'")) return;
         if (ConfirmationDialog.showDeleteConfirmation(user.getUsername())) {
             try {
                 userService.deleteUser(user.getId());

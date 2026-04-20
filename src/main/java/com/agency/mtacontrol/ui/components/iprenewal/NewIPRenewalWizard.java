@@ -44,8 +44,37 @@ public class NewIPRenewalWizard extends WizardDialog {
         // ── Shared model ──
         model = new IPRenewalModel();
         model.loadDefaults(vaultService);
-        model.restoreRdnsGroupsFromVault(vaultService);
-        model.restoreSpfGroupsFromVault(vaultService);
+
+        // Resume prompt — ask before restoring draft if one exists
+        boolean hasDraft = model.hasDraft(vaultService);
+        if (hasDraft) {
+            javafx.scene.control.Alert resumeAlert = new javafx.scene.control.Alert(
+                    javafx.scene.control.Alert.AlertType.CONFIRMATION);
+            resumeAlert.setTitle("Resume Previous Draft?");
+            resumeAlert.setHeaderText("A previous IP Renewal configuration was found");
+            resumeAlert.setContentText("Load your saved RDNS/SPF groups? Choose 'No' to start fresh.");
+            resumeAlert.getButtonTypes().setAll(
+                    new javafx.scene.control.ButtonType("Resume", javafx.scene.control.ButtonBar.ButtonData.YES),
+                    new javafx.scene.control.ButtonType("Start Fresh", javafx.scene.control.ButtonBar.ButtonData.NO));
+            // Theme the alert
+            try {
+                String awsCss = getClass().getResource("/css/aws-theme.css") != null
+                        ? getClass().getResource("/css/aws-theme.css").toExternalForm() : null;
+                if (awsCss != null) resumeAlert.getDialogPane().getStylesheets().add(awsCss);
+            } catch (Exception ignored) {}
+            var result = resumeAlert.showAndWait();
+            if (result.isPresent() && result.get().getButtonData() == javafx.scene.control.ButtonBar.ButtonData.YES) {
+                model.restoreRdnsGroupsFromVault(vaultService);
+                model.restoreSpfGroupsFromVault(vaultService);
+                log.info("Restored wizard draft from vault");
+            } else {
+                model.clearDraft(vaultService);
+                log.info("User chose to start fresh; draft cleared");
+            }
+        }
+
+        // Start autosave every 10s
+        model.startAutosave(vaultService, 10);
 
         // ── Service ──
         SecondaryIPRenewalService renewalService = new SecondaryIPRenewalService(clientFactory);
@@ -109,6 +138,9 @@ public class NewIPRenewalWizard extends WizardDialog {
 
         // ── Auto-load instances ──
         Platform.runLater(() -> scopeStep.refresh());
+
+        // Stop autosave when the wizard stage closes
+        getStage().setOnHiding(e -> model.stopAutosave());
 
         log.info("NewIPRenewalWizard initialized with {} RDNS groups, {} SPF groups",
                 model.rdnsGroups().size(), model.spfGroups().size());

@@ -104,6 +104,28 @@ public class SpfDmarcDialog extends Dialog<Void> {
     private static final ObjectMapper JSON = new ObjectMapper();
     private final List<SpfGroupData> groupConfigModels = new ArrayList<>();
     private final PauseTransition autoSaveDebounce = new PauseTransition(Duration.millis(400));
+
+    /** Name of the preset currently loaded (if any). Set by {@link #loadPreset}
+     *  and cleared only by {@link #deletePreset} of that same preset. Drives
+     *  the "Save" (to current) menu item + the header badge + the active-row
+     *  checkmark in the Load submenu. */
+    private String currentPresetName;
+    /** Whether the current working state differs from the last-saved preset —
+     *  also drives the Save-to-current enablement and the "Save" label. */
+    private boolean currentPresetDirty = false;
+    /** Debounced save-back to the currently loaded preset. Only fires when a
+     *  preset is loaded; fresh groups without a loaded preset aren't auto-saved. */
+    private final PauseTransition presetAutoSaveDebounce = new PauseTransition(Duration.millis(800));
+    private Label presetBadge;
+    private javafx.scene.control.MenuItem saveToCurrentItem;
+
+    // Live-updating header stats — cached Label refs so refreshStats() can
+    // rewrite them on every group add/remove/edit without rebuilding the
+    // whole header card.
+    private Label statGroupsValue;
+    private Label statDomainsValue;
+    private Label statReadyValue;
+    private FontIcon statReadyIcon;
     // Track active futures for cancellation on close
     private final List<java.util.concurrent.Future<?>> activeFutures = new java.util.concurrent.CopyOnWriteArrayList<>();
     private volatile boolean dialogClosed = false;
@@ -123,6 +145,21 @@ public class SpfDmarcDialog extends Dialog<Void> {
         dialogPane.getButtonTypes().add(ButtonType.CLOSE);
         dialogPane.setPrefWidth(920);
         dialogPane.setPrefHeight(820);
+
+        // Attach the app's theme stylesheets to the DialogPane so every
+        // CSS class the inner controls reference (`label-field`,
+        // `section-box`, `card-flat`, `button-primary`, status pills, …)
+        // actually resolves. Without this the dialog rendered with native
+        // JavaFX defaults — grey fields, unthemed buttons, no card
+        // elevation — which is exactly what "no theme integrated" looked like.
+        try {
+            String awsCss = SpfDmarcDialog.class.getResource("/css/aws-theme.css") != null
+                    ? SpfDmarcDialog.class.getResource("/css/aws-theme.css").toExternalForm() : null;
+            String darkCss = SpfDmarcDialog.class.getResource("/css/dark-theme.css") != null
+                    ? SpfDmarcDialog.class.getResource("/css/dark-theme.css").toExternalForm() : null;
+            if (awsCss != null) dialogPane.getStylesheets().add(awsCss);
+            if (darkCss != null) dialogPane.getStylesheets().add(darkCss);
+        } catch (Exception ignored) {}
 
         // Style dialog
         dialogPane.getStyleClass().add("bg-surface");
@@ -204,6 +241,22 @@ public class SpfDmarcDialog extends Dialog<Void> {
         HBox groupToolbar = buildGroupToolbar();
         groupsContainer.getChildren().add(groupToolbar);
 
+        // Empty-state hero card — shown when group mode is on but there are
+        // no groups yet. Otherwise users see a big blank area and don't know
+        // they can click "Add Group" in the toolbar above.
+        VBox emptyGroupsHero = buildEmptyGroupsHero();
+        groupsContainer.getChildren().add(emptyGroupsHero);
+        // Hide it as soon as the user adds any group.
+        groupConfigModels.getClass(); // compile-time guard
+        Runnable syncEmpty = () -> {
+            boolean show = groupConfigModels.isEmpty();
+            emptyGroupsHero.setVisible(show);
+            emptyGroupsHero.setManaged(show);
+        };
+        groupsContainer.getChildren().addListener(
+                (javafx.collections.ListChangeListener<javafx.scene.Node>) c -> syncEmpty.run());
+        syncEmpty.run();
+
         // Toggle visibility + auto-load saved groups
         groupModeCheck.selectedProperty().addListener((obs, old, val) -> {
             singleModeContainer.setVisible(!val);
@@ -211,6 +264,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
             groupsContainer.setVisible(val);
             groupsContainer.setManaged(val);
             if (val) loadGroupsFromVault();
+            syncEmpty.run();
         });
 
         scrollContent.getChildren().addAll(toolbar, singleModeContainer, groupsContainer);
@@ -268,15 +322,77 @@ public class SpfDmarcDialog extends Dialog<Void> {
         statsRow.setAlignment(Pos.CENTER_LEFT);
         statsRow.setPadding(new Insets(AppTheme.SPACING_SM, AppTheme.SPACING_XXL, AppTheme.SPACING_LG, AppTheme.SPACING_XXL));
 
-        statsRow.getChildren().addAll(
-                buildStatCard(String.valueOf(publicIps.size()), "IPs", FontAwesomeSolid.SERVER, COLOR_PRIMARY),
-                buildStatCard(String.valueOf(countGroups()), "Groups", FontAwesomeSolid.LAYER_GROUP, AppTheme.ACCENT),
-                buildStatCard(String.valueOf(countDomains()), "Domains", FontAwesomeSolid.GLOBE, COLOR_SUCCESS),
-                buildStatCard("Ready", "Status", FontAwesomeSolid.CHECK_CIRCLE, COLOR_SUCCESS)
-        );
+        VBox ipsCard = buildStatCard(String.valueOf(publicIps.size()), "IPs", FontAwesomeSolid.SERVER, COLOR_PRIMARY);
+        VBox groupsCard = buildStatCard("0", "Groups", FontAwesomeSolid.LAYER_GROUP, AppTheme.ACCENT);
+        VBox domainsCard = buildStatCard("0", "Domains", FontAwesomeSolid.GLOBE, COLOR_SUCCESS);
+        VBox readyCard = buildStatCard("Ready", "Status", FontAwesomeSolid.CHECK_CIRCLE, COLOR_SUCCESS);
 
+        // Cache the value labels so refreshStats() can live-update them.
+        statGroupsValue = statValueLabel(groupsCard);
+        statDomainsValue = statValueLabel(domainsCard);
+        statReadyValue = statValueLabel(readyCard);
+        statReadyIcon = statIconOf(readyCard);
+
+        statsRow.getChildren().addAll(ipsCard, groupsCard, domainsCard, readyCard);
         headerContainer.getChildren().addAll(titleRow, statsRow);
+        refreshStats();
         return headerContainer;
+    }
+
+    private static Label statValueLabel(VBox card) {
+        // Card layout: [icon, valueLabel, nameLabel]
+        return card.getChildren().stream()
+                .filter(n -> n instanceof Label)
+                .map(n -> (Label) n)
+                .findFirst().orElse(null);
+    }
+
+    private static FontIcon statIconOf(VBox card) {
+        return card.getChildren().stream()
+                .filter(n -> n instanceof FontIcon)
+                .map(n -> (FontIcon) n)
+                .findFirst().orElse(null);
+    }
+
+    /**
+     * Repaint the header stats from the current {@link #groupConfigModels}.
+     * Called from {@link #scheduleAutoSave()} so every group add/remove/edit
+     * updates the counts without rebuilding the whole header card.
+     */
+    private void refreshStats() {
+        if (statGroupsValue == null) return;
+        statGroupsValue.setText(String.valueOf(countGroups()));
+        statDomainsValue.setText(String.valueOf(countDomains()));
+        // Re-run each group card's status-pill refresher — picks up changes
+        // to provider/account/domain/IPs after every auto-save tick.
+        if (groupsContainer != null) {
+            groupsContainer.lookupAll("#spf-group-status-pill").forEach(n -> {
+                if (n.getUserData() instanceof Runnable r) r.run();
+            });
+        }
+        boolean ready = !groupConfigModels.isEmpty()
+                && groupConfigModels.stream().allMatch(g ->
+                        g.provider != null && g.account != null && g.domain != null
+                                && g.ips != null && !g.ips.isEmpty());
+        if (ready) {
+            statReadyValue.setText("Ready");
+            if (statReadyIcon != null) {
+                try { statReadyIcon.setIconColor(Color.web(COLOR_SUCCESS)); } catch (Exception ignored) {}
+                statReadyIcon.setIconCode(FontAwesomeSolid.CHECK_CIRCLE);
+            }
+        } else if (groupConfigModels.isEmpty()) {
+            statReadyValue.setText("Empty");
+            if (statReadyIcon != null) {
+                try { statReadyIcon.setIconColor(Color.web(AppTheme.TEXT_SECONDARY)); } catch (Exception ignored) {}
+                statReadyIcon.setIconCode(FontAwesomeSolid.CIRCLE);
+            }
+        } else {
+            statReadyValue.setText("Incomplete");
+            if (statReadyIcon != null) {
+                try { statReadyIcon.setIconColor(Color.web(AppTheme.WARNING)); } catch (Exception ignored) {}
+                statReadyIcon.setIconCode(FontAwesomeSolid.EXCLAMATION_CIRCLE);
+            }
+        }
     }
 
     private VBox buildStatCard(String value, String label, FontAwesomeSolid iconCode, String color) {
@@ -324,6 +440,63 @@ public class SpfDmarcDialog extends Dialog<Void> {
         return toolbar;
     }
 
+    /**
+     * Big friendly empty-state card shown when Group Mode is on but the user
+     * hasn't added any groups. Offers three routes: Add Group, Auto-Group
+     * (by instance-name prefix), or Load Preset.
+     */
+    private VBox buildEmptyGroupsHero() {
+        VBox hero = new VBox(AppTheme.SPACING_MD);
+        hero.setAlignment(Pos.CENTER);
+        hero.setPadding(new Insets(AppTheme.SPACING_XXL, AppTheme.SPACING_XL, AppTheme.SPACING_XXL, AppTheme.SPACING_XL));
+        hero.setStyle(
+                "-fx-background-color: " + AppTheme.bgSecondary() + ";"
+                        + "-fx-border-color: " + AppTheme.border() + ";"
+                        + "-fx-border-radius: 12; -fx-background-radius: 12;"
+                        + "-fx-border-width: 1; -fx-border-style: dashed;");
+
+        FontIcon icon = new FontIcon(FontAwesomeSolid.LAYER_GROUP);
+        icon.setIconSize(36);
+        icon.setIconColor(Color.web(AppTheme.PRIMARY));
+
+        Label title = new Label("No groups configured yet");
+        title.getStyleClass().add("label-title");
+
+        Label subtitle = new Label("Split " + publicIps.size() + " IP"
+                + (publicIps.size() == 1 ? "" : "s")
+                + " into groups that each get their own SPF/DMARC configuration.");
+        subtitle.setWrapText(true);
+        subtitle.setMaxWidth(420);
+        subtitle.setStyle("-fx-text-alignment: center;");
+        subtitle.getStyleClass().add("label-caption");
+
+        Button addBtn = new Button("Add Group");
+        FontIcon addIcon = new FontIcon(FontAwesomeSolid.PLUS);
+        addIcon.setIconSize(12);
+        addBtn.setGraphic(addIcon);
+        StyleUtils.applySuccessButton(addBtn);
+        addBtn.setOnAction(e -> { addSpfGroup(); scheduleAutoSave(); });
+
+        Button autoBtn = new Button("Auto-Group by instance name");
+        FontIcon autoIcon = new FontIcon(FontAwesomeSolid.MAGIC);
+        autoIcon.setIconSize(12);
+        autoBtn.setGraphic(autoIcon);
+        StyleUtils.applyAccentButton(autoBtn);
+        autoBtn.setOnAction(e -> autoGroupSpf());
+
+        HBox actions = new HBox(AppTheme.SPACING_MD, addBtn, autoBtn);
+        actions.setAlignment(Pos.CENTER);
+
+        Label presetHint = new Label("Or open Presets in the toolbar above to load a saved configuration.");
+        presetHint.getStyleClass().add("label-helper");
+        presetHint.setStyle("-fx-text-alignment: center;");
+        presetHint.setWrapText(true);
+        presetHint.setMaxWidth(420);
+
+        hero.getChildren().addAll(icon, title, subtitle, actions, presetHint);
+        return hero;
+    }
+
     private HBox buildGroupToolbar() {
         HBox toolbar = new HBox(AppTheme.SPACING_SM);
         toolbar.setAlignment(Pos.CENTER_LEFT);
@@ -347,21 +520,490 @@ public class SpfDmarcDialog extends Dialog<Void> {
         divider.getStyleClass().add("separator-line-vertical");
         divider.setPrefHeight(24);
 
-        groupWipeCheck = new CheckBox("Wipe existing records before apply");
+        groupWipeCheck = new CheckBox("Wipe ALL existing A & TXT records across all groups before apply");
         groupWipeCheck.getStyleClass().addAll("styled-checkbox", "label-error");
         groupWipeCheck.setTooltip(new Tooltip("Delete ALL existing A and TXT records on each domain before applying new SPF/DMARC records"));
+        // Type-to-confirm on enable — destructive and global.
+        groupWipeCheck.setOnAction(e -> {
+            if (groupWipeCheck.isSelected()) {
+                boolean ok = com.agency.mtacontrol.ui.components.iprenewal.GroupCardHelpers
+                        .confirmDestructive("Wipe DNS Records (global)",
+                                "This will delete ALL A and TXT records for EVERY group's domain before applying new ones.",
+                                null);
+                if (!ok) groupWipeCheck.setSelected(false);
+            }
+        });
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        toolbar.getChildren().addAll(autoGroupBtn, addGroupBtn, divider, groupWipeCheck, spacer);
+        // Presets menu — save current groups as a named preset, load later.
+        javafx.scene.control.MenuButton presetsBtn = new javafx.scene.control.MenuButton("Presets");
+        FontIcon presetsIcon = new FontIcon(FontAwesomeSolid.SAVE);
+        presetsIcon.setIconSize(12);
+        presetsBtn.setGraphic(presetsIcon);
+        presetsBtn.getStyleClass().addAll("button", "button-sm");
+        presetsBtn.setOnShowing(evt -> rebuildPresetsMenu(presetsBtn));
+        rebuildPresetsMenu(presetsBtn);
+
+        // Active-preset badge next to the Presets button — shows the currently
+        // loaded preset name (with • prefix when dirty) so users know where
+        // auto-save goes.
+        presetBadge = new Label();
+        presetBadge.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY
+                + "; -fx-font-weight: 600; -fx-padding: 0 6 0 6;");
+        presetBadge.setVisible(false); presetBadge.setManaged(false);
+
+        // Debounced auto-save into the currently loaded preset. User edits a
+        // group → 800 ms later we snapshot the whole group list back onto the
+        // same preset key. If no preset is loaded, this is a no-op.
+        presetAutoSaveDebounce.setOnFinished(ev -> autoSaveCurrentPreset());
+
+        toolbar.getChildren().addAll(autoGroupBtn, addGroupBtn, divider, groupWipeCheck, spacer,
+                presetBadge, presetsBtn);
         return toolbar;
+    }
+
+    private void rebuildPresetsMenu(javafx.scene.control.MenuButton presetsBtn) {
+        presetsBtn.getItems().clear();
+
+        // ── Save (to current) ──────────────────────────────────────────────
+        // Only enabled when a preset is loaded. Fires a silent overwrite —
+        // no name prompt, no confirmation — because the user's intent is
+        // explicit ("save my changes to this preset").
+        saveToCurrentItem = new javafx.scene.control.MenuItem();
+        saveToCurrentItem.setOnAction(e -> saveToCurrentPreset());
+        updateSaveToCurrentMenuItem();
+
+        javafx.scene.control.MenuItem saveAs = new javafx.scene.control.MenuItem("Save as new preset…");
+        saveAs.setOnAction(e -> promptSavePreset());
+
+        javafx.scene.control.Menu loadMenu = new javafx.scene.control.Menu("Load preset");
+        javafx.scene.control.Menu deleteMenu = new javafx.scene.control.Menu("Delete preset");
+        java.util.LinkedHashMap<String, PresetRef> merged = mergedPresets();
+        if (merged.isEmpty()) {
+            javafx.scene.control.MenuItem empty = new javafx.scene.control.MenuItem("(no presets saved)");
+            empty.setDisable(true);
+            loadMenu.getItems().add(empty);
+            javafx.scene.control.MenuItem empty2 = new javafx.scene.control.MenuItem("(no presets saved)");
+            empty2.setDisable(true);
+            deleteMenu.getItems().add(empty2);
+        } else {
+            for (PresetRef ref : merged.values()) {
+                // Mark currently-loaded with ✓, tag wizard-imported presets with
+                // a (wizard) suffix so users know the preset originated there and
+                // will be converted on load.
+                String tag = ref.source == PresetRef.Source.WIZARD ? "   (wizard)" : "";
+                String loadLabel = (ref.name.equals(currentPresetName) ? "✓  " : "     ") + ref.name + tag;
+                javafx.scene.control.MenuItem load = new javafx.scene.control.MenuItem(loadLabel);
+                load.setOnAction(e -> loadPreset(ref.name));
+                loadMenu.getItems().add(load);
+                javafx.scene.control.MenuItem del = new javafx.scene.control.MenuItem(ref.name + tag);
+                del.setOnAction(e -> deletePreset(ref.name));
+                deleteMenu.getItems().add(del);
+            }
+        }
+        presetsBtn.getItems().addAll(saveToCurrentItem, saveAs,
+                new javafx.scene.control.SeparatorMenuItem(),
+                loadMenu, deleteMenu);
+    }
+
+    /** Refresh the "Save" (to current) menu item label + enablement based on
+     *  whether a preset is loaded and whether there are unsaved changes. */
+    private void updateSaveToCurrentMenuItem() {
+        if (saveToCurrentItem == null) return;
+        if (currentPresetName == null) {
+            saveToCurrentItem.setText("Save (no preset loaded)");
+            saveToCurrentItem.setDisable(true);
+        } else {
+            saveToCurrentItem.setText(currentPresetDirty
+                    ? "Save  →  '" + currentPresetName + "'  (unsaved changes)"
+                    : "Save  →  '" + currentPresetName + "'");
+            saveToCurrentItem.setDisable(!currentPresetDirty);
+        }
+    }
+
+    /** Refresh the badge next to the MenuButton and the Save menu item. */
+    private void refreshPresetUi() {
+        if (presetBadge != null) {
+            if (currentPresetName == null) {
+                presetBadge.setVisible(false);
+                presetBadge.setManaged(false);
+            } else {
+                presetBadge.setText((currentPresetDirty ? "● " : "") + currentPresetName);
+                presetBadge.setVisible(true);
+                presetBadge.setManaged(true);
+            }
+        }
+        updateSaveToCurrentMenuItem();
+    }
+
+    /** Mark the working state as changed vs the loaded preset + queue an
+     *  auto-save debounce. Called by every autoSave hook path. */
+    private void markPresetDirty() {
+        if (currentPresetName == null) return;
+        if (!currentPresetDirty) {
+            currentPresetDirty = true;
+            refreshPresetUi();
+        }
+        presetAutoSaveDebounce.playFromStart();
+    }
+
+    /** Silent save-to-current path: snapshot current groups into the loaded
+     *  preset, persist, clear dirty flag. Called by the auto-save debounce
+     *  and by the Save menu item. Writes to both namespaces. */
+    private void saveToCurrentPreset() {
+        if (currentPresetName == null) return;
+        try {
+            dualWritePreset(currentPresetName);
+            persistPresets();
+            currentPresetDirty = false;
+            refreshPresetUi();
+            auditPreset(com.agency.mtacontrol.security.UserSession.AuditAction.PRESET_SAVE,
+                    currentPresetName);
+            log.debug("Auto-saved preset '{}'", currentPresetName);
+        } catch (Exception ex) {
+            log.warn("Auto-save of preset '{}' failed: {}", currentPresetName, ex.getMessage());
+        }
+    }
+
+    private void autoSaveCurrentPreset() {
+        if (currentPresetName != null && currentPresetDirty) saveToCurrentPreset();
+    }
+
+    /** Cached workspace for the life of this dialog — mutating presets in place
+     *  only works if reads and writes share the same instance. */
+    private com.agency.mtacontrol.model.UserWorkspace cachedWorkspace;
+
+    private com.agency.mtacontrol.model.UserWorkspace workspace() {
+        if (cachedWorkspace != null) return cachedWorkspace;
+        if (vaultService == null) return null;
+        String username = effectiveUsername();
+        if (username == null) return null;
+        cachedWorkspace = vaultService.loadUserWorkspace(username);
+        if (cachedWorkspace == null) return null;
+        // One-time migration from shared Vault.Settings → per-user workspace
+        java.util.Map<String, String> wsMap = cachedWorkspace.getSpfDmarcDialogPresets();
+        if (wsMap.isEmpty() && vaultService.getCurrentVault() != null
+                && vaultService.getCurrentVault().getSettings() != null) {
+            java.util.Map<String, String> legacy =
+                    vaultService.getCurrentVault().getSettings().getSpfDmarcDialogPresets();
+            if (legacy != null && !legacy.isEmpty()) {
+                wsMap.putAll(legacy);
+                legacy.clear();
+                vaultService.saveUserWorkspaceAsync(username, cachedWorkspace);
+                vaultService.saveCurrentVaultAsync();
+                log.info("Migrated {} SPF/DMARC preset(s) from shared vault to workspace for '{}'",
+                        wsMap.size(), username);
+            }
+        }
+        return cachedWorkspace;
+    }
+
+    /** Local (dialog-native) namespace — JSON of List&lt;SpfGroupData&gt; keyed by preset name. */
+    private java.util.Map<String, String> currentPresetsMap() {
+        com.agency.mtacontrol.model.UserWorkspace ws = workspace();
+        return ws != null ? ws.getSpfDmarcDialogPresets() : java.util.Collections.emptyMap();
+    }
+
+    /** Wizard namespace — JSON of List&lt;IPRenewalModel.SpfGroupConfig&gt; keyed by preset name.
+     *  Same storage the IP Renewal Wizard SPF step uses, so presets saved there
+     *  show up here and vice versa. */
+    private java.util.Map<String, String> wizardPresetsMap() {
+        com.agency.mtacontrol.model.UserWorkspace ws = workspace();
+        return ws != null ? ws.getSpfGroupPresets() : java.util.Collections.emptyMap();
+    }
+
+    /** Merged view of BOTH namespaces — names from the dialog map win when both
+     *  have the same key, since the dialog format carries richer fields (IPs).
+     *  Used by the menu rendering so users see every preset in one place. */
+    private java.util.LinkedHashMap<String, PresetRef> mergedPresets() {
+        java.util.LinkedHashMap<String, PresetRef> out = new java.util.LinkedHashMap<>();
+        java.util.Map<String, String> dialogMap = currentPresetsMap();
+        java.util.Map<String, String> wizardMap = wizardPresetsMap();
+        if (dialogMap != null) {
+            for (String name : dialogMap.keySet()) out.put(name, new PresetRef(name, PresetRef.Source.DIALOG));
+        }
+        if (wizardMap != null) {
+            for (String name : wizardMap.keySet()) out.putIfAbsent(name, new PresetRef(name, PresetRef.Source.WIZARD));
+        }
+        return out;
+    }
+
+    /** Record identifying a preset by name + which namespace it originated from. */
+    private static final class PresetRef {
+        enum Source { DIALOG, WIZARD }
+        final String name;
+        final Source source;
+        PresetRef(String name, Source source) { this.name = name; this.source = source; }
+    }
+
+    private String effectiveUsername() {
+        try { return com.agency.mtacontrol.security.ImpersonationContext.effectiveUsername(); }
+        catch (Throwable t) { return null; }
+    }
+
+    private void persistPresets() {
+        if (vaultService == null || cachedWorkspace == null) return;
+        String username = effectiveUsername();
+        if (username == null) return;
+        vaultService.saveUserWorkspaceAsync(username, cachedWorkspace);
+    }
+
+    // ==================== Cross-namespace preset sharing ====================
+    //
+    // The standalone dialog's SpfGroupData and the IP Renewal Wizard's
+    // SpfGroupConfig hold the same settings but target different things
+    // (IPs vs instance IDs). The converters below move what we can; the
+    // target list is empty in the destination format because IPs aren't
+    // instance IDs and vice versa — the loading dialog substitutes its own
+    // current target selection.
+
+    /** Convert a dialog-native SpfGroupData to the wizard's SpfGroupConfig so
+     *  presets saved here appear in the wizard's preset list. */
+    private static com.agency.mtacontrol.ui.components.iprenewal.IPRenewalModel.SpfGroupConfig
+            toWizardConfig(SpfGroupData d) {
+        var cfg = new com.agency.mtacontrol.ui.components.iprenewal.IPRenewalModel.SpfGroupConfig();
+        if (d == null) return cfg;
+        cfg.name = d.name;
+        cfg.subdomain = d.subdomain;
+        cfg.spfPolicy = d.spfPolicy != null ? d.spfPolicy : "-all";
+        cfg.dmarcPolicy = d.dmarcPolicy != null ? d.dmarcPolicy : "quarantine";
+        cfg.dmarcEmail = d.dmarcEmail;
+        cfg.dnsProvider = d.provider;
+        cfg.dnsAccount = d.account;
+        cfg.dnsDomain = d.domain;
+        cfg.wipeOldRecords = d.wipeExisting;
+        cfg.addARecords = d.addARecords;
+        cfg.allIpsForARecords = d.allIpsForARecords;
+        cfg.aRecordCount = Math.max(1, d.aRecordCount);
+        // instanceIds stays empty — the wizard will populate from current selection
+        return cfg;
+    }
+
+    /** Convert a wizard SpfGroupConfig back into a dialog SpfGroupData for load.
+     *  Uses the dialog's currently-visible IPs as the IP list since SpfGroupConfig
+     *  doesn't carry IPs (only instance IDs). */
+    private SpfGroupData fromWizardConfig(
+            com.agency.mtacontrol.ui.components.iprenewal.IPRenewalModel.SpfGroupConfig cfg) {
+        SpfGroupData d = new SpfGroupData();
+        if (cfg == null) return d;
+        d.name = cfg.name;
+        d.subdomain = cfg.subdomain;
+        d.spfPolicy = cfg.spfPolicy;
+        d.dmarcPolicy = cfg.dmarcPolicy;
+        d.dmarcEmail = cfg.dmarcEmail;
+        d.provider = cfg.dnsProvider;
+        d.account = cfg.dnsAccount;
+        d.domain = cfg.dnsDomain;
+        d.wipeExisting = cfg.wipeOldRecords;
+        d.addARecords = cfg.addARecords;
+        d.allIpsForARecords = cfg.allIpsForARecords;
+        d.aRecordCount = Math.max(1, cfg.aRecordCount);
+        // Seed IPs from whatever the dialog currently knows about — the user
+        // can adjust after load. Wizard-saved presets don't carry IPs.
+        d.ips = new java.util.ArrayList<>(publicIps);
+        return d;
+    }
+
+    /** Serialize a list of dialog groups into BOTH namespaces so the wizard
+     *  can see them too. Called on every save path. */
+    private void dualWritePreset(String name) throws Exception {
+        String dialogJson = JSON.writeValueAsString(groupConfigModels);
+        java.util.List<com.agency.mtacontrol.ui.components.iprenewal.IPRenewalModel.SpfGroupConfig> wizardList =
+                new java.util.ArrayList<>();
+        for (SpfGroupData d : groupConfigModels) wizardList.add(toWizardConfig(d));
+        String wizardJson = JSON.writeValueAsString(wizardList);
+        com.agency.mtacontrol.model.UserWorkspace ws = workspace();
+        if (ws == null) return;
+        ws.getSpfDmarcDialogPresets().put(name, dialogJson);
+        ws.getSpfGroupPresets().put(name, wizardJson);
+    }
+
+    private void promptSavePreset() {
+        javafx.scene.control.TextInputDialog dlg = new javafx.scene.control.TextInputDialog();
+        dlg.setTitle("Save SPF/DMARC Preset");
+        dlg.setHeaderText("Name this preset so you can load it later");
+        dlg.setContentText("Preset name:");
+        dlg.showAndWait().ifPresent(raw -> {
+            if (raw == null) return;
+            String name = raw.trim();
+            // Validation: non-empty, sane length, safe chars
+            if (name.isEmpty()) {
+                ToastNotification.warning("Preset name cannot be empty");
+                return;
+            }
+            if (name.length() > 64) {
+                ToastNotification.warning("Preset name too long (max 64 chars)");
+                return;
+            }
+            if (!name.matches("[A-Za-z0-9 _.\\-]+")) {
+                ToastNotification.warning("Preset name can only contain letters, digits, spaces, . _ -");
+                return;
+            }
+            // Duplicate warning — confirm overwrite
+            java.util.Map<String, String> map = currentPresetsMap();
+            if (map.containsKey(name)) {
+                javafx.scene.control.Alert confirm = new javafx.scene.control.Alert(
+                        javafx.scene.control.Alert.AlertType.CONFIRMATION);
+                confirm.setTitle("Overwrite Preset?");
+                confirm.setHeaderText("A preset named '" + name + "' already exists");
+                confirm.setContentText("Overwrite it with the current configuration?");
+                var choice = confirm.showAndWait();
+                if (choice.isEmpty() || choice.get() != javafx.scene.control.ButtonType.OK) return;
+            }
+            try {
+                // Write to BOTH namespaces so the wizard's SPF step sees it too.
+                dualWritePreset(name);
+                persistPresets();
+                auditPreset(com.agency.mtacontrol.security.UserSession.AuditAction.PRESET_SAVE, name);
+                currentPresetName = name;
+                currentPresetDirty = false;
+                refreshPresetUi();
+                ToastNotification.success("Saved preset: " + name);
+            } catch (Exception ex) {
+                ToastNotification.error("Failed to save preset: " + ex.getMessage());
+            }
+        });
+    }
+
+    /** Fixed-width leading label for a group-card form row — matches the
+     *  wizard's SpfGroupPanelView column alignment so labels line up. */
+    private static Label rowLabel(String text) {
+        Label l = new Label(text);
+        l.getStyleClass().add("label-field");
+        l.setMinWidth(120);
+        l.setPrefWidth(120);
+        return l;
+    }
+
+    /** Inline label (no fixed width) used between two controls on the same
+     *  row, e.g. between SPF combo and DMARC combo. */
+    private static Label inlineLabel(String text) {
+        Label l = new Label(text);
+        l.getStyleClass().add("label-field");
+        l.setPadding(new Insets(0, 0, 0, AppTheme.SPACING_SM));
+        return l;
+    }
+
+    private void auditPreset(com.agency.mtacontrol.security.UserSession.AuditAction action,
+                             String presetName) {
+        try {
+            com.agency.mtacontrol.security.AuditLogger.getInstance()
+                    .log(action, "SPF/DMARC preset: " + presetName);
+        } catch (Exception ignored) { /* audit must never break UI */ }
+    }
+
+    @SuppressWarnings("unchecked")
+    private void loadPreset(String name) {
+        // Try dialog-native format first (richer, carries IPs). Fall back to
+        // the wizard's SpfGroupConfig format if this preset was saved from the
+        // wizard step. In both cases we end up with a List<SpfGroupData>.
+        List<SpfGroupData> loaded = null;
+        String dialogJson = currentPresetsMap().get(name);
+        if (dialogJson != null && !dialogJson.isBlank()) {
+            try {
+                loaded = JSON.readValue(dialogJson,
+                        JSON.getTypeFactory().constructCollectionType(List.class, SpfGroupData.class));
+            } catch (Exception ex) {
+                log.warn("Dialog-format preset '{}' is corrupt; falling through to wizard format: {}",
+                        name, ex.getMessage());
+            }
+        }
+        if (loaded == null) {
+            String wizardJson = wizardPresetsMap().get(name);
+            if (wizardJson != null && !wizardJson.isBlank()) {
+                try {
+                    List<com.agency.mtacontrol.ui.components.iprenewal.IPRenewalModel.SpfGroupConfig> cfgs =
+                            JSON.readValue(wizardJson, JSON.getTypeFactory().constructCollectionType(
+                                    List.class,
+                                    com.agency.mtacontrol.ui.components.iprenewal.IPRenewalModel.SpfGroupConfig.class));
+                    loaded = new java.util.ArrayList<>();
+                    for (var cfg : cfgs) loaded.add(fromWizardConfig(cfg));
+                } catch (Exception ex) {
+                    ToastNotification.error("Wizard-format preset corrupt, cannot load: " + ex.getMessage());
+                    return;
+                }
+            }
+        }
+        if (loaded == null) {
+            ToastNotification.warning("Preset not found: " + name);
+            return;
+        }
+        // Confirm replace when current config is non-empty
+        if (!groupConfigModels.isEmpty()) {
+            javafx.scene.control.Alert confirm = new javafx.scene.control.Alert(
+                    javafx.scene.control.Alert.AlertType.CONFIRMATION);
+            confirm.setTitle("Replace Current Groups?");
+            confirm.setHeaderText("Loading preset '" + name + "' will replace your current " +
+                    groupConfigModels.size() + " group(s)");
+            confirm.setContentText("Continue?");
+            var choice = confirm.showAndWait();
+            if (choice.isEmpty() || choice.get() != javafx.scene.control.ButtonType.OK) return;
+        }
+        // Block auto-save during the rebuild so we don't mark the freshly-
+        // loaded preset as dirty from our own group-card restore.
+        boolean prev = suppressAutoSave;
+        suppressAutoSave = true;
+        try {
+            groupConfigModels.clear();
+            // Only drop group-card VBoxes (they carry a SpfGroupData userData).
+            // Clearing everything wipes the Add/Auto/Wipe/Presets toolbar too —
+            // the bug that made the dialog unusable after loading a preset.
+            groupsContainer.getChildren().removeIf(n -> n instanceof VBox && n.getUserData() != null);
+            for (SpfGroupData gd : loaded) {
+                addSpfGroupFromData(gd);
+            }
+        } finally {
+            suppressAutoSave = prev;
+        }
+        currentPresetName = name;
+        currentPresetDirty = false;
+        refreshPresetUi();
+        refreshStats();
+        auditPreset(com.agency.mtacontrol.security.UserSession.AuditAction.PRESET_LOAD, name);
+        ToastNotification.success("Loaded preset: " + name);
+    }
+
+    private void deletePreset(String name) {
+        // Confirm — deleting a preset is undoable only by re-saving.
+        javafx.scene.control.Alert confirm = new javafx.scene.control.Alert(
+                javafx.scene.control.Alert.AlertType.CONFIRMATION);
+        confirm.setTitle("Delete Preset?");
+        confirm.setHeaderText("Delete preset '" + name + "'?");
+        confirm.setContentText("This cannot be undone.");
+        var choice = confirm.showAndWait();
+        if (choice.isEmpty() || choice.get() != javafx.scene.control.ButtonType.OK) return;
+        // Delete from BOTH namespaces so the preset disappears from the wizard too.
+        boolean removedDialog = currentPresetsMap().remove(name) != null;
+        boolean removedWizard = wizardPresetsMap().remove(name) != null;
+        if (removedDialog || removedWizard) {
+            persistPresets();
+            auditPreset(com.agency.mtacontrol.security.UserSession.AuditAction.PRESET_DELETE, name);
+            if (name.equals(currentPresetName)) {
+                currentPresetName = null;
+                currentPresetDirty = false;
+                refreshPresetUi();
+            }
+            ToastNotification.success("Deleted preset: " + name);
+        }
+    }
+
+    /**
+     * Build a group card from saved {@link SpfGroupData}. Mirrors what
+     * {@link #loadGroupsFromVault} does for the autosave draft — shared by
+     * the Load-preset path so restored presets pick up DNS account/domain
+     * restoration, policy fields, etc.
+     */
+    private void addSpfGroupFromData(SpfGroupData gd) {
+        if (gd == null) return;
+        addSpfGroupCard(gd.name != null ? gd.name : "Group",
+                gd.ips != null ? gd.ips : new ArrayList<>(), gd);
     }
 
     private VBox buildProviderCard() {
         VBox section = StyleUtils.createSectionBox("DNS Provider", FontAwesomeSolid.CLOUD);
 
-        // Provider + Account row
         providerCombo = new ComboBox<>(FXCollections.observableArrayList("Cloudflare", "GoDaddy", "Namecheap", "DeSec"));
         providerCombo.setPromptText("Select DNS provider");
         providerCombo.setMaxWidth(Double.MAX_VALUE);
@@ -374,72 +1016,58 @@ public class SpfDmarcDialog extends Dialog<Void> {
         accountCombo.setOnAction(e -> onAccountChanged());
         StyleUtils.applyComboBox(accountCombo);
 
-        HBox providerRow = new HBox(AppTheme.SPACING_MD);
-        providerRow.setAlignment(Pos.CENTER_LEFT);
-
-        VBox provBox = new VBox(4);
-        Label provLabel = new Label("Provider");
-        provLabel.getStyleClass().add("label-field");
-        provBox.getChildren().addAll(provLabel, providerCombo);
-        HBox.setHgrow(provBox, Priority.ALWAYS);
-
-        VBox acctBox = new VBox(4);
-        Label acctLabel = new Label("Account");
-        acctLabel.getStyleClass().add("label-field");
-        acctBox.getChildren().addAll(acctLabel, accountCombo);
-        HBox.setHgrow(acctBox, Priority.ALWAYS);
-
-        providerRow.getChildren().addAll(provBox, acctBox);
-
-        // Domain row + connection status
         domainCombo = new ComboBox<>();
         domainCombo.setPromptText("Select domain");
         domainCombo.setMaxWidth(Double.MAX_VALUE);
         domainCombo.setOnAction(e -> updatePreview());
         StyleUtils.applyComboBox(domainCombo);
 
-        VBox domBox = new VBox(4);
-        Label domLabel = new Label("Domain");
-        domLabel.getStyleClass().add("label-field");
-        domBox.getChildren().addAll(domLabel, domainCombo);
+        GridPane grid = new GridPane();
+        grid.setHgap(AppTheme.SPACING_MD);
+        grid.setVgap(AppTheme.SPACING_SM);
+        ColumnConstraints c1 = new ColumnConstraints(); c1.setPercentWidth(33.33); c1.setFillWidth(true);
+        ColumnConstraints c2 = new ColumnConstraints(); c2.setPercentWidth(33.33); c2.setFillWidth(true);
+        ColumnConstraints c3 = new ColumnConstraints(); c3.setPercentWidth(33.34); c3.setFillWidth(true);
+        grid.getColumnConstraints().addAll(c1, c2, c3);
+        grid.add(labeledField("Provider", providerCombo), 0, 0);
+        grid.add(labeledField("Account", accountCombo), 1, 0);
+        grid.add(labeledField("Domain", domainCombo), 2, 0);
 
         HBox statusBox = new HBox(6);
         statusBox.setAlignment(Pos.CENTER_LEFT);
-        statusBox.setPadding(new Insets(AppTheme.SPACING_SM, 0, 0, 0));
+        statusBox.setPadding(new Insets(AppTheme.SPACING_XS, 0, 0, 0));
         connectionStatusIcon = new Label();
         connectionStatusText = new Label("Select a provider to begin");
         connectionStatusText.getStyleClass().add("label-caption");
         statusBox.getChildren().addAll(connectionStatusIcon, connectionStatusText);
 
-        HBox domainRow = new HBox(AppTheme.SPACING_MD);
-        domainRow.setAlignment(Pos.CENTER_LEFT);
-        HBox.setHgrow(domBox, Priority.ALWAYS);
-        domainRow.getChildren().addAll(domBox, statusBox);
-
-        section.getChildren().addAll(providerRow, domainRow);
+        section.getChildren().addAll(grid, statusBox);
         return section;
+    }
+
+    private VBox labeledField(String labelText, javafx.scene.Node field) {
+        VBox box = new VBox(4);
+        Label label = new Label(labelText);
+        label.getStyleClass().add("label-field");
+        box.getChildren().addAll(label, field);
+        return box;
     }
 
     private VBox buildSpfCard() {
         VBox section = StyleUtils.createSectionBox("SPF Record", FontAwesomeSolid.ENVELOPE);
 
-        // Enable toggle
         enableSpfCheckbox = new CheckBox("Enable SPF Record");
         enableSpfCheckbox.setSelected(true);
         enableSpfCheckbox.getStyleClass().add("styled-checkbox");
         enableSpfCheckbox.setOnAction(e -> updatePreview());
 
-        // Hostname row
-        HBox hostnameRow = new HBox(AppTheme.SPACING_SM);
-        hostnameRow.setAlignment(Pos.CENTER_LEFT);
+        Separator topDivider = new Separator();
+        topDivider.getStyleClass().add("separator-line");
+        VBox.setMargin(topDivider, new Insets(AppTheme.SPACING_XS, 0, AppTheme.SPACING_XS, 0));
 
-        VBox hostnameBox = new VBox(4);
-        Label hostnameLabel = new Label("Record Name");
-        hostnameLabel.getStyleClass().add("label-field");
-
+        // Record Name field with attached action buttons
         spfHostnameField = new TextField();
-        spfHostnameField.setPromptText("mail, smtp, or leave empty");
-        spfHostnameField.setPrefWidth(180);
+        spfHostnameField.setPromptText("mail, smtp, or leave empty for root");
         StyleUtils.applyTextField(spfHostnameField);
         com.agency.mtacontrol.util.DnsShortcodeProcessor.attach(spfHostnameField, "SPF");
         spfHostnameField.textProperty().addListener((obs, oldVal, newVal) -> {
@@ -448,16 +1076,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
             }
             updatePreview();
         });
-
-        hostnameBox.getChildren().addAll(hostnameLabel, spfHostnameField);
-
-        useRootCheckbox = new CheckBox("Use @ (root)");
-        useRootCheckbox.getStyleClass().add("styled-checkbox");
-        useRootCheckbox.setSelected(true);
-        useRootCheckbox.setOnAction(e -> {
-            if (useRootCheckbox.isSelected()) spfHostnameField.setText("");
-            updatePreview();
-        });
+        HBox.setHgrow(spfHostnameField, Priority.ALWAYS);
 
         Button randomHostnameBtn = new Button("Random");
         FontIcon randomIcon = new FontIcon(FontAwesomeSolid.DICE);
@@ -475,18 +1094,28 @@ public class SpfDmarcDialog extends Dialog<Void> {
         refreshIcon.setIconSize(12);
         regenerateBtn.setGraphic(refreshIcon);
         StyleUtils.applyGhostButton(regenerateBtn);
-        regenerateBtn.setTooltip(new Tooltip("Generate new random name"));
+        regenerateBtn.setTooltip(new Tooltip("Regenerate random name"));
         regenerateBtn.setOnAction(e -> {
             com.agency.mtacontrol.util.DnsShortcodeProcessor.generateIntoField(spfHostnameField, "SPF");
             useRootCheckbox.setSelected(false);
         });
 
-        hostnameRow.getChildren().addAll(hostnameBox, randomHostnameBtn, regenerateBtn, useRootCheckbox);
+        HBox hostControls = new HBox(AppTheme.SPACING_SM, spfHostnameField, randomHostnameBtn, regenerateBtn);
+        hostControls.setAlignment(Pos.CENTER_LEFT);
 
-        // Include options
-        HBox optionsRow = new HBox(AppTheme.SPACING_XL);
-        optionsRow.setAlignment(Pos.CENTER_LEFT);
-        optionsRow.setPadding(new Insets(AppTheme.SPACING_SM, 0, 0, 0));
+        VBox hostnameBox = new VBox(4);
+        Label hostnameLabel = new Label("Record Name");
+        hostnameLabel.getStyleClass().add("label-field");
+        hostnameBox.getChildren().addAll(hostnameLabel, hostControls);
+
+        // Option checkboxes — grouped on a single row
+        useRootCheckbox = new CheckBox("Use @ (root)");
+        useRootCheckbox.getStyleClass().add("styled-checkbox");
+        useRootCheckbox.setSelected(true);
+        useRootCheckbox.setOnAction(e -> {
+            if (useRootCheckbox.isSelected()) spfHostnameField.setText("");
+            updatePreview();
+        });
 
         includeACheckbox = new CheckBox("Include A record");
         includeACheckbox.getStyleClass().add("styled-checkbox");
@@ -496,16 +1125,11 @@ public class SpfDmarcDialog extends Dialog<Void> {
         includeMxCheckbox.getStyleClass().add("styled-checkbox");
         includeMxCheckbox.setOnAction(e -> updatePreview());
 
-        optionsRow.getChildren().addAll(includeACheckbox, includeMxCheckbox);
+        HBox optionsRow = new HBox(AppTheme.SPACING_XL, useRootCheckbox, includeACheckbox, includeMxCheckbox);
+        optionsRow.setAlignment(Pos.CENTER_LEFT);
+        optionsRow.setPadding(new Insets(AppTheme.SPACING_XS, 0, 0, 0));
 
-        // Policy
-        HBox policyRow = new HBox(AppTheme.SPACING_MD);
-        policyRow.setAlignment(Pos.CENTER_LEFT);
-
-        VBox policyBox = new VBox(4);
-        Label policyLabel = new Label("SPF Policy");
-        policyLabel.getStyleClass().add("label-field");
-
+        // Policy full-width
         spfPolicyCombo = new ComboBox<>(FXCollections.observableArrayList(
                 "-all (Fail - Strict)",
                 "~all (SoftFail - Recommended)",
@@ -515,31 +1139,25 @@ public class SpfDmarcDialog extends Dialog<Void> {
         spfPolicyCombo.setMaxWidth(Double.MAX_VALUE);
         spfPolicyCombo.setOnAction(e -> updatePreview());
         StyleUtils.applyComboBox(spfPolicyCombo);
-        policyBox.getChildren().addAll(policyLabel, spfPolicyCombo);
-        HBox.setHgrow(policyBox, Priority.ALWAYS);
 
-        policyRow.getChildren().add(policyBox);
+        VBox policyBox = labeledField("SPF Policy", spfPolicyCombo);
 
-        section.getChildren().addAll(enableSpfCheckbox, hostnameRow, optionsRow, policyRow);
+        section.getChildren().addAll(enableSpfCheckbox, topDivider, hostnameBox, optionsRow, policyBox);
         return section;
     }
 
     private VBox buildDmarcCard() {
         VBox section = StyleUtils.createSectionBox("DMARC Record", FontAwesomeSolid.CHECK_DOUBLE);
 
-        // Enable toggle
         enableDmarcCheckbox = new CheckBox("Enable DMARC Record");
         enableDmarcCheckbox.setSelected(true);
         enableDmarcCheckbox.getStyleClass().add("styled-checkbox");
         enableDmarcCheckbox.setOnAction(e -> updatePreview());
 
-        // Policy + Percentage row
-        HBox policyRow = new HBox(AppTheme.SPACING_MD);
-        policyRow.setAlignment(Pos.CENTER_LEFT);
+        Separator topDivider = new Separator();
+        topDivider.getStyleClass().add("separator-line");
+        VBox.setMargin(topDivider, new Insets(AppTheme.SPACING_XS, 0, AppTheme.SPACING_XS, 0));
 
-        VBox policyBox = new VBox(4);
-        Label policyLabel = new Label("DMARC Policy");
-        policyLabel.getStyleClass().add("label-field");
         dmarcPolicyCombo = new ComboBox<>(FXCollections.observableArrayList(
                 "reject (Strict)", "quarantine (Medium)", "none (Monitor)"
         ));
@@ -547,20 +1165,11 @@ public class SpfDmarcDialog extends Dialog<Void> {
         dmarcPolicyCombo.setMaxWidth(Double.MAX_VALUE);
         dmarcPolicyCombo.setOnAction(e -> updatePreview());
         StyleUtils.applyComboBox(dmarcPolicyCombo);
-        policyBox.getChildren().addAll(policyLabel, dmarcPolicyCombo);
-        HBox.setHgrow(policyBox, Priority.ALWAYS);
 
-        VBox pctBox = new VBox(4);
-        Label pctLabel = new Label("Apply %");
-        pctLabel.getStyleClass().add("label-field");
         dmarcPctSpinner = new Spinner<>(0, 100, 100, 10);
-        dmarcPctSpinner.setPrefWidth(90);
+        dmarcPctSpinner.setMaxWidth(Double.MAX_VALUE);
         dmarcPctSpinner.valueProperty().addListener((obs, oldVal, newVal) -> updatePreview());
-        pctBox.getChildren().addAll(pctLabel, dmarcPctSpinner);
 
-        VBox subBox = new VBox(4);
-        Label subLabel = new Label("Subdomain Policy");
-        subLabel.getStyleClass().add("label-field");
         subdomainPolicyCombo = new ComboBox<>(FXCollections.observableArrayList(
                 "(inherit)", "reject", "quarantine", "none"
         ));
@@ -568,58 +1177,59 @@ public class SpfDmarcDialog extends Dialog<Void> {
         subdomainPolicyCombo.setMaxWidth(Double.MAX_VALUE);
         subdomainPolicyCombo.setOnAction(e -> updatePreview());
         StyleUtils.applyComboBox(subdomainPolicyCombo);
-        subBox.getChildren().addAll(subLabel, subdomainPolicyCombo);
-        HBox.setHgrow(subBox, Priority.ALWAYS);
 
-        policyRow.getChildren().addAll(policyBox, pctBox, subBox);
+        GridPane policyGrid = new GridPane();
+        policyGrid.setHgap(AppTheme.SPACING_MD);
+        policyGrid.setVgap(AppTheme.SPACING_SM);
+        ColumnConstraints pc1 = new ColumnConstraints(); pc1.setPercentWidth(40); pc1.setFillWidth(true);
+        ColumnConstraints pc2 = new ColumnConstraints(); pc2.setPercentWidth(20); pc2.setFillWidth(true);
+        ColumnConstraints pc3 = new ColumnConstraints(); pc3.setPercentWidth(40); pc3.setFillWidth(true);
+        policyGrid.getColumnConstraints().addAll(pc1, pc2, pc3);
+        policyGrid.add(labeledField("DMARC Policy", dmarcPolicyCombo), 0, 0);
+        policyGrid.add(labeledField("Apply %", dmarcPctSpinner), 1, 0);
+        policyGrid.add(labeledField("Subdomain Policy", subdomainPolicyCombo), 2, 0);
 
-        // Reports row
-        HBox reportsRow = new HBox(AppTheme.SPACING_MD);
-        reportsRow.setAlignment(Pos.CENTER_LEFT);
-
-        VBox ruaBox = new VBox(4);
-        Label ruaLabel = new Label("Aggregate Reports (rua)");
-        ruaLabel.getStyleClass().add("label-field");
         ruaEmailField = new TextField();
         ruaEmailField.setPromptText("dmarc-reports@domain.com");
         ruaEmailField.setMaxWidth(Double.MAX_VALUE);
         ruaEmailField.textProperty().addListener((obs, oldVal, newVal) -> updatePreview());
         StyleUtils.applyTextField(ruaEmailField);
-        ruaBox.getChildren().addAll(ruaLabel, ruaEmailField);
-        HBox.setHgrow(ruaBox, Priority.ALWAYS);
 
-        VBox rufBox = new VBox(4);
-        Label rufLabel = new Label("Forensic Reports (ruf)");
-        rufLabel.getStyleClass().add("label-field");
         rufEmailField = new TextField();
         rufEmailField.setPromptText("(optional)");
         rufEmailField.setMaxWidth(Double.MAX_VALUE);
         rufEmailField.textProperty().addListener((obs, oldVal, newVal) -> updatePreview());
         StyleUtils.applyTextField(rufEmailField);
-        rufBox.getChildren().addAll(rufLabel, rufEmailField);
-        HBox.setHgrow(rufBox, Priority.ALWAYS);
 
-        reportsRow.getChildren().addAll(ruaBox, rufBox);
+        GridPane reportsGrid = new GridPane();
+        reportsGrid.setHgap(AppTheme.SPACING_MD);
+        reportsGrid.setVgap(AppTheme.SPACING_SM);
+        ColumnConstraints rc1 = new ColumnConstraints(); rc1.setPercentWidth(50); rc1.setFillWidth(true);
+        ColumnConstraints rc2 = new ColumnConstraints(); rc2.setPercentWidth(50); rc2.setFillWidth(true);
+        reportsGrid.getColumnConstraints().addAll(rc1, rc2);
+        reportsGrid.add(labeledField("Aggregate Reports (rua)", ruaEmailField), 0, 0);
+        reportsGrid.add(labeledField("Forensic Reports (ruf)", rufEmailField), 1, 0);
 
-        section.getChildren().addAll(enableDmarcCheckbox, policyRow, reportsRow);
+        section.getChildren().addAll(enableDmarcCheckbox, topDivider, policyGrid, reportsGrid);
         return section;
     }
 
     private VBox buildRecordPreview() {
         VBox previewCard = new VBox(AppTheme.SPACING_SM);
         previewCard.setPadding(new Insets(AppTheme.SPACING_LG));
+        // Theme-aware surface — was hardcoded DARK_BG, looked wrong in light mode.
         previewCard.setStyle(
-                "-fx-background-color: " + AppTheme.DARK_BG + ";" +
-                "-fx-border-color: " + AppTheme.DARK_BG_TERTIARY + ";");
+                "-fx-background-color: " + AppTheme.surfaceElevated() + ";" +
+                "-fx-border-color: " + AppTheme.border() + ";");
         previewCard.getStyleClass().add("card-flat");
 
         Label previewTitle = new Label("Record Preview");
-        previewTitle.setStyle("-fx-text-fill: " + AppTheme.DARK_ACCENT + ";");
+        previewTitle.setStyle("-fx-text-fill: " + AppTheme.accent() + ";");
         previewTitle.getStyleClass().add("label-field");
 
         spfPreviewLabel = new Label();
         spfPreviewLabel.setWrapText(true);
-        spfPreviewLabel.setStyle("-fx-text-fill: " + AppTheme.DARK_PRIMARY + "; -fx-padding: 6 0 2 0;");
+        spfPreviewLabel.setStyle("-fx-text-fill: " + AppTheme.primary() + "; -fx-padding: 6 0 2 0;");
         spfPreviewLabel.getStyleClass().add("mono");
         spfPreviewLabel.setMaxWidth(Double.MAX_VALUE);
 
@@ -628,7 +1238,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
 
         dmarcPreviewLabel = new Label();
         dmarcPreviewLabel.setWrapText(true);
-        dmarcPreviewLabel.setStyle("-fx-text-fill: " + AppTheme.DARK_WARNING + "; -fx-padding: 2 0 4 0;");
+        dmarcPreviewLabel.setStyle("-fx-text-fill: " + AppTheme.warning() + "; -fx-padding: 2 0 4 0;");
         dmarcPreviewLabel.getStyleClass().add("mono");
         dmarcPreviewLabel.setMaxWidth(Double.MAX_VALUE);
 
@@ -800,7 +1410,10 @@ public class SpfDmarcDialog extends Dialog<Void> {
                 r.ips = gc.ips != null && !gc.ips.isEmpty() ? new ArrayList<>(gc.ips) : new ArrayList<>(publicIps);
                 r.addARecords = gc.addARecords;
                 r.aRecordLimit = gc.addARecords && !gc.allIpsForARecords ? gc.aRecordCount : Integer.MAX_VALUE;
-                r.wipeExisting = gc.wipeExisting;
+                // Wipe is a global flag — one toolbar checkbox controls all groups
+                // so users don't tick it per group. Per-group gc.wipeExisting is
+                // still preserved for forward compat but overridden here.
+                r.wipeExisting = groupWipeCheck != null && groupWipeCheck.isSelected();
                 fillSharedOptions(r);
                 groups.add(r);
             }
@@ -848,8 +1461,8 @@ public class SpfDmarcDialog extends Dialog<Void> {
                                         .findFirst().map(g -> g.domain).orElse("")));
 
         javafx.scene.Node owner = getDialogPane();
-        com.agency.mtacontrol.service.operation.view.OperationLaunchSupport.launch(owner, op, input);
-        close();
+        com.agency.mtacontrol.service.operation.view.OperationLaunchSupport.launchAndExecute(owner, op, input);
+        javafx.application.Platform.runLater(this::close);
     }
 
     /** Copy the global SPF/DMARC form options into a group request. */
@@ -1038,7 +1651,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
             String domain = domainCombo.getValue() != null ? domainCombo.getValue() : "example.com";
             String displayName = hostname.equals("@") ? domain : hostname + "." + domain;
             spfPreviewLabel.setText(displayName + " TXT \"" + spf + "\"");
-            spfPreviewLabel.setStyle("-fx-text-fill: " + AppTheme.DARK_PRIMARY + "; -fx-padding: 6 0 2 0;");
+            spfPreviewLabel.setStyle("-fx-text-fill: " + AppTheme.primary() + "; -fx-padding: 6 0 2 0;");
         } else {
             spfPreviewLabel.setText("(SPF record disabled)");
             spfPreviewLabel.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-padding: 6 0 2 0;");
@@ -1055,7 +1668,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
                     subPolicy);
             String domain = domainCombo.getValue() != null ? domainCombo.getValue() : "example.com";
             dmarcPreviewLabel.setText("_dmarc." + domain + " TXT \"" + dmarc + "\"");
-            dmarcPreviewLabel.setStyle("-fx-text-fill: " + AppTheme.DARK_WARNING + "; -fx-padding: 2 0 4 0;");
+            dmarcPreviewLabel.setStyle("-fx-text-fill: " + AppTheme.warning() + "; -fx-padding: 2 0 4 0;");
         } else {
             dmarcPreviewLabel.setText("(DMARC record disabled)");
             dmarcPreviewLabel.setStyle("-fx-text-fill: " + AppTheme.textSecondary() + "; -fx-padding: 2 0 4 0;");
@@ -1320,6 +1933,43 @@ public class SpfDmarcDialog extends Dialog<Void> {
                 "-fx-padding: 3 10; -fx-background-radius: 10;" +
                 "-fx-font-size: " + (int) AppTheme.FONT_XS + "px; -fx-font-weight: 700;");
 
+        // Status pill — live-updates Ready/Incomplete/Empty as user edits the
+        // group. Matches the pattern used in the new wizard so both dialogs
+        // feel consistent.
+        Label statusPill = new Label("Empty");
+        statusPill.setStyle(
+                "-fx-background-color: " + AppTheme.neutral() + "22; -fx-text-fill: " + AppTheme.textSecondary() + ";" +
+                "-fx-padding: 3 10; -fx-background-radius: 10;" +
+                "-fx-font-size: " + (int) AppTheme.FONT_XS + "px; -fx-font-weight: 700;");
+        Runnable refreshStatusPill = () -> {
+            boolean hasIps = model.ips != null && !model.ips.isEmpty();
+            boolean hasDns = model.provider != null && model.account != null && model.domain != null;
+            if (hasIps && hasDns) {
+                statusPill.setText("Ready");
+                statusPill.setStyle(
+                        "-fx-background-color: " + AppTheme.success() + "22; -fx-text-fill: " + AppTheme.success() + ";" +
+                        "-fx-padding: 3 10; -fx-background-radius: 10;" +
+                        "-fx-font-size: " + (int) AppTheme.FONT_XS + "px; -fx-font-weight: 700;");
+            } else if (!hasIps && !hasDns) {
+                statusPill.setText("Empty");
+                statusPill.setStyle(
+                        "-fx-background-color: " + AppTheme.neutral() + "22; -fx-text-fill: " + AppTheme.textSecondary() + ";" +
+                        "-fx-padding: 3 10; -fx-background-radius: 10;" +
+                        "-fx-font-size: " + (int) AppTheme.FONT_XS + "px; -fx-font-weight: 700;");
+            } else {
+                statusPill.setText("Incomplete");
+                statusPill.setStyle(
+                        "-fx-background-color: " + AppTheme.warning() + "22; -fx-text-fill: " + AppTheme.warning() + ";" +
+                        "-fx-padding: 3 10; -fx-background-radius: 10;" +
+                        "-fx-font-size: " + (int) AppTheme.FONT_XS + "px; -fx-font-weight: 700;");
+            }
+        };
+        refreshStatusPill.run();
+        // Identify the pill so refreshStats() can re-run it on every edit
+        // without coupling card.getUserData() to anything but the SpfGroupData.
+        statusPill.setId("spf-group-status-pill");
+        statusPill.setUserData(refreshStatusPill);
+
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
@@ -1338,66 +1988,52 @@ public class SpfDmarcDialog extends Dialog<Void> {
         StyleUtils.applyIconButton(removeBtn);
         removeBtn.setOnAction(e -> { groupsContainer.getChildren().remove(card); groupConfigModels.remove(model); scheduleAutoSave(); });
 
-        header.getChildren().addAll(dot, nameField, ipCount, spacer, copyBtn, removeBtn);
+        header.getChildren().addAll(dot, nameField, ipCount, statusPill, spacer, copyBtn, removeBtn);
 
-        // ─── Config section ───
+        // ─── Config section (row-per-field stacked layout — mirrors the
+        // IP Renewal Wizard's SpfGroupPanelView so both dialogs feel
+        // identical). Widget creation stays as-is; only the final assembly
+        // switches from section-boxes-with-grid to stacked label:field rows.
         VBox configSection = new VBox(AppTheme.SPACING_MD);
         configSection.setPadding(new Insets(AppTheme.SPACING_LG, AppTheme.SPACING_XL, AppTheme.SPACING_LG, AppTheme.SPACING_XL));
 
-        // DNS Provider section box
-        VBox dnsSection = StyleUtils.createSectionBox("DNS Provider", FontAwesomeSolid.CLOUD);
-
-        GridPane grid = new GridPane();
-        grid.setHgap(AppTheme.SPACING_MD);
-        grid.setVgap(AppTheme.SPACING_SM);
-
-        Label provLabel = new Label("Provider");
-        provLabel.getStyleClass().add("label-field");
+        // Widgets — shape and ordering follow the wizard exactly.
         ComboBox<String> provCombo = new ComboBox<>();
         provCombo.getItems().addAll("Cloudflare", "DeSec", "GoDaddy", "Namecheap");
         provCombo.setPromptText("Select provider");
-        provCombo.setMaxWidth(Double.MAX_VALUE);
         provCombo.setPrefHeight(34);
+        provCombo.setPrefWidth(130);
         StyleUtils.applyComboBox(provCombo);
 
-        Label acctLabel = new Label("Account");
-        acctLabel.getStyleClass().add("label-field");
         ComboBox<String> acctCombo = new ComboBox<>();
         acctCombo.setPromptText("Select account");
-        acctCombo.setMaxWidth(Double.MAX_VALUE);
         acctCombo.setPrefHeight(34);
+        acctCombo.setPrefWidth(150);
         acctCombo.setDisable(true);
         StyleUtils.applyComboBox(acctCombo);
 
-        Label domLabel = new Label("Domain");
-        domLabel.getStyleClass().add("label-field");
         ComboBox<String> domCombo = new ComboBox<>();
         domCombo.setPromptText("Select domain");
-        domCombo.setMaxWidth(Double.MAX_VALUE);
         domCombo.setPrefHeight(34);
+        domCombo.setPrefWidth(180);
         domCombo.setDisable(true);
         StyleUtils.applyComboBox(domCombo);
 
-        Label subLabel = new Label("Subdomain");
-        subLabel.getStyleClass().add("label-field");
         TextField subField = new TextField(saved != null && saved.subdomain != null ? saved.subdomain : name.toLowerCase());
         subField.setPrefHeight(34);
+        subField.setPromptText("e.g. mail, smtp");
         subField.setUserData("spf-subdomain"); // Tag for regenerateAllSpfNames() lookup
         StyleUtils.applyTextField(subField);
         com.agency.mtacontrol.util.DnsShortcodeProcessor.attach(subField, "SPF");
         HBox.setHgrow(subField, Priority.ALWAYS);
 
-        // Random name button
-        Button randomBtn = new Button("Regen");
+        Button randomBtn = new Button();
         FontIcon diceIcon = new FontIcon(FontAwesomeSolid.DICE);
         diceIcon.setIconSize(11);
         randomBtn.setGraphic(diceIcon);
-        StyleUtils.applySuccessButton(randomBtn);
-        randomBtn.setTooltip(new Tooltip("Generate random subdomain name"));
+        StyleUtils.applyGhostButton(randomBtn);
+        randomBtn.setTooltip(new Tooltip("Randomize"));
         randomBtn.setOnAction(e -> { subField.setText(RandomNameGenerator.getInstance().generate("SPF")); scheduleAutoSave(); });
-
-        HBox subBox = new HBox(6, subField, randomBtn);
-        subBox.setAlignment(Pos.CENTER_LEFT);
 
         // Provider -> load accounts
         Runnable loadAccounts = () -> {
@@ -1447,8 +2083,10 @@ public class SpfDmarcDialog extends Dialog<Void> {
                         domCombo.setPromptText(domains.isEmpty() ? "No domains" : "Select domain");
                         if (saved != null && saved.domain != null && domains.contains(saved.domain)) {
                             domCombo.setValue(saved.domain);
+                            model.domain = saved.domain;
                         } else if (domains.size() == 1) {
                             domCombo.setValue(domains.get(0));
+                            model.domain = domains.get(0);
                         }
                     });
                 } catch (Exception ex) {
@@ -1461,65 +2099,31 @@ public class SpfDmarcDialog extends Dialog<Void> {
         // Domain change -> update model + auto-save
         domCombo.setOnAction(e -> { model.domain = domCombo.getValue() != null ? domCombo.getValue().toString() : null; scheduleAutoSave(); });
 
-        grid.add(provLabel, 0, 0); grid.add(provCombo, 0, 1);
-        grid.add(acctLabel, 1, 0); grid.add(acctCombo, 1, 1);
-        grid.add(domLabel, 2, 0); grid.add(domCombo, 2, 1);
-        grid.add(subLabel, 3, 0); grid.add(subBox, 3, 1);
-
-        ColumnConstraints cc1 = new ColumnConstraints();
-        cc1.setPercentWidth(22);
-        ColumnConstraints cc2 = new ColumnConstraints();
-        cc2.setPercentWidth(25);
-        ColumnConstraints cc3 = new ColumnConstraints();
-        cc3.setPercentWidth(30);
-        ColumnConstraints cc4 = new ColumnConstraints();
-        cc4.setPercentWidth(23);
-        grid.getColumnConstraints().addAll(cc1, cc2, cc3, cc4);
-
-        dnsSection.getChildren().add(grid);
-
-        // Policies section box
-        VBox policiesSection = StyleUtils.createSectionBox("Policies", FontAwesomeSolid.SLIDERS_H);
-
-        HBox policyRow = new HBox(AppTheme.SPACING_LG);
-        policyRow.setAlignment(Pos.CENTER_LEFT);
-
-        VBox spfBox = new VBox(4);
-        Label spfLabel = new Label("SPF Policy");
-        spfLabel.getStyleClass().add("text-primary-color");
-        spfLabel.getStyleClass().add("label-field");
+        // Policy combos (flat — wizard uses inline "SPF:" / "DMARC:" labels)
         ComboBox<String> spfCombo = new ComboBox<>();
         spfCombo.getItems().addAll("~all (SoftFail)", "-all (Fail)", "?all (Neutral)");
         spfCombo.setValue(saved != null && saved.spfPolicy != null ? saved.spfPolicy : "~all (SoftFail)");
         spfCombo.setPrefHeight(34);
-        spfCombo.setMaxWidth(Double.MAX_VALUE);
+        spfCombo.setPrefWidth(170);
         StyleUtils.applyComboBox(spfCombo);
-        spfBox.getChildren().addAll(spfLabel, spfCombo);
-        HBox.setHgrow(spfBox, Priority.ALWAYS);
 
-        VBox dmarcBox = new VBox(4);
-        Label dmarcLabel = new Label("DMARC Policy");
-        dmarcLabel.getStyleClass().add("text-primary-color");
-        dmarcLabel.getStyleClass().add("label-field");
         ComboBox<String> dmarcCombo = new ComboBox<>();
         dmarcCombo.getItems().addAll("none", "quarantine", "reject");
         dmarcCombo.setValue(saved != null && saved.dmarcPolicy != null ? saved.dmarcPolicy : "quarantine");
         dmarcCombo.setPrefHeight(34);
-        dmarcCombo.setMaxWidth(Double.MAX_VALUE);
+        dmarcCombo.setPrefWidth(150);
         StyleUtils.applyComboBox(dmarcCombo);
-        dmarcBox.getChildren().addAll(dmarcLabel, dmarcCombo);
-        HBox.setHgrow(dmarcBox, Priority.ALWAYS);
 
-        policyRow.getChildren().addAll(spfBox, dmarcBox);
-        policiesSection.getChildren().add(policyRow);
+        // DMARC email field
+        TextField emailField = new TextField(saved != null && saved.dmarcEmail != null ? saved.dmarcEmail : "");
+        emailField.setPromptText("rua/ruf email (optional)");
+        emailField.setPrefHeight(34);
+        StyleUtils.applyTextField(emailField);
+        HBox.setHgrow(emailField, Priority.ALWAYS);
+        emailField.textProperty().addListener((o, ov, nv) -> { model.dmarcEmail = nv; scheduleAutoSave(); });
 
-        // A Records section box
-        VBox aRecordsSection = StyleUtils.createSectionBox("A Records", FontAwesomeSolid.SERVER);
-
-        HBox aRecordRow = new HBox(AppTheme.SPACING_MD);
-        aRecordRow.setAlignment(Pos.CENTER_LEFT);
-
-        CheckBox addARecordsCheck = new CheckBox("Add A records");
+        // A Records widgets
+        CheckBox addARecordsCheck = new CheckBox("Add A records for IPs");
         addARecordsCheck.setSelected(model.addARecords);
         addARecordsCheck.getStyleClass().add("styled-checkbox");
 
@@ -1567,10 +2171,42 @@ public class SpfDmarcDialog extends Dialog<Void> {
             scheduleAutoSave();
         });
 
-        aRecordRow.getChildren().addAll(addARecordsCheck, aRecordModeCombo, aRecordCountSpinner, aRecordInfo);
-        aRecordsSection.getChildren().add(aRecordRow);
+        // ───── Row assembly — matches the wizard's SpfGroupPanelView order
+        // exactly: Subdomain → Policies → DMARC Email → A Records → DNS.
+        // Reuses all widgets + listeners above; only the visual container
+        // changes from section-boxes to flat label-prefixed rows.
 
-        configSection.getChildren().addAll(dnsSection, policiesSection, aRecordsSection);
+        // 1. Subdomain row
+        Label subLabel = rowLabel("Subdomain:");
+        HBox subdomainRow = new HBox(AppTheme.SPACING_SM, subLabel, subField, randomBtn);
+        subdomainRow.setAlignment(Pos.CENTER_LEFT);
+
+        // 2. SPF / DMARC policies row
+        HBox policyRow = new HBox(AppTheme.SPACING_SM,
+                rowLabel("SPF:"), spfCombo,
+                inlineLabel("DMARC:"), dmarcCombo);
+        policyRow.setAlignment(Pos.CENTER_LEFT);
+
+        // 3. DMARC email row
+        HBox emailRow = new HBox(AppTheme.SPACING_SM, rowLabel("DMARC Email:"), emailField);
+        emailRow.setAlignment(Pos.CENTER_LEFT);
+
+        // 4. A records (checkbox + indented options row, mirrors wizard)
+        HBox aRecordOptions = new HBox(AppTheme.SPACING_SM,
+                aRecordModeCombo, aRecordCountSpinner, aRecordInfo);
+        aRecordOptions.setAlignment(Pos.CENTER_LEFT);
+        aRecordOptions.setPadding(new Insets(0, 0, 0, 20));
+        aRecordOptions.visibleProperty().bind(addARecordsCheck.selectedProperty());
+        aRecordOptions.managedProperty().bind(addARecordsCheck.selectedProperty());
+
+        // 5. DNS provider cascade (inline combos)
+        HBox dnsRow = new HBox(AppTheme.SPACING_SM,
+                rowLabel("DNS:"), provCombo, acctCombo, domCombo);
+        dnsRow.setAlignment(Pos.CENTER_LEFT);
+
+        configSection.getChildren().addAll(
+                subdomainRow, policyRow, emailRow,
+                addARecordsCheck, aRecordOptions, dnsRow);
 
         // Sync UI -> model on every change, then auto-save
         nameField.textProperty().addListener((o, ov, nv) -> { model.name = nv; scheduleAutoSave(); });
@@ -1637,23 +2273,35 @@ public class SpfDmarcDialog extends Dialog<Void> {
             ToastNotification.success("Group config copied to clipboard");
         });
 
-        // Restore saved provider/account/domain -- trigger account + domain loading
+        // Restore saved provider/account/domain — setValue() does NOT fire
+        // the combo's setOnAction handler, so the SpfGroupData model fields
+        // would stay null and validation would wrongly report "No valid
+        // group configurations found". Write them explicitly here so the
+        // apply path sees a complete config.
         if (saved != null && saved.provider != null) {
             provCombo.setValue(saved.provider);
-            // Manually trigger account loading (setOnAction doesn't fire for setValue)
+            model.provider = saved.provider;
             loadAccounts.run();
             if (saved.account != null) {
                 Platform.runLater(() -> {
                     if (acctCombo.getItems().contains(saved.account)) {
                         acctCombo.setValue(saved.account);
+                        model.account = saved.account;
                     } else if (!acctCombo.getItems().isEmpty()) {
                         acctCombo.setValue(acctCombo.getItems().get(0));
+                        model.account = acctCombo.getItems().get(0);
                     }
+                    // Domain loads async via acctCombo's setOnAction — but that
+                    // handler also doesn't fire for setValue(). Trigger it
+                    // manually so the domain dropdown populates, and let the
+                    // async callback set model.domain when the saved domain
+                    // arrives in the list.
+                    acctCombo.getOnAction().handle(null);
                 });
             }
         } else {
-            // No saved config -- auto-select Cloudflare if it's the default
             provCombo.setValue("Cloudflare");
+            model.provider = "Cloudflare";
             loadAccounts.run();
         }
 
@@ -1688,6 +2336,12 @@ public class SpfDmarcDialog extends Dialog<Void> {
         if (suppressAutoSave) return; // Skip during batch operations (e.g., regenerate all names)
         // Use short debounce to coalesce rapid changes (e.g., typing in subdomain field)
         autoSaveDebounce.playFromStart();
+        // Header stats reflect group count/domain count/ready state — refresh
+        // immediately (not on debounce) so the top bar tracks user input live.
+        refreshStats();
+        // Any edit while a preset is loaded counts as a dirty change that the
+        // preset auto-save debounce should flush back to the preset key.
+        markPresetDirty();
     }
 
     private void saveGroupsToVault() {
@@ -1791,6 +2445,8 @@ public class SpfDmarcDialog extends Dialog<Void> {
         public String subdomain;
         public String spfPolicy;
         public String dmarcPolicy;
+        /** rua/ruf email for DMARC — matches the wizard's SpfGroupConfig.dmarcEmail. */
+        public String dmarcEmail;
         public boolean wipeExisting;
         public boolean addARecords = true;
         public boolean allIpsForARecords = true;  // true = all group IPs, false = custom count

@@ -1359,12 +1359,19 @@ public class SetPtrDialog extends Dialog<Void> {
                 new com.agency.mtacontrol.service.operation.impl.SetPtrOperation();
 
         javafx.scene.Node owner = getDialogPane();
+        // launchAndExecute (not launch) so the operation starts immediately —
+        // the user already configured everything in this dialog; showing a
+        // second Configure screen looked like the dialog "disappeared without
+        // running anything".
         javafx.stage.Stage stage = com.agency.mtacontrol.service.operation.view.OperationLaunchSupport
-                .launch(owner, op, input);
+                .launchAndExecute(owner, op, input);
         if (onComplete != null) {
             stage.setOnHidden(ev -> onComplete.run());
         }
-        close();
+        // Close on next pulse so the runner Stage has time to be raised by the
+        // WM and grab focus. Closing synchronously here drops focus to the main
+        // window before the runner is visible.
+        javafx.application.Platform.runLater(this::close);
     }
 
     /**

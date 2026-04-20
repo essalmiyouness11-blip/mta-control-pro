@@ -1,0 +1,865 @@
+package com.agency.mtacontrol.ui.components.diagnostics;
+
+import com.agency.mtacontrol.security.AuditLogger;
+import com.agency.mtacontrol.security.SessionHeartbeatService;
+import com.agency.mtacontrol.security.SessionRegistry;
+import com.agency.mtacontrol.service.OperationManager;
+import com.agency.mtacontrol.ui.components.ToastNotification;
+import com.agency.mtacontrol.ui.theme.AppTheme;
+import com.agency.mtacontrol.ui.theme.StyleUtils;
+import javafx.application.Platform;
+import javafx.beans.binding.Bindings;
+import javafx.collections.ListChangeListener;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.chart.BarChart;
+import javafx.scene.chart.CategoryAxis;
+import javafx.scene.chart.NumberAxis;
+import javafx.scene.chart.XYChart;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.collections.transformation.FilteredList;
+import javafx.collections.transformation.SortedList;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.ProgressBar;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TableCell;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
+import org.kordamp.ikonli.javafx.FontIcon;
+
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+/**
+ * Full-screen admin-only "Team Activity" dashboard — the single page admins
+ * open to answer "what is my team doing right now and recently?"
+ *
+ * <p>Three panels:
+ * <ul>
+ *   <li><b>Live Operations</b> (left) — bound to {@link OperationManager#getOperations()},
+ *       filtered to RUNNING. Auto-updates via FX observable list.</li>
+ *   <li><b>Team Activity Feed</b> (center) — unified scrollable timeline of every
+ *       audit entry across all users, auto-refreshes every 15s.</li>
+ *   <li><b>Productivity Overview</b> (right) — session-count stat cards + 14-day
+ *       actions-per-day bar chart + top-5 most-active users.</li>
+ * </ul>
+ *
+ * <p>Designed to be embedded in the main content pane by
+ * {@code MainController.showTeamActivity()} — not a separate window.
+ */
+public class TeamActivityDashboard extends BorderPane {
+
+    private static final DateTimeFormatter TIME_FMT =
+            DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.systemDefault());
+    private static final DateTimeFormatter DATE_FMT =
+            DateTimeFormatter.ofPattern("MM-dd");
+
+    private final OperationManager operationManager;
+    private final SessionRegistry sessionRegistry;
+
+    private final VBox liveOpsContainer;
+    private final VBox feedContainer;
+    private final VBox productivityContainer;
+    private final Label refreshedAtLabel;
+    private Label witnessLabel;
+
+    private final javafx.animation.Timeline refresher;
+
+    /** Cached bar chart — reused across refreshes to avoid re-layouting. */
+    private BarChart<String, Number> cachedBarChart;
+    private XYChart.Series<String, Number> cachedChartSeries;
+
+    /** Sortable/filterable team feed — state created lazily in renderFeed. */
+    private final ObservableList<AuditLogger.AuditEntry> feedData = FXCollections.observableArrayList();
+    private FilteredList<AuditLogger.AuditEntry> filteredFeed;
+    private TableView<AuditLogger.AuditEntry> feedTable;
+    private TextField feedSearch;
+    private ComboBox<String> feedUserFilter;
+    private ComboBox<String> feedActionFilter;
+    private Label feedSummaryLabel;
+
+    public TeamActivityDashboard(OperationManager operationManager, Path vaultDirectory) {
+        this.operationManager = operationManager;
+        this.sessionRegistry = new SessionRegistry(vaultDirectory);
+
+        setPadding(new Insets(14));
+        setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + ";");
+
+        // ── Header ──
+        setTop(buildHeader());
+
+        // ── Main area: 3 panels ──
+        liveOpsContainer = panelBox();
+        feedContainer = panelBox();
+        productivityContainer = panelBox();
+
+        HBox main = new HBox(AppTheme.SPACING_MD);
+        main.setPadding(new Insets(8, 0, 0, 0));
+
+        VBox leftCol = wrapPanel("Live Operations", FontAwesomeSolid.PLAY_CIRCLE,
+                AppTheme.PRIMARY, liveOpsContainer, 280);
+        VBox centerCol = wrapPanel("Team Activity Feed", FontAwesomeSolid.STREAM,
+                AppTheme.INFO, feedContainer, 0);
+        HBox.setHgrow(centerCol, Priority.ALWAYS);
+        VBox rightCol = wrapPanel("Productivity Overview", FontAwesomeSolid.CHART_BAR,
+                AppTheme.SUCCESS, productivityContainer, 320);
+
+        main.getChildren().addAll(leftCol, centerCol, rightCol);
+        setCenter(main);
+
+        // ── Footer ──
+        refreshedAtLabel = new Label();
+        refreshedAtLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+        witnessLabel = new Label();
+        witnessLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+        updateWitnessLabel(witnessLabel);
+
+        Region footerSpacer = new Region();
+        HBox.setHgrow(footerSpacer, Priority.ALWAYS);
+        HBox footer = new HBox(AppTheme.SPACING_SM, refreshedAtLabel, footerSpacer, witnessLabel);
+        footer.setPadding(new Insets(6, 0, 0, 0));
+        setBottom(footer);
+
+        // ── Live binding for Live Operations ──
+        if (operationManager != null) {
+            // Initial render + listen for changes
+            operationManager.getOperations().addListener(
+                    (ListChangeListener<OperationManager.Operation>) c -> Platform.runLater(this::renderLiveOps));
+        }
+
+        // ── Auto-refresh timer for feed + productivity ──
+        // 60s (not 15s) — avoids redundant disk reads when admin is away from
+        // this tab. Manual "Refresh" button still gives instant updates.
+        refresher = new javafx.animation.Timeline(
+                new javafx.animation.KeyFrame(javafx.util.Duration.seconds(60), e -> refreshFeedAndStats()));
+        refresher.setCycleCount(javafx.animation.Timeline.INDEFINITE);
+        if (!com.agency.mtacontrol.service.FeatureFlags.teamFeaturesDisabled()) {
+            refresher.play();
+        }
+
+        // Stop refresher when dashboard is removed from scene — saves cycles
+        // when admin navigates elsewhere, restart when they come back.
+        sceneProperty().addListener((obs, o, n) -> {
+            if (n == null) refresher.stop();
+            else if (!refresher.getStatus().equals(javafx.animation.Animation.Status.RUNNING)) {
+                refresher.play();
+            }
+        });
+
+        // Initial render
+        renderLiveOps();
+        refreshFeedAndStats();
+    }
+
+    // ──────────────── Header ────────────────
+
+    private Node buildHeader() {
+        FontIcon icon = new FontIcon(FontAwesomeSolid.USERS_COG);
+        icon.setIconSize(22);
+        icon.setIconColor(Color.web(AppTheme.PRIMARY));
+
+        Label title = new Label("Team Activity");
+        title.setStyle("-fx-font-size: 18px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+
+        Label subtitle = new Label("Live operations, unified activity feed, and productivity metrics — all fully audited.");
+        subtitle.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+
+        VBox titleBox = new VBox(2, title, subtitle);
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        Button refreshBtn = new Button("Refresh");
+        refreshBtn.setGraphic(iconSmall(FontAwesomeSolid.SYNC));
+        StyleUtils.applyGhostButton(refreshBtn);
+        refreshBtn.setTooltip(new Tooltip(
+                "Pull latest activity from all machines and re-render"));
+        refreshBtn.setOnAction(e -> {
+            // Force immediate remote pull so admin sees the freshest team activity
+            com.agency.mtacontrol.security.CrossMachineAuditSync.get().pullNow();
+            renderLiveOps();
+            // Give the pull a second to land before re-rendering
+            new Thread(() -> {
+                try { Thread.sleep(1500); } catch (InterruptedException ignored) {}
+                Platform.runLater(this::refreshFeedAndStats);
+            }, "team-activity-manual-refresh").start();
+        });
+
+        Button openAuditBtn = new Button("Open Audit Log");
+        openAuditBtn.setGraphic(iconSmall(FontAwesomeSolid.CLIPBOARD_LIST));
+        StyleUtils.applySecondaryButton(openAuditBtn);
+        openAuditBtn.setOnAction(e -> new AuditLogViewerDialog(getScene() != null ? getScene().getWindow() : null).show());
+
+        Button alertRulesBtn = new Button("Alert Rules");
+        alertRulesBtn.setGraphic(iconSmall(FontAwesomeSolid.BELL));
+        StyleUtils.applyGhostButton(alertRulesBtn);
+        alertRulesBtn.setTooltip(new Tooltip("Configure anomaly detection rules that alert all admins"));
+        alertRulesBtn.setOnAction(e -> new AlertRuleEditorDialog(
+                getScene() != null ? getScene().getWindow() : null).show());
+
+        Button exportScheduleBtn = new Button("Scheduled Export");
+        exportScheduleBtn.setGraphic(iconSmall(FontAwesomeSolid.FILE_EXPORT));
+        StyleUtils.applyGhostButton(exportScheduleBtn);
+        exportScheduleBtn.setTooltip(new Tooltip(
+                "Configure daily audit-log CSV exports for compliance review"));
+        exportScheduleBtn.setOnAction(e -> new ScheduledExportSettingsDialog(
+                getScene() != null ? getScene().getWindow() : null).show());
+
+        HBox header = new HBox(AppTheme.SPACING_MD, icon, titleBox, spacer,
+                refreshBtn, alertRulesBtn, exportScheduleBtn, openAuditBtn);
+        header.setAlignment(Pos.CENTER_LEFT);
+        header.setPadding(new Insets(0, 0, 10, 0));
+        return header;
+    }
+
+    // ──────────────── Live Operations panel ────────────────
+
+    private void renderLiveOps() {
+        liveOpsContainer.getChildren().clear();
+        if (operationManager == null) {
+            liveOpsContainer.getChildren().add(emptyLabel("Operation manager not available"));
+            return;
+        }
+        // Filter to running operations (and recent pending)
+        List<OperationManager.Operation> running = operationManager.getOperations().stream()
+                .filter(op -> op.getStatus() == OperationManager.OperationStatus.RUNNING
+                        || op.getStatus() == OperationManager.OperationStatus.PENDING)
+                .sorted((a, b) -> {
+                    LocalDateTime aT = a.getStartTime(), bT = b.getStartTime();
+                    if (aT == null && bT == null) return 0;
+                    if (aT == null) return 1;
+                    if (bT == null) return -1;
+                    return bT.compareTo(aT);
+                })
+                .collect(Collectors.toList());
+
+        if (running.isEmpty()) {
+            VBox empty = new VBox(AppTheme.SPACING_SM);
+            empty.setAlignment(Pos.CENTER);
+            empty.setPadding(new Insets(30, 12, 30, 12));
+            FontIcon check = new FontIcon(FontAwesomeSolid.CHECK_CIRCLE);
+            check.setIconSize(24);
+            check.setIconColor(Color.web(AppTheme.SUCCESS));
+            Label msg = new Label("No running operations");
+            msg.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+            Label sub = new Label("The team is idle.");
+            sub.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+            empty.getChildren().addAll(check, msg, sub);
+            liveOpsContainer.getChildren().add(empty);
+            return;
+        }
+
+        for (OperationManager.Operation op : running) {
+            liveOpsContainer.getChildren().add(buildLiveOpRow(op));
+        }
+    }
+
+    private Node buildLiveOpRow(OperationManager.Operation op) {
+        VBox card = new VBox(4);
+        card.setPadding(new Insets(10, 12, 10, 12));
+        card.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; "
+                + "-fx-border-color: " + AppTheme.BORDER + "; "
+                + "-fx-border-radius: " + AppTheme.RADIUS_MD + "; "
+                + "-fx-background-radius: " + AppTheme.RADIUS_MD + ";");
+
+        // Header row: type + status
+        FontIcon statusDot = new FontIcon(FontAwesomeSolid.CIRCLE);
+        statusDot.setIconSize(8);
+        statusDot.setIconColor(op.getStatus() == OperationManager.OperationStatus.RUNNING
+                ? Color.web(AppTheme.PRIMARY) : Color.web(AppTheme.WARNING));
+        Label name = new Label(op.getName() != null ? op.getName()
+                : (op.getType() != null ? op.getType().toString() : "Operation"));
+        name.setStyle("-fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        HBox nameRow = new HBox(AppTheme.SPACING_XS, statusDot, name);
+        nameRow.setAlignment(Pos.CENTER_LEFT);
+
+        // Progress bar
+        ProgressBar pb = new ProgressBar();
+        pb.progressProperty().bind(Bindings.createDoubleBinding(
+                () -> op.getProgress() / 100.0, op.progressProperty()));
+        pb.setMaxWidth(Double.MAX_VALUE);
+        pb.setPrefHeight(4);
+
+        // Meta row: user + duration
+        String startedBy = op.getAccountName() != null ? op.getAccountName() : "—";
+        String duration = formatDuration(op.getStartTime());
+        Label meta = new Label(startedBy + "  ·  " + duration);
+        meta.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+
+        // Phase + cancel
+        Label phase = new Label(op.getCurrentPhase() != null ? op.getCurrentPhase() : "");
+        phase.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-font-style: italic;");
+
+        Button cancelBtn = new Button();
+        FontIcon cancelIcon = new FontIcon(FontAwesomeSolid.STOP);
+        cancelIcon.setIconSize(10);
+        cancelBtn.setGraphic(cancelIcon);
+        cancelBtn.setTooltip(new Tooltip("Cancel this operation"));
+        cancelBtn.setStyle("-fx-background-color: transparent; -fx-cursor: hand; "
+                + "-fx-padding: 2 6; -fx-text-fill: " + AppTheme.DANGER + ";");
+        cancelBtn.setOnAction(e -> {
+            boolean cancelled = operationManager.cancelOperation(op.getId());
+            if (cancelled) {
+                ToastNotification.success("Cancel requested for " + op.getName());
+            } else {
+                ToastNotification.warning("Could not cancel — may have already finished");
+            }
+        });
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        HBox phaseRow = new HBox(AppTheme.SPACING_XS, phase, spacer, cancelBtn);
+        phaseRow.setAlignment(Pos.CENTER_LEFT);
+
+        card.getChildren().addAll(nameRow, pb, meta, phaseRow);
+        return card;
+    }
+
+    // ──────────────── Team Activity Feed panel ────────────────
+
+    private void refreshFeedAndStats() {
+        // Show loading state immediately so the UI never feels stuck
+        showLoadingStates();
+        new Thread(() -> {
+            // Do ALL DB + S3 work on this background thread — never block the FX thread.
+            // Aggregator merges local + cached-remote so the dashboard shows
+            // team-wide activity, not just this machine's.
+            List<AuditLogger.AuditEntry> recent;
+            Map<LocalDate, Long> byDay;
+            try {
+                recent = com.agency.mtacontrol.security.CrossMachineAuditSync.get()
+                        .getAllRecentEntries(80, 7);
+                recent = com.agency.mtacontrol.security.AuditVisibility.scope(recent);
+            } catch (Exception e) {
+                recent = List.of();
+            }
+            try {
+                // 7 days (not 14) keeps the chart query cheap. Limited to 2000
+                // entries — plenty for histogram buckets even on active teams
+                // but avoids allocating a 3-5MB list every refresh cycle.
+                List<AuditLogger.AuditEntry> chartWindow =
+                        com.agency.mtacontrol.security.CrossMachineAuditSync.get()
+                                .getAllRecentEntries(2000, 7);
+                chartWindow = com.agency.mtacontrol.security.AuditVisibility.scope(chartWindow);
+                byDay = chartWindow.stream()
+                        .filter(e -> e.getTimestamp() != null)
+                        .collect(Collectors.groupingBy(
+                                e -> e.getTimestamp().atZone(ZoneId.systemDefault()).toLocalDate(),
+                                Collectors.counting()));
+            } catch (Exception e) {
+                byDay = Map.of();
+            }
+            final var finalRecent = recent;
+            final var finalByDay = byDay;
+            Platform.runLater(() -> {
+                renderFeed(finalRecent);
+                renderProductivity(finalRecent, finalByDay);
+                refreshedAtLabel.setText("Refreshed at " + TIME_FMT.format(Instant.now())
+                        + " · auto-refreshes every 60s");
+                if (witnessLabel != null) updateWitnessLabel(witnessLabel);
+            });
+        }, "team-activity-refresh").start();
+    }
+
+    private void showLoadingStates() {
+        if (feedContainer.getChildren().isEmpty()) {
+            feedContainer.getChildren().add(loadingLabel("Loading activity…"));
+        }
+        if (productivityContainer.getChildren().isEmpty()) {
+            productivityContainer.getChildren().add(loadingLabel("Loading metrics…"));
+        }
+    }
+
+    private Label loadingLabel(String text) {
+        Label l = new Label(text);
+        l.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; "
+                + "-fx-font-style: italic; -fx-padding: 20 8 20 8;");
+        l.setMaxWidth(Double.MAX_VALUE);
+        l.setAlignment(Pos.CENTER);
+        return l;
+    }
+
+    private void renderFeed(List<AuditLogger.AuditEntry> entries) {
+        if (feedTable == null) buildFeedTableOnce();
+        feedData.setAll(entries);
+        refreshFeedFilterOptions(entries);
+        applyFeedPredicate();
+    }
+
+    /** Build the filter bar + TableView once, reuse across refreshes. */
+    private void buildFeedTableOnce() {
+        feedSearch = new TextField();
+        feedSearch.setPromptText("Search user, action, details, or resource (IP / allocation / server)…");
+        feedSearch.textProperty().addListener((obs, o, n) -> applyFeedPredicate());
+        HBox.setHgrow(feedSearch, Priority.ALWAYS);
+
+        feedUserFilter = new ComboBox<>();
+        feedUserFilter.setPromptText("Any user");
+        feedUserFilter.getItems().add("");
+        feedUserFilter.setOnAction(e -> applyFeedPredicate());
+        feedUserFilter.setMinWidth(120);
+
+        feedActionFilter = new ComboBox<>();
+        feedActionFilter.setPromptText("Any action");
+        feedActionFilter.getItems().add("");
+        feedActionFilter.setOnAction(e -> applyFeedPredicate());
+        feedActionFilter.setMinWidth(140);
+
+        Button clear = new Button("Clear");
+        clear.setOnAction(e -> {
+            feedSearch.clear();
+            feedUserFilter.setValue(null);
+            feedActionFilter.setValue(null);
+            applyFeedPredicate();
+        });
+
+        HBox filterBar = new HBox(AppTheme.SPACING_SM, feedSearch, feedUserFilter, feedActionFilter, clear);
+        filterBar.setAlignment(Pos.CENTER_LEFT);
+        filterBar.setPadding(new Insets(0, 0, AppTheme.SPACING_SM, 0));
+
+        filteredFeed = new FilteredList<>(feedData, e -> true);
+        SortedList<AuditLogger.AuditEntry> sorted = new SortedList<>(filteredFeed);
+
+        feedTable = new TableView<>(sorted);
+        sorted.comparatorProperty().bind(feedTable.comparatorProperty());
+        feedTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_SUBSEQUENT_COLUMNS);
+        feedTable.setPlaceholder(new Label("No matching activity"));
+        feedTable.getStyleClass().add("live-target-table");
+
+        TableColumn<AuditLogger.AuditEntry, Instant> timeCol = new TableColumn<>("When");
+        timeCol.setCellValueFactory(c -> new javafx.beans.property.SimpleObjectProperty<>(
+                c.getValue().getTimestamp()));
+        timeCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(Instant ts, boolean empty) {
+                super.updateItem(ts, empty);
+                if (empty || ts == null) { setText(null); setTooltip(null); return; }
+                setText(formatRelative(ts));
+                setTooltip(new Tooltip(TIME_FMT.format(ts) + " · " + ts));
+                setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+            }
+        });
+        timeCol.setComparator(java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder()));
+        timeCol.setPrefWidth(90);
+
+        TableColumn<AuditLogger.AuditEntry, String> userCol = new TableColumn<>("User");
+        userCol.setCellValueFactory(c -> new SimpleStringProperty(
+                c.getValue().getUsername() != null ? c.getValue().getUsername() : "—"));
+        userCol.setPrefWidth(120);
+        userCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(String v, boolean empty) {
+                super.updateItem(v, empty);
+                if (empty || v == null) { setText(null); setGraphic(null); return; }
+                String initial = v.isEmpty() ? "?" : v.substring(0, 1).toUpperCase();
+                Label avatar = new Label(initial);
+                avatar.setStyle("-fx-background-color: " + userColor(v) + "; -fx-text-fill: white; "
+                        + "-fx-font-size: 10px; -fx-font-weight: 700; "
+                        + "-fx-min-width: 18; -fx-min-height: 18; -fx-max-width: 18; -fx-max-height: 18; "
+                        + "-fx-alignment: center; -fx-background-radius: 9;");
+                Label nameLabel = new Label(v);
+                nameLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: 600;");
+                HBox row = new HBox(6, avatar, nameLabel);
+                row.setAlignment(Pos.CENTER_LEFT);
+                setGraphic(row);
+                setText(null);
+            }
+        });
+
+        TableColumn<AuditLogger.AuditEntry, String> actionCol = new TableColumn<>("Action");
+        actionCol.setCellValueFactory(c -> new SimpleStringProperty(
+                c.getValue().getAction() != null ? c.getValue().getAction().replace('_', ' ') : ""));
+        actionCol.setPrefWidth(160);
+        actionCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(String v, boolean empty) {
+                super.updateItem(v, empty);
+                if (empty || v == null) { setText(null); setStyle(""); return; }
+                setText(v);
+                setStyle("-fx-text-fill: " + actionColor(getTableView().getItems().get(getIndex()).getAction())
+                        + "; -fx-font-weight: 600; -fx-font-size: 11px;");
+            }
+        });
+
+        TableColumn<AuditLogger.AuditEntry, String> detailsCol = new TableColumn<>("Details");
+        detailsCol.setCellValueFactory(c -> new SimpleStringProperty(
+                (c.getValue().getDetails() != null ? c.getValue().getDetails() : "")
+                        + (c.getValue().getAdditionalData() != null
+                                ? "  " + c.getValue().getAdditionalData() : "")));
+        detailsCol.setPrefWidth(360);
+        detailsCol.setCellFactory(col -> new TableCell<>() {
+            @Override protected void updateItem(String v, boolean empty) {
+                super.updateItem(v, empty);
+                if (empty || v == null) { setText(null); setTooltip(null); return; }
+                setText(v);
+                setTooltip(new Tooltip(v));
+                setStyle("-fx-font-size: 11px;");
+            }
+        });
+
+        feedTable.getColumns().addAll(timeCol, userCol, actionCol, detailsCol);
+        feedTable.getSortOrder().add(timeCol);
+        timeCol.setSortType(TableColumn.SortType.DESCENDING);
+
+        feedSummaryLabel = new Label();
+        feedSummaryLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY
+                + "; -fx-padding: " + AppTheme.SPACING_XS + " 0 0 0;");
+
+        VBox.setVgrow(feedTable, Priority.ALWAYS);
+        feedContainer.getChildren().clear();
+        feedContainer.getChildren().addAll(filterBar, feedTable, feedSummaryLabel);
+    }
+
+    /** Rebuild user + action dropdown options from current entries. Preserves selection. */
+    private void refreshFeedFilterOptions(List<AuditLogger.AuditEntry> entries) {
+        java.util.Set<String> users = new java.util.TreeSet<>();
+        java.util.Set<String> actions = new java.util.TreeSet<>();
+        for (AuditLogger.AuditEntry e : entries) {
+            if (e.getUsername() != null) users.add(e.getUsername());
+            if (e.getAction() != null) actions.add(e.getAction());
+        }
+        String savedUser = feedUserFilter.getValue();
+        String savedAction = feedActionFilter.getValue();
+        feedUserFilter.getItems().setAll("");
+        feedUserFilter.getItems().addAll(users);
+        feedActionFilter.getItems().setAll("");
+        feedActionFilter.getItems().addAll(actions);
+        if (savedUser != null && users.contains(savedUser)) feedUserFilter.setValue(savedUser);
+        if (savedAction != null && actions.contains(savedAction)) feedActionFilter.setValue(savedAction);
+    }
+
+    /** Apply current search + dropdown filters to the feed and update summary. */
+    private void applyFeedPredicate() {
+        if (filteredFeed == null) return;
+        String q = feedSearch.getText() != null ? feedSearch.getText().trim().toLowerCase() : "";
+        String userSel = feedUserFilter.getValue();
+        String actionSel = feedActionFilter.getValue();
+        filteredFeed.setPredicate(e -> {
+            if (userSel != null && !userSel.isEmpty()
+                    && !userSel.equalsIgnoreCase(e.getUsername())) return false;
+            if (actionSel != null && !actionSel.isEmpty()
+                    && !actionSel.equals(e.getAction())) return false;
+            if (!q.isEmpty()) {
+                String hay = ((e.getUsername() != null ? e.getUsername() : "") + " "
+                        + (e.getAction() != null ? e.getAction() : "") + " "
+                        + (e.getDetails() != null ? e.getDetails() : "") + " "
+                        + (e.getAdditionalData() != null ? e.getAdditionalData() : "")
+                ).toLowerCase();
+                if (!hay.contains(q)) return false;
+            }
+            return true;
+        });
+        feedSummaryLabel.setText(filteredFeed.size() + " of " + feedData.size() + " shown");
+    }
+
+    // ──────────────── Productivity Overview panel ────────────────
+
+    private void renderProductivity(List<AuditLogger.AuditEntry> entries,
+                                     Map<LocalDate, Long> dayCounts) {
+        productivityContainer.getChildren().clear();
+
+        // Session stats (in-memory only, no DB)
+        Map<String, com.agency.mtacontrol.security.SessionHeartbeat> online = sessionRegistry.latestByUser();
+        long onlineCount = online.values().stream()
+                .filter(hb -> hb.isFresh(SessionHeartbeatService.STALENESS_SECONDS))
+                .count();
+
+        HBox statsRow = new HBox(AppTheme.SPACING_SM);
+        statsRow.setAlignment(Pos.CENTER_LEFT);
+        statsRow.getChildren().addAll(
+                compactStat(String.valueOf(onlineCount), "online", AppTheme.SUCCESS),
+                compactStat(String.valueOf(countToday(entries)), "today", AppTheme.PRIMARY),
+                compactStat(String.valueOf(entries.size()), "recent", AppTheme.NEUTRAL)
+        );
+        productivityContainer.getChildren().add(statsRow);
+
+        // Top users (last 80 entries — all in-memory)
+        Label topUsersHeader = new Label("Top contributors (recent)");
+        topUsersHeader.setStyle("-fx-font-size: 10px; -fx-font-weight: 700; "
+                + "-fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-padding: 10 0 2 0;");
+        productivityContainer.getChildren().add(topUsersHeader);
+
+        Map<String, Long> byUser = entries.stream()
+                .filter(e -> e.getUsername() != null)
+                .collect(Collectors.groupingBy(AuditLogger.AuditEntry::getUsername,
+                        Collectors.counting()));
+        long maxUserCount = byUser.values().stream().mapToLong(Long::longValue).max().orElse(1);
+        byUser.entrySet().stream()
+                .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
+                .limit(5)
+                .forEach(entry -> productivityContainer.getChildren().add(
+                        buildTopUserRow(entry.getKey(), entry.getValue(), maxUserCount)));
+
+        if (byUser.isEmpty()) {
+            productivityContainer.getChildren().add(emptyLabel("No contributors yet"));
+        }
+
+        // 7-day chart — pre-computed data, chart is cached + reused
+        Label chartHeader = new Label("Actions per day (last 7 days)");
+        chartHeader.setStyle("-fx-font-size: 10px; -fx-font-weight: 700; "
+                + "-fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-padding: 10 0 2 0;");
+        productivityContainer.getChildren().add(chartHeader);
+        productivityContainer.getChildren().add(getOrUpdateBarChart(dayCounts));
+
+        // Recent alerts (from AlertRuleEngine fire history)
+        Label alertsHeader = new Label("Recent alerts");
+        alertsHeader.setStyle("-fx-font-size: 10px; -fx-font-weight: 700; "
+                + "-fx-text-fill: " + AppTheme.TEXT_SECONDARY + "; -fx-padding: 10 0 2 0;");
+        productivityContainer.getChildren().add(alertsHeader);
+
+        List<com.agency.mtacontrol.security.alerts.AlertFiring> firings =
+                com.agency.mtacontrol.security.alerts.AlertRuleEngine.get().getRecentFirings(5);
+        if (firings.isEmpty()) {
+            productivityContainer.getChildren().add(emptyLabel("No alerts — team is behaving normally"));
+        } else {
+            for (var f : firings) {
+                productivityContainer.getChildren().add(buildAlertFiringRow(f));
+            }
+        }
+    }
+
+    private Node buildAlertFiringRow(com.agency.mtacontrol.security.alerts.AlertFiring f) {
+        FontIcon icon = new FontIcon(
+                f.getSeverity() == com.agency.mtacontrol.security.alerts.AlertRule.Severity.CRITICAL
+                        ? FontAwesomeSolid.EXCLAMATION_CIRCLE
+                        : f.getSeverity() == com.agency.mtacontrol.security.alerts.AlertRule.Severity.WARNING
+                        ? FontAwesomeSolid.EXCLAMATION_TRIANGLE
+                        : FontAwesomeSolid.INFO_CIRCLE);
+        icon.setIconSize(11);
+        String color = switch (f.getSeverity()) {
+            case CRITICAL -> AppTheme.DANGER;
+            case WARNING -> AppTheme.WARNING_DARK;
+            default -> AppTheme.PRIMARY;
+        };
+        try { icon.setIconColor(Color.web(color)); } catch (Exception ignored) {}
+
+        Label name = new Label(f.getRuleName() != null ? f.getRuleName() : "Alert");
+        name.setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+
+        Label time = new Label(formatRelative(f.getFiredAt()));
+        time.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+
+        Label summary = new Label(f.getSummary() != null ? f.getSummary() : "");
+        summary.setWrapText(true);
+        summary.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+
+        VBox text = new VBox(1);
+        HBox topRow = new HBox(AppTheme.SPACING_XS, icon, name);
+        topRow.setAlignment(Pos.CENTER_LEFT);
+        text.getChildren().addAll(topRow, summary, time);
+
+        VBox container = new VBox(text);
+        container.setPadding(new Insets(6, 8, 6, 8));
+        container.setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + "; "
+                + "-fx-background-radius: 6; -fx-border-radius: 6; "
+                + "-fx-border-color: " + AppTheme.BORDER + ";");
+        return container;
+    }
+
+    private Node compactStat(String value, String label, String color) {
+        Label v = new Label(value);
+        v.setStyle("-fx-font-size: 18px; -fx-font-weight: 700; -fx-text-fill: " + color + ";");
+        Label l = new Label(label);
+        l.setStyle("-fx-font-size: 9px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; -fx-font-weight: 600;");
+        VBox box = new VBox(-2, v, l);
+        box.setAlignment(Pos.CENTER);
+        box.setPadding(new Insets(8));
+        box.setStyle("-fx-background-color: " + AppTheme.BG_PRIMARY + "; "
+                + "-fx-background-radius: 6; -fx-border-radius: 6; "
+                + "-fx-border-color: " + AppTheme.BORDER + ";");
+        HBox.setHgrow(box, Priority.ALWAYS);
+        box.setMaxWidth(Double.MAX_VALUE);
+        return box;
+    }
+
+    private Node buildTopUserRow(String user, long count, long max) {
+        Label name = new Label(user);
+        name.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        name.setMinWidth(120);
+
+        ProgressBar bar = new ProgressBar(max > 0 ? (double) count / max : 0);
+        bar.setPrefHeight(6);
+        bar.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(bar, Priority.ALWAYS);
+
+        Label countLabel = new Label(String.valueOf(count));
+        countLabel.setStyle("-fx-font-size: 10px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        countLabel.setMinWidth(24);
+
+        HBox row = new HBox(AppTheme.SPACING_SM, name, bar, countLabel);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setPadding(new Insets(2, 0, 2, 0));
+        return row;
+    }
+
+    /**
+     * Return the cached bar chart, creating it once and updating only the
+     * series data on subsequent calls. Rebuilding the chart every refresh
+     * triggers full JavaFX layout + CSS pass which is what caused the UI to
+     * feel sluggish.
+     */
+    private Node getOrUpdateBarChart(Map<LocalDate, Long> dayCounts) {
+        if (cachedBarChart == null) {
+            CategoryAxis xAxis = new CategoryAxis();
+            xAxis.setTickLabelFont(javafx.scene.text.Font.font(8));
+            NumberAxis yAxis = new NumberAxis();
+            yAxis.setTickLabelFont(javafx.scene.text.Font.font(8));
+            cachedBarChart = new BarChart<>(xAxis, yAxis);
+            cachedBarChart.setLegendVisible(false);
+            cachedBarChart.setPrefHeight(140);
+            cachedBarChart.setMaxHeight(140);
+            cachedBarChart.setAnimated(false);
+            cachedBarChart.setStyle("-fx-padding: 0;");
+            cachedChartSeries = new XYChart.Series<>();
+            cachedBarChart.getData().add(cachedChartSeries);
+        }
+
+        // Update existing series data in-place — bar widths/positions are reused.
+        // 7 days matches the query window for the chart data.
+        java.util.List<XYChart.Data<String, Number>> newPoints = new java.util.ArrayList<>(7);
+        for (int i = 6; i >= 0; i--) {
+            LocalDate d = LocalDate.now().minusDays(i);
+            long count = dayCounts.getOrDefault(d, 0L);
+            newPoints.add(new XYChart.Data<>(DATE_FMT.format(d), count));
+        }
+        cachedChartSeries.getData().setAll(newPoints);
+        return cachedBarChart;
+    }
+
+    /** Update the witness-status label in the footer. */
+    private void updateWitnessLabel(Label label) {
+        var recorder = com.agency.mtacontrol.MtaControlApp.getAuditTipRecorder();
+        if (recorder == null) {
+            label.setText("");
+            return;
+        }
+        var last = recorder.loadMostRecent();
+        if (last == null) {
+            label.setText("● Witness: no snapshot yet");
+            label.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";");
+            return;
+        }
+        long sec = java.time.Duration.between(last.getTimestamp(), java.time.Instant.now()).getSeconds();
+        String age = sec < 60 ? sec + "s ago"
+                : sec < 3600 ? (sec / 60) + "m ago"
+                : (sec / 3600) + "h ago";
+        label.setText("● External witness: " + last.getCount() + " entries · " + age);
+        label.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.SUCCESS_DARK + ";");
+    }
+
+    // ──────────────── Shared helpers ────────────────
+
+    private VBox panelBox() {
+        VBox box = new VBox(AppTheme.SPACING_XS);
+        box.setPadding(new Insets(8, 6, 8, 6));
+        return box;
+    }
+
+    private VBox wrapPanel(String title, FontAwesomeSolid iconType, String color,
+                            VBox content, double fixedWidth) {
+        FontIcon icon = new FontIcon(iconType);
+        icon.setIconSize(14);
+        icon.setIconColor(Color.web(color));
+        Label titleLabel = new Label(title);
+        titleLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
+        HBox header = new HBox(AppTheme.SPACING_SM, icon, titleLabel);
+        header.setAlignment(Pos.CENTER_LEFT);
+        header.setPadding(new Insets(2, 8, 8, 8));
+
+        ScrollPane sp = new ScrollPane(content);
+        sp.setFitToWidth(true);
+        sp.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        sp.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+        VBox.setVgrow(sp, Priority.ALWAYS);
+
+        VBox panel = new VBox(0, header, sp);
+        panel.setStyle("-fx-background-color: " + AppTheme.SURFACE + "; "
+                + "-fx-border-color: " + AppTheme.BORDER + "; "
+                + "-fx-border-radius: " + AppTheme.RADIUS_MD + "; "
+                + "-fx-background-radius: " + AppTheme.RADIUS_MD + ";");
+        if (fixedWidth > 0) {
+            panel.setPrefWidth(fixedWidth);
+            panel.setMinWidth(fixedWidth);
+            panel.setMaxWidth(fixedWidth);
+        }
+        return panel;
+    }
+
+    private Label emptyLabel(String text) {
+        Label l = new Label(text);
+        l.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + "; "
+                + "-fx-font-style: italic; -fx-padding: 20 8 20 8;");
+        l.setMaxWidth(Double.MAX_VALUE);
+        l.setAlignment(Pos.CENTER);
+        return l;
+    }
+
+    private FontIcon iconSmall(FontAwesomeSolid t) {
+        FontIcon i = new FontIcon(t);
+        i.setIconSize(10);
+        return i;
+    }
+
+    private static String formatDuration(LocalDateTime started) {
+        if (started == null) return "—";
+        long sec = Duration.between(started, LocalDateTime.now()).getSeconds();
+        if (sec < 60) return sec + "s";
+        if (sec < 3600) return (sec / 60) + "m " + (sec % 60) + "s";
+        return (sec / 3600) + "h " + ((sec % 3600) / 60) + "m";
+    }
+
+    private static String formatRelative(Instant ts) {
+        if (ts == null) return "";
+        Duration d = Duration.between(ts, Instant.now());
+        long sec = d.getSeconds();
+        if (sec < 60) return sec + "s ago";
+        if (sec < 3600) return (sec / 60) + "m ago";
+        if (sec < 86400) return (sec / 3600) + "h ago";
+        return TIME_FMT.format(ts);
+    }
+
+    private static long countToday(List<AuditLogger.AuditEntry> entries) {
+        LocalDate today = LocalDate.now();
+        return entries.stream()
+                .filter(e -> e.getTimestamp() != null
+                        && e.getTimestamp().atZone(ZoneId.systemDefault()).toLocalDate().equals(today))
+                .count();
+    }
+
+    private static String userColor(String username) {
+        if (username == null) return AppTheme.NEUTRAL;
+        String[] palette = { AppTheme.PRIMARY, AppTheme.SUCCESS, AppTheme.WARNING,
+                AppTheme.INFO, AppTheme.ACCENT, AppTheme.TEAL };
+        return palette[Math.abs(username.hashCode()) % palette.length];
+    }
+
+    private static String actionColor(String action) {
+        if (action == null) return AppTheme.TEXT_PRIMARY;
+        String a = action.toUpperCase();
+        if (a.contains("DELETE") || a.contains("REMOVE") || a.contains("REVOKE")) return AppTheme.DANGER;
+        if (a.contains("ADD") || a.contains("CREATE")) return AppTheme.SUCCESS_DARK;
+        if (a.contains("LOGIN") || a.contains("LOGOUT") || a.contains("AUTH")) return AppTheme.PRIMARY;
+        if (a.contains("MODIFY") || a.contains("UPDATE") || a.contains("EDIT")) return AppTheme.WARNING_DARK;
+        if (a.contains("IMPERSONATION")) return AppTheme.ACCENT;
+        return AppTheme.TEXT_PRIMARY;
+    }
+}

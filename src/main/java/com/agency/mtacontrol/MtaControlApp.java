@@ -58,6 +58,12 @@ public class MtaControlApp extends Application {
     private SessionManager sessionManager;
     private MasterPasswordStore masterPasswordStore;
     private MainController mainController;
+    private com.agency.mtacontrol.security.AuditTipRecorder auditTipRecorder;
+    /** Exposed for UI components that show witness status (Team Activity Dashboard). */
+    private static volatile com.agency.mtacontrol.security.AuditTipRecorder auditTipRecorderGlobal;
+    public static com.agency.mtacontrol.security.AuditTipRecorder getAuditTipRecorder() {
+        return auditTipRecorderGlobal;
+    }
 
     // Team Sync
     private S3SyncService s3SyncService;
@@ -79,9 +85,13 @@ public class MtaControlApp extends Application {
         // Start FX thread performance monitor
         com.agency.mtacontrol.service.FxThreadMonitor.start();
 
-        // Global uncaught exception handler for non-FX threads
+        // Global uncaught exception handler for non-FX threads.
+        // Routes to the in-app Issue Tracker (via the SLF4J ERROR log) AND a toast,
+        // so the user sees a banner now AND can review the full stack later.
         Thread.setDefaultUncaughtExceptionHandler((thread, throwable) -> {
             log.error("Uncaught exception in thread {}: {}", thread.getName(), throwable.getMessage(), throwable);
+            com.agency.mtacontrol.service.diagnostics.IssueTracker.get().fatal(
+                    "UncaughtException", "Uncaught in " + thread.getName() + ": " + throwable.getMessage(), throwable);
             Platform.runLater(() -> {
                 try {
                     ToastNotification.error("Unexpected error: " + throwable.getMessage());
@@ -89,16 +99,79 @@ public class MtaControlApp extends Application {
             });
         });
 
+        // JavaFX Application Thread uncaught handler — set on the FX thread itself.
+        // Without this, an unhandled error inside an event handler is logged but
+        // doesn't reach the IssueTracker (Logback ERROR catches the log call,
+        // but only if the framework actually logs it — JavaFX sometimes doesn't).
+        Platform.runLater(() -> Thread.currentThread().setUncaughtExceptionHandler((t, ex) -> {
+            log.error("Uncaught exception on FX thread: {}", ex.getMessage(), ex);
+            com.agency.mtacontrol.service.diagnostics.IssueTracker.get().fatal(
+                    "FxThread", "Uncaught on FX thread: " + ex.getMessage(), ex);
+            try {
+                ToastNotification.error("UI error: " + ex.getMessage());
+            } catch (Exception ignored) {}
+        }));
+
         try {
             // Phase 1: Minimal critical initialization — show login screen ASAP
             appDataDir = getAppDataDirectory();
             AuditLogger.getInstance(appDataDir);
+
+            // Background: verify audit chain integrity + check for trailing
+            // deletion via tip snapshots. Any anomaly fires a FATAL into the
+            // Issue Tracker, visible in the Activity Center's Issues tab.
+            // Cheap (~200ms per 10k entries), daemon thread.
+            Thread verifyThread = new Thread(() -> {
+                try {
+                    var verifier = AuditLogger.getInstance(appDataDir).createVerifier();
+
+                    // Part 1: HMAC chain integrity (modifications + link breaks)
+                    var r = verifier.verifyAll();
+                    if (!r.ok) {
+                        log.error("Audit chain integrity check FAILED: {}", r.summary());
+                        com.agency.mtacontrol.service.diagnostics.IssueTracker.get().fatal(
+                                "AuditChainVerifier", r.summary(), null);
+                    } else {
+                        log.info("Audit chain integrity OK: {} entries verified", r.verifiedEntries);
+                    }
+
+                    // Part 2: trailing-deletion check via tip snapshots
+                    String machineId = com.agency.mtacontrol.security.UserSession.getInstance().getMachineId();
+                    auditTipRecorder = new com.agency.mtacontrol.security.AuditTipRecorder(
+                            appDataDir, verifier, machineId != null ? machineId : "unknown");
+                    auditTipRecorderGlobal = auditTipRecorder;
+                    String truncation = auditTipRecorder.checkForTruncation();
+                    if (truncation != null) {
+                        log.error("Audit truncation detected: {}", truncation);
+                        com.agency.mtacontrol.service.diagnostics.IssueTracker.get().fatal(
+                                "AuditTipRecorder", truncation, null);
+                    }
+
+                    // Part 3: capture startup snapshot + begin periodic recording
+                    auditTipRecorder.capture("startup");
+                    auditTipRecorder.start();
+                } catch (Exception e) {
+                    log.warn("Audit chain verify failed to run: {}", e.getMessage());
+                }
+            }, "audit-chain-startup-verify");
+            verifyThread.setDaemon(true);
+            verifyThread.start();
+
             vaultService = new VaultService(appDataDir);
             userService = new UserService(appDataDir);
             masterPasswordStore = new MasterPasswordStore(appDataDir);
             sessionManager = new SessionManager(vaultService, DEFAULT_AUTO_LOCK_MINUTES);
             sessionManager.setOnSessionLocked(v -> showLoginScreen());
             syncConfigStore = new TeamSyncConfigStore(appDataDir);
+
+            // Initialize UserPreferencesService synchronously — it's a small
+            // YAML read, and Settings UI (plus density/theme listeners)
+            // requires it before any view opens. Doing this async caused NPEs
+            // when the user opened Settings before background init completed.
+            com.agency.mtacontrol.service.UserPreferencesService.initialize(appDataDir);
+            // Per-user notification inbox — needed before any admin action
+            // can generate notifications for an affected user.
+            com.agency.mtacontrol.service.notifications.UserNotificationService.initialize(appDataDir);
 
             // Setup stage
             stage.setTitle(APP_NAME);
@@ -133,6 +206,33 @@ public class MtaControlApp extends Application {
                                 s3SyncService.initialize(syncConfig);
                                 wireSyncCallbacks();
                                 log.info("Team sync initialized for team: {}", syncConfig.getTeamId());
+
+                                // Start cross-machine audit sync — pushes our audit
+                                // entries to S3 and pulls remote ones so the Team
+                                // Activity Dashboard shows activity across all machines.
+                                com.agency.mtacontrol.security.CrossMachineAuditSync.get()
+                                        .start(s3SyncService);
+
+                                // Start cross-machine notification sync so admin
+                                // actions on users propagate to those users' inboxes
+                                // even when they work on a different machine.
+                                com.agency.mtacontrol.service.notifications.CrossMachineNotificationSync
+                                        .get().start(s3SyncService);
+
+                                // Attach S3 sync to the audit tip recorder — each
+                                // local snapshot is now also pushed to S3 as an
+                                // external witness. Detects local tampering even
+                                // when the attacker wipes both local audit + tip files.
+                                if (auditTipRecorder != null) {
+                                    auditTipRecorder.setS3SyncService(s3SyncService);
+                                    // Check: does local chain match the last external witness?
+                                    String tamperSignal = auditTipRecorder.checkAgainstRemoteWitness();
+                                    if (tamperSignal != null) {
+                                        log.error(tamperSignal);
+                                        com.agency.mtacontrol.service.diagnostics.IssueTracker.get()
+                                                .fatal("AuditTipRecorder", tamperSignal, null);
+                                    }
+                                }
                             }
                         } catch (Exception e) {
                             log.warn("Failed to initialize team sync, continuing in local mode", e);
@@ -140,6 +240,17 @@ public class MtaControlApp extends Application {
                     } else {
                         s3SyncService = new S3SyncService(appDataDir, syncConfigStore);
                     }
+                    // Start alert rule engine — evaluates audit log every 30s and
+                    // fires admin notifications on anomalies (failed-login spikes,
+                    // after-hours destructive actions, user rate anomalies).
+                    com.agency.mtacontrol.security.alerts.AlertRuleEngine.get()
+                            .start(appDataDir, userService);
+
+                    // Start scheduled audit exporter — daily CSV drop for compliance.
+                    // Disabled by default; admins enable via the settings dialog.
+                    com.agency.mtacontrol.security.export.ScheduledAuditExporter.get()
+                            .start(appDataDir);
+
                     // Start global network health monitor
                     com.agency.mtacontrol.service.NetworkHealthMonitor.getInstance().start();
 
@@ -414,6 +525,46 @@ public class MtaControlApp extends Application {
         }
 
         log.info("Application shutting down");
+
+        // Capture a final audit tip snapshot before exit — acts as a witness
+        // that the chain was intact at shutdown. Detection of truncation
+        // between shutdown and next startup becomes possible.
+        if (auditTipRecorder != null) {
+            try {
+                auditTipRecorder.capture("shutdown");
+                auditTipRecorder.stop();
+            } catch (Exception e) {
+                log.debug("AuditTipRecorder shutdown: {}", e.getMessage());
+            }
+        }
+
+        // Stop cross-machine audit sync — flushes any pending push on a best-effort basis
+        try {
+            com.agency.mtacontrol.security.CrossMachineAuditSync.get().stop();
+        } catch (Exception e) {
+            log.debug("CrossMachineAuditSync shutdown: {}", e.getMessage());
+        }
+
+        // Stop cross-machine notification sync similarly
+        try {
+            com.agency.mtacontrol.service.notifications.CrossMachineNotificationSync.get().stop();
+        } catch (Exception e) {
+            log.debug("CrossMachineNotificationSync shutdown: {}", e.getMessage());
+        }
+
+        // Stop alert rule engine
+        try {
+            com.agency.mtacontrol.security.alerts.AlertRuleEngine.get().stop();
+        } catch (Exception e) {
+            log.debug("AlertRuleEngine shutdown: {}", e.getMessage());
+        }
+
+        // Stop scheduled audit exporter
+        try {
+            com.agency.mtacontrol.security.export.ScheduledAuditExporter.get().stop();
+        } catch (Exception e) {
+            log.debug("ScheduledAuditExporter shutdown: {}", e.getMessage());
+        }
 
         // Stop FX thread monitor and log final stats
         com.agency.mtacontrol.service.FxThreadMonitor.stop();

@@ -145,6 +145,7 @@ public final class AppTheme {
     public static String danger() { return isDark() ? DARK_DANGER : DANGER; }
     public static String info() { return isDark() ? DARK_INFO : INFO; }
     public static String neutral() { return isDark() ? DARK_NEUTRAL : NEUTRAL; }
+    public static String accent() { return isDark() ? DARK_ACCENT : ACCENT; }
 
     // ==================== Spacing ====================
     public static final double SPACING_NONE = 0;

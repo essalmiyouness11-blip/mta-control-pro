@@ -397,62 +397,63 @@ public class SpfDmarcService {
         String apiToken = credentials.getApiToken();
 
         WipeResult result = new WipeResult();
-        log.info("Cloudflare: Wiping existing A and TXT records from zone {}", zoneId);
+        log.info("Cloudflare: Wiping {} record types from zone {}",
+                String.join(",", WIPE_RECORD_TYPES), zoneId);
 
         try {
-            // Get all A records
-            List<CloudflareRecord> aRecords = listRecordsByType(zoneId, apiToken, "A");
-            result.aRecordsFound = aRecords.size();
-
-            // Get all TXT records
-            List<CloudflareRecord> txtRecords = listRecordsByType(zoneId, apiToken, "TXT");
-            result.txtRecordsFound = txtRecords.size();
-
-            // Combine all records for parallel deletion
+            // Collect records for every type we intend to wipe.
+            java.util.Map<String, List<CloudflareRecord>> byType = new java.util.LinkedHashMap<>();
             List<CloudflareRecord> allRecords = new ArrayList<>();
-            allRecords.addAll(aRecords);
-            allRecords.addAll(txtRecords);
+            for (String type : WIPE_RECORD_TYPES) {
+                try {
+                    List<CloudflareRecord> recs = listRecordsByType(zoneId, apiToken, type);
+                    byType.put(type, recs);
+                    allRecords.addAll(recs);
+                    if ("A".equals(type)) result.aRecordsFound = recs.size();
+                    else if ("TXT".equals(type)) result.txtRecordsFound = recs.size();
+                    else result.otherTypes.put(type, new int[] { recs.size(), 0 });
+                } catch (Exception typeEx) {
+                    log.warn("Cloudflare: failed to list {} records: {}", type, typeEx.getMessage());
+                }
+            }
 
             if (!allRecords.isEmpty()) {
-                // Use parallel deletion with executor service for speed
                 ExecutorService executor = com.agency.mtacontrol.service.ThreadPoolManager.get().ioPool();
-                AtomicInteger aDeleted = new AtomicInteger(0);
-                AtomicInteger txtDeleted = new AtomicInteger(0);
+                java.util.Map<String, AtomicInteger> deletedByType = new java.util.concurrent.ConcurrentHashMap<>();
+                for (String t : WIPE_RECORD_TYPES) deletedByType.put(t, new AtomicInteger(0));
 
                 List<CompletableFuture<Void>> futures = new ArrayList<>();
-
                 for (CloudflareRecord record : allRecords) {
                     CompletableFuture<Void> future = CompletableFuture.runAsync(() -> {
                         if (deleteCloudflareRecord(zoneId, apiToken, record.id)) {
-                            if ("A".equals(record.type)) {
-                                aDeleted.incrementAndGet();
-                                log.debug("Deleted A record: {} -> {}", record.name, record.content);
-                            } else if ("TXT".equals(record.type)) {
-                                txtDeleted.incrementAndGet();
-                                log.debug("Deleted TXT record: {} -> {}", record.name, record.content);
-                            }
+                            AtomicInteger counter = deletedByType.get(record.type);
+                            if (counter != null) counter.incrementAndGet();
+                            log.debug("Deleted {} record: {} -> {}", record.type, record.name, record.content);
                         }
                     }, executor);
                     futures.add(future);
                 }
 
-                // Wait for all deletions to complete (with timeout)
                 try {
-                    CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).get(120, java.util.concurrent.TimeUnit.SECONDS);
+                    CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]))
+                            .get(120, java.util.concurrent.TimeUnit.SECONDS);
                 } catch (java.util.concurrent.TimeoutException tex) {
                     log.warn("Cloudflare wipe timed out after 120s");
                 } catch (Exception ex) {
                     log.warn("Cloudflare wipe error", ex);
                 }
-                // Don't shutdown — using shared ThreadPoolManager.ioPool()
 
-                result.aRecordsDeleted = aDeleted.get();
-                result.txtRecordsDeleted = txtDeleted.get();
+                result.aRecordsDeleted = deletedByType.get("A").get();
+                result.txtRecordsDeleted = deletedByType.get("TXT").get();
+                for (String t : WIPE_RECORD_TYPES) {
+                    if ("A".equals(t) || "TXT".equals(t)) continue;
+                    int[] v = result.otherTypes.get(t);
+                    if (v != null) v[1] = deletedByType.get(t).get();
+                }
             }
 
             result.success = true;
-            log.info("Cloudflare: Wiped {} A records and {} TXT records (parallel)",
-                    result.aRecordsDeleted, result.txtRecordsDeleted);
+            log.info("Cloudflare wipe: {}", result.summary());
 
         } catch (Exception e) {
             result.error = e.getMessage();
@@ -538,12 +539,46 @@ public class SpfDmarcService {
         public int aRecordsDeleted;
         public int txtRecordsFound;
         public int txtRecordsDeleted;
+        /** Counts for every other type actually wiped (MX, CNAME, AAAA, SRV).
+         *  Keyed by record type, value = {found, deleted}. */
+        public java.util.Map<String, int[]> otherTypes = new java.util.LinkedHashMap<>();
         public String error;
 
         public int getTotalDeleted() {
-            return aRecordsDeleted + txtRecordsDeleted;
+            int total = aRecordsDeleted + txtRecordsDeleted;
+            for (int[] v : otherTypes.values()) total += v[1];
+            return total;
+        }
+
+        public int getTotalFound() {
+            int total = aRecordsFound + txtRecordsFound;
+            for (int[] v : otherTypes.values()) total += v[0];
+            return total;
+        }
+
+        /** Human-readable summary: "3 A · 2 TXT · 1 MX deleted". */
+        public String summary() {
+            StringBuilder sb = new StringBuilder();
+            if (aRecordsDeleted > 0) sb.append(aRecordsDeleted).append(" A");
+            if (txtRecordsDeleted > 0) {
+                if (sb.length() > 0) sb.append(" · ");
+                sb.append(txtRecordsDeleted).append(" TXT");
+            }
+            for (java.util.Map.Entry<String, int[]> e : otherTypes.entrySet()) {
+                if (e.getValue()[1] > 0) {
+                    if (sb.length() > 0) sb.append(" · ");
+                    sb.append(e.getValue()[1]).append(' ').append(e.getKey());
+                }
+            }
+            return sb.length() == 0 ? "nothing to wipe" : sb + " deleted";
         }
     }
+
+    /** Record types we wipe before applying new SPF/DMARC. We intentionally
+     *  skip NS and SOA — they're required for DNS to function at all. Everything
+     *  else the user may have set (A, AAAA, TXT, MX, CNAME, SRV) is fair game
+     *  for a clean-slate reset. */
+    private static final String[] WIPE_RECORD_TYPES = { "A", "AAAA", "TXT", "MX", "CNAME", "SRV" };
 
     /**
      * Delete all existing A and TXT records from DeSec domain using parallel execution.
@@ -560,43 +595,33 @@ public class SpfDmarcService {
             DesecDnsService desecService = new DesecDnsService(credentials.getApiToken(), domain);
             List<DesecDnsService.DnsRecord> allRecords = desecService.getAllRecords();
 
-            // Filter A and TXT records
-            List<DesecDnsService.DnsRecord> aRecords = allRecords.stream()
-                    .filter(r -> "A".equals(r.type))
-                    .collect(Collectors.toList());
-            List<DesecDnsService.DnsRecord> txtRecords = allRecords.stream()
-                    .filter(r -> "TXT".equals(r.type))
+            java.util.Set<String> targetTypes = new java.util.LinkedHashSet<>(java.util.Arrays.asList(WIPE_RECORD_TYPES));
+            List<DesecDnsService.DnsRecord> toDelete = allRecords.stream()
+                    .filter(r -> targetTypes.contains(r.type))
                     .collect(Collectors.toList());
 
-            result.aRecordsFound = aRecords.size();
-            result.txtRecordsFound = txtRecords.size();
-
-            // Combine for parallel deletion
-            List<DesecDnsService.DnsRecord> toDelete = new ArrayList<>();
-            toDelete.addAll(aRecords);
-            toDelete.addAll(txtRecords);
+            // Count per-type before delete
+            for (DesecDnsService.DnsRecord r : toDelete) {
+                if ("A".equals(r.type)) result.aRecordsFound++;
+                else if ("TXT".equals(r.type)) result.txtRecordsFound++;
+                else result.otherTypes.computeIfAbsent(r.type, k -> new int[2])[0]++;
+            }
 
             if (!toDelete.isEmpty()) {
                 ExecutorService executor = com.agency.mtacontrol.service.ThreadPoolManager.get().ioPool();
-                AtomicInteger aDeleted = new AtomicInteger(0);
-                AtomicInteger txtDeleted = new AtomicInteger(0);
+                java.util.Map<String, AtomicInteger> deletedByType = new java.util.concurrent.ConcurrentHashMap<>();
+                for (String t : WIPE_RECORD_TYPES) deletedByType.put(t, new AtomicInteger(0));
 
                 List<CompletableFuture<Void>> futures = new ArrayList<>();
-
                 for (DesecDnsService.DnsRecord record : toDelete) {
                     CompletableFuture<Void> future = CompletableFuture.runAsync(() -> {
                         try {
                             boolean deleted = desecService.deleteRecord(record.subname, record.type);
                             if (deleted) {
-                                if ("A".equals(record.type)) {
-                                    aDeleted.incrementAndGet();
-                                    log.debug("Deleted DeSec A record: {}", record.subname);
-                                } else if ("TXT".equals(record.type)) {
-                                    txtDeleted.incrementAndGet();
-                                    log.debug("Deleted DeSec TXT record: {}", record.subname);
-                                }
+                                AtomicInteger counter = deletedByType.get(record.type);
+                                if (counter != null) counter.incrementAndGet();
+                                log.debug("Deleted DeSec {} record: {}", record.type, record.subname);
                             }
-                            // Small delay to respect rate limits
                             Thread.sleep(50);
                         } catch (Exception e) {
                             log.warn("Failed to delete DeSec record {}: {}", record.subname, e.getMessage());
@@ -606,21 +631,25 @@ public class SpfDmarcService {
                 }
 
                 try {
-                    CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).get(120, java.util.concurrent.TimeUnit.SECONDS);
+                    CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]))
+                            .get(120, java.util.concurrent.TimeUnit.SECONDS);
                 } catch (java.util.concurrent.TimeoutException tex) {
                     log.warn("DeSec wipe timed out after 120s");
                 } catch (Exception ex) {
                     log.warn("DeSec wipe error", ex);
                 }
-                // Don't shutdown — using shared ThreadPoolManager.ioPool()
 
-                result.aRecordsDeleted = aDeleted.get();
-                result.txtRecordsDeleted = txtDeleted.get();
+                result.aRecordsDeleted = deletedByType.get("A").get();
+                result.txtRecordsDeleted = deletedByType.get("TXT").get();
+                for (String t : WIPE_RECORD_TYPES) {
+                    if ("A".equals(t) || "TXT".equals(t)) continue;
+                    int[] v = result.otherTypes.get(t);
+                    if (v != null) v[1] = deletedByType.get(t).get();
+                }
             }
 
             result.success = true;
-            log.info("DeSec: Wiped {} A records and {} TXT records (parallel)",
-                    result.aRecordsDeleted, result.txtRecordsDeleted);
+            log.info("DeSec wipe ({}): {}", domain, result.summary());
 
         } catch (Exception e) {
             result.error = e.getMessage();
@@ -805,88 +834,81 @@ public class SpfDmarcService {
                         objectMapper.getTypeFactory().constructCollectionType(List.class, GodaddyRecord.class));
             }
 
-            // Filter A and TXT records (excluding essential records like NS, SOA)
-            List<GodaddyRecord> aRecords = allRecords.stream()
-                    .filter(r -> "A".equals(r.type))
-                    .toList();
-            List<GodaddyRecord> txtRecords = allRecords.stream()
-                    .filter(r -> "TXT".equals(r.type))
-                    .toList();
+            // Group records by type so we delete every configured type.
+            java.util.Set<String> targetTypes = new java.util.LinkedHashSet<>(java.util.Arrays.asList(WIPE_RECORD_TYPES));
+            java.util.Map<String, List<GodaddyRecord>> byType = new java.util.LinkedHashMap<>();
+            for (String t : WIPE_RECORD_TYPES) byType.put(t, new ArrayList<>());
+            for (GodaddyRecord r : allRecords) {
+                if (targetTypes.contains(r.type)) byType.get(r.type).add(r);
+            }
 
-            log.info("GoDaddy: Found {} A records and {} TXT records to delete", aRecords.size(), txtRecords.size());
+            // Seed found counts
+            result.aRecordsFound = byType.get("A").size();
+            result.txtRecordsFound = byType.get("TXT").size();
+            for (String t : WIPE_RECORD_TYPES) {
+                if ("A".equals(t) || "TXT".equals(t)) continue;
+                int f = byType.get(t).size();
+                if (f > 0) result.otherTypes.put(t, new int[] { f, 0 });
+            }
+            int totalFound = result.getTotalFound();
+            log.info("GoDaddy: Found {} records to wipe across {} types", totalFound, targetTypes.size());
 
-            // GoDaddy doesn't have individual delete - we need to PUT an empty array for each type/name
-            // or use DELETE endpoint. Let's use DELETE for each record type/name combination
-            int threadCount = Math.min(8, aRecords.size() + txtRecords.size());
-            if (threadCount == 0) {
-                result.aRecordsDeleted = 0;
-                result.txtRecordsDeleted = 0;
+            if (totalFound == 0) {
+                result.success = true;
                 return result;
             }
 
             ExecutorService executor = com.agency.mtacontrol.service.ThreadPoolManager.get().ioPool();
-            AtomicInteger aDeleted = new AtomicInteger(0);
-            AtomicInteger txtDeleted = new AtomicInteger(0);
+            java.util.Map<String, AtomicInteger> deletedByType = new java.util.concurrent.ConcurrentHashMap<>();
+            for (String t : WIPE_RECORD_TYPES) deletedByType.put(t, new AtomicInteger(0));
             List<CompletableFuture<Void>> futures = new ArrayList<>();
 
-            // Delete A records - group by name and delete all at once
-            Set<String> aNames = aRecords.stream().map(r -> r.name).collect(Collectors.toSet());
-            for (String name : aNames) {
-                futures.add(CompletableFuture.runAsync(() -> {
-                    try {
-                        String deleteUrl = "https://api.godaddy.com/v1/domains/" + domain + "/records/A/" + name;
-                        Request delReq = new Request.Builder()
-                                .url(deleteUrl)
-                                .header("Authorization", "sso-key " + apiKey + ":" + apiSecret)
-                                .delete()
-                                .build();
-                        try (Response resp = httpClient.newCall(delReq).execute()) {
-                            if (resp.isSuccessful() || resp.code() == 404) {
-                                int count = (int) aRecords.stream().filter(r -> r.name.equals(name)).count();
-                                aDeleted.addAndGet(count);
+            // GoDaddy deletes by type+name, covering all records with that name/type.
+            for (String type : WIPE_RECORD_TYPES) {
+                List<GodaddyRecord> typeRecords = byType.get(type);
+                if (typeRecords.isEmpty()) continue;
+                Set<String> names = typeRecords.stream().map(r -> r.name).collect(Collectors.toSet());
+                for (String name : names) {
+                    futures.add(CompletableFuture.runAsync(() -> {
+                        try {
+                            String deleteUrl = "https://api.godaddy.com/v1/domains/" + domain
+                                    + "/records/" + type + "/" + name;
+                            Request delReq = new Request.Builder()
+                                    .url(deleteUrl)
+                                    .header("Authorization", "sso-key " + apiKey + ":" + apiSecret)
+                                    .delete()
+                                    .build();
+                            try (Response resp = httpClient.newCall(delReq).execute()) {
+                                if (resp.isSuccessful() || resp.code() == 404) {
+                                    int count = (int) typeRecords.stream().filter(r -> r.name.equals(name)).count();
+                                    deletedByType.get(type).addAndGet(count);
+                                }
                             }
+                        } catch (Exception e) {
+                            log.warn("GoDaddy: Failed to delete {} record {}: {}", type, name, e.getMessage());
                         }
-                    } catch (Exception e) {
-                        log.warn("GoDaddy: Failed to delete A record {}: {}", name, e.getMessage());
-                    }
-                }, executor));
-            }
-
-            // Delete TXT records - group by name and delete all at once
-            Set<String> txtNames = txtRecords.stream().map(r -> r.name).collect(Collectors.toSet());
-            for (String name : txtNames) {
-                futures.add(CompletableFuture.runAsync(() -> {
-                    try {
-                        String deleteUrl = "https://api.godaddy.com/v1/domains/" + domain + "/records/TXT/" + name;
-                        Request delReq = new Request.Builder()
-                                .url(deleteUrl)
-                                .header("Authorization", "sso-key " + apiKey + ":" + apiSecret)
-                                .delete()
-                                .build();
-                        try (Response resp = httpClient.newCall(delReq).execute()) {
-                            if (resp.isSuccessful() || resp.code() == 404) {
-                                int count = (int) txtRecords.stream().filter(r -> r.name.equals(name)).count();
-                                txtDeleted.addAndGet(count);
-                            }
-                        }
-                    } catch (Exception e) {
-                        log.warn("GoDaddy: Failed to delete TXT record {}: {}", name, e.getMessage());
-                    }
-                }, executor));
+                    }, executor));
+                }
             }
 
             try {
-                CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).get(120, java.util.concurrent.TimeUnit.SECONDS);
+                CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]))
+                        .get(120, java.util.concurrent.TimeUnit.SECONDS);
             } catch (java.util.concurrent.TimeoutException tex) {
                 log.warn("GoDaddy wipe timed out after 120s");
             } catch (Exception ex) {
                 log.warn("GoDaddy wipe error", ex);
             }
-            // Don't shutdown — using shared ThreadPoolManager.ioPool()
 
-            result.aRecordsDeleted = aDeleted.get();
-            result.txtRecordsDeleted = txtDeleted.get();
-            log.info("GoDaddy: Wiped {} A records and {} TXT records", result.aRecordsDeleted, result.txtRecordsDeleted);
+            result.aRecordsDeleted = deletedByType.get("A").get();
+            result.txtRecordsDeleted = deletedByType.get("TXT").get();
+            for (String t : WIPE_RECORD_TYPES) {
+                if ("A".equals(t) || "TXT".equals(t)) continue;
+                int[] v = result.otherTypes.get(t);
+                if (v != null) v[1] = deletedByType.get(t).get();
+            }
+            result.success = true;
+            log.info("GoDaddy wipe ({}): {}", domain, result.summary());
 
         } catch (IOException e) {
             throw new DnsException("GoDaddy wipe failed: " + e.getMessage(), e);
@@ -1139,33 +1161,66 @@ public class SpfDmarcService {
             // Get all existing records
             List<NamecheapHostRecord> existingRecords = getNamecheapHostRecords(credentials, sld, tld);
 
-            // Count records to delete
-            int aCount = (int) existingRecords.stream().filter(r -> "A".equalsIgnoreCase(r.type)).count();
-            int txtCount = (int) existingRecords.stream().filter(r -> "TXT".equalsIgnoreCase(r.type)).count();
+            // Count per-type, limited to the types we're prepared to wipe.
+            java.util.Set<String> targetTypes = new java.util.LinkedHashSet<>();
+            for (String t : WIPE_RECORD_TYPES) targetTypes.add(t.toUpperCase(java.util.Locale.ROOT));
 
-            log.info("Namecheap: Found {} A records and {} TXT records to delete", aCount, txtCount);
+            java.util.Map<String, Integer> countByType = new java.util.LinkedHashMap<>();
+            for (NamecheapHostRecord r : existingRecords) {
+                String upper = r.type == null ? "" : r.type.toUpperCase(java.util.Locale.ROOT);
+                if (targetTypes.contains(upper)) {
+                    countByType.merge(upper, 1, Integer::sum);
+                }
+            }
 
-            // Filter out A and TXT records, keep everything else (MX, CNAME, NS, etc.)
+            result.aRecordsFound = countByType.getOrDefault("A", 0);
+            result.txtRecordsFound = countByType.getOrDefault("TXT", 0);
+            for (String t : WIPE_RECORD_TYPES) {
+                if ("A".equals(t) || "TXT".equals(t)) continue;
+                int f = countByType.getOrDefault(t, 0);
+                if (f > 0) result.otherTypes.put(t, new int[] { f, 0 });
+            }
+            int totalToDelete = result.getTotalFound();
+            log.info("Namecheap: Found {} records across {} types to delete", totalToDelete, targetTypes.size());
+
+            // Keep only records whose type is NOT in our wipe set.
             List<NamecheapHostRecord> recordsToKeep = existingRecords.stream()
-                    .filter(r -> !"A".equalsIgnoreCase(r.type) && !"TXT".equalsIgnoreCase(r.type))
+                    .filter(r -> {
+                        String upper = r.type == null ? "" : r.type.toUpperCase(java.util.Locale.ROOT);
+                        return !targetTypes.contains(upper);
+                    })
                     .collect(Collectors.toList());
 
-            // Namecheap requires at least one record, so if all records would be deleted,
-            // we need to add a placeholder or skip
-            if (recordsToKeep.isEmpty()) {
-                log.info("Namecheap: All records would be deleted, skipping wipe to avoid API error");
-                result.aRecordsDeleted = 0;
-                result.txtRecordsDeleted = 0;
+            if (totalToDelete == 0) {
+                result.success = true;
                 return result;
             }
 
-            // Set the filtered records (this effectively deletes A and TXT)
+            // Namecheap's API requires at least one record — add a parking
+            // TXT placeholder so the setHosts call doesn't reject an empty list.
+            if (recordsToKeep.isEmpty()) {
+                NamecheapHostRecord placeholder = new NamecheapHostRecord();
+                placeholder.name = "@";
+                placeholder.type = "TXT";
+                placeholder.address = "mta-control-wipe-placeholder";
+                placeholder.ttl = 300;
+                recordsToKeep = new ArrayList<>();
+                recordsToKeep.add(placeholder);
+                log.info("Namecheap: Adding placeholder TXT so setHosts accepts the wipe.");
+            }
+
             boolean success = setNamecheapHostRecords(credentials, sld, tld, recordsToKeep);
 
             if (success) {
-                result.aRecordsDeleted = aCount;
-                result.txtRecordsDeleted = txtCount;
-                log.info("Namecheap: Wiped {} A records and {} TXT records", aCount, txtCount);
+                result.aRecordsDeleted = result.aRecordsFound;
+                result.txtRecordsDeleted = result.txtRecordsFound;
+                for (String t : WIPE_RECORD_TYPES) {
+                    if ("A".equals(t) || "TXT".equals(t)) continue;
+                    int[] v = result.otherTypes.get(t);
+                    if (v != null) v[1] = v[0];
+                }
+                result.success = true;
+                log.info("Namecheap wipe ({}): {}", domain, result.summary());
             } else {
                 throw new DnsException("Namecheap wipe operation failed");
             }

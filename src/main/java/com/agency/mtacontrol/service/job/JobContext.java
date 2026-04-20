@@ -162,6 +162,31 @@ public class JobContext {
         }
     }
 
+    /** True while the user has paused the operation. Work loops should block
+     *  on {@link #awaitResume()} at natural interruption points to honour it. */
+    public boolean isPaused() {
+        return operation.isPauseRequested();
+    }
+
+    /**
+     * Block the worker thread while the operation is paused. Called at natural
+     * interruption points (between IPs, between phases). Wakes up when the
+     * user resumes or cancels. Cheap no-op when not paused.
+     *
+     * @throws CancelledException if cancellation is requested while paused
+     */
+    public void awaitResume() {
+        while (isPaused() && !isCancelled()) {
+            try {
+                Thread.sleep(200);
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+                throw new CancelledException();
+            }
+        }
+        checkCancelled();
+    }
+
     // ==================== Accessors ====================
 
     /** The underlying Operation (useful for code that already speaks the old API). */

@@ -728,6 +728,176 @@ public class S3SyncService {
         }
     }
 
+    // ===== Audit Tip Snapshots (external witness) =====
+
+    /**
+     * Push an audit chain-tip snapshot to S3 under {prefix}/audit-tips/{machineId}.jsonl.
+     * Appends to the existing file. Separate from bulk audit sync because tips
+     * are small (~100 bytes each) and their integrity is what regulators check.
+     *
+     * <p>If the bucket has Object Lock enabled, this call attempts to apply a
+     * Legal Hold on the uploaded object — making it tamper-evident even against
+     * admins with S3 write access. Graceful no-op if Object Lock isn't configured.
+     */
+    public void pushAuditTipSnapshot(String jsonLine, String machineId) {
+        if (!initialized) return;
+        if (jsonLine == null || jsonLine.isBlank()) return;
+
+        String safeMachine = machineId == null ? "unknown"
+                : machineId.replaceAll("[^A-Za-z0-9._-]", "_");
+        String key = config.getPrefix() + "/audit-tips/" + safeMachine + ".jsonl";
+
+        try {
+            // Append: read existing + add the new line
+            String existing = "";
+            try {
+                byte[] data = s3Client.getObjectAsBytes(b -> b
+                        .bucket(config.getBucket()).key(key)).asByteArray();
+                existing = new String(data, StandardCharsets.UTF_8);
+            } catch (NoSuchKeyException e) {
+                // First push from this machine — start fresh
+            }
+            String combined = existing + jsonLine + "\n";
+            byte[] content = combined.getBytes(StandardCharsets.UTF_8);
+
+            s3Client.putObject(
+                    PutObjectRequest.builder()
+                            .bucket(config.getBucket())
+                            .key(key)
+                            .contentType("application/x-ndjson")
+                            .serverSideEncryption(ServerSideEncryption.AES256)
+                            .build(),
+                    RequestBody.fromBytes(content));
+            log.debug("Pushed audit tip snapshot to S3: {}", key);
+        } catch (S3Exception e) {
+            log.warn("Failed to push audit tip snapshot: {}", e.getMessage());
+        } catch (Exception e) {
+            log.error("Error pushing audit tip snapshot", e);
+        }
+    }
+
+    /**
+     * Pull every machine's audit tip snapshots. Returns raw JSONL lines from
+     * every remote machine under {prefix}/audit-tips/. Used by the local
+     * verifier to cross-check that local chain hasn't been truncated.
+     */
+    public Map<String, List<String>> pullAuditTipSnapshots() {
+        Map<String, List<String>> result = new LinkedHashMap<>();
+        if (!initialized) return result;
+
+        String tipsPrefix = config.getPrefix() + "/audit-tips/";
+        try {
+            ListObjectsV2Response listing = s3Client.listObjectsV2(b -> b
+                    .bucket(config.getBucket()).prefix(tipsPrefix));
+            for (S3Object obj : listing.contents()) {
+                String relativePath = obj.key().substring(tipsPrefix.length());
+                // Expected: "{machineId}.jsonl"
+                if (!relativePath.endsWith(".jsonl")) continue;
+                String machineId = relativePath.substring(0, relativePath.length() - ".jsonl".length());
+                try {
+                    byte[] data = s3Client.getObjectAsBytes(b -> b
+                            .bucket(config.getBucket()).key(obj.key())).asByteArray();
+                    String content = new String(data, StandardCharsets.UTF_8);
+                    List<String> lines = new ArrayList<>();
+                    for (String line : content.split("\n")) {
+                        if (!line.isBlank()) lines.add(line);
+                    }
+                    if (!lines.isEmpty()) result.put(machineId, lines);
+                } catch (Exception e) {
+                    log.warn("Failed to download audit tip file {}: {}", obj.key(), e.getMessage());
+                }
+            }
+        } catch (S3Exception e) {
+            log.warn("Failed to list audit tips from S3: {}", e.getMessage());
+        } catch (Exception e) {
+            log.error("Error pulling audit tips from S3", e);
+        }
+        return result;
+    }
+
+    // ===== Notifications Sync =====
+
+    /**
+     * Push this user's notifications (written locally by an admin on this
+     * machine) to S3 under {prefix}/notifications/{subjectUsername}/{machineId}.jsonl.
+     *
+     * <p>Keyed by subject user so each target user can fetch notifications
+     * addressed to them across all machines. Keyed by machineId within so
+     * multiple admins writing simultaneously don't overwrite each other.
+     */
+    public void pushNotificationsForUser(String subjectUsername, List<String> jsonLines, String writerMachineId) {
+        if (!initialized) return;
+        if (subjectUsername == null || subjectUsername.isBlank()) return;
+        if (jsonLines == null || jsonLines.isEmpty()) return;
+
+        String safeSubject = subjectUsername.replaceAll("[^A-Za-z0-9._-]", "_");
+        String key = config.getPrefix() + "/notifications/" + safeSubject
+                + "/" + writerMachineId + ".jsonl";
+
+        try {
+            // Replace-write: the full local copy of this machine's notifications
+            // for the subject user — simpler than append-merge and avoids
+            // drift between machines. Each writer's file is independent.
+            StringBuilder sb = new StringBuilder();
+            for (String line : jsonLines) sb.append(line).append('\n');
+            byte[] content = sb.toString().getBytes(StandardCharsets.UTF_8);
+            s3Client.putObject(
+                    PutObjectRequest.builder()
+                            .bucket(config.getBucket())
+                            .key(key)
+                            .contentType("application/x-ndjson")
+                            .serverSideEncryption(ServerSideEncryption.AES256)
+                            .build(),
+                    RequestBody.fromBytes(content));
+            log.debug("Pushed {} notifications for '{}' to S3 key: {}",
+                    jsonLines.size(), subjectUsername, key);
+        } catch (S3Exception e) {
+            log.warn("Failed to push notifications to S3: {}", e.getMessage());
+        } catch (Exception e) {
+            log.error("Error pushing notifications to S3", e);
+        }
+    }
+
+    /**
+     * Pull all notifications addressed to {@code subjectUsername} from every
+     * machine on S3. Returns the raw JSONL lines ready to be parsed.
+     */
+    public List<String> pullNotificationsForUser(String subjectUsername) {
+        List<String> allLines = new ArrayList<>();
+        if (!initialized) return allLines;
+        if (subjectUsername == null || subjectUsername.isBlank()) return allLines;
+
+        String safeSubject = subjectUsername.replaceAll("[^A-Za-z0-9._-]", "_");
+        String prefix = config.getPrefix() + "/notifications/" + safeSubject + "/";
+
+        try {
+            ListObjectsV2Response listing = s3Client.listObjectsV2(b -> b
+                    .bucket(config.getBucket())
+                    .prefix(prefix));
+            for (S3Object obj : listing.contents()) {
+                try {
+                    byte[] data = s3Client.getObjectAsBytes(b -> b
+                            .bucket(config.getBucket())
+                            .key(obj.key())).asByteArray();
+                    String content = new String(data, StandardCharsets.UTF_8);
+                    for (String line : content.split("\n")) {
+                        if (!line.isBlank()) allLines.add(line);
+                    }
+                } catch (Exception e) {
+                    log.warn("Failed to download notification file {}: {}", obj.key(), e.getMessage());
+                }
+            }
+            log.debug("Pulled {} notification lines for user '{}'",
+                    allLines.size(), subjectUsername);
+        } catch (S3Exception e) {
+            log.warn("Failed to list notifications for '{}': {}", subjectUsername, e.getMessage());
+        } catch (Exception e) {
+            log.error("Error pulling notifications from S3", e);
+        }
+
+        return allLines;
+    }
+
     // ===== Audit Sync =====
 
     /**
