@@ -12,8 +12,8 @@ permissions:
 env:
   JAVA_VERSION: '21'
   JAVAFX_VERSION: '21.0.2'
-  APP_VERSION: '1.6.4'
-  SHADED_JAR: 'mta-control-center-1.6.4-shaded.jar'
+  APP_VERSION: '1.6.5'
+  SHADED_JAR: 'mta-control-center-1.6.5-shaded.jar'
 
 jobs:
   # ─────────────────────────────────────────────
@@ -65,7 +65,17 @@ jobs:
             --add-modules javafx.controls,javafx.fxml,javafx.graphics,java.sql,java.naming,jdk.crypto.ec `
             --jlink-options "--strip-debug --compress zip-6 --no-man-pages --no-header-files" `
             --java-options "-Xms128m" `
-            --java-options "-Xmx512m" `
+            --java-options "-Xmx2048m" `
+            --java-options "-XX:+UseG1GC" `
+            --java-options "-XX:MaxGCPauseMillis=100" `
+            --java-options "-XX:+UseStringDeduplication" `
+            --java-options "-XX:MaxMetaspaceSize=256m" `
+            --java-options "-XX:+HeapDumpOnOutOfMemoryError" `
+            --java-options "-XX:MinHeapFreeRatio=10" `
+            --java-options "-XX:MaxHeapFreeRatio=20" `
+            --java-options "-XX:InitiatingHeapOccupancyPercent=35" `
+            --java-options "-Dio.netty.maxDirectMemory=134217728" `
+            --java-options "-Dio.netty.noPreferDirect=true" `
             --java-options "--add-opens=java.base/java.lang=ALL-UNNAMED" `
             --java-options "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED" `
             --java-options "--add-opens=java.base/java.io=ALL-UNNAMED" `
@@ -93,7 +103,17 @@ jobs:
             --add-modules javafx.controls,javafx.fxml,javafx.graphics,java.sql,java.naming,jdk.crypto.ec `
             --jlink-options "--strip-debug --compress zip-6 --no-man-pages --no-header-files" `
             --java-options "-Xms128m" `
-            --java-options "-Xmx512m" `
+            --java-options "-Xmx2048m" `
+            --java-options "-XX:+UseG1GC" `
+            --java-options "-XX:MaxGCPauseMillis=100" `
+            --java-options "-XX:+UseStringDeduplication" `
+            --java-options "-XX:MaxMetaspaceSize=256m" `
+            --java-options "-XX:+HeapDumpOnOutOfMemoryError" `
+            --java-options "-XX:MinHeapFreeRatio=10" `
+            --java-options "-XX:MaxHeapFreeRatio=20" `
+            --java-options "-XX:InitiatingHeapOccupancyPercent=35" `
+            --java-options "-Dio.netty.maxDirectMemory=134217728" `
+            --java-options "-Dio.netty.noPreferDirect=true" `
             --java-options "--add-opens=java.base/java.lang=ALL-UNNAMED" `
             --java-options "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED" `
             --java-options "--add-opens=java.base/java.io=ALL-UNNAMED" `
@@ -176,7 +196,17 @@ jobs:
             --add-modules javafx.controls,javafx.fxml,javafx.graphics,java.sql,java.naming,jdk.crypto.ec \
             --jlink-options "--strip-debug --compress zip-6 --no-man-pages --no-header-files" \
             --java-options "-Xms128m" \
-            --java-options "-Xmx512m" \
+            --java-options "-Xmx2048m" \
+            --java-options "-XX:+UseG1GC" \
+            --java-options "-XX:MaxGCPauseMillis=100" \
+            --java-options "-XX:+UseStringDeduplication" \
+            --java-options "-XX:MaxMetaspaceSize=256m" \
+            --java-options "-XX:+HeapDumpOnOutOfMemoryError" \
+            --java-options "-XX:MinHeapFreeRatio=10" \
+            --java-options "-XX:MaxHeapFreeRatio=20" \
+            --java-options "-XX:InitiatingHeapOccupancyPercent=35" \
+            --java-options "-Dio.netty.maxDirectMemory=134217728" \
+            --java-options "-Dio.netty.noPreferDirect=true" \
             --java-options "--add-opens=java.base/java.lang=ALL-UNNAMED" \
             --java-options "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED" \
             --java-options "--add-opens=java.base/java.io=ALL-UNNAMED" \
@@ -203,7 +233,17 @@ jobs:
             --add-modules javafx.controls,javafx.fxml,javafx.graphics,java.sql,java.naming,jdk.crypto.ec \
             --jlink-options "--strip-debug --compress zip-6 --no-man-pages --no-header-files" \
             --java-options "-Xms128m" \
-            --java-options "-Xmx512m" \
+            --java-options "-Xmx2048m" \
+            --java-options "-XX:+UseG1GC" \
+            --java-options "-XX:MaxGCPauseMillis=100" \
+            --java-options "-XX:+UseStringDeduplication" \
+            --java-options "-XX:MaxMetaspaceSize=256m" \
+            --java-options "-XX:+HeapDumpOnOutOfMemoryError" \
+            --java-options "-XX:MinHeapFreeRatio=10" \
+            --java-options "-XX:MaxHeapFreeRatio=20" \
+            --java-options "-XX:InitiatingHeapOccupancyPercent=35" \
+            --java-options "-Dio.netty.maxDirectMemory=134217728" \
+            --java-options "-Dio.netty.noPreferDirect=true" \
             --java-options "--add-opens=java.base/java.lang=ALL-UNNAMED" \
             --java-options "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED" \
             --java-options "--add-opens=java.base/java.io=ALL-UNNAMED" \
@@ -294,7 +334,17 @@ jobs:
             --add-modules javafx.controls,javafx.fxml,javafx.graphics,java.sql,java.naming,jdk.crypto.ec \
             --jlink-options "--strip-debug --compress zip-6 --no-man-pages --no-header-files" \
             --java-options "-Xms128m" \
-            --java-options "-Xmx512m" \
+            --java-options "-Xmx2048m" \
+            --java-options "-XX:+UseG1GC" \
+            --java-options "-XX:MaxGCPauseMillis=100" \
+            --java-options "-XX:+UseStringDeduplication" \
+            --java-options "-XX:MaxMetaspaceSize=256m" \
+            --java-options "-XX:+HeapDumpOnOutOfMemoryError" \
+            --java-options "-XX:MinHeapFreeRatio=10" \
+            --java-options "-XX:MaxHeapFreeRatio=20" \
+            --java-options "-XX:InitiatingHeapOccupancyPercent=35" \
+            --java-options "-Dio.netty.maxDirectMemory=134217728" \
+            --java-options "-Dio.netty.noPreferDirect=true" \
             --java-options "--add-opens=java.base/java.lang=ALL-UNNAMED" \
             --java-options "--add-opens=java.base/java.lang.reflect=ALL-UNNAMED" \
             --java-options "--add-opens=java.base/java.io=ALL-UNNAMED" \

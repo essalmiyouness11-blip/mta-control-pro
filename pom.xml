@@ -6,7 +6,7 @@
 
     <groupId>com.agency</groupId>
     <artifactId>mta-control-center</artifactId>
-    <version>1.6.4</version>
+    <version>1.6.5</version>
     <packaging>jar</packaging>
 
     <name>MTA Control Center</name>
@@ -20,7 +20,7 @@
         <aws.sdk.version>2.25.16</aws.sdk.version>
         <app.name>MTA Control Center</app.name>
         <app.vendor>Agency</app.vendor>
-        <app.version>1.6.4</app.version>
+        <app.version>1.6.5</app.version>
         <app.description>Enterprise Control Panel for Email Infrastructure Management</app.description>
         <app.copyright>Copyright © 2024 Agency</app.copyright>
         <app.identifier>com.agency.mtacontrol</app.identifier>
@@ -417,6 +417,20 @@
                         <option>-XX:+UseStringDeduplication</option>
                         <option>-XX:MaxMetaspaceSize=256m</option>
                         <option>-XX:+HeapDumpOnOutOfMemoryError</option>
+                        <!-- Return memory to the OS when idle. Without these,
+                             G1 holds onto every byte it ever needed, so a
+                             short spike during a bulk op keeps ~200MB pinned
+                             for the rest of the session. -->
+                        <option>-XX:MinHeapFreeRatio=10</option>
+                        <option>-XX:MaxHeapFreeRatio=20</option>
+                        <option>-XX:InitiatingHeapOccupancyPercent=35</option>
+                        <!-- Cap Netty off-heap buffers (used by AWS SDK's
+                             netty-nio-client). Default is unlimited, which on
+                             a 16-GB machine can balloon to 500MB+ of native
+                             memory invisible to -Xmx. 128MB is plenty for
+                             our request sizes. -->
+                        <option>-Dio.netty.maxDirectMemory=134217728</option>
+                        <option>-Dio.netty.noPreferDirect=true</option>
                         <option>--add-opens=javafx.graphics/javafx.scene=ALL-UNNAMED</option>
                     </javaOptions>
                 </configuration>

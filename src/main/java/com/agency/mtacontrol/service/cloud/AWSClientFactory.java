@@ -5,6 +5,8 @@ import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;
+import software.amazon.awssdk.http.SdkHttpClient;
+import software.amazon.awssdk.http.apache.ApacheHttpClient;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.ec2.Ec2Client;
 import software.amazon.awssdk.services.sts.StsClient;
@@ -83,12 +85,42 @@ public class AWSClientFactory {
             .apiCallAttemptTimeout(Duration.ofSeconds(10))  // Per-attempt timeout
             .build();
 
+    /**
+     * Shared HTTP client for all EC2/STS clients built through this factory.
+     * Default AWS SDK pool is ~50 connections per client; for a desktop app
+     * that issues maybe 2-3 concurrent calls, that's wasteful native memory
+     * (~1MB per connection's TLS context + buffers). 10 is plenty.
+     *
+     * <p>Lazily initialized so test code that never makes a real API call
+     * doesn't pay the HTTP-client-creation cost.
+     */
+    private static volatile SdkHttpClient sharedHttpClient;
+
+    private static SdkHttpClient getSharedHttpClient() {
+        SdkHttpClient client = sharedHttpClient;
+        if (client == null) {
+            synchronized (AWSClientFactory.class) {
+                client = sharedHttpClient;
+                if (client == null) {
+                    client = ApacheHttpClient.builder()
+                            .maxConnections(10)
+                            .connectionTimeout(Duration.ofSeconds(10))
+                            .connectionAcquisitionTimeout(Duration.ofSeconds(5))
+                            .build();
+                    sharedHttpClient = client;
+                }
+            }
+        }
+        return client;
+    }
+
     public Ec2Client createEc2Client() {
         return ec2ClientCache.computeIfAbsent(region.id(), r ->
                 Ec2Client.builder()
                         .region(region)
                         .credentialsProvider(credentialsProvider)
                         .overrideConfiguration(CLIENT_CONFIG)
+                        .httpClient(getSharedHttpClient())
                         .build()
         );
     }
@@ -103,6 +135,7 @@ public class AWSClientFactory {
                         .region(Region.of(r))
                         .credentialsProvider(credentialsProvider)
                         .overrideConfiguration(CLIENT_CONFIG)
+                        .httpClient(getSharedHttpClient())
                         .build()
         );
     }
@@ -122,12 +155,14 @@ public class AWSClientFactory {
     }
 
     /**
-     * Creates an STS client for identity verification.
+     * Creates an STS client for identity verification. Uses the shared HTTP
+     * client so STS calls share the same connection pool as EC2 clients.
      */
     public StsClient createStsClient() {
         return StsClient.builder()
                 .region(region)
                 .credentialsProvider(credentialsProvider)
+                .httpClient(getSharedHttpClient())
                 .build();
     }
 
