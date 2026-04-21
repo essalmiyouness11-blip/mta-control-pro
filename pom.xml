@@ -6,7 +6,7 @@
 
     <groupId>com.agency</groupId>
     <artifactId>mta-control-center</artifactId>
-    <version>1.6.5</version>
+    <version>1.6.6</version>
     <packaging>jar</packaging>
 
     <name>MTA Control Center</name>
@@ -20,7 +20,7 @@
         <aws.sdk.version>2.25.16</aws.sdk.version>
         <app.name>MTA Control Center</app.name>
         <app.vendor>Agency</app.vendor>
-        <app.version>1.6.5</app.version>
+        <app.version>1.6.6</app.version>
         <app.description>Enterprise Control Panel for Email Infrastructure Management</app.description>
         <app.copyright>Copyright © 2024 Agency</app.copyright>
         <app.identifier>com.agency.mtacontrol</app.identifier>
@@ -96,6 +96,14 @@
         <dependency>
             <groupId>software.amazon.awssdk</groupId>
             <artifactId>s3</artifactId>
+        </dependency>
+        <!-- Apache HTTP client for AWS SDK — explicit so we can configure
+             maxConnections(10) + small pools in AWSClientFactory. Without this,
+             the SDK falls back to the default NettyNioClient with a larger
+             default pool. Local Maven resolved it transitively but CI didn't. -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>apache-client</artifactId>
         </dependency>
 
         <!-- Azure SDK -->
@@ -398,7 +406,7 @@
             <plugin>
                 <groupId>org.panteleyev</groupId>
                 <artifactId>jpackage-maven-plugin</artifactId>
-                <version>1.6.5</version>
+                <version>1.6.6</version>
                 <configuration>
                     <name>${app.name}</name>
                     <appVersion>${app.version}</appVersion>
@@ -448,7 +456,7 @@
                     <plugin>
                         <groupId>org.panteleyev</groupId>
                         <artifactId>jpackage-maven-plugin</artifactId>
-                        <version>1.6.5</version>
+                        <version>1.6.6</version>
                         <configuration>
                             <type>DEB</type>
                             <icon>${project.basedir}/src/main/resources/icons/app-icon.png</icon>
@@ -471,7 +479,7 @@
                     <plugin>
                         <groupId>org.panteleyev</groupId>
                         <artifactId>jpackage-maven-plugin</artifactId>
-                        <version>1.6.5</version>
+                        <version>1.6.6</version>
                         <configuration>
                             <type>RPM</type>
                             <icon>${project.basedir}/src/main/resources/icons/app-icon.png</icon>
@@ -498,7 +506,7 @@
                     <plugin>
                         <groupId>org.panteleyev</groupId>
                         <artifactId>jpackage-maven-plugin</artifactId>
-                        <version>1.6.5</version>
+                        <version>1.6.6</version>
                         <configuration>
                             <type>MSI</type>
                             <icon>${project.basedir}/src/main/resources/icons/app-icon.ico</icon>
@@ -521,7 +529,7 @@
                     <plugin>
                         <groupId>org.panteleyev</groupId>
                         <artifactId>jpackage-maven-plugin</artifactId>
-                        <version>1.6.5</version>
+                        <version>1.6.6</version>
                         <configuration>
                             <type>EXE</type>
                             <icon>${project.basedir}/src/main/resources/icons/app-icon.ico</icon>
@@ -548,7 +556,7 @@
                     <plugin>
                         <groupId>org.panteleyev</groupId>
                         <artifactId>jpackage-maven-plugin</artifactId>
-                        <version>1.6.5</version>
+                        <version>1.6.6</version>
                         <configuration>
                             <type>DMG</type>
                             <icon>${project.basedir}/src/main/resources/icons/app-icon.icns</icon>
@@ -568,7 +576,7 @@
                     <plugin>
                         <groupId>org.panteleyev</groupId>
                         <artifactId>jpackage-maven-plugin</artifactId>
-                        <version>1.6.5</version>
+                        <version>1.6.6</version>
                         <configuration>
                             <type>PKG</type>
                             <icon>${project.basedir}/src/main/resources/icons/app-icon.icns</icon>
@@ -588,7 +596,7 @@
                     <plugin>
                         <groupId>org.panteleyev</groupId>
                         <artifactId>jpackage-maven-plugin</artifactId>
-                        <version>1.6.5</version>
+                        <version>1.6.6</version>
                         <configuration>
                             <type>APP_IMAGE</type>
                             <icon>${project.basedir}/src/main/resources/icons/app-icon.png</icon>
