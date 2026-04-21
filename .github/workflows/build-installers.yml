@@ -12,8 +12,8 @@ permissions:
 env:
   JAVA_VERSION: '21'
   JAVAFX_VERSION: '21.0.2'
-  APP_VERSION: '1.6.2'
-  SHADED_JAR: 'mta-control-center-1.6.2-shaded.jar'
+  APP_VERSION: '1.6.3'
+  SHADED_JAR: 'mta-control-center-1.6.3-shaded.jar'
 
 jobs:
   # ─────────────────────────────────────────────
@@ -128,7 +128,11 @@ jobs:
   # Build Linux installer (DEB + RPM)
   # ─────────────────────────────────────────────
   build-linux:
-    runs-on: ubuntu-latest
+    # Pin to 22.04 so the DEB links against pre-t64 library names (libglib2.0-0,
+    # libgtk-3-0, libpng16-16) — compatible with both 22.04-based distros
+    # (Mint 21.x, Ubuntu 22.04) and 24.04+ systems. ubuntu-latest (now 24.04)
+    # produces the -t64 variants which refuse to install on 22.04 systems.
+    runs-on: ubuntu-22.04
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
