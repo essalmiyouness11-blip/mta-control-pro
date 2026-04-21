@@ -144,16 +144,10 @@ public class CloudAccountRegistry {
                 }
             }
         }
-        // Create credentials manager for Azure accounts
-        else if (account.getProvider() == CloudAccount.Provider.AZURE) {
-            AzureCredentialsManager credentialsManager = new AzureCredentialsManager();
-            credentialsManager.configureFromAccount(account);
-            azureCredentialsManagers.put(account.getId(), credentialsManager);
-
-            // Create cloud service instance
-            AzureCloudService cloudService = new AzureCloudService(credentialsManager);
-            azureCloudServices.put(account.getId(), cloudService);
-        }
+        // Azure accounts: do NOT pre-create the credentials manager / cloud service
+        // at add-time. The Azure SDK is heavy (~30 MB heap + ~10 Netty threads); for
+        // AWS-only teams that's pure waste. We build them lazily on first access
+        // via getAzureCredentialsManager() / getAzureCloudService().
 
         accounts.add(account);
 
@@ -240,18 +234,13 @@ public class CloudAccountRegistry {
                 }
             }
         } else if (account.getProvider() == CloudAccount.Provider.AZURE) {
-            // Reconfigure Azure credentials manager
+            // If the Azure manager has already been lazily instantiated, reconfigure
+            // it in place. If not, we don't force-create it — it'll pick up the
+            // latest CloudAccount config the next time someone calls
+            // getAzureCredentialsManager().
             AzureCredentialsManager credentialsManager = azureCredentialsManagers.get(account.getId());
             if (credentialsManager != null) {
                 credentialsManager.configureFromAccount(account);
-            } else {
-                // Create new if doesn't exist
-                credentialsManager = new AzureCredentialsManager();
-                credentialsManager.configureFromAccount(account);
-                azureCredentialsManagers.put(account.getId(), credentialsManager);
-
-                AzureCloudService cloudService = new AzureCloudService(credentialsManager);
-                azureCloudServices.put(account.getId(), cloudService);
             }
         }
 
@@ -334,35 +323,46 @@ public class CloudAccountRegistry {
     }
 
     /**
-     * Gets the Azure credentials manager for a specific account.
+     * Gets (lazily creating if needed) the Azure credentials manager for a specific account.
+     * The Azure SDK is heavy — we only pay the cost when the user actually touches Azure.
      */
     public AzureCredentialsManager getAzureCredentialsManager(CloudAccount account) {
         if (account == null) return null;
-        return azureCredentialsManagers.get(account.getId());
+        if (account.getProvider() != CloudAccount.Provider.AZURE) return null;
+        return azureCredentialsManagers.computeIfAbsent(account.getId(), id -> {
+            log.info("Lazily creating Azure credentials manager for account: {}", account.getAlias());
+            AzureCredentialsManager cm = new AzureCredentialsManager();
+            cm.configureFromAccount(account);
+            return cm;
+        });
     }
 
     /**
-     * Gets the Azure credentials manager for the active account.
+     * Gets the Azure credentials manager for the active account (lazy).
      */
     public AzureCredentialsManager getActiveAzureCredentialsManager() {
         CloudAccount active = activeAccount.get();
-        return active != null ? azureCredentialsManagers.get(active.getId()) : null;
+        return active != null ? getAzureCredentialsManager(active) : null;
     }
 
     /**
-     * Gets the Azure cloud service for a specific account.
+     * Gets (lazily creating if needed) the Azure cloud service for a specific account.
      */
     public AzureCloudService getAzureCloudService(CloudAccount account) {
         if (account == null) return null;
-        return azureCloudServices.get(account.getId());
+        if (account.getProvider() != CloudAccount.Provider.AZURE) return null;
+        return azureCloudServices.computeIfAbsent(account.getId(), id -> {
+            AzureCredentialsManager cm = getAzureCredentialsManager(account);
+            return cm != null ? new AzureCloudService(cm) : null;
+        });
     }
 
     /**
-     * Gets the Azure cloud service for the active account.
+     * Gets the Azure cloud service for the active account (lazy).
      */
     public AzureCloudService getActiveAzureCloudService() {
         CloudAccount active = activeAccount.get();
-        return active != null ? azureCloudServices.get(active.getId()) : null;
+        return active != null ? getAzureCloudService(active) : null;
     }
 
     /**

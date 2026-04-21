@@ -359,6 +359,21 @@ public class VaultService {
 
     private static final String WORKSPACE_FILENAME = "workspace.enc";
 
+    // In-memory cache — avoids re-reading + re-decrypting + re-parsing the
+    // encrypted workspace on every call. IPRenewalModel alone calls
+    // loadUserWorkspace() 11+ times during wizard navigation, so this removes
+    // ~10 FX-thread disk hits per session. Invalidated on logout / user switch.
+    private final java.util.concurrent.ConcurrentHashMap<String, UserWorkspace> workspaceCache =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.concurrent.ConcurrentHashMap<String, PersonalVault> personalVaultCache =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Drop in-memory per-user caches. Called on logout. */
+    public void invalidatePerUserCaches() {
+        workspaceCache.clear();
+        personalVaultCache.clear();
+    }
+
     /** Path to a specific user's workspace file (not necessarily existing). */
     public Path getUserWorkspacePath(String username) {
         if (username == null || username.isBlank()) {
@@ -372,9 +387,21 @@ public class VaultService {
     /**
      * Load a user's workspace from disk, or return a fresh empty one if none
      * exists yet. Returns null only if the vault is locked (no password).
+     *
+     * <p>First call for a given user reads+decrypts+parses from disk; subsequent
+     * calls return the cached in-memory object. Safe to call from the FX thread
+     * — only the first call does blocking I/O.
      */
     public UserWorkspace loadUserWorkspace(String username) {
         if (currentPassword == null) return null;
+        UserWorkspace cached = workspaceCache.get(username);
+        if (cached != null) return cached;
+        UserWorkspace loaded = loadUserWorkspaceFromDisk(username);
+        if (loaded != null) workspaceCache.put(username, loaded);
+        return loaded;
+    }
+
+    private UserWorkspace loadUserWorkspaceFromDisk(String username) {
         Path path = getUserWorkspacePath(username);
         if (!Files.exists(path)) {
             UserWorkspace empty = new UserWorkspace();
@@ -418,6 +445,10 @@ public class VaultService {
 
         workspace.setUsername(username);
         workspace.markModified();
+
+        // Keep the cache in sync with the freshly saved object so subsequent
+        // loads see the new revision without re-reading from disk.
+        workspaceCache.put(username, workspace);
 
         Path path = getUserWorkspacePath(username);
         Files.createDirectories(path.getParent());
@@ -487,6 +518,14 @@ public class VaultService {
 
     public PersonalVault loadPersonalVault(String username) {
         if (currentPassword == null) return null;
+        PersonalVault cached = personalVaultCache.get(username);
+        if (cached != null) return cached;
+        PersonalVault loaded = loadPersonalVaultFromDisk(username);
+        if (loaded != null) personalVaultCache.put(username, loaded);
+        return loaded;
+    }
+
+    private PersonalVault loadPersonalVaultFromDisk(String username) {
         Path path = getPersonalVaultPath(username);
         if (!Files.exists(path)) {
             PersonalVault empty = new PersonalVault();
@@ -525,6 +564,9 @@ public class VaultService {
 
         pv.setUsername(username);
         pv.markModified();
+
+        // Update cache so subsequent loads see the new revision.
+        personalVaultCache.put(username, pv);
 
         Path path = getPersonalVaultPath(username);
         Files.createDirectories(path.getParent());

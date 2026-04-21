@@ -148,14 +148,11 @@ public class NotificationService {
 
             trayIcon.displayMessage(title, message, messageType);
 
-            // Remove tray icon after a delay
+            // Remove tray icon after a delay (shared scheduler, no bare Thread).
             if (wasAdded) {
-                new Thread(() -> {
-                    try {
-                        Thread.sleep(5000);
-                        systemTray.remove(trayIcon);
-                    } catch (InterruptedException ignored) {}
-                }).start();
+                ThreadPoolManager.get().scheduler().schedule(
+                        () -> systemTray.remove(trayIcon),
+                        5, java.util.concurrent.TimeUnit.SECONDS);
             }
 
             log.debug("Desktop notification shown: {} - {}", title, message);

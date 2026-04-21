@@ -201,10 +201,9 @@ public class TeamActivityDashboard extends BorderPane {
             com.agency.mtacontrol.security.CrossMachineAuditSync.get().pullNow();
             renderLiveOps();
             // Give the pull a second to land before re-rendering
-            new Thread(() -> {
-                try { Thread.sleep(1500); } catch (InterruptedException ignored) {}
-                Platform.runLater(this::refreshFeedAndStats);
-            }, "team-activity-manual-refresh").start();
+            com.agency.mtacontrol.service.ThreadPoolManager.get().scheduler().schedule(
+                    () -> Platform.runLater(this::refreshFeedAndStats),
+                    1500, java.util.concurrent.TimeUnit.MILLISECONDS);
         });
 
         Button openAuditBtn = new Button("Open Audit Log");
@@ -376,7 +375,7 @@ public class TeamActivityDashboard extends BorderPane {
     private void refreshFeedAndStats() {
         // Show loading state immediately so the UI never feels stuck
         showLoadingStates();
-        new Thread(() -> {
+        com.agency.mtacontrol.service.ThreadPoolManager.get().ioPool().execute(() -> {
             // Do ALL DB + S3 work on this background thread — never block the FX thread.
             // Aggregator merges local + cached-remote so the dashboard shows
             // team-wide activity, not just this machine's.
@@ -414,7 +413,7 @@ public class TeamActivityDashboard extends BorderPane {
                         + " · auto-refreshes every 60s");
                 if (witnessLabel != null) updateWitnessLabel(witnessLabel);
             });
-        }, "team-activity-refresh").start();
+        });
     }
 
     private void showLoadingStates() {

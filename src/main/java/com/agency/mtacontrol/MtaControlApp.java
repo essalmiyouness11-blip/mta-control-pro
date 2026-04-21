@@ -363,6 +363,12 @@ public class MtaControlApp extends Application {
             NotificationService.getInstance();
             log.info("NotificationService initialized");
 
+            // Debug overlay — Ctrl+Shift+M toggles a corner-mounted panel with
+            // heap / threads / ops / FX pulse rate. Costs nothing when hidden.
+            com.agency.mtacontrol.ui.components.DebugOverlay debugOverlay =
+                    new com.agency.mtacontrol.ui.components.DebugOverlay();
+            debugOverlay.attachTo(scene);
+
             // Track activity for auto-lock
             scene.setOnMouseMoved(e -> sessionManager.recordActivity());
             scene.setOnKeyPressed(e -> sessionManager.recordActivity());

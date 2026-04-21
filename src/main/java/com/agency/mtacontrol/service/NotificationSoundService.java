@@ -3,6 +3,8 @@ package com.agency.mtacontrol.service;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+// ThreadPoolManager is in the same package, no import needed.
+
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.DataLine;
@@ -41,9 +43,10 @@ public final class NotificationSoundService {
         UserPreferencesService prefs = UserPreferencesService.getInstance();
         if (prefs == null || !prefs.isNotificationSoundsEnabled()) return;
 
-        Thread t = new Thread(() -> playBlocking(variant), "notif-sound");
-        t.setDaemon(true);
-        t.start();
+        // Use shared I/O pool — avoids spawning a fresh OS thread for every
+        // notification chirp. Sound generation is short (~100-300 ms) and fits
+        // cleanly in the existing pool's queue.
+        ThreadPoolManager.get().ioPool().execute(() -> playBlocking(variant));
     }
 
     private static void playBlocking(Variant variant) {

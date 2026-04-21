@@ -161,7 +161,7 @@ public class UserActivityDrilldown extends BaseDialog<Void> {
     }
 
     private void loadAsync() {
-        new Thread(() -> {
+        com.agency.mtacontrol.service.ThreadPoolManager.get().ioPool().execute(() -> {
             List<AuditLogger.AuditEntry> recent;
             try {
                 recent = CrossMachineAuditSync.get().getAllRecentEntries(2000, 7);
@@ -177,7 +177,7 @@ public class UserActivityDrilldown extends BaseDialog<Void> {
                     })
                     .toList();
             Platform.runLater(() -> renderData(mine));
-        }, "user-drilldown-load").start();
+        });
     }
 
     private void renderData(List<AuditLogger.AuditEntry> mine) {

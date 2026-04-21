@@ -18,6 +18,7 @@ import com.agency.mtacontrol.service.dns.NamecheapDnsService;
 import com.agency.mtacontrol.service.dns.SpfDmarcService;
 import com.agency.mtacontrol.service.GroupingUtils;
 import com.agency.mtacontrol.util.RandomNameGenerator;
+import com.agency.mtacontrol.service.ThreadPoolManager;
 import javafx.application.Platform;
 import javafx.beans.property.*;
 import javafx.collections.FXCollections;
@@ -377,7 +378,7 @@ public class IPRenewalWizard extends WizardDialog {
     private void loadInstances() {
         selectionSummaryLabel.setText("Loading instances...");
 
-        new Thread(() -> {
+        ThreadPoolManager.get().ioPool().execute(() -> {
             try {
                 List<SecondaryIPInfo> allIps = renewalService.discoverAllSecondaryIPs();
 
@@ -410,7 +411,7 @@ public class IPRenewalWizard extends WizardDialog {
                             selectionSummaryLabel, com.agency.mtacontrol.ui.theme.StyleUtils.TextColor.DANGER);
                 });
             }
-        }).start();
+        });
     }
 
     private void updateSelectionSummary() {

@@ -59,7 +59,9 @@ public final class CrossMachineAuditSync {
     private volatile S3SyncService s3;
     private ScheduledExecutorService scheduler;
 
-    /** Cached remote entries — updated on pull, read by the dashboard. */
+    /** Cached remote entries — updated on pull, read by the dashboard.
+     *  Capped at {@link #REMOTE_CACHE_MAX} to bound heap on large teams. */
+    private static final int REMOTE_CACHE_MAX = 5000;
     private final AtomicReference<List<AuditLogger.AuditEntry>> remoteCache =
             new AtomicReference<>(Collections.emptyList());
 
@@ -229,6 +231,18 @@ public final class CrossMachineAuditSync {
             List<AuditLogger.AuditEntry> deduped = parsed.stream()
                     .distinct()
                     .collect(Collectors.toList());
+            // Hard cap to keep memory bounded on large teams — newest entries
+            // win. Without this, a 20-machine team running bulk ops can push
+            // hundreds of thousands of entries into the heap.
+            if (deduped.size() > REMOTE_CACHE_MAX) {
+                deduped.sort((a, b) -> {
+                    if (a.getTimestamp() == null && b.getTimestamp() == null) return 0;
+                    if (a.getTimestamp() == null) return 1;
+                    if (b.getTimestamp() == null) return -1;
+                    return b.getTimestamp().compareTo(a.getTimestamp());
+                });
+                deduped = new ArrayList<>(deduped.subList(0, REMOTE_CACHE_MAX));
+            }
             remoteCache.set(deduped);
             invalidateMergeCache();
             lastPullAt = Instant.now();

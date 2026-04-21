@@ -81,18 +81,24 @@ public final class ThreadPoolManager {
     public ExecutorService ioPool() { return ioPool; }
 
     /**
-     * Virtual thread executor for I/O-bound tasks (Java 21+).
-     * Each task gets its own lightweight virtual thread (~1KB vs ~1MB for platform threads).
-     * Ideal for high-concurrency I/O: DNS lookups, HTTP requests, file operations.
-     * Virtual threads yield automatically when blocked on I/O — no thread waste.
+     * Shared virtual-thread executor for I/O-bound tasks (Java 21+). A single
+     * instance — each submitted task still gets its own lightweight virtual
+     * thread (~1KB vs ~1MB for a platform thread), which is the whole point.
      *
-     * Usage: try (var exec = ThreadPoolManager.get().virtualIo()) { exec.submit(...); }
-     * Or: CompletableFuture.runAsync(task, ThreadPoolManager.get().virtualIo());
+     * <p>Previously this returned {@code Executors.newVirtualThreadPerTaskExecutor()}
+     * on every call, creating and leaking a new executor each time — bad.
+     * Now it's a process-wide singleton backed by a single factory.
      *
-     * NOTE: Do NOT use for CPU-bound work or long-running synchronized blocks (causes pinning).
+     * <p>Usage: {@code ThreadPoolManager.get().virtualIo().execute(task);} or
+     * {@code CompletableFuture.runAsync(task, ThreadPoolManager.get().virtualIo());}
+     *
+     * <p>Do NOT use for CPU-bound work or long-running synchronized blocks (causes pinning).
      */
+    private final ExecutorService virtualIoShared = Executors.newThreadPerTaskExecutor(
+            Thread.ofVirtual().name("vtio-", 0).factory());
+
     public ExecutorService virtualIo() {
-        return Executors.newVirtualThreadPerTaskExecutor();
+        return virtualIoShared;
     }
 
     /**
@@ -132,6 +138,7 @@ public final class ThreadPoolManager {
             shutdownPool("ioPool", ioPool, 10);
             shutdownPool("cpuPool", cpuPool, 5);
             shutdownPool("scheduler", scheduler, 5);
+            shutdownPool("virtualIo", virtualIoShared, 5);
             log.info("[SHUTDOWN] All pools terminated.");
         }, "pool-shutdown-hook"));
     }

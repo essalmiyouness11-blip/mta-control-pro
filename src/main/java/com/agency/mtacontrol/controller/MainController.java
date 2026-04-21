@@ -1417,6 +1417,12 @@ public class MainController {
         sessionManager.endSession();
         UserSession.getInstance().endSession();
 
+        // Drop per-user caches (workspace + personal vault) + AWS client
+        // factories so the next login starts cold and doesn't inherit the
+        // previous user's in-memory state.
+        try { vaultService.invalidatePerUserCaches(); } catch (Exception ignored) {}
+        invalidateAwsClientFactoryCache();
+
         // Call the logout handler if available
         if (onLogout != null) {
             onLogout.run();
@@ -2902,6 +2908,10 @@ public class MainController {
     // ===== Account Context =====
 
     private void onAccountSwitched(CloudAccount oldAccount, CloudAccount newAccount) {
+        // Drop the cached AWS client factories — they hold references to the
+        // old account's session credentials and HTTP connection pools.
+        invalidateAwsClientFactoryCache();
+
         // Save current account's data to per-account cache
         if (oldAccount != null && !cachedServers.isEmpty()) {
             perAccountServers.put(oldAccount.getId(), new java.util.ArrayList<>(cachedServers));
@@ -4984,10 +4994,40 @@ public class MainController {
     }
 
     /**
-     * Creates an AWS client factory for the active account.
+     * Cached per-account AWS client factory. Each factory internally caches
+     * {@code Ec2Client} per region, so returning the SAME factory across
+     * callers means we share HTTP connection pools, TLS contexts, and the
+     * Apache HttpClient thread group — rather than spawning fresh ones for
+     * every "Bulk IP" / "IP Renewal" / "DNS" dialog click.
+     *
+     * <p>Keyed on the active session manager identity so switching accounts
+     * produces a fresh factory. Invalidated when the session is torn down
+     * via {@link #invalidateAwsClientFactoryCache()}.
+     */
+    private final java.util.Map<Object, AWSClientFactory> awsClientFactoryCache =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Returns a (possibly cached) AWS client factory for the active account.
      */
     private AWSClientFactory createActiveClientFactory() {
-        return new AWSClientFactory(getActiveSessionManager());
+        AWSSessionManager sm = getActiveSessionManager();
+        if (sm == null) return new AWSClientFactory(sm); // will throw, preserves old behavior
+        // Using the session manager instance as the cache key. A new account/
+        // role selection installs a new SessionManager, which naturally misses
+        // the cache and builds a fresh factory.
+        return awsClientFactoryCache.computeIfAbsent(sm, key -> new AWSClientFactory(sm));
+    }
+
+    /**
+     * Drop cached factories — called on logout and when the active account
+     * changes so stale credentials don't leak across sessions.
+     */
+    private void invalidateAwsClientFactoryCache() {
+        for (AWSClientFactory f : awsClientFactoryCache.values()) {
+            try { f.close(); } catch (Exception ignored) {}
+        }
+        awsClientFactoryCache.clear();
     }
 
     /**
@@ -16588,6 +16628,8 @@ public class MainController {
             } catch (Exception ignored) {}
             sessionManager.endSession();
             UserSession.getInstance().endSession();
+            try { vaultService.invalidatePerUserCaches(); } catch (Exception ignored) {}
+            invalidateAwsClientFactoryCache();
             onLogout.run();
         }
     }
