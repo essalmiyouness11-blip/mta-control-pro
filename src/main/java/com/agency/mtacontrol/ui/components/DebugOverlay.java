@@ -18,9 +18,6 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.util.Duration;
 
-import java.lang.management.ManagementFactory;
-import java.lang.management.MemoryMXBean;
-
 /**
  * Lightweight live performance overlay — heap, threads, FX pulse, ops.
  *
@@ -124,9 +121,12 @@ public class DebugOverlay {
 
     private void refresh() {
         Platform.runLater(() -> {
-            MemoryMXBean mem = ManagementFactory.getMemoryMXBean();
-            long usedMb = mem.getHeapMemoryUsage().getUsed() / (1024 * 1024);
-            long maxMb = mem.getHeapMemoryUsage().getMax() / (1024 * 1024);
+            // Use Runtime (always available, no extra JDK module) instead of
+            // ManagementFactory which lives in java.management — not included
+            // in the jpackage runtime image by default.
+            Runtime rt = Runtime.getRuntime();
+            long usedMb = (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024);
+            long maxMb = rt.maxMemory() / (1024 * 1024);
             double pct = maxMb > 0 ? (usedMb * 100.0 / maxMb) : 0;
             String heapColor = pct > 80 ? AppTheme.DANGER : pct > 60 ? AppTheme.WARNING : "#9be189";
             setLine(heapLabel, "heap", String.format("%dM / %dM  (%.0f%%)", usedMb, maxMb, pct), heapColor);
