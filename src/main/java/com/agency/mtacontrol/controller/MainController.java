@@ -274,10 +274,6 @@ public class MainController {
 
     // Operation Center Panel
     private OperationCenterPanel operationCenterPanel;
-    /** Unified bottom/right/floating dock panel (wraps operationCenterPanel in its Active tab). */
-    private com.agency.mtacontrol.ui.components.ActivityCenterPanel activityCenterPanel;
-    /** Floating Stage when the user picks Dock → Floating. */
-    private javafx.stage.Stage activityCenterFloatingStage;
 
     // Navigation sections (collapsible)
     private CollapsibleNavSection mtaOpsSection;
@@ -652,16 +648,27 @@ public class MainController {
     private void setupOperationCallbacks() {
         OperationManager manager = OperationManager.getInstance();
 
-        // Notify when operation completes with errors
+        // Notify when operation completes with errors — only for ops owned by the current user
+        // (or admin viewing a team member's op, with owner name prefixed).
         manager.setOnOperationComplete(op -> {
+            if (!OperationManager.isVisibleToCurrentUser(op)) return;
             if (op.hasErrors()) {
                 Platform.runLater(() -> {
                     try {
-                        ToastNotification.warning(
-                                op.getName() + " completed with " + op.getErrorCount() + " error(s)",
-                                8000
-                        );
-                        OperationCenterPanel.expandPanel();
+                        com.agency.mtacontrol.security.UserSession session =
+                                com.agency.mtacontrol.security.UserSession.getInstance();
+                        String me = session.getUsername();
+                        String owner = op.getUsername();
+                        boolean mine = me != null && me.equals(owner);
+                        StringBuilder msg = new StringBuilder();
+                        if (!mine && owner != null && !owner.isEmpty()) {
+                            msg.append(owner).append(" — ");
+                        }
+                        msg.append(op.getName())
+                           .append(" completed with ")
+                           .append(op.getErrorCount())
+                           .append(" error(s)");
+                        ToastNotification.warning(msg.toString(), 8000);
                     } catch (Exception e) {
                         log.error("Failed to show completion toast", e);
                     }
@@ -675,16 +682,29 @@ public class MainController {
             });
         });
 
-        // Notify when operation fails
+        // Notify when operation fails. Two cases:
+        //   1) Current user's own op fails → normal red toast.
+        //   2) Admin sees another team-member's op fail → prefixed with owner name
+        //      so admins can monitor their team without pinning the dashboard.
         manager.setOnOperationFailed(op -> {
+            if (!OperationManager.isVisibleToCurrentUser(op)) return;
             Platform.runLater(() -> {
                 try {
-                    String msg = op.getName() + " failed";
-                    if (op.hasErrors()) {
-                        msg += " with " + op.getErrorCount() + " error(s)";
+                    com.agency.mtacontrol.security.UserSession session =
+                            com.agency.mtacontrol.security.UserSession.getInstance();
+                    String me = session.getUsername();
+                    String owner = op.getUsername();
+                    boolean mine = me != null && me.equals(owner);
+
+                    StringBuilder msg = new StringBuilder();
+                    if (!mine && owner != null && !owner.isEmpty()) {
+                        msg.append(owner).append(" — ");
                     }
-                    ToastNotification.error(msg, 8000);
-                    OperationCenterPanel.expandPanel();
+                    msg.append(op.getName()).append(" failed");
+                    if (op.hasErrors()) {
+                        msg.append(" · ").append(op.getErrorCount()).append(" error(s)");
+                    }
+                    ToastNotification.error(msg.toString(), 8000);
                 } catch (Exception e) {
                     log.error("Failed to show failure toast", e);
                 }
@@ -1013,22 +1033,18 @@ public class MainController {
         VBox.setVgrow(contentArea, Priority.ALWAYS);
         root.setCenter(centerContainer);
 
-        // Bottom section: Activity Center (unified dock for ops+history+alerts)
-        // + Global Status Bar. The ActivityCenterPanel wraps the legacy
-        // OperationCenterPanel inside its Active tab so all existing operation
-        // rendering (OperationRow, ETA, pause/resume) carries over unchanged.
-        activityCenterPanel = new com.agency.mtacontrol.ui.components.ActivityCenterPanel();
+        // Bottom: just the slim Global Status Bar. The old persistent Activity
+        // Center drawer was retired — it duplicated the Team Activity page and
+        // fought for screen space. Quick-peek activity now lives in a popover
+        // triggered from the status bar's activity chip; deep monitoring lives
+        // on the dedicated Team Activity page.
         GlobalStatusBar globalStatusBar = new GlobalStatusBar();
+        root.setBottom(globalStatusBar);
 
-        VBox bottomSection = new VBox(0);
-        bottomSection.getChildren().addAll(activityCenterPanel, globalStatusBar);
-        root.setBottom(bottomSection);
-
-        // Dock mode listener — when the user picks Right/Floating/Hidden from
-        // the Activity Center header dropdown, reshape the layout accordingly.
-        activityCenterPanel.addDockListener(() -> relocateActivityCenter(root, bottomSection, globalStatusBar));
-        // Apply initial dock mode from persisted preference.
-        relocateActivityCenter(root, bottomSection, globalStatusBar);
+        com.agency.mtacontrol.ui.components.ActivityPopover activityPopover =
+                new com.agency.mtacontrol.ui.components.ActivityPopover(this::showTeamActivity);
+        globalStatusBar.setOnActivityChipClicked(source ->
+                activityPopover.toggleAnchoredTo(source));
 
         // Initialize operation history persistence service
         OperationHistoryService.getInstance();
@@ -1072,6 +1088,7 @@ public class MainController {
         commands.add(new CommandPalette.Command("Domain Health", "Operations", FontAwesomeSolid.SHIELD_ALT, this::showEmailHealth));
         commands.add(new CommandPalette.Command("DMARC Manager", "Operations", FontAwesomeSolid.CHECK_DOUBLE, this::showDmarcManager));
         commands.add(new CommandPalette.Command("SSH Credentials", "Operations", FontAwesomeSolid.LOCK, this::showSshCredentialManager));
+        commands.add(new CommandPalette.Command("Personal Vault", "Security", FontAwesomeSolid.USER_SHIELD, this::showPersonalVault));
         commands.add(new CommandPalette.Command("Server Health", "Operations", FontAwesomeSolid.STETHOSCOPE, this::showServerHealthDashboard));
         commands.add(new CommandPalette.Command("About", "Help", FontAwesomeSolid.INFO_CIRCLE, this::showAboutDialog));
 
@@ -1127,10 +1144,12 @@ public class MainController {
         OperationManager om = OperationManager.getInstance();
         if (om == null) return;
 
-        // Bulk Operations badge: count of currently RUNNING operations
+        // Bulk Operations badge: count of currently RUNNING operations visible to the current user
         Runnable updateBulkOpsBadge = () -> Platform.runLater(() -> {
             if (bulkOpsNav == null) return;
-            long running = om.getRunningCount();
+            long running = om.getOperationsForCurrentUser().stream()
+                    .filter(op -> op.getStatus() == OperationManager.OperationStatus.RUNNING)
+                    .count();
             if (running > 0) {
                 bulkOpsNav.setBadge(String.valueOf(running), AppTheme.PRIMARY);
             } else {
@@ -1138,16 +1157,18 @@ public class MainController {
             }
         });
 
-        // Listen to the observable operations list
+        // Listen to the observable operations list (user-filtered)
         try {
-            om.getOperations().addListener(
+            om.getOperationsForCurrentUser().addListener(
                 (javafx.collections.ListChangeListener<OperationManager.Operation>) c -> updateBulkOpsBadge.run());
         } catch (Exception ignored) {}
 
-        // Audit Log badge: count of FAILED operations as a "needs attention" indicator
+        // Audit Log badge: count of FAILED operations visible to the current user
         Runnable updateAuditBadge = () -> Platform.runLater(() -> {
             if (auditLogNav == null) return;
-            long failed = om.getFailedCount();
+            long failed = om.getOperationsForCurrentUser().stream()
+                    .filter(op -> op.getStatus() == OperationManager.OperationStatus.FAILED)
+                    .count();
             if (failed > 0) {
                 auditLogNav.setBadge(String.valueOf(failed), AppTheme.DANGER);
             } else {
@@ -3261,6 +3282,18 @@ public class MainController {
         enableDetach("dns-registry", "DNS Registry",
                 () -> new com.agency.mtacontrol.ui.components.ServerDnsRegistryPane(
                         vaultService, cachedElasticIps, getAllCombinedServers()));
+    }
+
+    private void showPersonalVault() {
+        try {
+            com.agency.mtacontrol.ui.components.PersonalVaultDialog dlg =
+                    new com.agency.mtacontrol.ui.components.PersonalVaultDialog(vaultService);
+            dlg.showAndWait();
+        } catch (Exception e) {
+            log.error("Failed to open Personal Vault", e);
+            com.agency.mtacontrol.ui.components.ToastNotification.error(
+                    "Failed to open Personal Vault: " + e.getMessage(), 5000);
+        }
     }
 
     private void showSshCredentialManager() {
@@ -6297,72 +6330,6 @@ public class MainController {
         wm.getOpenWindows().addListener(
                 (javafx.collections.ListChangeListener<com.agency.mtacontrol.ui.WindowManager.DetachedWindow>) c -> rebuild.run());
         return menu;
-    }
-
-    /**
-     * Reshape the root layout based on the Activity Center dock mode.
-     * Called at startup (to apply the persisted preference) and whenever the
-     * user picks a different mode from the dock menu.
-     */
-    private void relocateActivityCenter(javafx.scene.layout.BorderPane root,
-                                         VBox bottomSection,
-                                         GlobalStatusBar globalStatusBar) {
-        if (activityCenterPanel == null) return;
-
-        // Always detach first so the same node isn't parented in two slots.
-        bottomSection.getChildren().remove(activityCenterPanel);
-        if (root.getRight() == activityCenterPanel) root.setRight(null);
-
-        // Close any floating window from a previous mode.
-        if (activityCenterFloatingStage != null) {
-            try { activityCenterFloatingStage.close(); } catch (Exception ignored) {}
-            activityCenterFloatingStage = null;
-        }
-
-        com.agency.mtacontrol.ui.components.ActivityCenterPanel.DockPosition pos =
-                activityCenterPanel.getDockPosition();
-
-        switch (pos) {
-            case BOTTOM -> {
-                bottomSection.getChildren().add(0, activityCenterPanel);
-                root.setBottom(bottomSection);
-            }
-            case RIGHT -> {
-                activityCenterPanel.setPrefWidth(420);
-                activityCenterPanel.setMaxWidth(420);
-                root.setRight(activityCenterPanel);
-                // Bottom section just has the status bar now.
-                root.setBottom(globalStatusBar);
-            }
-            case FLOATING -> {
-                // Bottom section without the panel.
-                root.setBottom(globalStatusBar);
-                // Open a second Stage hosting the panel.
-                activityCenterFloatingStage = new javafx.stage.Stage();
-                activityCenterFloatingStage.setTitle("Activity Center — MTA Control Center");
-                activityCenterFloatingStage.setWidth(600);
-                activityCenterFloatingStage.setHeight(500);
-                if (contentArea != null && contentArea.getScene() != null) {
-                    activityCenterFloatingStage.initOwner(contentArea.getScene().getWindow());
-                }
-                javafx.scene.Scene floatScene = new javafx.scene.Scene(activityCenterPanel);
-                // Copy stylesheets from main window so theme carries over.
-                if (contentArea != null && contentArea.getScene() != null) {
-                    floatScene.getStylesheets().addAll(contentArea.getScene().getStylesheets());
-                }
-                activityCenterFloatingStage.setScene(floatScene);
-                try {
-                    com.agency.mtacontrol.ui.ThemeManager.getInstance().applyThemeToScene(floatScene);
-                } catch (Exception ignored) {}
-                activityCenterFloatingStage.show();
-            }
-            case HIDDEN -> {
-                // Leave the panel detached; user can restore via a future
-                // toolbar button. For now, putting it back only requires
-                // calling setDockPosition(BOTTOM) from the dock menu.
-                root.setBottom(globalStatusBar);
-            }
-        }
     }
 
     private void exportInfrastructureReport() {

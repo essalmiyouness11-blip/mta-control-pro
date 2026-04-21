@@ -112,11 +112,15 @@ public class DatabaseService {
                     duration_ms BIGINT,
                     message TEXT,
                     username VARCHAR(100),
+                    account_context VARCHAR(200),
                     item_count INT DEFAULT 0,
                     success_count INT DEFAULT 0,
                     error_count INT DEFAULT 0
                 )
             """);
+            // Idempotent forward-migration for installs that created the table
+            // before the account_context column existed.
+            stmt.execute("ALTER TABLE operations ADD COLUMN IF NOT EXISTS account_context VARCHAR(200)");
 
             stmt.execute("""
                 CREATE TABLE IF NOT EXISTS operation_errors (

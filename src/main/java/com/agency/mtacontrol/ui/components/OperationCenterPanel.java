@@ -135,7 +135,7 @@ public class OperationCenterPanel extends VBox {
         // The only periodic work is (a) pruning stale completed rows after
         // 60s and (b) ticking the ETA label for running ops. We run that
         // every 10s which is enough for both purposes.
-        OperationManager.getInstance().getOperations().addListener(
+        OperationManager.getInstance().getOperationsForCurrentUser().addListener(
                 (javafx.collections.ListChangeListener<Operation>) c -> handleOperationsChanged());
         handleOperationsChanged();
 
@@ -212,7 +212,7 @@ public class OperationCenterPanel extends VBox {
 
     private void refreshOperationsFromManager() {
         try {
-            List<Operation> operations = new ArrayList<>(OperationManager.getInstance().getOperations());
+            List<Operation> operations = new ArrayList<>(OperationManager.getInstance().getOperationsForCurrentUser());
             refreshOperations(operations);
         } catch (Exception e) {
             log.debug("Error refreshing operations panel", e);
@@ -228,7 +228,7 @@ public class OperationCenterPanel extends VBox {
      *  text on any still-running rows. Much cheaper than a 1-second full rebuild. */
     private void pruneAndRefreshTransient() {
         try {
-            List<Operation> operations = new ArrayList<>(OperationManager.getInstance().getOperations());
+            List<Operation> operations = new ArrayList<>(OperationManager.getInstance().getOperationsForCurrentUser());
             boolean listChanged = false;
             java.util.Iterator<Map.Entry<String, OperationRow>> it = operationRows.entrySet().iterator();
             while (it.hasNext()) {

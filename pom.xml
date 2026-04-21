@@ -6,7 +6,7 @@
 
     <groupId>com.agency</groupId>
     <artifactId>mta-control-center</artifactId>
-    <version>1.6.0</version>
+    <version>1.6.1</version>
     <packaging>jar</packaging>
 
     <name>MTA Control Center</name>
@@ -20,7 +20,7 @@
         <aws.sdk.version>2.25.16</aws.sdk.version>
         <app.name>MTA Control Center</app.name>
         <app.vendor>Agency</app.vendor>
-        <app.version>1.6.0</app.version>
+        <app.version>1.6.1</app.version>
         <app.description>Enterprise Control Panel for Email Infrastructure Management</app.description>
         <app.copyright>Copyright © 2024 Agency</app.copyright>
         <app.identifier>com.agency.mtacontrol</app.identifier>
@@ -410,12 +410,13 @@
                     <input>${project.build.directory}/staging</input>
                     <destination>${project.build.directory}/installer</destination>
                     <javaOptions>
-                        <option>-Xms64m</option>
-                        <option>-Xmx512m</option>
+                        <option>-Xms128m</option>
+                        <option>-Xmx2048m</option>
                         <option>-XX:+UseG1GC</option>
                         <option>-XX:MaxGCPauseMillis=100</option>
                         <option>-XX:+UseStringDeduplication</option>
-                        <option>-XX:MaxMetaspaceSize=128m</option>
+                        <option>-XX:MaxMetaspaceSize=256m</option>
+                        <option>-XX:+HeapDumpOnOutOfMemoryError</option>
                         <option>--add-opens=javafx.graphics/javafx.scene=ALL-UNNAMED</option>
                     </javaOptions>
                 </configuration>

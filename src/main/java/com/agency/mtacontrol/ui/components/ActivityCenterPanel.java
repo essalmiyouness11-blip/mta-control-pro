@@ -138,6 +138,7 @@ public class ActivityCenterPanel extends VBox {
             new javafx.collections.transformation.FilteredList<>(historySource, e -> true);
     private javafx.scene.control.TextField historySearch;
     private javafx.scene.control.ComboBox<String> historyStatusFilter;
+    private javafx.scene.control.ToggleButton historyScopeToggle; // admin-only: only-me vs all-team
     private javafx.scene.layout.VBox historyView;
     private javafx.scene.control.Label historyCountLabel;
 
@@ -644,14 +645,29 @@ public class ActivityCenterPanel extends VBox {
         clear.setOnAction(e -> {
             historySearch.clear();
             historyStatusFilter.setValue(null);
+            if (historyScopeToggle != null) historyScopeToggle.setSelected(false);
             applyHistoryPredicate();
         });
+
+        // Admin-only scope toggle: "Only mine" (default) ↔ "All team"
+        historyScopeToggle = new javafx.scene.control.ToggleButton("All team");
+        historyScopeToggle.setTooltip(new javafx.scene.control.Tooltip(
+                "Show operations from every team member. Admin view only."));
+        historyScopeToggle.setOnAction(e -> applyHistoryPredicate());
+        boolean isAdmin = false;
+        try {
+            com.agency.mtacontrol.security.Role r = com.agency.mtacontrol.security.UserSession.getInstance().getRole();
+            isAdmin = r == com.agency.mtacontrol.security.Role.SUPER_ADMIN
+                    || r == com.agency.mtacontrol.security.Role.ADMIN;
+        } catch (Exception ignored) {}
+        historyScopeToggle.setVisible(isAdmin);
+        historyScopeToggle.setManaged(isAdmin);
 
         historyCountLabel = new Label();
         historyCountLabel.getStyleClass().add("label-caption");
 
         javafx.scene.layout.HBox filterBar = new javafx.scene.layout.HBox(AppTheme.SPACING_SM,
-                historySearch, historyStatusFilter, clear);
+                historySearch, historyStatusFilter, historyScopeToggle, clear);
         filterBar.setAlignment(Pos.CENTER_LEFT);
         filterBar.setPadding(new Insets(AppTheme.SPACING_XS, AppTheme.SPACING_SM,
                 AppTheme.SPACING_XS, AppTheme.SPACING_SM));
@@ -663,12 +679,35 @@ public class ActivityCenterPanel extends VBox {
         historyView = new javafx.scene.layout.VBox(filterBar, table, summaryBar);
     }
 
+    private boolean isHistoryVisibleToCurrentUser(OperationRepository.OperationRecord rec) {
+        if (rec == null) return false;
+        com.agency.mtacontrol.security.UserSession session;
+        try { session = com.agency.mtacontrol.security.UserSession.getInstance(); } catch (Exception e) { return true; }
+        String currentUser = session.getUsername();
+        if (currentUser == null || currentUser.isEmpty()) return true;
+        com.agency.mtacontrol.security.Role r = session.getRole();
+        boolean admin = r == com.agency.mtacontrol.security.Role.SUPER_ADMIN
+                || r == com.agency.mtacontrol.security.Role.ADMIN;
+        // Admins default to showing only their own; flip to all-team when toggle is on.
+        if (admin) {
+            if (historyScopeToggle != null && historyScopeToggle.isSelected()) return true;
+            if (rec.username == null || rec.username.isEmpty()) return true;
+            return rec.username.equals(currentUser);
+        }
+        // Non-admins: always only own + legacy/unstamped.
+        if (rec.username == null || rec.username.isEmpty()) return true;
+        return rec.username.equals(currentUser);
+    }
+
     private void applyHistoryPredicate() {
         if (historySearch == null || historyStatusFilter == null) return;
         String q = historySearch.getText() != null ? historySearch.getText().trim().toLowerCase() : "";
         String statusSel = historyStatusFilter.getValue();
         historyFiltered.setPredicate(rec -> {
             if (rec == null) return false;
+            // Per-user visibility — admins see everything, others see only their own
+            // (and legacy records with no username stamp).
+            if (!isHistoryVisibleToCurrentUser(rec)) return false;
             if (statusSel != null && !statusSel.isEmpty()
                     && !statusSel.equals(rec.status)) return false;
             if (!q.isEmpty()) {
@@ -714,7 +753,7 @@ public class ActivityCenterPanel extends VBox {
     private void wireGlobalProgress() {
         Runnable recompute = () -> Platform.runLater(this::updateGlobalProgress);
         // React to list-level add/remove.
-        OperationManager.getInstance().getOperations().addListener(
+        OperationManager.getInstance().getOperationsForCurrentUser().addListener(
                 (ListChangeListener<OperationManager.Operation>) c -> {
                     while (c.next()) {
                         if (c.wasAdded()) {
@@ -727,7 +766,7 @@ public class ActivityCenterPanel extends VBox {
                     recompute.run();
                 });
         // Seed listeners on already-present ops + initial render.
-        for (OperationManager.Operation op : OperationManager.getInstance().getOperations()) {
+        for (OperationManager.Operation op : OperationManager.getInstance().getOperationsForCurrentUser()) {
             op.statusProperty().addListener((o, ov, nv) -> recompute.run());
             op.progressProperty().addListener((o, ov, nv) -> recompute.run());
         }
@@ -739,7 +778,7 @@ public class ActivityCenterPanel extends VBox {
         double sum = 0;
         int counted = 0;
         boolean anyIndeterminate = false;
-        for (OperationManager.Operation op : OperationManager.getInstance().getOperations()) {
+        for (OperationManager.Operation op : OperationManager.getInstance().getOperationsForCurrentUser()) {
             switch (op.getStatus()) {
                 case RUNNING -> {
                     running++;
@@ -841,14 +880,16 @@ public class ActivityCenterPanel extends VBox {
 
     private void wireActiveBadge() {
         Runnable refresh = () -> {
-            long running = OperationManager.getInstance().getRunningCount();
+            long running = OperationManager.getInstance().getOperationsForCurrentUser().stream()
+                    .filter(op -> op.getStatus() == OperationManager.OperationStatus.RUNNING)
+                    .count();
             long minimized = com.agency.mtacontrol.service.TaskTrayService.getInstance().getItems().stream()
                     .filter(i -> i.source == com.agency.mtacontrol.service.TaskTrayService.Source.DIALOG)
                     .count();
             long total = running + minimized;
             updateBadge(activeBadge, total, AppTheme.PRIMARY);
         };
-        OperationManager.getInstance().getOperations().addListener(
+        OperationManager.getInstance().getOperationsForCurrentUser().addListener(
                 (ListChangeListener<OperationManager.Operation>) c -> {
                     // Any add/remove means the history tab may have new rows.
                     invalidateHistoryCache();

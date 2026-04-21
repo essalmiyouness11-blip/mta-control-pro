@@ -202,7 +202,7 @@ public class RealtimeMonitoringPane extends VBox {
                 if (om != null) {
                     recentActivity.clear();
                     int shown = 0;
-                    for (var op : om.getOperations()) {
+                    for (var op : om.getOperationsForCurrentUser()) {
                         if (shown++ >= 8) break;
                         TimelineView.Type type = switch (op.getStatus()) {
                             case COMPLETED -> TimelineView.Type.SUCCESS;

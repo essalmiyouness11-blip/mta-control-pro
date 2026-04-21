@@ -35,9 +35,15 @@ public class GlobalStatusBar extends HBox {
 
     private static GlobalStatusBar instance;
 
+    /** Callback invoked when the user clicks the activity chip. Gets the
+     *  clicked node so the popover can anchor to it. */
+    private java.util.function.Consumer<javafx.scene.Node> onActivityChipClicked;
+
     // Status sections
     private final Label operationsLabel;
     private final FontIcon operationsIcon;
+    private final Circle operationsDot;
+    private final HBox operationsBox;
     private final Label lastActionLabel;
     private final Label connectionLabel;
     private final FontIcon connectionIcon;
@@ -74,21 +80,32 @@ public class GlobalStatusBar extends HBox {
         setMaxHeight(28);
         getStyleClass().add("dialog-footer");
 
-        // Operations indicator
+        // Activity chip: status dot + icon + label. Click opens the
+        // ActivityPopover (a lightweight glance-and-go panel). The dot gives
+        // an at-a-glance color (green/blue/amber/red) without reading text.
+        operationsDot = new Circle(4);
+        operationsDot.setFill(Color.web(COLOR_SUCCESS));
+
         operationsIcon = new FontIcon(FontAwesomeSolid.TASKS);
         operationsIcon.setIconSize(12);
         operationsIcon.setIconColor(Color.web(COLOR_MUTED));
 
         operationsLabel = new Label("No operations");
         operationsLabel.getStyleClass().add("label-helper");
-        operationsLabel.setTooltip(new Tooltip("Click to open Operations Center"));
-        operationsLabel.setOnMouseClicked(e -> OperationCenterPanel.expandPanel());
-        operationsLabel.setCursor(javafx.scene.Cursor.HAND);
 
-        HBox operationsBox = new HBox(4, operationsIcon, operationsLabel);
+        operationsBox = new HBox(6, operationsDot, operationsIcon, operationsLabel);
         operationsBox.setAlignment(Pos.CENTER_LEFT);
-        operationsBox.setOnMouseClicked(e -> OperationCenterPanel.expandPanel());
+        operationsBox.setPadding(new Insets(2, 8, 2, 8));
         operationsBox.setCursor(javafx.scene.Cursor.HAND);
+        operationsBox.setStyle("-fx-background-radius: 4;");
+        operationsBox.setOnMouseEntered(e -> operationsBox.setStyle(
+                "-fx-background-radius: 4; -fx-background-color: " + AppTheme.bgSecondary() + ";"));
+        operationsBox.setOnMouseExited(e -> operationsBox.setStyle("-fx-background-radius: 4;"));
+        Tooltip.install(operationsBox, new Tooltip("Click to see running + recent activity"));
+        operationsBox.setOnMouseClicked(e -> {
+            if (onActivityChipClicked != null) onActivityChipClicked.accept(operationsBox);
+            else OperationCenterPanel.expandPanel();
+        });
 
         // Separator
         Separator sep1 = createSeparator();
@@ -201,6 +218,12 @@ public class GlobalStatusBar extends HBox {
         updateStatus();
     }
 
+    /** Assign the callback fired when the user clicks the activity chip.
+     *  The callback receives the chip node itself so it can anchor a popover. */
+    public void setOnActivityChipClicked(java.util.function.Consumer<javafx.scene.Node> cb) {
+        this.onActivityChipClicked = cb;
+    }
+
     private Separator createSeparator() {
         Separator sep = new Separator();
         sep.setOrientation(javafx.geometry.Orientation.VERTICAL);
@@ -211,18 +234,21 @@ public class GlobalStatusBar extends HBox {
         OperationManager manager = OperationManager.getInstance();
 
         manager.setOnOperationComplete(op -> {
+            if (!OperationManager.isVisibleToCurrentUser(op)) return;
             lastCompletedOperation = op.getName();
             lastCompletedTime = LocalDateTime.now();
             Platform.runLater(this::updateStatus);
         });
 
         manager.setOnOperationFailed(op -> {
+            if (!OperationManager.isVisibleToCurrentUser(op)) return;
             lastCompletedOperation = op.getName() + " (failed)";
             lastCompletedTime = LocalDateTime.now();
             Platform.runLater(this::updateStatus);
         });
 
         manager.setOnOperationCancelled(op -> {
+            if (!OperationManager.isVisibleToCurrentUser(op)) return;
             lastCompletedOperation = op.getName() + " (cancelled)";
             lastCompletedTime = LocalDateTime.now();
             Platform.runLater(this::updateStatus);
@@ -240,34 +266,48 @@ public class GlobalStatusBar extends HBox {
         memoryLabel.setText((int) used + " MB");
         memBar.setProgress(used / total);
 
-        // Update operations count
+        // Update operations count — scoped to the current user (admin sees team
+        // via the popover/Team Activity page toggle, not the status chip).
+        // Single pass over the filtered list; avoids 3× stream allocations on
+        // the 5s tick, which matters once the list gets large.
         OperationManager manager = OperationManager.getInstance();
-        long running = manager.getRunningCount();
-        long paused = manager.getPausedCount();
-        long failed = manager.getFailedCount();
+        long running = 0, paused = 0, failed = 0;
+        for (OperationManager.Operation op : manager.getOperationsForCurrentUser()) {
+            switch (op.getStatus()) {
+                case RUNNING -> running++;
+                case PAUSED -> paused++;
+                case FAILED -> failed++;
+                default -> {}
+            }
+        }
 
         if (running > 0) {
             operationsIcon.setIconCode(FontAwesomeSolid.SPINNER);
             operationsIcon.setIconColor(Color.web(COLOR_INFO));
+            operationsDot.setFill(Color.web(COLOR_INFO));
             String text = running + " running";
-            if (paused > 0) text += ", " + paused + " paused";
+            if (paused > 0) text += " · " + paused + " paused";
+            if (failed > 0) text += " · " + failed + " failed";
             operationsLabel.setText(text);
-            operationsLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_INFO + ";");
+            operationsLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_INFO + "; -fx-font-weight: 600;");
         } else if (paused > 0) {
             operationsIcon.setIconCode(FontAwesomeSolid.PAUSE_CIRCLE);
             operationsIcon.setIconColor(Color.web(COLOR_WARNING));
+            operationsDot.setFill(Color.web(COLOR_WARNING));
             operationsLabel.setText(paused + " paused");
-            operationsLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_WARNING + ";");
+            operationsLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_WARNING + "; -fx-font-weight: 600;");
         } else if (failed > 0) {
             operationsIcon.setIconCode(FontAwesomeSolid.EXCLAMATION_CIRCLE);
             operationsIcon.setIconColor(Color.web(COLOR_ERROR));
+            operationsDot.setFill(Color.web(COLOR_ERROR));
             operationsLabel.setText(failed + " failed");
-            operationsLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_ERROR + ";");
+            operationsLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_ERROR + "; -fx-font-weight: 600;");
         } else {
             operationsIcon.setIconCode(FontAwesomeSolid.CHECK_CIRCLE);
             operationsIcon.setIconColor(Color.web(COLOR_SUCCESS));
-            operationsLabel.setText("All complete");
-            operationsLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_SUCCESS + ";");
+            operationsDot.setFill(Color.web(COLOR_SUCCESS));
+            operationsLabel.setText("Idle");
+            operationsLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_MUTED + ";");
         }
 
         // Update AWS session status

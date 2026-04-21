@@ -116,7 +116,7 @@ public class OperationsCenterDialog extends Dialog<Void> {
 
         // Listen for operation changes (store reference for cleanup)
         operationListener = c -> Platform.runLater(this::refreshOperations);
-        operationManager.getOperations().addListener(operationListener);
+        operationManager.getOperationsForCurrentUser().addListener(operationListener);
 
         // Initial load
         refreshOperations();
@@ -159,7 +159,7 @@ public class OperationsCenterDialog extends Dialog<Void> {
     private void cleanup() {
         stopAutoRefresh();
         if (operationListener != null) {
-            operationManager.getOperations().removeListener(operationListener);
+            operationManager.getOperationsForCurrentUser().removeListener(operationListener);
             operationListener = null;
         }
     }
@@ -223,7 +223,7 @@ public class OperationsCenterDialog extends Dialog<Void> {
     private void refreshOperations() {
         operationsContainer.getChildren().clear();
 
-        var operations = operationManager.getOperations();
+        var operations = operationManager.getOperationsForCurrentUser();
 
         if (operations.isEmpty()) {
             Label empty = new Label("No operations in progress");
@@ -521,7 +521,7 @@ public class OperationsCenterDialog extends Dialog<Void> {
         long running = operationManager.getRunningCount();
         long completed = operationManager.getCompletedCount();
         long failed = operationManager.getFailedCount();
-        long total = operationManager.getOperations().size();
+        long total = operationManager.getOperationsForCurrentUser().size();
 
         StringBuilder sb = new StringBuilder();
         if (total == 0) {

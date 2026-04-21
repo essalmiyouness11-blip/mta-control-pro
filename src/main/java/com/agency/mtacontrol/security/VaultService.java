@@ -1,5 +1,6 @@
 package com.agency.mtacontrol.security;
 
+import com.agency.mtacontrol.model.PersonalVault;
 import com.agency.mtacontrol.model.UserWorkspace;
 import com.agency.mtacontrol.model.Vault;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -56,7 +57,15 @@ public class VaultService {
     public VaultService(Path vaultDirectory) {
         this.vaultDirectory = vaultDirectory;
         this.cryptoEngine = new CryptoEngine();
-        this.yamlMapper = new ObjectMapper(new YAMLFactory());
+        // SnakeYAML's default code-point limit is 3 MB — too small for a vault
+        // that accumulates many cloud accounts, DNS records, and operation
+        // presets. Bump to 64 MB which comfortably handles real-world team vaults.
+        org.yaml.snakeyaml.LoaderOptions loaderOptions = new org.yaml.snakeyaml.LoaderOptions();
+        loaderOptions.setCodePointLimit(64 * 1024 * 1024);
+        YAMLFactory yamlFactory = YAMLFactory.builder()
+                .loaderOptions(loaderOptions)
+                .build();
+        this.yamlMapper = new ObjectMapper(yamlFactory);
         this.yamlMapper.registerModule(new JavaTimeModule());
         this.yamlMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
         this.yamlMapper.disable(MapperFeature.USE_GETTERS_AS_SETTERS);
@@ -453,6 +462,110 @@ public class VaultService {
                 saveUserWorkspace(username, workspace);
             } catch (Exception e) {
                 log.error("Async workspace save failed for user '{}'", username, e);
+            }
+        });
+    }
+
+    // ==================== Per-user Personal Vault ====================
+    //
+    //   <vaultDir>/users/<username>/personal-vault.enc
+    //
+    // Holds user-private secrets (SSH keys, API tokens, personal passwords)
+    // that should NOT leak to other team members through the shared credential
+    // UI. Encrypted with the master password (same as workspace) — isolation is
+    // at the file+UI layer, not cryptographic.
+
+    private static final String PERSONAL_VAULT_FILENAME = "personal-vault.enc";
+
+    public Path getPersonalVaultPath(String username) {
+        if (username == null || username.isBlank()) {
+            throw new IllegalArgumentException("username required");
+        }
+        String safe = username.replaceAll("[^A-Za-z0-9._-]", "_");
+        return vaultDirectory.resolve("users").resolve(safe).resolve(PERSONAL_VAULT_FILENAME);
+    }
+
+    public PersonalVault loadPersonalVault(String username) {
+        if (currentPassword == null) return null;
+        Path path = getPersonalVaultPath(username);
+        if (!Files.exists(path)) {
+            PersonalVault empty = new PersonalVault();
+            empty.setUsername(username);
+            return empty;
+        }
+        try {
+            byte[] encrypted = Files.readAllBytes(path);
+            byte[] decrypted = cryptoEngine.decrypt(encrypted, currentPassword);
+            try {
+                PersonalVault pv = yamlMapper.readValue(decrypted, PersonalVault.class);
+                if (pv.getUsername() != null && !pv.getUsername().equals(username)) {
+                    log.warn("Personal vault file for '{}' contains username '{}' — ignoring and creating fresh",
+                            username, pv.getUsername());
+                    PersonalVault fresh = new PersonalVault();
+                    fresh.setUsername(username);
+                    return fresh;
+                }
+                return pv;
+            } finally {
+                SecureMemory.wipe(decrypted);
+            }
+        } catch (Exception e) {
+            log.warn("Failed to load personal vault for user '{}' — returning empty", username, e);
+            PersonalVault empty = new PersonalVault();
+            empty.setUsername(username);
+            return empty;
+        }
+    }
+
+    public synchronized void savePersonalVault(String username, PersonalVault pv) throws IOException {
+        if (currentPassword == null) {
+            throw new IllegalStateException("Vault is locked");
+        }
+        if (pv == null) throw new IllegalArgumentException("personal vault is null");
+
+        pv.setUsername(username);
+        pv.markModified();
+
+        Path path = getPersonalVaultPath(username);
+        Files.createDirectories(path.getParent());
+
+        byte[] yamlData = yamlMapper.writeValueAsBytes(pv);
+        byte[] encrypted = cryptoEngine.encrypt(yamlData, currentPassword);
+
+        Path tempPath = path.resolveSibling(PERSONAL_VAULT_FILENAME + ".tmp");
+        try {
+            Files.write(tempPath, encrypted,
+                    StandardOpenOption.CREATE,
+                    StandardOpenOption.TRUNCATE_EXISTING,
+                    StandardOpenOption.SYNC);
+            try {
+                Files.setPosixFilePermissions(tempPath, SECURE_FILE_PERMISSIONS);
+            } catch (UnsupportedOperationException ignored) { /* Windows */ }
+
+            Files.move(tempPath, path,
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE);
+
+            try {
+                Files.setPosixFilePermissions(path, SECURE_FILE_PERMISSIONS);
+            } catch (UnsupportedOperationException ignored) { /* Windows */ }
+
+            log.debug("Personal vault saved for user '{}' (revision={})", username, pv.getRevision());
+        } catch (Exception e) {
+            Files.deleteIfExists(tempPath);
+            throw e;
+        } finally {
+            SecureMemory.wipe(yamlData);
+        }
+    }
+
+    public void savePersonalVaultAsync(String username, PersonalVault pv) {
+        if (currentPassword == null || pv == null) return;
+        com.agency.mtacontrol.service.ThreadPoolManager.get().ioPool().execute(() -> {
+            try {
+                savePersonalVault(username, pv);
+            } catch (Exception e) {
+                log.error("Async personal vault save failed for user '{}'", username, e);
             }
         });
     }

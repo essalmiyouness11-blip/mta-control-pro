@@ -28,7 +28,10 @@ public class OperationRepository {
         public LocalDateTime endTime;
         public long durationMs;
         public String message;
+        /** App user who ran the operation (from UserSession). */
         public String username;
+        /** Cloud account + IAM role tag (e.g. "prod-aws / admin-role"). Separate from app user. */
+        public String accountContext;
         public int itemCount;
         public int successCount;
         public int errorCount;
@@ -46,10 +49,10 @@ public class OperationRepository {
     public void save(OperationRecord record) {
         String mergeSql = """
                 MERGE INTO operations (id, name, type, status, start_time, end_time,
-                                       duration_ms, message, username, item_count,
-                                       success_count, error_count)
+                                       duration_ms, message, username, account_context,
+                                       item_count, success_count, error_count)
                 KEY (id)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """;
 
         try (Connection conn = DatabaseService.getInstance().getConnection();
@@ -64,9 +67,10 @@ public class OperationRepository {
             ps.setLong(7, record.durationMs);
             ps.setString(8, record.message);
             ps.setString(9, record.username);
-            ps.setInt(10, record.itemCount);
-            ps.setInt(11, record.successCount);
-            ps.setInt(12, record.errorCount);
+            ps.setString(10, record.accountContext);
+            ps.setInt(11, record.itemCount);
+            ps.setInt(12, record.successCount);
+            ps.setInt(13, record.errorCount);
 
             ps.executeUpdate();
         } catch (SQLException e) {
@@ -307,6 +311,7 @@ public class OperationRepository {
         record.durationMs = rs.getLong("duration_ms");
         record.message = rs.getString("message");
         record.username = rs.getString("username");
+        try { record.accountContext = rs.getString("account_context"); } catch (SQLException ignored) { /* column added later */ }
         record.itemCount = rs.getInt("item_count");
         record.successCount = rs.getInt("success_count");
         record.errorCount = rs.getInt("error_count");

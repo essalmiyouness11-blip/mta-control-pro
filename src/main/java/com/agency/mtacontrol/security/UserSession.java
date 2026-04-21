@@ -105,6 +105,12 @@ public class UserSession {
         audit(AuditAction.LOGIN, "Session started for user: " + license.getUsername());
         log.info("Session started for user: {} with role: {}", license.getUsername(), license.getRole());
 
+        // Re-evaluate per-user visibility filters so any ops/history left in-memory
+        // from a previous session are hidden/shown against the new identity.
+        try {
+            com.agency.mtacontrol.service.OperationManager.getInstance().refreshCurrentUserFilter();
+        } catch (Throwable ignored) {}
+
         // Pull any remote notifications first, then capture unread count for
         // the login banner. Fire-and-forget; the banner's visibility is bound
         // to the resulting count so late-arriving pulls also wake it up.
@@ -138,6 +144,10 @@ public class UserSession {
         this.sessionStart = null;
         this.sessionId = null;
         this.expiryWarningShown = false;
+
+        try {
+            com.agency.mtacontrol.service.OperationManager.getInstance().refreshCurrentUserFilter();
+        } catch (Throwable ignored) {}
 
         // Reset per-session banner state so the next login re-evaluates unread count
         try {
@@ -521,6 +531,8 @@ public class UserSession {
         LICENSE_CREATE("License Create"),
         LICENSE_REVOKE("License Revoke"),
         OPERATION_START("Operation Start"),
+        OPERATION_COMPLETE("Operation Complete"),
+        OPERATION_FAILED("Operation Failed"),
         OPERATION_CANCEL("Operation Cancel"),
         // Security audit actions
         VAULT_EXPORT("Vault Export"),

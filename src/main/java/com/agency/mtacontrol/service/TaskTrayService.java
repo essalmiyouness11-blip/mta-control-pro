@@ -162,7 +162,7 @@ public class TaskTrayService {
         if (om == null) return;
         operationListenerInstalled = true;
 
-        ObservableList<Operation> ops = om.getOperations();
+        ObservableList<Operation> ops = om.getOperationsForCurrentUser();
         ops.addListener((ListChangeListener<Operation>) c -> {
             while (c.next()) {
                 if (c.wasAdded()) {

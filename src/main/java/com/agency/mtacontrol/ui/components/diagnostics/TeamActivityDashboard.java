@@ -283,6 +283,40 @@ public class TeamActivityDashboard extends BorderPane {
                 + "-fx-border-color: " + AppTheme.BORDER + "; "
                 + "-fx-border-radius: " + AppTheme.RADIUS_MD + "; "
                 + "-fx-background-radius: " + AppTheme.RADIUS_MD + ";");
+        card.setCursor(javafx.scene.Cursor.HAND);
+        // Left-click opens live log tail; right-click opens context menu with
+        // the same + quick actions (cancel, copy id).
+        card.setOnMouseClicked(e -> {
+            if (e.getButton() == javafx.scene.input.MouseButton.PRIMARY) {
+                new OperationLogTailDialog(op).showAndWait();
+            }
+        });
+        javafx.scene.control.ContextMenu ctx = new javafx.scene.control.ContextMenu();
+        javafx.scene.control.MenuItem viewLogs = new javafx.scene.control.MenuItem("View live logs");
+        viewLogs.setOnAction(e -> new OperationLogTailDialog(op).showAndWait());
+        javafx.scene.control.MenuItem copyName = new javafx.scene.control.MenuItem("Copy operation name");
+        copyName.setOnAction(e -> {
+            javafx.scene.input.ClipboardContent cc = new javafx.scene.input.ClipboardContent();
+            cc.putString(op.getName() != null ? op.getName() : op.getId());
+            javafx.scene.input.Clipboard.getSystemClipboard().setContent(cc);
+            ToastNotification.success("Copied to clipboard", 1500);
+        });
+        javafx.scene.control.MenuItem copyId = new javafx.scene.control.MenuItem("Copy operation id");
+        copyId.setOnAction(e -> {
+            javafx.scene.input.ClipboardContent cc = new javafx.scene.input.ClipboardContent();
+            cc.putString(op.getId() != null ? op.getId() : "");
+            javafx.scene.input.Clipboard.getSystemClipboard().setContent(cc);
+            ToastNotification.success("Copied id", 1500);
+        });
+        javafx.scene.control.MenuItem cancelItem = new javafx.scene.control.MenuItem("Cancel operation");
+        cancelItem.setOnAction(e -> {
+            boolean ok = operationManager.cancelOperation(op.getId());
+            ToastNotification.info(ok ? "Cancel requested" : "Could not cancel — may have finished", 3000);
+        });
+        cancelItem.setDisable(!op.canCancel());
+        ctx.getItems().addAll(viewLogs, copyName, copyId,
+                new javafx.scene.control.SeparatorMenuItem(), cancelItem);
+        card.setOnContextMenuRequested(e -> ctx.show(card, e.getScreenX(), e.getScreenY()));
 
         // Header row: type + status
         FontIcon statusDot = new FontIcon(FontAwesomeSolid.CIRCLE);
@@ -439,6 +473,10 @@ public class TeamActivityDashboard extends BorderPane {
         filterBar.setAlignment(Pos.CENTER_LEFT);
         filterBar.setPadding(new Insets(0, 0, AppTheme.SPACING_SM, 0));
 
+        // Quick-view chips: one-click common scopes. Admin's most-used filters
+        // baked in so they don't have to rebuild them every session.
+        HBox quickViews = buildQuickViewChips();
+
         filteredFeed = new FilteredList<>(feedData, e -> true);
         SortedList<AuditLogger.AuditEntry> sorted = new SortedList<>(filteredFeed);
 
@@ -470,7 +508,7 @@ public class TeamActivityDashboard extends BorderPane {
         userCol.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(String v, boolean empty) {
                 super.updateItem(v, empty);
-                if (empty || v == null) { setText(null); setGraphic(null); return; }
+                if (empty || v == null) { setText(null); setGraphic(null); setCursor(null); return; }
                 String initial = v.isEmpty() ? "?" : v.substring(0, 1).toUpperCase();
                 Label avatar = new Label(initial);
                 avatar.setStyle("-fx-background-color: " + userColor(v) + "; -fx-text-fill: white; "
@@ -478,11 +516,27 @@ public class TeamActivityDashboard extends BorderPane {
                         + "-fx-min-width: 18; -fx-min-height: 18; -fx-max-width: 18; -fx-max-height: 18; "
                         + "-fx-alignment: center; -fx-background-radius: 9;");
                 Label nameLabel = new Label(v);
-                nameLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: 600;");
+                nameLabel.setStyle("-fx-font-size: 11px; -fx-font-weight: 600;"
+                        + "-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-underline: false;");
                 HBox row = new HBox(6, avatar, nameLabel);
                 row.setAlignment(Pos.CENTER_LEFT);
+                row.setCursor(javafx.scene.Cursor.HAND);
+                row.setOnMouseEntered(e -> nameLabel.setStyle(
+                        "-fx-font-size: 11px; -fx-font-weight: 600;"
+                                + "-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-underline: true;"));
+                row.setOnMouseExited(e -> nameLabel.setStyle(
+                        "-fx-font-size: 11px; -fx-font-weight: 600;"
+                                + "-fx-text-fill: " + AppTheme.PRIMARY + "; -fx-underline: false;"));
+                row.setOnMouseClicked(e -> {
+                    if (e.getButton() == javafx.scene.input.MouseButton.PRIMARY) {
+                        e.consume();
+                        new UserActivityDrilldown(v).showAndWait();
+                    }
+                });
+                Tooltip.install(row, new Tooltip("Click to view " + v + "'s activity"));
                 setGraphic(row);
                 setText(null);
+                setCursor(javafx.scene.Cursor.HAND);
             }
         });
 
@@ -520,13 +574,108 @@ public class TeamActivityDashboard extends BorderPane {
         feedTable.getSortOrder().add(timeCol);
         timeCol.setSortType(TableColumn.SortType.DESCENDING);
 
+        // Double-click / Enter on a feed row opens the user drill-down for that row.
+        feedTable.setRowFactory(tv -> {
+            javafx.scene.control.TableRow<AuditLogger.AuditEntry> r = new javafx.scene.control.TableRow<>();
+            r.setOnMouseClicked(ev -> {
+                if (ev.getClickCount() == 2 && !r.isEmpty() && r.getItem().getUsername() != null) {
+                    new UserActivityDrilldown(r.getItem().getUsername()).showAndWait();
+                }
+            });
+            return r;
+        });
+
+        // Keyboard shortcuts: "/" focuses search, j/k navigates rows, Enter opens drill-down.
+        feedTable.setOnKeyPressed(ev -> {
+            if (ev.isControlDown() || ev.isMetaDown() || ev.isAltDown()) return;
+            switch (ev.getCode()) {
+                case SLASH -> {
+                    feedSearch.requestFocus();
+                    feedSearch.selectAll();
+                    ev.consume();
+                }
+                case J, DOWN -> {
+                    int idx = feedTable.getSelectionModel().getSelectedIndex();
+                    feedTable.getSelectionModel().select(Math.min(idx + 1, feedTable.getItems().size() - 1));
+                    ev.consume();
+                }
+                case K, UP -> {
+                    int idx = feedTable.getSelectionModel().getSelectedIndex();
+                    feedTable.getSelectionModel().select(Math.max(idx - 1, 0));
+                    ev.consume();
+                }
+                case ENTER -> {
+                    AuditLogger.AuditEntry sel = feedTable.getSelectionModel().getSelectedItem();
+                    if (sel != null && sel.getUsername() != null) {
+                        new UserActivityDrilldown(sel.getUsername()).showAndWait();
+                        ev.consume();
+                    }
+                }
+                default -> {}
+            }
+        });
+
         feedSummaryLabel = new Label();
         feedSummaryLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY
                 + "; -fx-padding: " + AppTheme.SPACING_XS + " 0 0 0;");
 
         VBox.setVgrow(feedTable, Priority.ALWAYS);
         feedContainer.getChildren().clear();
-        feedContainer.getChildren().addAll(filterBar, feedTable, feedSummaryLabel);
+        feedContainer.getChildren().addAll(quickViews, filterBar, feedTable, feedSummaryLabel);
+    }
+
+    /** Clickable chips that pre-configure the feed filters to common admin scopes. */
+    private HBox buildQuickViewChips() {
+        HBox box = new HBox(AppTheme.SPACING_XS);
+        box.setAlignment(Pos.CENTER_LEFT);
+        box.setPadding(new Insets(0, 0, AppTheme.SPACING_XS, 0));
+
+        Label prompt = new Label("Quick views:");
+        prompt.setStyle("-fx-font-size: 10px; -fx-text-fill: " + AppTheme.TEXT_TERTIARY + ";"
+                + "-fx-font-weight: 600;");
+        box.getChildren().add(prompt);
+
+        box.getChildren().addAll(
+                quickViewChip("All", "", "", "", AppTheme.NEUTRAL),
+                quickViewChip("Only failures", "", "", "OPERATION_FAILED", AppTheme.DANGER),
+                quickViewChip("Only me", "", currentUsername(), "", AppTheme.INFO),
+                quickViewChip("Operations", "", "", "OPERATION_", AppTheme.PRIMARY),
+                quickViewChip("Auth events", "", "", "LOGIN", AppTheme.SUCCESS),
+                quickViewChip("Security", "", "", "SECURITY", AppTheme.WARNING));
+        return box;
+    }
+
+    private Node quickViewChip(String label, String search, String user, String action, String color) {
+        Label chip = new Label(label);
+        chip.setStyle(
+                "-fx-font-size: 10px; -fx-font-weight: 700;"
+                + "-fx-text-fill: " + color + ";"
+                + "-fx-background-color: transparent;"
+                + "-fx-border-color: " + color + ";"
+                + "-fx-border-width: 1;"
+                + "-fx-border-radius: 10;"
+                + "-fx-background-radius: 10;"
+                + "-fx-padding: 2 8 2 8;");
+        chip.setCursor(javafx.scene.Cursor.HAND);
+        Tooltip.install(chip, new Tooltip("Apply filter: " + label));
+        chip.setOnMouseClicked(e -> {
+            feedSearch.setText(search);
+            if (user == null || user.isEmpty()) {
+                feedUserFilter.setValue(null);
+            } else {
+                // only set if the user is in the dropdown items
+                if (feedUserFilter.getItems().contains(user)) feedUserFilter.setValue(user);
+                else feedSearch.setText(user);
+            }
+            feedActionFilter.setValue(action == null || action.isEmpty() ? null : action);
+            applyFeedPredicate();
+        });
+        return chip;
+    }
+
+    private static String currentUsername() {
+        try { return com.agency.mtacontrol.security.UserSession.getInstance().getUsername(); }
+        catch (Exception e) { return ""; }
     }
 
     /** Rebuild user + action dropdown options from current entries. Preserves selection. */
@@ -556,8 +705,14 @@ public class TeamActivityDashboard extends BorderPane {
         filteredFeed.setPredicate(e -> {
             if (userSel != null && !userSel.isEmpty()
                     && !userSel.equalsIgnoreCase(e.getUsername())) return false;
-            if (actionSel != null && !actionSel.isEmpty()
-                    && !actionSel.equals(e.getAction())) return false;
+            if (actionSel != null && !actionSel.isEmpty()) {
+                String act = e.getAction() != null ? e.getAction() : "";
+                // Support prefix matches from quick-view chips (e.g. "OPERATION_", "LOGIN").
+                boolean match = actionSel.endsWith("_") || actionSel.equals("LOGIN") || actionSel.equals("SECURITY")
+                        ? act.startsWith(actionSel)
+                        : act.equals(actionSel);
+                if (!match) return false;
+            }
             if (!q.isEmpty()) {
                 String hay = ((e.getUsername() != null ? e.getUsername() : "") + " "
                         + (e.getAction() != null ? e.getAction() : "") + " "

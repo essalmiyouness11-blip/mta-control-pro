@@ -126,6 +126,7 @@ public class OperationHistoryService {
         entry.errors = operation.getErrors();
         entry.logs = operation.getLogs();
         entry.progress = operation.getProgress();
+        entry.ownerUsername = operation.getUsername();
 
         history.add(entry);
         saveHistory();
@@ -137,10 +138,31 @@ public class OperationHistoryService {
     }
 
     /**
-     * Get all history entries.
+     * Get all history entries (unfiltered — admin / audit views only).
+     * Per-user UI should call {@link #getHistoryForCurrentUser()} instead.
      */
     public List<OperationHistoryEntry> getHistory() {
         return new ArrayList<>(history);
+    }
+
+    /**
+     * Entries visible to the currently logged-in user. Admins see everything;
+     * other roles see only entries they own (or legacy/unstamped entries).
+     */
+    public List<OperationHistoryEntry> getHistoryForCurrentUser() {
+        return history.stream().filter(this::isVisibleToCurrentUser).collect(Collectors.toList());
+    }
+
+    private boolean isVisibleToCurrentUser(OperationHistoryEntry e) {
+        if (e == null) return false;
+        com.agency.mtacontrol.security.UserSession session;
+        try { session = com.agency.mtacontrol.security.UserSession.getInstance(); } catch (Exception ex) { return true; }
+        String currentUser = session.getUsername();
+        if (currentUser == null || currentUser.isEmpty()) return true;
+        com.agency.mtacontrol.security.Role r = session.getRole();
+        if (r == com.agency.mtacontrol.security.Role.SUPER_ADMIN || r == com.agency.mtacontrol.security.Role.ADMIN) return true;
+        if (e.ownerUsername == null || e.ownerUsername.isEmpty()) return true;
+        return e.ownerUsername.equals(currentUser);
     }
 
     /**
@@ -203,9 +225,11 @@ public class OperationHistoryService {
             record.itemCount = 0;
             record.successCount = 0;
             record.errorCount = operation.getErrorCount();
-            // Tag with account/role info for audit trail
+            // App user (for per-user filtering / admin "by user" queries)
+            record.username = operation.getUsername();
+            // AWS account/role context (separate audit dimension)
             if (operation.getAccountName() != null) {
-                record.username = operation.getAccountName()
+                record.accountContext = operation.getAccountName()
                     + (operation.getRoleName() != null ? " / " + operation.getRoleName() : "");
             }
 
@@ -274,6 +298,7 @@ public class OperationHistoryService {
         public List<String> errors = new ArrayList<>();
         public List<String> logs = new ArrayList<>();
         public double progress;
+        public String ownerUsername;
 
         public String getStartTimeFormatted() {
             return startTime != null ? startTime.format(DATETIME_FORMAT) : "";

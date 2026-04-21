@@ -48,7 +48,14 @@ public class UserService {
         this.vaultDirectory = vaultDirectory;
         this.cryptoEngine = new CryptoEngine();
         this.secureRandom = new SecureRandom();
-        this.yamlMapper = new ObjectMapper(new YAMLFactory());
+        // SnakeYAML's default 3 MB code-point limit is too small for multi-team
+        // user vaults. Raise to 64 MB.
+        org.yaml.snakeyaml.LoaderOptions loaderOptions = new org.yaml.snakeyaml.LoaderOptions();
+        loaderOptions.setCodePointLimit(64 * 1024 * 1024);
+        YAMLFactory yamlFactory = YAMLFactory.builder()
+                .loaderOptions(loaderOptions)
+                .build();
+        this.yamlMapper = new ObjectMapper(yamlFactory);
         this.yamlMapper.registerModule(new JavaTimeModule());
         this.yamlMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
     }

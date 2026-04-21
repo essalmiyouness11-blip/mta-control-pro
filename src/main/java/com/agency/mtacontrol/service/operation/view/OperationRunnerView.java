@@ -624,40 +624,10 @@ public class OperationRunnerView<I, O> extends VBox {
         bindToJob(job);
         applyMode(Mode.EXECUTE);
 
-        // Register with OperationManager so the Activity Center's Active tab
-        // shows this running operation. The OperationManager's legacy Operation
-        // object tracks name/status/progress/log alongside the new ExecutionState.
-        try {
-            OperationManager.Operation omOp = new OperationManager.Operation(
-                    metadata.getTitle(), OperationManager.OperationType.OTHER);
-            omOp.setStatus(OperationManager.OperationStatus.RUNNING);
-            omOp.setMessage("Starting...");
-            OperationManager.getInstance().addOperation(omOp);
-            // Bridge ExecutionState status → OperationManager status
-            job.getState().statusProperty().addListener((obs, oldSt, newSt) -> {
-                Platform.runLater(() -> {
-                    switch (newSt) {
-                        case COMPLETED -> {
-                            omOp.setStatus(OperationManager.OperationStatus.COMPLETED);
-                            omOp.setEndTime(java.time.LocalDateTime.now());
-                            omOp.setMessage(job.getResult() != null ? job.getResult().getMessage() : "Complete");
-                        }
-                        case FAILED -> {
-                            omOp.setStatus(OperationManager.OperationStatus.FAILED);
-                            omOp.setEndTime(java.time.LocalDateTime.now());
-                            omOp.setMessage(job.getResult() != null ? job.getResult().getMessage() : "Failed");
-                        }
-                        case CANCELLED -> {
-                            omOp.setStatus(OperationManager.OperationStatus.CANCELLED);
-                            omOp.setEndTime(java.time.LocalDateTime.now());
-                        }
-                        default -> {}
-                    }
-                });
-            });
-        } catch (Exception ignored) {
-            // OperationManager not available — Activity Center won't show this op
-        }
+        // Note: BackgroundJobManager.submit() already registers the Operation
+        // with OperationManager and drives its status/message/progress during
+        // runJob(). No shadow Operation is needed here — adding one caused
+        // duplicate rows in the Team Activity "Live Operations" view.
 
         // Transition to DONE when the job reaches a terminal state.
         ChangeListener<ExecutionState.Status> statusListener = (obs, oldS, newS) -> {

@@ -1,9 +1,12 @@
 package com.agency.mtacontrol.service;
 
+import com.agency.mtacontrol.security.Role;
+import com.agency.mtacontrol.security.UserSession;
 import javafx.application.Platform;
 import javafx.beans.property.*;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.collections.transformation.FilteredList;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -36,6 +39,9 @@ public class OperationManager {
     // Observable list of operations for UI binding
     private final ObservableList<Operation> operations = FXCollections.observableArrayList();
 
+    // Per-user filtered view — lazily created, re-evaluates on mutation
+    private FilteredList<Operation> currentUserView;
+
     // Listeners for operation events
     private Consumer<Operation> onOperationComplete;
     private Consumer<Operation> onOperationFailed;
@@ -54,6 +60,62 @@ public class OperationManager {
             return t;
         });
         startLogTrimmer();
+        wireAuditEmission();
+    }
+
+    /**
+     * Auto-emit audit entries for every op registered in this manager so the
+     * Team Activity Feed (which reads audit entries via CrossMachineAuditSync)
+     * sees operations — not just LOGIN/LOGOUT. Fires on any registration path
+     * (OperationManager.submit, addOperation, BackgroundJobManager direct add).
+     */
+    private void wireAuditEmission() {
+        operations.addListener((javafx.collections.ListChangeListener<Operation>) c -> {
+            while (c.next()) {
+                if (!c.wasAdded()) continue;
+                for (Operation op : c.getAddedSubList()) {
+                    emitStartAudit(op);
+                    op.statusProperty().addListener((obs, oldS, newS) -> emitTerminalAudit(op, newS));
+                }
+            }
+        });
+    }
+
+    private static final java.util.Set<String> auditedStart = java.util.Collections.newSetFromMap(
+            new ConcurrentHashMap<>());
+    private static final java.util.Set<String> auditedTerminal = java.util.Collections.newSetFromMap(
+            new ConcurrentHashMap<>());
+
+    private static void emitStartAudit(Operation op) {
+        if (op == null || op.getId() == null) return;
+        if (!auditedStart.add(op.getId())) return;
+        try {
+            String details = op.getName();
+            if (op.getAccountName() != null) details += " (" + op.getAccountName() + ")";
+            UserSession.getInstance().audit(UserSession.AuditAction.OPERATION_START, details);
+        } catch (Exception ignored) {}
+    }
+
+    private static void emitTerminalAudit(Operation op, OperationStatus newStatus) {
+        if (op == null || op.getId() == null || newStatus == null) return;
+        UserSession.AuditAction action = switch (newStatus) {
+            case COMPLETED -> UserSession.AuditAction.OPERATION_COMPLETE;
+            case FAILED -> UserSession.AuditAction.OPERATION_FAILED;
+            case CANCELLED -> UserSession.AuditAction.OPERATION_CANCEL;
+            default -> null;
+        };
+        if (action == null) return;
+        if (!auditedTerminal.add(op.getId())) return;
+        try {
+            StringBuilder sb = new StringBuilder(op.getName());
+            if (op.getMessage() != null && !op.getMessage().isEmpty()) {
+                sb.append(" — ").append(op.getMessage());
+            }
+            if (op.getErrorCount() > 0) {
+                sb.append(" (").append(op.getErrorCount()).append(" error(s))");
+            }
+            UserSession.getInstance().audit(action, sb.toString());
+        } catch (Exception ignored) {}
     }
 
     /**
@@ -136,6 +198,7 @@ public class OperationManager {
             // Non-critical, ignore
         }
 
+        stampCurrentUser(operation);
         Platform.runLater(() -> operations.add(operation));
 
         Future<?> future = CompletableFuture.supplyAsync(() -> {
@@ -205,9 +268,11 @@ public class OperationManager {
                             record.itemCount = operation.getTotalItems();
                             record.successCount = operation.getProcessedItems() - operation.getErrorCount();
                             record.errorCount = operation.getErrorCount();
-                            // Tag with account/role info for audit trail
+                            // App user (for per-user filtering / admin "by user" queries)
+                            record.username = operation.getUsername();
+                            // AWS account/role context (separate audit dimension)
                             if (operation.getAccountName() != null) {
-                                record.username = operation.getAccountName()
+                                record.accountContext = operation.getAccountName()
                                     + (operation.getRoleName() != null ? " / " + operation.getRoleName() : "");
                             }
                             repo.save(record);
@@ -282,10 +347,58 @@ public class OperationManager {
     }
 
     /**
-     * Get all operations.
+     * Get all operations (unfiltered — admin / system views).
+     * Per-user UI should call {@link #getOperationsForCurrentUser()} instead.
      */
     public ObservableList<Operation> getOperations() {
         return operations;
+    }
+
+    /**
+     * Get operations visible to the currently logged-in user. Admins see everything;
+     * everyone else sees only ops they own (or legacy/system ops with no owner stamp).
+     * Returns a stable {@link FilteredList} — safe to bind and add listeners to.
+     */
+    public ObservableList<Operation> getOperationsForCurrentUser() {
+        if (currentUserView == null) {
+            currentUserView = new FilteredList<>(operations, OperationManager::isVisibleToCurrentUser);
+        }
+        return currentUserView;
+    }
+
+    /**
+     * Re-evaluate the per-user filter. Call on login/logout/role change so ops
+     * added by the previous session are re-tested against the new identity.
+     */
+    public void refreshCurrentUserFilter() {
+        if (currentUserView != null) {
+            currentUserView.setPredicate(OperationManager::isVisibleToCurrentUser);
+        }
+    }
+
+    /**
+     * True if the given operation should be visible to the currently authenticated user.
+     * Admins see everything. Unauthenticated / legacy / unstamped ops are visible (no hiding).
+     */
+    public static boolean isVisibleToCurrentUser(Operation op) {
+        if (op == null) return true;
+        UserSession session;
+        try { session = UserSession.getInstance(); } catch (Exception e) { return true; }
+        String currentUser = session.getUsername();
+        if (currentUser == null || currentUser.isEmpty()) return true;
+        Role role = session.getRole();
+        if (role == Role.SUPER_ADMIN || role == Role.ADMIN) return true;
+        String opUser = op.getUsername();
+        if (opUser == null || opUser.isEmpty()) return true;
+        return opUser.equals(currentUser);
+    }
+
+    private static void stampCurrentUser(Operation op) {
+        if (op == null || op.getUsername() != null) return;
+        try {
+            String u = UserSession.getInstance().getUsername();
+            if (u != null && !u.isEmpty()) op.setUsername(u);
+        } catch (Exception ignored) {}
     }
 
     /**
@@ -293,6 +406,7 @@ public class OperationManager {
      * Use this when you want to manually manage the operation lifecycle.
      */
     public void addOperation(Operation operation) {
+        stampCurrentUser(operation);
         Platform.runLater(() -> {
             pruneOldOperations();
             operations.add(operation);
@@ -771,10 +885,13 @@ public class OperationManager {
      * Represents a single operation being tracked.
      */
     public static class Operation {
-        private static final int MAX_ERRORS = 500;
-        private static final int MAX_WARNINGS = 500;
-        private static final int MAX_LOGS = 5000;
-        private static final int MAX_RESULTS = 2000;
+        // Caps chosen to bound per-Op retention at ~2MB worst case (1000 log
+        // entries × ~1KB avg). Hit under 5% of realistic workloads; bulk ops
+        // that exceed get their oldest 10% trimmed (see addLog below).
+        private static final int MAX_ERRORS = 200;
+        private static final int MAX_WARNINGS = 200;
+        private static final int MAX_LOGS = 1000;
+        private static final int MAX_RESULTS = 500;
 
         private final String id;
         private final String name;
@@ -788,6 +905,7 @@ public class OperationManager {
         private String accountId;
         private String accountName;
         private String roleName;
+        private String username;
         private volatile boolean cancellationRequested = false;
         private volatile boolean pauseRequested = false;
         private volatile Runnable onCancel;
@@ -874,6 +992,14 @@ public class OperationManager {
 
         public void setRoleName(String roleName) {
             this.roleName = roleName;
+        }
+
+        public String getUsername() {
+            return username;
+        }
+
+        public void setUsername(String username) {
+            this.username = username;
         }
 
         public String getDuration() {

@@ -61,7 +61,10 @@ public class AuditLogger {
 
     private AuditLogger(Path dataDirectory) {
         this.logDirectory = dataDirectory.resolve("audit");
-        this.logQueue = new LinkedBlockingQueue<>();
+        // Bounded queue — prevents audit writer backlog from growing unboundedly
+        // if disk I/O stalls (seen on slow USB / network mounts). Drops are
+        // logged at warn level via the offer() non-blocking path below.
+        this.logQueue = new LinkedBlockingQueue<>(5000);
 
         // Create log directory
         try {
