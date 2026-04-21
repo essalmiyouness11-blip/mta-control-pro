@@ -6275,6 +6275,10 @@ public class MainController {
     private void startSparklinePolling() {
         javafx.animation.Timeline poll = new javafx.animation.Timeline(
             new javafx.animation.KeyFrame(javafx.util.Duration.seconds(15), e -> {
+                // Skip the whole body when the dashboard isn't on-screen.
+                // instancesCard is the canonical "have we built the dashboard"
+                // signal, and if it's detached we're wasting 8+ stream pipelines.
+                if (instancesCard == null || instancesCard.getScene() == null) return;
                 Platform.runLater(() -> {
                     // Active server count → instancesCard
                     long running = cachedServers.stream()
@@ -6418,6 +6422,10 @@ public class MainController {
      */
     private void refreshDashboardHeatmap() {
         if (dashboardHeatmap == null) return;
+        // Skip the update when the heatmap isn't currently on-screen — the
+        // user navigated away from the dashboard, so recomputing its items
+        // every 30 s is wasted CPU + wakes the FX thread for nothing.
+        if (dashboardHeatmap.getScene() == null) return;
         dashboardHeatmap.setItems(cachedServers,
             s -> s.getDisplayName() != null ? s.getDisplayName() : (s.getId() != null ? s.getId() : "server"),
             s -> {

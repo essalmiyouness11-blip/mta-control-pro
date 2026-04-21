@@ -176,13 +176,37 @@ public class LiveTargetTable extends VBox {
         statusCol.setMaxWidth(30);
         statusCol.setSortable(false);
         statusCol.setCellFactory(col -> new TableCell<>() {
-            // Single listener per cell, re-targeted across item swaps during
-            // virtual-flow recycling — avoids the leak where every updateItem
-            // attached a fresh listener to the Target's stateProperty, leaving
-            // old cells still listening after being recycled onto new rows.
+            // One FontIcon per cell, reused across state changes. Previously
+            // every status transition allocated a fresh FontIcon — for a bulk
+            // op with 200 targets × 3 state changes = 600 icon allocations,
+            // every one of them a fresh Node with CSS pass + layout pass.
+            // Now the cell owns its icon and we just flip the icon code +
+            // color in place.
+            private final FontIcon icon = new FontIcon();
+            { icon.setIconSize(12); }
             private Target bound;
             private final javafx.beans.value.ChangeListener<Target.State> listener =
-                    (obs, o, n) -> setGraphic(iconFor(n));
+                    (obs, o, n) -> applyState(n);
+            private void applyState(Target.State s) {
+                if (s == null) { setGraphic(null); return; }
+                icon.setIconCode(switch (s) {
+                    case QUEUED    -> FontAwesomeSolid.CIRCLE;
+                    case RUNNING   -> FontAwesomeSolid.SPINNER;
+                    case SUCCESS   -> FontAwesomeSolid.CHECK_CIRCLE;
+                    case FAILED    -> FontAwesomeSolid.TIMES_CIRCLE;
+                    case SKIPPED   -> FontAwesomeSolid.MINUS_CIRCLE;
+                    case RETRYING  -> FontAwesomeSolid.REDO;
+                });
+                icon.setIconColor(Color.web(switch (s) {
+                    case QUEUED    -> "#CBD5E1";
+                    case RUNNING   -> AppTheme.PRIMARY;
+                    case SUCCESS   -> AppTheme.SUCCESS;
+                    case FAILED    -> AppTheme.DANGER;
+                    case SKIPPED   -> "#94A3B8";
+                    case RETRYING  -> AppTheme.WARNING;
+                }));
+                setGraphic(icon);
+            }
             @Override
             protected void updateItem(Target item, boolean empty) {
                 super.updateItem(item, empty);
@@ -194,7 +218,7 @@ public class LiveTargetTable extends VBox {
                     setGraphic(null);
                     return;
                 }
-                setGraphic(iconFor(item.getState()));
+                applyState(item.getState());
                 item.stateProperty().addListener(listener);
                 bound = item;
             }
@@ -310,28 +334,6 @@ public class LiveTargetTable extends VBox {
         ClipboardContent c = new ClipboardContent();
         c.putString(s);
         Clipboard.getSystemClipboard().setContent(c);
-    }
-
-    private static FontIcon iconFor(Target.State s) {
-        if (s == null) return null;
-        FontIcon i = switch (s) {
-            case QUEUED    -> new FontIcon(FontAwesomeSolid.CIRCLE);
-            case RUNNING   -> new FontIcon(FontAwesomeSolid.SPINNER);
-            case SUCCESS   -> new FontIcon(FontAwesomeSolid.CHECK_CIRCLE);
-            case FAILED    -> new FontIcon(FontAwesomeSolid.TIMES_CIRCLE);
-            case SKIPPED   -> new FontIcon(FontAwesomeSolid.MINUS_CIRCLE);
-            case RETRYING  -> new FontIcon(FontAwesomeSolid.REDO);
-        };
-        i.setIconSize(12);
-        i.setIconColor(Color.web(switch (s) {
-            case QUEUED    -> "#CBD5E1";
-            case RUNNING   -> AppTheme.PRIMARY;
-            case SUCCESS   -> AppTheme.SUCCESS;
-            case FAILED    -> AppTheme.DANGER;
-            case SKIPPED   -> "#94A3B8";
-            case RETRYING  -> AppTheme.WARNING;
-        }));
-        return i;
     }
 
     private static String rowStyleFor(Target.State s) {
