@@ -82,6 +82,11 @@ public class S3SyncService {
     // ===== Lifecycle =====
 
     public void initialize(TeamSyncConfig config) {
+        // Channel guardrail — preview builds refuse to work against buckets
+        // that don't look like dev/preview, so v2 dev work can never
+        // accidentally point at the production team's S3 bucket.
+        validateBucketForChannel(config.getBucket());
+
         this.config = config;
         this.s3Client = S3Client.builder()
                 .region(Region.of(config.getRegion()))
@@ -92,7 +97,42 @@ public class S3SyncService {
         this.initialized = true;
         this.syncEnabled.set(config.isEnabled());
         this.syncState.set(SyncState.SYNCED);
-        log.info("S3SyncService initialized for bucket: {}, prefix: {}", config.getBucket(), config.getPrefix());
+        log.info("S3SyncService initialized for bucket: {}, prefix: {} (channel: {})",
+                config.getBucket(), config.getPrefix(),
+                com.agency.mtacontrol.BuildChannel.current());
+    }
+
+    /**
+     * Reject bucket names that don't match the current build channel.
+     *
+     * <p><b>PREVIEW</b> builds (v2-multiuser dev binaries) require the bucket
+     * name to contain {@code preview} or {@code dev} (case-insensitive).
+     * Otherwise we throw — the operator most likely typed the production
+     * bucket name into a preview install, which would risk corrupting real
+     * team data.
+     *
+     * <p><b>STABLE</b> builds have no restriction — they accept any bucket
+     * name. Production deployments use whatever the team has configured.
+     *
+     * <p>Called from {@link #initialize(TeamSyncConfig)} as the first thing,
+     * so a misconfigured preview install never even constructs an S3Client
+     * against the wrong bucket.
+     */
+    public static void validateBucketForChannel(String bucketName) {
+        if (com.agency.mtacontrol.BuildChannel.isStable()) return; // no restriction on stable
+        if (bucketName == null || bucketName.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Preview build: bucket name is empty. Configure a dev/preview S3 bucket.");
+        }
+        String lower = bucketName.toLowerCase();
+        if (!lower.contains("preview") && !lower.contains("dev")) {
+            throw new IllegalArgumentException(
+                    "Preview build refused to connect to bucket \"" + bucketName + "\". "
+                    + "This build is the v2 PREVIEW channel — it only accepts buckets whose "
+                    + "names contain \"preview\" or \"dev\" so it cannot touch production data. "
+                    + "Use the stable installer if you need to access a production bucket.");
+        }
+        log.info("Bucket name \"{}\" accepted for PREVIEW channel.", bucketName);
     }
 
     public void shutdown() {

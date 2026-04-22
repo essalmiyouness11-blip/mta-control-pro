@@ -44,6 +44,11 @@ public class TeamSyncConfigStore {
     }
 
     public void save(TeamSyncConfig config) throws IOException {
+        // Fail at save time, not at next app restart — the user gets an
+        // immediate, actionable error when they type a prod bucket name
+        // into a preview install's Settings.
+        S3SyncService.validateBucketForChannel(config.getBucket());
+
         Files.createDirectories(configPath.getParent());
         jsonMapper.writeValue(configPath.toFile(), config);
         log.debug("Team sync config saved to {}", configPath);
