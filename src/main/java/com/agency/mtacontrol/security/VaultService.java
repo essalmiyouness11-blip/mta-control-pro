@@ -374,6 +374,49 @@ public class VaultService {
         personalVaultCache.clear();
     }
 
+    // ==================== Personal-file crypto selector (v2) ====================
+    //
+    // Workspace + PersonalVault are "personal files" — each user's own data.
+    // In v1 they were encrypted with the shared master password (anyone with
+    // it could decrypt any user's files). In v2 preview they're encrypted
+    // with the user's personal key (PersonalKeyService). Both formats must
+    // be readable during the transition; output is always v2 when the
+    // personal key is present.
+    //
+    // Selection logic:
+    //   encrypt: session has personal key?
+    //              yes  → cryptoEngine.encryptWithKey (v2 MTP1 format)
+    //              no   → cryptoEngine.encrypt (master password, v1 format)
+    //   decrypt: blob has MTP1 magic?
+    //              yes  → need personal key on session; decryptWithKey
+    //              no   → legacy v1; decrypt with master password
+
+    private byte[] encryptPersonalFile(byte[] plaintext) {
+        byte[] personalKey = peekPersonalKey();
+        if (personalKey != null) {
+            return cryptoEngine.encryptWithKey(plaintext, personalKey);
+        }
+        return cryptoEngine.encrypt(plaintext, currentPassword);
+    }
+
+    private byte[] decryptPersonalFile(byte[] encrypted) {
+        if (CryptoEngine.isPersonalKeyEncrypted(encrypted)) {
+            byte[] personalKey = peekPersonalKey();
+            if (personalKey == null) {
+                throw new SecurityException("Personal file is v2-encrypted but no personal key is loaded");
+            }
+            return cryptoEngine.decryptWithKey(encrypted, personalKey);
+        }
+        return cryptoEngine.decrypt(encrypted, currentPassword);
+    }
+
+    /** Null-safe read of the current session's personal key. We never hold
+     *  our own reference — the session owns the lifecycle. */
+    private static byte[] peekPersonalKey() {
+        try { return com.agency.mtacontrol.security.UserSession.getInstance().getPersonalKey(); }
+        catch (Exception e) { return null; }
+    }
+
     /** Path to a specific user's workspace file (not necessarily existing). */
     public Path getUserWorkspacePath(String username) {
         if (username == null || username.isBlank()) {
@@ -410,7 +453,7 @@ public class VaultService {
         }
         try {
             byte[] encrypted = Files.readAllBytes(path);
-            byte[] decrypted = cryptoEngine.decrypt(encrypted, currentPassword);
+            byte[] decrypted = decryptPersonalFile(encrypted);
             try {
                 UserWorkspace ws = yamlMapper.readValue(decrypted, UserWorkspace.class);
                 // Safety: filename→content mismatch should never silently succeed
@@ -454,7 +497,7 @@ public class VaultService {
         Files.createDirectories(path.getParent());
 
         byte[] yamlData = yamlMapper.writeValueAsBytes(workspace);
-        byte[] encrypted = cryptoEngine.encrypt(yamlData, currentPassword);
+        byte[] encrypted = encryptPersonalFile(yamlData);
 
         Path tempPath = path.resolveSibling(WORKSPACE_FILENAME + ".tmp");
         try {
@@ -534,7 +577,7 @@ public class VaultService {
         }
         try {
             byte[] encrypted = Files.readAllBytes(path);
-            byte[] decrypted = cryptoEngine.decrypt(encrypted, currentPassword);
+            byte[] decrypted = decryptPersonalFile(encrypted);
             try {
                 PersonalVault pv = yamlMapper.readValue(decrypted, PersonalVault.class);
                 if (pv.getUsername() != null && !pv.getUsername().equals(username)) {
@@ -572,7 +615,7 @@ public class VaultService {
         Files.createDirectories(path.getParent());
 
         byte[] yamlData = yamlMapper.writeValueAsBytes(pv);
-        byte[] encrypted = cryptoEngine.encrypt(yamlData, currentPassword);
+        byte[] encrypted = encryptPersonalFile(yamlData);
 
         Path tempPath = path.resolveSibling(PERSONAL_VAULT_FILENAME + ".tmp");
         try {

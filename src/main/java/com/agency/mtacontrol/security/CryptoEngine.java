@@ -148,6 +148,105 @@ public final class CryptoEngine {
         }
     }
 
+    // ==================== Raw-key AEAD (v2 personal-key path) ====================
+    //
+    // The methods above derive a key from a password via PBKDF2. For the v2
+    // per-user scheme we already HAVE a random AES-256 key (the personal key,
+    // loaded from dual-wrapped personal.key.enc at login). There's no password
+    // to derive from, and skipping PBKDF2 both saves ~600k iterations per
+    // call and expresses the correct threat model.
+    //
+    // Output format distinguishes itself from the PBKDF2 format with a 4-byte
+    // magic prefix so loaders can tell the two apart at read time:
+    //
+    //   [ "MTP1" (4) ] [ iv (12) ] [ ciphertext + tag ]
+    //
+    // The magic is ASCII "MTP1" = "MTA Personal v1". Collision with a legacy
+    // PBKDF2 file (which starts with a random 16-byte salt) is ~1/2^32.
+
+    /** 4-byte ASCII prefix on v2 personal-key-encrypted blobs. */
+    private static final byte[] PERSONAL_KEY_MAGIC = { 'M', 'T', 'P', '1' };
+
+    /** True if {@code data} starts with the v2 personal-key magic prefix. */
+    public static boolean isPersonalKeyEncrypted(byte[] data) {
+        if (data == null || data.length < PERSONAL_KEY_MAGIC.length + IV_LENGTH + 1) return false;
+        for (int i = 0; i < PERSONAL_KEY_MAGIC.length; i++) {
+            if (data[i] != PERSONAL_KEY_MAGIC[i]) return false;
+        }
+        return true;
+    }
+
+    /**
+     * Encrypt with a raw 256-bit AES key (no PBKDF2). Used for v2 personal
+     * files (workspace.enc, personal-vault.enc) where the encryption key is
+     * the user's personal key from {@link PersonalKeyService}, not a password.
+     *
+     * <p>Output: {@code [MTP1][iv][ciphertext+tag]}.
+     */
+    public byte[] encryptWithKey(byte[] plaintext, byte[] aesKey) {
+        if (aesKey == null || aesKey.length != KEY_LENGTH_BITS / 8) {
+            throw new IllegalArgumentException("aesKey must be " + (KEY_LENGTH_BITS / 8) + " bytes");
+        }
+        try {
+            byte[] iv = new byte[IV_LENGTH];
+            secureRandom.nextBytes(iv);
+
+            SecretKey key = new SecretKeySpec(aesKey, KEY_ALGORITHM);
+            Cipher cipher = Cipher.getInstance(ALGORITHM);
+            cipher.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(GCM_TAG_LENGTH, iv));
+            byte[] ciphertext = cipher.doFinal(plaintext);
+
+            ByteBuffer result = ByteBuffer.allocate(
+                    PERSONAL_KEY_MAGIC.length + IV_LENGTH + ciphertext.length);
+            result.put(PERSONAL_KEY_MAGIC);
+            result.put(iv);
+            result.put(ciphertext);
+
+            Arrays.fill(iv, (byte) 0);
+            return result.array();
+        } catch (Exception e) {
+            log.error("Personal-key encryption failed", e);
+            throw new SecurityException("Personal-key encryption failed", e);
+        }
+    }
+
+    /**
+     * Decrypt a blob produced by {@link #encryptWithKey(byte[], byte[])}.
+     * Throws if {@code encrypted} isn't in the v2 format or the key doesn't match.
+     */
+    public byte[] decryptWithKey(byte[] encrypted, byte[] aesKey) {
+        if (!isPersonalKeyEncrypted(encrypted)) {
+            throw new SecurityException("Not a v2 personal-key-encrypted blob");
+        }
+        if (aesKey == null || aesKey.length != KEY_LENGTH_BITS / 8) {
+            throw new IllegalArgumentException("aesKey must be " + (KEY_LENGTH_BITS / 8) + " bytes");
+        }
+        try {
+            ByteBuffer buffer = ByteBuffer.wrap(encrypted);
+            buffer.position(PERSONAL_KEY_MAGIC.length); // skip magic
+
+            byte[] iv = new byte[IV_LENGTH];
+            buffer.get(iv);
+
+            byte[] ciphertext = new byte[buffer.remaining()];
+            buffer.get(ciphertext);
+
+            SecretKey key = new SecretKeySpec(aesKey, KEY_ALGORITHM);
+            Cipher cipher = Cipher.getInstance(ALGORITHM);
+            cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(GCM_TAG_LENGTH, iv));
+            byte[] plaintext = cipher.doFinal(ciphertext);
+
+            Arrays.fill(iv, (byte) 0);
+            Arrays.fill(ciphertext, (byte) 0);
+            return plaintext;
+        } catch (SecurityException se) {
+            throw se;
+        } catch (Exception e) {
+            log.error("Personal-key decryption failed", e);
+            throw new SecurityException("Personal-key decryption failed — key mismatch or corrupted data", e);
+        }
+    }
+
     /**
      * Verifies if the password can decrypt the data (for validation).
      */
