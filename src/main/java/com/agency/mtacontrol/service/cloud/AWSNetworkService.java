@@ -514,12 +514,29 @@ public class AWSNetworkService {
             if (cause instanceof javax.net.ssl.SSLException) {
                 return "SSL/TLS error — check network or proxy";
             }
+            if (cause instanceof java.util.concurrent.CancellationException
+                    || cause instanceof InterruptedException) {
+                return "Cancelled";
+            }
+            if (cause instanceof java.util.concurrent.TimeoutException) {
+                return "AWS call timed out";
+            }
             cause = cause.getCause();
         }
         // Last resort: return the message, but strip "software.amazon.awssdk" noise
+        // and the unhelpful Future/Task toString forms that leak internals into
+        // the toast (e.g. "Task java.util.concurrent.ScheduledThreadPoolExecutor$
+        // ScheduledFutureTask@...[Not completed, task = ...]").
         String msg = e.getMessage();
-        if (msg != null && msg.length() > 200) {
-            msg = msg.substring(0, 200) + "...";
+        if (msg != null) {
+            // Detect Future/Task toString leaks and replace with something readable.
+            if (msg.startsWith("Task ") && msg.contains("ScheduledFutureTask")) {
+                return "AWS call was cancelled or timed out";
+            }
+            if (msg.contains("java.util.concurrent.") && msg.contains("@")) {
+                return "AWS call was cancelled or timed out";
+            }
+            if (msg.length() > 200) msg = msg.substring(0, 200) + "...";
         }
         return msg != null ? msg : "Unknown error";
     }

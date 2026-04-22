@@ -4994,6 +4994,26 @@ public class MainController {
     }
 
     /**
+     * True if {@code t} (or anything in its cause chain) is a cancellation or
+     * interruption. Used to suppress red "failed" toasts when the user
+     * themselves asked for the operation to stop.
+     */
+    private static boolean isCancellation(Throwable t) {
+        for (Throwable c = t; c != null; c = c.getCause()) {
+            if (c instanceof java.util.concurrent.CancellationException
+                    || c instanceof InterruptedException) return true;
+        }
+        // Defensive: check the message too — some SDK wrappers flatten the
+        // cause chain and stash the original in the message only.
+        String msg = t != null ? t.getMessage() : null;
+        if (msg != null && (msg.contains("CancellationException")
+                || (msg.startsWith("Task ") && msg.contains("ScheduledFutureTask")))) {
+            return true;
+        }
+        return false;
+    }
+
+    /**
      * Cached per-account AWS client factory. Each factory internally caches
      * {@code Ec2Client} per region, so returning the SAME factory across
      * callers means we share HTTP connection pools, TLS contexts, and the
@@ -6313,10 +6333,17 @@ public class MainController {
                             double bounceRate = 100.0 * failed / totalOps;
                             pushSparklineSample(deliveryRateCard, deliveryRate);
                             pushSparklineSample(bounceRateCard, bounceRate);
-                            alerts.recordMetric(aggregateId, aggregateName,
-                                    ThresholdAlertService.MetricType.DELIVERY_RATE, deliveryRate);
-                            alerts.recordMetric(aggregateId, aggregateName,
-                                    ThresholdAlertService.MetricType.BOUNCE_RATE, bounceRate);
+                            // Only trigger threshold alerts once we have a
+                            // statistically meaningful sample. Firing "50%
+                            // bounce rate" off 1-of-2 ops is meaningless —
+                            // a single failed retry throws the rate to 33%+
+                            // while the user is actively debugging.
+                            if (totalOps >= 20) {
+                                alerts.recordMetric(aggregateId, aggregateName,
+                                        ThresholdAlertService.MetricType.DELIVERY_RATE, deliveryRate);
+                                alerts.recordMetric(aggregateId, aggregateName,
+                                        ThresholdAlertService.MetricType.BOUNCE_RATE, bounceRate);
+                            }
                         }
                         pushSparklineSample(queueSizeCard, (double) runningOps);
                         pushSparklineSample(rblStatusCard, failed == 0 ? 100.0 : 95.0);
@@ -7746,8 +7773,13 @@ public class MainController {
                 refreshBtn.setDisable(false);
                 refreshBtn.setText("Refresh");
 
-                // Show error toast
-                ToastNotification.error("Discovery failed: " + ex.getMessage());
+                // Don't flash a red error toast for user-initiated cancellation
+                // — it isn't a failure, it's exactly what the user asked for.
+                if (!isCancellation(ex)) {
+                    ToastNotification.error("Discovery failed: "
+                            + com.agency.mtacontrol.service.cloud.AWSNetworkService.getFriendlyErrorMessage(
+                                    ex instanceof Exception ? (Exception) ex : new RuntimeException(ex)));
+                }
             });
 
             backgroundExecutor.submit(discoveryTask);
@@ -8291,7 +8323,10 @@ public class MainController {
         try {
             ips = svc.discoverSecondaryIPs(ids);
         } catch (Exception e) {
-            ToastNotification.error("Discovery failed: " + e.getMessage());
+            if (!isCancellation(e)) {
+                ToastNotification.error("Discovery failed: "
+                        + com.agency.mtacontrol.service.cloud.AWSNetworkService.getFriendlyErrorMessage(e));
+            }
             return;
         }
         if (ips == null || ips.isEmpty()) {
@@ -8352,7 +8387,10 @@ public class MainController {
         try {
             ips = svc.discoverSecondaryIPs(ids);
         } catch (Exception e) {
-            ToastNotification.error("Discovery failed: " + e.getMessage());
+            if (!isCancellation(e)) {
+                ToastNotification.error("Discovery failed: "
+                        + com.agency.mtacontrol.service.cloud.AWSNetworkService.getFriendlyErrorMessage(e));
+            }
             return;
         }
         if (ips == null || ips.isEmpty()) {
