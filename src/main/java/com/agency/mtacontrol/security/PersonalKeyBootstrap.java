@@ -1,0 +1,140 @@
+package com.agency.mtacontrol.security;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import javax.crypto.SecretKey;
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.PBEKeySpec;
+import java.nio.file.Path;
+import java.util.Base64;
+
+/**
+ * Per-user key bootstrap for v2. Called once per successful login.
+ *
+ * <p>Behaviour:
+ * <ul>
+ *   <li><b>STABLE channel</b> — no-op. Stable builds keep using the master
+ *       password for workspace + personal vault encryption.</li>
+ *   <li><b>PREVIEW channel, first login</b> — generate a fresh 256-bit
+ *       personal key, dual-wrap it with the user's login password AND the
+ *       derived admin-recovery password, save to users/&lt;username&gt;/personal.key.enc.</li>
+ *   <li><b>PREVIEW channel, existing user</b> — unwrap the personal key
+ *       using the user's login password and hand it to the session.</li>
+ * </ul>
+ *
+ * <p>If anything fails, the bootstrap logs a warning and returns null.
+ * Login continues without a personal key — v2 code paths fall back to the
+ * master-password path. No-op graceful degradation; never brick login on a
+ * crypto hiccup.
+ *
+ * <h2>Admin recovery password (v2.0 placeholder)</h2>
+ *
+ * <p>The dual-wrap requires a second, admin-only password. For v2.0-dev we
+ * derive it deterministically from the master password via a fixed salt:
+ * <pre>
+ *   adminRecoveryPassword = PBKDF2(masterPassword, "mta-v2-admin-recovery",
+ *                                   600_000 iterations, 32 bytes)
+ * </pre>
+ * Every install that shares the same master password gets the same admin
+ * recovery password — one password per team, not per user. In step 3d this
+ * will be replaced with an admin-set standalone password plus proper
+ * rotation, but the placeholder is sufficient to stand up the dual-wrap
+ * architecture and start testing.
+ */
+public final class PersonalKeyBootstrap {
+
+    private static final Logger log = LoggerFactory.getLogger(PersonalKeyBootstrap.class);
+
+    /** Fixed salt for deriving the placeholder admin-recovery password from
+     *  the master password. Must stay constant across v2 preview builds. */
+    private static final byte[] ADMIN_RECOVERY_SALT =
+            "mta-v2-admin-recovery".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    private static final int ADMIN_RECOVERY_PBKDF2_ITERATIONS = 600_000;
+    private static final int ADMIN_RECOVERY_KEY_BITS = 256;
+
+    private PersonalKeyBootstrap() {}
+
+    /**
+     * Run the bootstrap and populate {@link UserSession#setPersonalKey}.
+     * Safe no-op on STABLE channel.
+     *
+     * @param vaultDirectory  app data dir (contains users/&lt;username&gt;/)
+     * @param username        logged-in user
+     * @param userPassword    user's login password (not master — their own)
+     * @param masterPassword  team master password (used to derive admin recovery
+     *                        password for the placeholder v2.0-dev implementation)
+     */
+    public static void bootstrapForLogin(Path vaultDirectory,
+                                          String username,
+                                          char[] userPassword,
+                                          char[] masterPassword) {
+        if (com.agency.mtacontrol.BuildChannel.isStable()) {
+            return; // v1 stable keeps master-password encryption for personal files
+        }
+        if (username == null || userPassword == null || masterPassword == null) {
+            log.warn("PersonalKey bootstrap skipped — missing username/password inputs");
+            return;
+        }
+
+        char[] adminRecoveryPwd = null;
+        byte[] personalKey = null;
+        PersonalKeyService service = new PersonalKeyService(vaultDirectory);
+
+        try {
+            adminRecoveryPwd = deriveAdminRecoveryPassword(masterPassword);
+
+            if (service.personalKeyExists(username)) {
+                // Existing user — unwrap and hand to session.
+                personalKey = service.unwrapWithUserPassword(username, userPassword);
+                log.info("Personal key loaded for user '{}'", username);
+            } else {
+                // First login for this user on this machine/preview install.
+                personalKey = service.generatePersonalKey();
+                service.savePersonalKey(username, personalKey, userPassword, adminRecoveryPwd);
+                log.info("Personal key generated + dual-wrapped for user '{}'", username);
+            }
+            UserSession.getInstance().setPersonalKey(personalKey);
+            // Zeroed out by endSession(); do not wipe here.
+            personalKey = null;
+        } catch (SecurityException se) {
+            // Most common cause: user changed their login password out-of-band
+            // and the existing personal.key.enc's user-wrap no longer matches.
+            // Swallowing here keeps login usable; v2 just falls back to
+            // master-password paths until the key is re-wrapped.
+            log.warn("Personal key unwrap failed for '{}' — falling back to master-password path: {}",
+                    username, se.getMessage());
+        } catch (Exception e) {
+            log.warn("Personal key bootstrap failed for '{}' — continuing without: {}",
+                    username, e.getMessage());
+        } finally {
+            // Only wipe buffers we OWN — personalKey was either transferred
+            // to the session (set to null above) or null on failure.
+            if (personalKey != null) PersonalKeyService.wipe(personalKey);
+            if (adminRecoveryPwd != null) java.util.Arrays.fill(adminRecoveryPwd, '\0');
+        }
+    }
+
+    /**
+     * Derive the placeholder admin-recovery password from the team master
+     * password. Returns a 43-character base64url string wrapped as a
+     * {@code char[]} (so the CryptoEngine password-derivation path accepts
+     * it uniformly with real passwords).
+     */
+    private static char[] deriveAdminRecoveryPassword(char[] masterPassword) throws Exception {
+        PBEKeySpec spec = new PBEKeySpec(
+                masterPassword, ADMIN_RECOVERY_SALT,
+                ADMIN_RECOVERY_PBKDF2_ITERATIONS, ADMIN_RECOVERY_KEY_BITS);
+        SecretKeyFactory factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
+        SecretKey key = factory.generateSecret(spec);
+        byte[] bytes = key.getEncoded();
+        try {
+            // Use base64-url (no padding) for stable char[] representation.
+            String encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+            return encoded.toCharArray();
+        } finally {
+            java.util.Arrays.fill(bytes, (byte) 0);
+            spec.clearPassword();
+        }
+    }
+}

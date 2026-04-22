@@ -706,7 +706,7 @@ public class LoginController {
                 Optional<User> userOpt = userService.authenticate(username, adminPassword);
                 if (userOpt.isPresent()) {
                     sessionManager.startSession(userOpt.get());
-                    initializePermissionSystems(userOpt.get());
+                    initializePermissionSystems(userOpt.get(), adminPassword, masterPassword);
 
                     Platform.runLater(() -> {
                         setLoading(false);
@@ -822,7 +822,7 @@ public class LoginController {
 
                 // 10. Start session
                 sessionManager.startSession(user);
-                initializePermissionSystems(user);
+                initializePermissionSystems(user, password, masterPwd);
 
                 Platform.runLater(() -> {
                     if (onLoginSuccess != null) onLoginSuccess.run();
@@ -919,7 +919,7 @@ public class LoginController {
                 Optional<User> userOpt = userService.authenticate(username, password);
                 if (userOpt.isPresent()) {
                     sessionManager.startSession(userOpt.get());
-                    initializePermissionSystems(userOpt.get());
+                    initializePermissionSystems(userOpt.get(), password, masterPassword);
 
                     Platform.runLater(() -> {
                         failedAttempts = 0;
@@ -998,7 +998,7 @@ public class LoginController {
                     }
 
                     sessionManager.startSession(userOpt.get());
-                    initializePermissionSystems(userOpt.get());
+                    initializePermissionSystems(userOpt.get(), password, masterPassword);
 
                     Platform.runLater(() -> {
                         failedAttempts = 0;
@@ -1041,6 +1041,29 @@ public class LoginController {
                 SecureMemory.wipe(password);
             }
         });
+    }
+
+    /**
+     * Overload that also runs the v2 per-user-key bootstrap after the
+     * permission systems are up. Call this from login paths that have both
+     * the user's login password and the master password in scope (i.e.
+     * every non-license-file login flow).
+     *
+     * <p>On STABLE channel the bootstrap is a no-op; on PREVIEW it either
+     * generates a fresh personal key for first-time login or unwraps the
+     * existing one with the user's password. Failures are logged and login
+     * continues — a missing personal key falls back to master-password
+     * paths transparently.
+     */
+    private void initializePermissionSystems(User user, char[] userPassword, char[] masterPassword) {
+        initializePermissionSystems(user);
+        try {
+            java.nio.file.Path vaultDir = vaultService.getVaultPath().getParent();
+            com.agency.mtacontrol.security.PersonalKeyBootstrap.bootstrapForLogin(
+                    vaultDir, user.getUsername(), userPassword, masterPassword);
+        } catch (Exception e) {
+            log.warn("Personal-key bootstrap failed for '{}': {}", user.getUsername(), e.getMessage());
+        }
     }
 
     /**

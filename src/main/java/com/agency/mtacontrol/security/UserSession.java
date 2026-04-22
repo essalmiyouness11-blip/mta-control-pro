@@ -43,6 +43,19 @@ public class UserSession {
     private Instant sessionStart;
     private String sessionId;
 
+    /**
+     * Per-user encryption key (v2 architecture). 256-bit AES key loaded at
+     * login time from the user's personal.key.enc (see PersonalKeyService).
+     * Used to encrypt/decrypt this user's workspace.enc and personal-vault.enc.
+     *
+     * <p>Null before login or if personal-key operations failed at login.
+     * Wiped and nulled on endSession() to limit exposure in heap dumps.
+     *
+     * <p>Only populated on PREVIEW channel builds. STABLE builds leave this
+     * null and continue using master-password encryption.
+     */
+    private byte[] personalKey;
+
     // Audit log (in-memory, can be persisted)
     private final ObservableList<AuditEntry> auditLog = FXCollections.observableArrayList();
     private static final int MAX_AUDIT_ENTRIES = 1000;
@@ -144,6 +157,14 @@ public class UserSession {
         this.sessionStart = null;
         this.sessionId = null;
         this.expiryWarningShown = false;
+
+        // Wipe the v2 personal key from memory and drop the reference, so a
+        // subsequent heap dump can't recover it and the next login starts
+        // clean. Safe no-op if never set (STABLE builds, failed init).
+        if (this.personalKey != null) {
+            com.agency.mtacontrol.security.PersonalKeyService.wipe(this.personalKey);
+            this.personalKey = null;
+        }
 
         try {
             com.agency.mtacontrol.service.OperationManager.getInstance().refreshCurrentUserFilter();
@@ -484,6 +505,20 @@ public class UserSession {
 
     public String getSessionId() {
         return sessionId;
+    }
+
+    /**
+     * The per-user encryption key loaded at login (v2 preview). Null on
+     * STABLE builds, or if personal-key bootstrap failed. Read-only from
+     * outside — the bootstrap code calls {@link #setPersonalKey(byte[])}.
+     */
+    public byte[] getPersonalKey() {
+        return personalKey;
+    }
+
+    /** Package-private-ish — only the login bootstrap should set this. */
+    public void setPersonalKey(byte[] personalKey) {
+        this.personalKey = personalKey;
     }
 
     public ObservableList<AuditEntry> getAuditLog() {
