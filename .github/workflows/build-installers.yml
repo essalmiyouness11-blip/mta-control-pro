@@ -3,7 +3,11 @@ name: Build Installers
 on:
   push:
     tags:
-      - 'v*'
+      # Only build from v1 tags on main. v2 previews come from a separate
+      # workflow (build-preview-installers.yml) on the v2-multiuser branch.
+      # This prevents a stray v2.x tag from shipping preview builds as if
+      # they were stable releases.
+      - 'v1.*'
   workflow_dispatch:
 
 permissions:
