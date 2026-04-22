@@ -101,6 +101,58 @@ public class S3SyncService {
         log.info("S3SyncService initialized for bucket: {}, prefix: {} (channel: {})",
                 config.getBucket(), config.getPrefix(),
                 com.agency.mtacontrol.BuildChannel.current());
+
+        // Ensure the bucket has versioning enabled — gives us free revision
+        // history for every vault write (no separate schema needed).
+        ensureBucketVersioning();
+    }
+
+    /**
+     * Ensure S3 bucket versioning is enabled. PREVIEW channel auto-enables;
+     * STABLE channel only logs a warning if disabled (operators choose when
+     * to flip it on existing production buckets).
+     *
+     * <p>Versioning gives us free "who changed what when" history:
+     * {@code ListObjectVersions} on any key returns all past versions with
+     * their upload timestamps, letting the admin UI roll back or diff without
+     * us maintaining a separate revisions table.
+     *
+     * <p>Graceful on missing permission — an IAM policy without
+     * s3:GetBucketVersioning / s3:PutBucketVersioning is not fatal, we just
+     * log once and continue. Sync still works.
+     */
+    private void ensureBucketVersioning() {
+        if (s3Client == null || config == null) return;
+        try {
+            GetBucketVersioningResponse v = s3Client.getBucketVersioning(b -> b.bucket(config.getBucket()));
+            BucketVersioningStatus status = v.status();
+            if (status == BucketVersioningStatus.ENABLED) {
+                log.debug("Bucket versioning already enabled on '{}'", config.getBucket());
+                return;
+            }
+            if (com.agency.mtacontrol.BuildChannel.isStable()) {
+                log.warn("Bucket versioning not enabled on '{}' (current: {}). "
+                        + "Recommended for revision history and safety against accidental overwrites.",
+                        config.getBucket(), status);
+                return;
+            }
+            // PREVIEW: flip it on.
+            s3Client.putBucketVersioning(b -> b
+                    .bucket(config.getBucket())
+                    .versioningConfiguration(c -> c.status(BucketVersioningStatus.ENABLED)));
+            log.info("Enabled S3 bucket versioning on '{}' (preview channel auto-enable).",
+                    config.getBucket());
+        } catch (S3Exception e) {
+            if (e.statusCode() == 403) {
+                log.warn("No permission to manage bucket versioning on '{}' — continuing without. "
+                        + "Admin should enable versioning manually for revision history.",
+                        config.getBucket());
+            } else {
+                log.warn("Could not check/enable bucket versioning: {}", e.getMessage());
+            }
+        } catch (Exception e) {
+            log.warn("Could not check/enable bucket versioning: {}", e.getMessage());
+        }
     }
 
     /**
@@ -448,31 +500,28 @@ public class S3SyncService {
         try {
             syncState.set(SyncState.SYNCING);
 
-            // Optimistic locking: check ETag before upload
-            if (storedETag != null) {
-                try {
-                    HeadObjectResponse head = s3Client.headObject(b -> b.bucket(config.getBucket()).key(key));
-                    if (!head.eTag().equals(storedETag)) {
-                        syncState.set(SyncState.CONFLICT);
-                        lastSyncMessage.set("Remote " + filename + " was modified by another user");
-                        log.warn("ETag mismatch for {}: local={}, remote={}", filename, storedETag, head.eTag());
-                        return new SyncResult(SyncResult.SyncOutcome.CONFLICT,
-                                "Remote " + filename + " was modified by another user", null);
-                    }
-                } catch (NoSuchKeyException e) {
-                    // File doesn't exist remotely yet — safe to upload
-                }
+            // Atomic optimistic locking via native S3 preconditions:
+            //   - If we have a known ETag for this object → ifMatch ensures
+            //     the write succeeds only if the remote hasn't changed
+            //     since we last pulled. Replaces the old HEAD-then-PUT which
+            //     had a race window between the two calls.
+            //   - If we don't have an ETag (never synced) → ifNoneMatch("*")
+            //     ensures we don't stomp on an object another client may
+            //     have just created.
+            PutObjectRequest.Builder putBuilder = PutObjectRequest.builder()
+                    .bucket(config.getBucket())
+                    .key(key)
+                    .contentType("application/octet-stream")
+                    .serverSideEncryption(ServerSideEncryption.AES256)
+                    .metadata(channelPutMeta());
+            if (storedETag != null && !storedETag.isBlank()) {
+                putBuilder.ifMatch(storedETag);
+            } else {
+                putBuilder.ifNoneMatch("*");
             }
 
-            // Upload
             PutObjectResponse response = s3Client.putObject(
-                    PutObjectRequest.builder()
-                            .bucket(config.getBucket())
-                            .key(key)
-                            .contentType("application/octet-stream")
-                            .serverSideEncryption(ServerSideEncryption.AES256)
-                            .metadata(channelPutMeta())
-                            .build(),
+                    putBuilder.build(),
                     RequestBody.fromBytes(data)
             );
 
@@ -493,6 +542,17 @@ public class S3SyncService {
             return new SyncResult(SyncResult.SyncOutcome.SUCCESS, filename + " pushed to remote", null);
 
         } catch (S3Exception e) {
+            // 412 Precondition Failed — remote changed under us (ifMatch
+            // mismatch) or an object now exists where we expected none
+            // (ifNoneMatch "*" violation). Both map to CONFLICT.
+            if (e.statusCode() == 412) {
+                syncState.set(SyncState.CONFLICT);
+                lastSyncMessage.set("Remote " + filename + " was modified by another user");
+                log.warn("Conditional write conflict for {}: local ETag {} no longer matches remote",
+                        filename, storedETag);
+                return new SyncResult(SyncResult.SyncOutcome.CONFLICT,
+                        "Remote " + filename + " was modified by another user", null);
+            }
             syncState.set(SyncState.ERROR);
             if (e.statusCode() == 403) {
                 lastSyncMessage.set("Access denied");
@@ -602,7 +662,9 @@ public class S3SyncService {
         try {
             syncState.set(SyncState.SYNCING);
 
-            // Push vault
+            // First-time setup: refuse if objects already exist. Protects
+            // against a second admin initializing at the same time and
+            // silently blowing away the first admin's vault.
             PutObjectResponse vaultResponse = s3Client.putObject(
                     PutObjectRequest.builder()
                             .bucket(config.getBucket())
@@ -610,6 +672,7 @@ public class S3SyncService {
                             .contentType("application/octet-stream")
                             .serverSideEncryption(ServerSideEncryption.AES256)
                             .metadata(channelPutMeta())
+                            .ifNoneMatch("*")
                             .build(),
                     RequestBody.fromBytes(vault)
             );
@@ -623,6 +686,7 @@ public class S3SyncService {
                             .contentType("application/octet-stream")
                             .serverSideEncryption(ServerSideEncryption.AES256)
                             .metadata(channelPutMeta())
+                            .ifNoneMatch("*")
                             .build(),
                     RequestBody.fromBytes(users)
             );
@@ -642,6 +706,18 @@ public class S3SyncService {
             log.info("Remote S3 prefix initialized successfully");
             return new SyncResult(SyncResult.SyncOutcome.SUCCESS, "Remote initialized", null);
 
+        } catch (S3Exception e) {
+            syncState.set(SyncState.ERROR);
+            if (e.statusCode() == 412) {
+                // Another client beat us to creating the object.
+                lastSyncMessage.set("Remote already initialized by another user");
+                log.warn("initializeRemote: remote prefix already populated — aborting to avoid overwrite");
+                return new SyncResult(SyncResult.SyncOutcome.CONFLICT,
+                        "Remote already initialized by another user — pull instead of init", null);
+            }
+            lastSyncMessage.set("Initialization failed: " + e.getMessage());
+            log.error("Failed to initialize remote", e);
+            return new SyncResult(SyncResult.SyncOutcome.ERROR, "Initialization failed: " + e.getMessage(), null);
         } catch (Exception e) {
             syncState.set(SyncState.ERROR);
             lastSyncMessage.set("Initialization failed: " + e.getMessage());
