@@ -25,7 +25,7 @@ import java.util.List;
  * exceptions, and explicit reports from operations into a bounded ring
  * buffer that the UI binds to.
  *
- * <p>Persistence: every issue is appended to {@code ~/.config/mta-control-center/issues.jsonl}
+ * <p>Persistence: every issue is appended to {@code ~/.config/mta-control-center-preview/issues.jsonl}
  * (best-effort, fire-and-forget) so the user can see issues from a previous
  * session after a crash.
  *
@@ -55,8 +55,8 @@ public final class IssueTracker {
     private final ThreadLocal<Boolean> reentrant = ThreadLocal.withInitial(() -> false);
 
     private IssueTracker() {
-        // Match logback path convention: ~/.config/mta-control-center
-        Path baseDir = Paths.get(System.getProperty("user.home"), ".config", "mta-control-center");
+        // Match logback path convention: ~/.config/mta-control-center-preview
+        Path baseDir = Paths.get(System.getProperty("user.home"), ".config", "mta-control-center-preview");
         try { Files.createDirectories(baseDir); } catch (Exception ignored) {}
         this.issuesFile = baseDir.resolve("issues.jsonl");
 

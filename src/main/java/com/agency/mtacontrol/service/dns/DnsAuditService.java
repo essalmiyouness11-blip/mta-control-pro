@@ -40,7 +40,7 @@ public class DnsAuditService {
      * Create DnsAuditService with default app data directory.
      */
     public DnsAuditService() {
-        this(Path.of(System.getProperty("user.home"), ".config", "mta-control-center"));
+        this(Path.of(System.getProperty("user.home"), ".config", "mta-control-center-preview"));
     }
 
     public DnsAuditService(Path appDataDir) {

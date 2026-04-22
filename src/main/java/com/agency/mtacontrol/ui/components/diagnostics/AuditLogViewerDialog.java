@@ -512,7 +512,7 @@ public class AuditLogViewerDialog {
                 var machineId = com.agency.mtacontrol.security.UserSession.getInstance().getMachineId();
                 var recorder = new com.agency.mtacontrol.security.AuditTipRecorder(
                         java.nio.file.Paths.get(System.getProperty("user.home"),
-                                ".config", "mta-control-center"),
+                                ".config", "mta-control-center-preview"),
                         com.agency.mtacontrol.security.AuditLogger.getInstance().createVerifier(),
                         machineId != null ? machineId : "unknown");
                 var snap = recorder.capture("manual");

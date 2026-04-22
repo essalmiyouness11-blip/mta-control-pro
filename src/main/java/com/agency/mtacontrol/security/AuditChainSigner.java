@@ -34,7 +34,7 @@ import java.util.HexFormat;
  * snapshot stored by {@code AuditLogger}.
  *
  * <p>Key storage: HMAC key is 32 random bytes stored at
- * {@code ~/.config/mta-control-center/audit-hmac.key} with 0600 permissions.
+ * {@code ~/.config/mta-control-center-preview/audit-hmac.key} with 0600 permissions.
  * First call generates the key if missing.
  */
 public final class AuditChainSigner {
@@ -67,7 +67,7 @@ public final class AuditChainSigner {
 
     private static Path defaultKeyPath() {
         return Paths.get(System.getProperty("user.home"),
-                ".config", "mta-control-center", "audit-hmac.key");
+                ".config", "mta-control-center-preview", "audit-hmac.key");
     }
 
     private byte[] loadOrCreateKey(Path path) throws Exception {

@@ -461,7 +461,7 @@ public class MtaControlApp extends Application {
             baseDir = Paths.get(System.getProperty("user.home"), ".config");
         }
 
-        return baseDir.resolve("mta-control-center");
+        return baseDir.resolve("mta-control-center-preview");
     }
 
     /**

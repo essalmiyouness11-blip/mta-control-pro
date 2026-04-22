@@ -73,7 +73,7 @@ public final class UserNotificationService {
         if (INSTANCE == null) {
             // Lazy fallback for test scenarios. Uses user.home to avoid NPE.
             Path fallback = Path.of(System.getProperty("user.home"),
-                    ".config", "mta-control-center");
+                    ".config", "mta-control-center-preview");
             INSTANCE = new UserNotificationService(fallback);
         }
         return INSTANCE;

@@ -76,7 +76,7 @@ public class SmtpConnectionTester {
             result.banner = reader.readLine();
 
             // Send EHLO
-            writer.println("EHLO mta-control-center.local");
+            writer.println("EHLO mta-control-center-preview.local");
             String line;
             StringBuilder ehloResponse = new StringBuilder();
             while ((line = reader.readLine()) != null) {

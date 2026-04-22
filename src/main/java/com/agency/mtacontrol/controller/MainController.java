@@ -330,7 +330,7 @@ public class MainController {
 
         // Enable session caching — sessions persist across app restarts (encrypted on disk)
         java.nio.file.Path sessionCacheDir = java.nio.file.Paths.get(
-                System.getProperty("user.home"), ".config", "mta-control-center");
+                System.getProperty("user.home"), ".config", "mta-control-center-preview");
         SessionCacheService sessionCacheService = new SessionCacheService(sessionCacheDir);
 
         // Set current username for session ownership — prevents session leakage between users
@@ -368,7 +368,7 @@ public class MainController {
 
         // Initialize workflow service
         java.nio.file.Path dataDir = java.nio.file.Paths.get(
-                System.getProperty("user.home"), ".config", "mta-control-center");
+                System.getProperty("user.home"), ".config", "mta-control-center-preview");
         this.workflowService = new WorkflowService(dataDir);
 
         // Register non-AWS workflow executors (Desec, AdvancedLogic)
@@ -15656,7 +15656,7 @@ public class MainController {
             setupBtn.getStyleClass().addAll("button", "button-primary");
             setupBtn.setOnAction(e -> {
                 java.nio.file.Path dataDir = java.nio.file.Paths.get(
-                        System.getProperty("user.home"), ".config", "mta-control-center");
+                        System.getProperty("user.home"), ".config", "mta-control-center-preview");
                 TeamSyncSetupDialog dialog = new TeamSyncSetupDialog(vaultService, userService, dataDir, syncConfigStore);
                 var result = dialog.showAndWait();
                 result.ifPresent(config -> {
@@ -16017,7 +16017,7 @@ public class MainController {
         addUserBtn.setGraphic(addIcon);
         PermissionGuard.guard(addUserBtn, Permission.USERS_MANAGE, "add users", () -> {
             java.nio.file.Path dataDir = java.nio.file.Paths.get(
-                    System.getProperty("user.home"), ".config", "mta-control-center");
+                    System.getProperty("user.home"), ".config", "mta-control-center-preview");
             AddUserDialog.UserCreationResult result = AddUserDialog.show(
                     root.getScene().getWindow(),
                     dataDir,
@@ -16084,7 +16084,7 @@ public class MainController {
         licenseManagementBtn.setGraphic(licenseIcon);
         licenseManagementBtn.setOnAction(e -> {
             java.nio.file.Path dataDir = java.nio.file.Paths.get(
-                    System.getProperty("user.home"), ".config", "mta-control-center");
+                    System.getProperty("user.home"), ".config", "mta-control-center-preview");
             UserManagementPanel.show(root.getScene().getWindow(), dataDir);
         });
 
@@ -16287,7 +16287,7 @@ public class MainController {
                 if (confirmed) {
                     try {
                         java.nio.file.Path licDataDir = java.nio.file.Paths.get(
-                                System.getProperty("user.home"), ".config", "mta-control-center");
+                                System.getProperty("user.home"), ".config", "mta-control-center-preview");
                         LicenseManager.getInstance(licDataDir).revokeLicense(selected.getId());
                         vaultService.getCurrentVault().getSettings().setRevokedLicenseIds(
                                 LicenseManager.getInstance(licDataDir).exportRevokedIds());
@@ -16391,7 +16391,7 @@ public class MainController {
      */
     private void openUserDetails(User user) {
         java.nio.file.Path dataDir = java.nio.file.Paths.get(
-                System.getProperty("user.home"), ".config", "mta-control-center");
+                System.getProperty("user.home"), ".config", "mta-control-center-preview");
 
         boolean isCurrentUser = sessionManager.getCurrentUser() != null &&
                 sessionManager.getCurrentUser().getId().equals(user.getId());
@@ -16586,7 +16586,7 @@ public class MainController {
 
         try {
             java.nio.file.Path dataDir = java.nio.file.Paths.get(
-                    System.getProperty("user.home"), ".config", "mta-control-center");
+                    System.getProperty("user.home"), ".config", "mta-control-center-preview");
 
             LicenseManager licenseManager = LicenseManager.getInstance(dataDir);
             if (!licenseManager.canSign()) {

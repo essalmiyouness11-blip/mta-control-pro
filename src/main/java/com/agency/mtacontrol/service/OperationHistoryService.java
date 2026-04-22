@@ -45,8 +45,8 @@ public class OperationHistoryService {
         this.objectMapper.enable(SerializationFeature.INDENT_OUTPUT);
         this.objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
 
-        // Store in user's home directory under .mta-control-center
-        Path configDir = Path.of(System.getProperty("user.home"), ".mta-control-center");
+        // Store in user's home directory under .mta-control-center-preview
+        Path configDir = Path.of(System.getProperty("user.home"), ".mta-control-center-preview");
         try {
             Files.createDirectories(configDir);
         } catch (IOException e) {

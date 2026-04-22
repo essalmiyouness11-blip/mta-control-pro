@@ -130,7 +130,7 @@ public class ScheduledOperationService {
         this.mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
         this.mapper.enable(SerializationFeature.INDENT_OUTPUT);
 
-        File dir = new File(System.getProperty("user.home"), ".mta-control-center");
+        File dir = new File(System.getProperty("user.home"), ".mta-control-center-preview");
         if (!dir.exists()) dir.mkdirs();
         this.configFile = new File(dir, "scheduled-operations.json");
 

@@ -265,7 +265,7 @@ public class ThresholdAlertService {
         this.objectMapper.enable(SerializationFeature.INDENT_OUTPUT);
 
         String userHome = System.getProperty("user.home");
-        File configDir = new File(userHome, ".mta-control-center");
+        File configDir = new File(userHome, ".mta-control-center-preview");
         if (!configDir.exists()) configDir.mkdirs();
         this.configFile = new File(configDir, "threshold-config.json");
 

@@ -244,7 +244,7 @@ public class OperationAuditLog {
 
         // Audit logs directory
         String userHome = System.getProperty("user.home");
-        this.auditDir = Paths.get(userHome, ".mta-control-center", "audit-logs");
+        this.auditDir = Paths.get(userHome, ".mta-control-center-preview", "audit-logs");
         try {
             Files.createDirectories(auditDir);
         } catch (IOException e) {

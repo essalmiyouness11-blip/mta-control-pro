@@ -9,9 +9,9 @@
 
     <!-- File appender -->
     <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
-        <file>${user.home}/.config/mta-control-center/logs/mta-control.log</file>
+        <file>${user.home}/.config/mta-control-center-preview/logs/mta-control.log</file>
         <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
-            <fileNamePattern>${user.home}/.config/mta-control-center/logs/mta-control.%d{yyyy-MM-dd}.log</fileNamePattern>
+            <fileNamePattern>${user.home}/.config/mta-control-center-preview/logs/mta-control.%d{yyyy-MM-dd}.log</fileNamePattern>
             <maxHistory>30</maxHistory>
         </rollingPolicy>
         <encoder>
@@ -28,9 +28,9 @@
 
     <!-- Audit log for sensitive operations -->
     <appender name="AUDIT" class="ch.qos.logback.core.rolling.RollingFileAppender">
-        <file>${user.home}/.config/mta-control-center/logs/audit.log</file>
+        <file>${user.home}/.config/mta-control-center-preview/logs/audit.log</file>
         <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
-            <fileNamePattern>${user.home}/.config/mta-control-center/logs/audit.%d{yyyy-MM-dd}.log</fileNamePattern>
+            <fileNamePattern>${user.home}/.config/mta-control-center-preview/logs/audit.%d{yyyy-MM-dd}.log</fileNamePattern>
             <maxHistory>90</maxHistory>
         </rollingPolicy>
         <encoder>

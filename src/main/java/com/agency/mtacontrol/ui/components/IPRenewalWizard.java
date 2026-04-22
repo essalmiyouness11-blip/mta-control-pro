@@ -2938,7 +2938,7 @@ public class IPRenewalWizard extends WizardDialog {
             history.setEntries(entries);
 
             // Save to file
-            Path historyDir = Paths.get(System.getProperty("user.home"), ".config", "mta-control-center", "history");
+            Path historyDir = Paths.get(System.getProperty("user.home"), ".config", "mta-control-center-preview", "history");
             Files.createDirectories(historyDir);
             String filename = "renewal-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")) + ".json";
             Path historyFile = historyDir.resolve(filename);
@@ -3220,7 +3220,7 @@ public class IPRenewalWizard extends WizardDialog {
     private List<RenewalHistory> loadHistories() {
         List<RenewalHistory> histories = new ArrayList<>();
         try {
-            Path historyDir = Paths.get(System.getProperty("user.home"), ".config", "mta-control-center", "history");
+            Path historyDir = Paths.get(System.getProperty("user.home"), ".config", "mta-control-center-preview", "history");
             if (!Files.exists(historyDir)) return histories;
 
             com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
