@@ -264,9 +264,7 @@ public class OperationRunnerView<I, O> extends VBox {
         retryFailedBtn.setOnAction(e -> runRetryFailed());
         runAgainBtn.setOnAction(e -> runExecute());
         exportBtn.setOnAction(e -> exportResults());
-        closeBtn.setOnAction(e -> {
-            if (getScene() != null && getScene().getWindow() instanceof javafx.stage.Stage s) s.close();
-        });
+        closeBtn.setOnAction(e -> closeRequested());
 
         // Hide pause/resume by default — they toggle based on current job state.
         pauseBtn.setVisible(false); pauseBtn.setManaged(false);
@@ -328,6 +326,39 @@ public class OperationRunnerView<I, O> extends VBox {
             }
         });
         setFocusTraversable(true);
+
+        // Hook into Stage close (X button, Alt+F4, OS close menu) so the
+        // window X doesn't orphan a running AWS job. Waits until attached
+        // to a Scene because the Window isn't known at construction time.
+        sceneProperty().addListener((obs, oldScene, newScene) -> {
+            if (newScene == null) return;
+            newScene.windowProperty().addListener((o2, oldW, newW) -> {
+                if (newW instanceof javafx.stage.Stage stage) {
+                    stage.addEventFilter(javafx.stage.WindowEvent.WINDOW_CLOSE_REQUEST, ev -> {
+                        // If running, confirm + cancel. We do NOT consume the
+                        // event — the user asked to close, we respect that,
+                        // we just make sure the worker stops too.
+                        if (mode == Mode.EXECUTE && currentJob != null && !currentJob.isDone()) {
+                            try { currentJob.cancel(); } catch (Exception ignored) {}
+                        }
+                    });
+                }
+            });
+        });
+    }
+
+    /**
+     * Unified close path — cancels any in-flight work first, then closes the
+     * owning Stage. Called by the Close button, ESC in DONE/CONFIGURE mode,
+     * and (indirectly) by the Stage close-request filter above.
+     */
+    private void closeRequested() {
+        if (mode == Mode.EXECUTE && currentJob != null && !currentJob.isDone()) {
+            try { currentJob.cancel(); } catch (Exception ignored) {}
+        }
+        if (getScene() != null && getScene().getWindow() instanceof javafx.stage.Stage s) {
+            s.close();
+        }
     }
 
     // ==================== Optional configuration ====================

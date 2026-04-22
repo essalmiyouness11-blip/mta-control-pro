@@ -187,6 +187,10 @@ public class BackgroundJobManager {
                         Thread.sleep(backoff);
                         ctx.checkCancelled();
                     }
+                    // Fail fast if the user cancelled between submit and actual
+                    // dispatch (e.g. a queued job whose dialog was closed while
+                    // waiting for an earlier job to finish).
+                    ctx.checkCancelled();
                     result = spec.work.run(ctx);
                     break;
                 } catch (CancelledException ce) {

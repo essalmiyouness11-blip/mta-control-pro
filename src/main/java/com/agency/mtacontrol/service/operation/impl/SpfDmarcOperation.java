@@ -301,9 +301,21 @@ public class SpfDmarcOperation
             // cancellation periodically so user-pressed cancel doesn't wait.
             while (!futures.stream().allMatch(java.util.concurrent.CompletableFuture::isDone)) {
                 ctx.awaitResume();
-                if (ctx.isCancelled()) break;
+                if (ctx.isCancelled()) {
+                    // Force-terminate the pool so queued-but-unstarted tasks
+                    // don't keep running after the user hit Cancel. Active
+                    // tasks receive Thread.interrupt() from shutdownNow and
+                    // should bail at the next checkCancelled() / blocking I/O.
+                    exec.shutdownNow();
+                    for (java.util.concurrent.CompletableFuture<Void> f : futures) {
+                        if (!f.isDone()) f.cancel(true);
+                    }
+                    break;
+                }
                 try { Thread.sleep(200); } catch (InterruptedException ie) {
-                    Thread.currentThread().interrupt(); break;
+                    Thread.currentThread().interrupt();
+                    exec.shutdownNow();
+                    break;
                 }
             }
             // Join to surface any lingering exceptions (shouldn't — we catch in-task).
