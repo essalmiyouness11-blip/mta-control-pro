@@ -17,7 +17,11 @@ permissions:
 env:
   JAVA_VERSION: '21'
   JAVAFX_VERSION: '21.0.2'
-  APP_VERSION: '2.0.0-dev'
+  # jpackage requires a pure-numeric version (major[.minor[.micro]]) — hyphenated
+  # pre-release tags like 2.0.0-dev are rejected with "contains invalid component".
+  # Keep the Maven artifact version "2.0.0-dev" (pom.xml) for the shaded JAR name,
+  # but strip the suffix for the installer's app-version.
+  APP_VERSION: '2.0.0'
   SHADED_JAR: 'mta-control-center-2.0.0-dev-shaded.jar'
 
 jobs:
