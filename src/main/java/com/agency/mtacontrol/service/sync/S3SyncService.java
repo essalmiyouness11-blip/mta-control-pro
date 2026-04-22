@@ -12,6 +12,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.core.ResponseBytes;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
@@ -133,6 +134,49 @@ public class S3SyncService {
                     + "Use the stable installer if you need to access a production bucket.");
         }
         log.info("Bucket name \"{}\" accepted for PREVIEW channel.", bucketName);
+    }
+
+    // ==================== Object-level channel tagging ====================
+
+    /** S3 user-metadata key under which we record which build channel wrote
+     *  an object. Lowercased by AWS to "x-amz-meta-channel" on the wire. */
+    private static final String CHANNEL_META_KEY = "channel";
+
+    /**
+     * Metadata map to attach on every PUT from this build. On STABLE this is
+     * empty (so v1 objects stay byte-identical to their historical shape —
+     * backward compatible). On PREVIEW we stamp "channel=preview" on every
+     * write, which {@link #verifyChannelOrThrow} then checks on every read.
+     */
+    private static java.util.Map<String, String> channelPutMeta() {
+        if (com.agency.mtacontrol.BuildChannel.isStable()) {
+            return java.util.Collections.emptyMap();
+        }
+        return java.util.Map.of(CHANNEL_META_KEY, "preview");
+    }
+
+    /**
+     * Verify an S3 object's user-metadata belongs to the current build
+     * channel. Throws {@link IllegalStateException} on mismatch.
+     *
+     * <ul>
+     *   <li>STABLE reads — always accepted (backward compat for existing
+     *       v1 objects that pre-date this tagging).</li>
+     *   <li>PREVIEW reads — must see {@code channel=preview} on the object.
+     *       Missing metadata is a refusal (objects without tags are either
+     *       stable-written or tampered).</li>
+     * </ul>
+     */
+    private static void verifyChannelOrThrow(java.util.Map<String, String> userMetadata, String objectKey) {
+        if (com.agency.mtacontrol.BuildChannel.isStable()) return;
+        String remote = userMetadata != null ? userMetadata.get(CHANNEL_META_KEY) : null;
+        if (!"preview".equalsIgnoreCase(remote)) {
+            throw new IllegalStateException(
+                    "Preview build refused to read S3 object \"" + objectKey + "\" — "
+                    + "channel metadata is \"" + (remote == null ? "<missing>" : remote) + "\", "
+                    + "expected \"preview\". This object likely belongs to a production "
+                    + "bucket; point this preview install at a dev/preview bucket instead.");
+        }
     }
 
     public void shutdown() {
@@ -337,7 +381,9 @@ public class S3SyncService {
             }
 
             // Download
-            byte[] data = s3Client.getObjectAsBytes(b -> b.bucket(config.getBucket()).key(key)).asByteArray();
+            ResponseBytes<GetObjectResponse> __resp = s3Client.getObjectAsBytes(b -> b.bucket(config.getBucket()).key(key));
+            verifyChannelOrThrow(__resp.response().metadata(), key);
+            byte[] data = __resp.asByteArray();
 
             // Atomic write to local file
             Path tempPath = appDataDir.resolve(filename + ".sync-tmp");
@@ -425,6 +471,7 @@ public class S3SyncService {
                             .key(key)
                             .contentType("application/octet-stream")
                             .serverSideEncryption(ServerSideEncryption.AES256)
+                            .metadata(channelPutMeta())
                             .build(),
                     RequestBody.fromBytes(data)
             );
@@ -501,6 +548,7 @@ public class S3SyncService {
                             .key(config.getPrefix() + "/" + VAULT_FILENAME)
                             .contentType("application/octet-stream")
                             .serverSideEncryption(ServerSideEncryption.AES256)
+                            .metadata(channelPutMeta())
                             .build(),
                     RequestBody.fromBytes(vault)
             );
@@ -513,6 +561,7 @@ public class S3SyncService {
                             .key(config.getPrefix() + "/" + USERS_VAULT_FILENAME)
                             .contentType("application/octet-stream")
                             .serverSideEncryption(ServerSideEncryption.AES256)
+                            .metadata(channelPutMeta())
                             .build(),
                     RequestBody.fromBytes(users)
             );
@@ -560,6 +609,7 @@ public class S3SyncService {
                             .key(config.getPrefix() + "/" + VAULT_FILENAME)
                             .contentType("application/octet-stream")
                             .serverSideEncryption(ServerSideEncryption.AES256)
+                            .metadata(channelPutMeta())
                             .build(),
                     RequestBody.fromBytes(vault)
             );
@@ -572,6 +622,7 @@ public class S3SyncService {
                             .key(config.getPrefix() + "/" + USERS_VAULT_FILENAME)
                             .contentType("application/octet-stream")
                             .serverSideEncryption(ServerSideEncryption.AES256)
+                            .metadata(channelPutMeta())
                             .build(),
                     RequestBody.fromBytes(users)
             );
@@ -621,9 +672,12 @@ public class S3SyncService {
         if (!initialized) return null;
 
         try {
-            byte[] data = s3Client.getObjectAsBytes(b -> b
+            String metaKey = config.getPrefix() + "/" + METADATA_FILENAME;
+            ResponseBytes<GetObjectResponse> resp = s3Client.getObjectAsBytes(b -> b
                     .bucket(config.getBucket())
-                    .key(config.getPrefix() + "/" + METADATA_FILENAME)).asByteArray();
+                    .key(metaKey));
+            verifyChannelOrThrow(resp.response().metadata(), metaKey);
+            byte[] data = resp.asByteArray();
             return jsonMapper.readValue(data, SyncMetadata.class);
         } catch (NoSuchKeyException e) {
             return null;
@@ -652,6 +706,7 @@ public class S3SyncService {
                         .key(config.getPrefix() + "/" + METADATA_FILENAME)
                         .contentType("application/json")
                         .serverSideEncryption(ServerSideEncryption.AES256)
+                        .metadata(channelPutMeta())
                         .build(),
                 RequestBody.fromBytes(metadataBytes)
         );
@@ -791,8 +846,10 @@ public class S3SyncService {
             // Append: read existing + add the new line
             String existing = "";
             try {
-                byte[] data = s3Client.getObjectAsBytes(b -> b
-                        .bucket(config.getBucket()).key(key)).asByteArray();
+                ResponseBytes<GetObjectResponse> resp = s3Client.getObjectAsBytes(b -> b
+                        .bucket(config.getBucket()).key(key));
+                verifyChannelOrThrow(resp.response().metadata(), key);
+                byte[] data = resp.asByteArray();
                 existing = new String(data, StandardCharsets.UTF_8);
             } catch (NoSuchKeyException e) {
                 // First push from this machine — start fresh
@@ -806,6 +863,7 @@ public class S3SyncService {
                             .key(key)
                             .contentType("application/x-ndjson")
                             .serverSideEncryption(ServerSideEncryption.AES256)
+                            .metadata(channelPutMeta())
                             .build(),
                     RequestBody.fromBytes(content));
             log.debug("Pushed audit tip snapshot to S3: {}", key);
@@ -835,8 +893,10 @@ public class S3SyncService {
                 if (!relativePath.endsWith(".jsonl")) continue;
                 String machineId = relativePath.substring(0, relativePath.length() - ".jsonl".length());
                 try {
-                    byte[] data = s3Client.getObjectAsBytes(b -> b
-                            .bucket(config.getBucket()).key(obj.key())).asByteArray();
+                    ResponseBytes<GetObjectResponse> resp = s3Client.getObjectAsBytes(b -> b
+                            .bucket(config.getBucket()).key(obj.key()));
+                    verifyChannelOrThrow(resp.response().metadata(), obj.key());
+                    byte[] data = resp.asByteArray();
                     String content = new String(data, StandardCharsets.UTF_8);
                     List<String> lines = new ArrayList<>();
                     for (String line : content.split("\n")) {
@@ -887,6 +947,7 @@ public class S3SyncService {
                             .key(key)
                             .contentType("application/x-ndjson")
                             .serverSideEncryption(ServerSideEncryption.AES256)
+                            .metadata(channelPutMeta())
                             .build(),
                     RequestBody.fromBytes(content));
             log.debug("Pushed {} notifications for '{}' to S3 key: {}",
@@ -916,9 +977,11 @@ public class S3SyncService {
                     .prefix(prefix));
             for (S3Object obj : listing.contents()) {
                 try {
-                    byte[] data = s3Client.getObjectAsBytes(b -> b
+                    ResponseBytes<GetObjectResponse> resp = s3Client.getObjectAsBytes(b -> b
                             .bucket(config.getBucket())
-                            .key(obj.key())).asByteArray();
+                            .key(obj.key()));
+                    verifyChannelOrThrow(resp.response().metadata(), obj.key());
+                    byte[] data = resp.asByteArray();
                     String content = new String(data, StandardCharsets.UTF_8);
                     for (String line : content.split("\n")) {
                         if (!line.isBlank()) allLines.add(line);
@@ -957,9 +1020,11 @@ public class S3SyncService {
             // Try to get existing content to append
             String existing = "";
             try {
-                byte[] data = s3Client.getObjectAsBytes(b -> b
+                ResponseBytes<GetObjectResponse> resp = s3Client.getObjectAsBytes(b -> b
                         .bucket(config.getBucket())
-                        .key(key)).asByteArray();
+                        .key(key));
+                verifyChannelOrThrow(resp.response().metadata(), key);
+                byte[] data = resp.asByteArray();
                 existing = new String(data, StandardCharsets.UTF_8);
             } catch (NoSuchKeyException e) {
                 // File doesn't exist yet — start fresh
@@ -978,6 +1043,7 @@ public class S3SyncService {
                             .key(key)
                             .contentType("application/x-ndjson")
                             .serverSideEncryption(ServerSideEncryption.AES256)
+                            .metadata(channelPutMeta())
                             .build(),
                     RequestBody.fromBytes(content)
             );
@@ -1027,9 +1093,11 @@ public class S3SyncService {
                 }
 
                 try {
-                    byte[] data = s3Client.getObjectAsBytes(b -> b
+                    ResponseBytes<GetObjectResponse> resp = s3Client.getObjectAsBytes(b -> b
                             .bucket(config.getBucket())
-                            .key(objKey)).asByteArray();
+                            .key(objKey));
+                    verifyChannelOrThrow(resp.response().metadata(), objKey);
+                    byte[] data = resp.asByteArray();
                     String content = new String(data, StandardCharsets.UTF_8);
 
                     List<String> lines = result.computeIfAbsent(machineId, k -> new ArrayList<>());
