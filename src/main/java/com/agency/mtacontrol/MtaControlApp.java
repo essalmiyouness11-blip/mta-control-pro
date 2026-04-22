@@ -76,7 +76,8 @@ public class MtaControlApp extends Application {
     public void start(Stage stage) {
         this.primaryStage = stage;
 
-        log.info("Starting {} v{}", APP_NAME, APP_VERSION);
+        log.info("Starting {} v{} — build channel: {}",
+                APP_NAME, APP_VERSION, BuildChannel.current());
 
         // Load bundled fonts (Inter, JetBrains Mono) — silently falls back to
         // system fonts if /fonts/ resources are not present
