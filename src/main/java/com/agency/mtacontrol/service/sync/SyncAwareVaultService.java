@@ -43,8 +43,14 @@ public class SyncAwareVaultService {
             if (result.outcome() == SyncResult.SyncOutcome.SUCCESS) {
                 auditLogger.log(UserSession.AuditAction.SETTINGS_CHANGE,
                         "Vault synced to remote by " + username);
+                try {
+                    ActivityStreamService.recordEvent("vault.save", "team-vault");
+                } catch (Throwable ignored) {}
             } else if (result.outcome() == SyncResult.SyncOutcome.CONFLICT) {
                 log.warn("Vault push conflict detected");
+                try {
+                    ActivityStreamService.recordEvent("vault.save.conflict", "team-vault");
+                } catch (Throwable ignored) {}
             }
 
             return result;
@@ -65,6 +71,9 @@ public class SyncAwareVaultService {
             if (result.outcome() == SyncResult.SyncOutcome.SUCCESS) {
                 auditLogger.log(UserSession.AuditAction.SETTINGS_CHANGE,
                         "Users vault synced to remote by " + username);
+                try {
+                    ActivityStreamService.recordEvent("users-vault.save", "users-vault");
+                } catch (Throwable ignored) {}
             }
 
             return result;

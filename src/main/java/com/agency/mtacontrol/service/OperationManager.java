@@ -217,6 +217,17 @@ public class OperationManager {
                     }
                 });
 
+                // Activity stream: tell the team this operation is running.
+                try {
+                    String typeName = operation.getType() != null ? operation.getType().name() : "UNKNOWN";
+                    com.agency.mtacontrol.service.sync.ActivityStreamService.recordEvent(
+                            "operation.start", operation.getName(),
+                            java.util.Map.of("type", typeName,
+                                    "id", operation.getId()));
+                    com.agency.mtacontrol.service.sync.PresenceService.get()
+                            .setActiveOperation(typeName);
+                } catch (Throwable ignored) {}
+
                 // Wrap task execution with cancellation check
                 OperationResult result = task.call();
 
@@ -235,6 +246,11 @@ public class OperationManager {
                         if (onOperationComplete != null) {
                             onOperationComplete.accept(operation);
                         }
+                        try {
+                            com.agency.mtacontrol.service.sync.ActivityStreamService.recordEvent(
+                                    "operation.complete", operation.getName(),
+                                    java.util.Map.of("id", operation.getId()));
+                        } catch (Throwable ignored) {}
                     } else {
                         operation.setProgress(100);  // Also set to 100 on failure
                         operation.setStatus(OperationStatus.FAILED);
@@ -246,7 +262,18 @@ public class OperationManager {
                         if (onOperationFailed != null) {
                             onOperationFailed.accept(operation);
                         }
+                        try {
+                            com.agency.mtacontrol.service.sync.ActivityStreamService.recordEvent(
+                                    "operation.failed", operation.getName(),
+                                    java.util.Map.of("id", operation.getId(),
+                                            "reason", String.valueOf(result.getMessage())));
+                        } catch (Throwable ignored) {}
                     }
+                    // Clear presence marker regardless of outcome.
+                    try {
+                        com.agency.mtacontrol.service.sync.PresenceService.get()
+                                .setActiveOperation(null);
+                    } catch (Throwable ignored) {}
 
                     // System beep on completion
                     try { java.awt.Toolkit.getDefaultToolkit().beep(); } catch (Exception ignored) {}
