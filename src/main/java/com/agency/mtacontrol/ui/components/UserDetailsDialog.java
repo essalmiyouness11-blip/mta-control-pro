@@ -785,11 +785,34 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
     }
 
     /**
-     * Show the user details dialog.
+     * Show the user details dialog. Acquires a pessimistic lock on
+     * {@code user:<username>} for the duration of the edit — if another
+     * admin has the same user's dialog open somewhere else, the current
+     * admin either sees a conflict prompt (Force / Cancel) or, when
+     * sync is off, edits without a lock.
+     *
+     * <p>Editing yourself never takes a lock — you're always allowed to
+     * manage your own profile even if sync is down.
      */
     public static UserAction show(Window owner, User user, Path dataDirectory,
                                    UserService userService, boolean isCurrentUser) {
-        UserDetailsDialog dialog = new UserDetailsDialog(owner, user, dataDirectory, userService, isCurrentUser);
-        return dialog.showAndWait().orElse(new UserAction(ActionType.NONE, user));
+        com.agency.mtacontrol.service.sync.ResourceLockService.Lease lease = null;
+        if (!isCurrentUser
+                && com.agency.mtacontrol.service.sync.PersonalFileSyncHook.isEnabled()) {
+            String resourceId = "user:" + (user != null ? user.getUsername() : "unknown");
+            String displayName = "user '" + (user != null ? user.getUsername() : "?") + "'";
+            lease = com.agency.mtacontrol.ui.components.diagnostics.LockedEditGuard
+                    .acquireOrPrompt(owner, resourceId, 300, displayName);
+            if (lease == null) {
+                // Admin backed out of the conflict; no-op return.
+                return new UserAction(ActionType.NONE, user);
+            }
+        }
+        try {
+            UserDetailsDialog dialog = new UserDetailsDialog(owner, user, dataDirectory, userService, isCurrentUser);
+            return dialog.showAndWait().orElse(new UserAction(ActionType.NONE, user));
+        } finally {
+            if (lease != null) lease.release();
+        }
     }
 }
