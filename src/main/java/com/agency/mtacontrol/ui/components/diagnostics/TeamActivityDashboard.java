@@ -211,6 +211,16 @@ public class TeamActivityDashboard extends BorderPane {
         StyleUtils.applySecondaryButton(openAuditBtn);
         openAuditBtn.setOnAction(e -> new AuditLogViewerDialog(getScene() != null ? getScene().getWindow() : null).show());
 
+        Button liveStreamBtn = new Button("Live Stream");
+        liveStreamBtn.setGraphic(iconSmall(FontAwesomeSolid.BROADCAST_TOWER));
+        StyleUtils.applyGhostButton(liveStreamBtn);
+        liveStreamBtn.setTooltip(new Tooltip(
+                "Watch team activity as it happens (5s polling). Events are "
+                        + "encrypted with the team activity key and live at "
+                        + "<prefix>/activity/… on S3."));
+        liveStreamBtn.setOnAction(e -> new LiveActivityStreamDialog(
+                getScene() != null ? getScene().getWindow() : null).show());
+
         Button alertRulesBtn = new Button("Alert Rules");
         alertRulesBtn.setGraphic(iconSmall(FontAwesomeSolid.BELL));
         StyleUtils.applyGhostButton(alertRulesBtn);
@@ -227,7 +237,7 @@ public class TeamActivityDashboard extends BorderPane {
                 getScene() != null ? getScene().getWindow() : null).show());
 
         HBox header = new HBox(AppTheme.SPACING_MD, icon, titleBox, spacer,
-                refreshBtn, alertRulesBtn, exportScheduleBtn, openAuditBtn);
+                refreshBtn, liveStreamBtn, alertRulesBtn, exportScheduleBtn, openAuditBtn);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(0, 0, 10, 0));
         return header;

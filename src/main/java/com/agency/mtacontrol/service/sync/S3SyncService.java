@@ -1437,6 +1437,15 @@ public class S3SyncService {
         return config;
     }
 
+    /** The underlying S3 client, or null before {@link #initialize} /
+     *  after {@link #shutdown}. Exposed so streaming readers (activity,
+     *  presence) can do their own list + get without duplicating credential
+     *  plumbing. Callers must null-check; the client is owned by this
+     *  service and closed on shutdown. */
+    public S3Client getS3Client() {
+        return s3Client;
+    }
+
     // ===== Utility =====
 
     private static String computeSha256(byte[] data) {
