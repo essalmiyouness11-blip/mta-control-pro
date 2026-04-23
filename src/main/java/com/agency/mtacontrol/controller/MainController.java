@@ -63,6 +63,7 @@ import com.agency.mtacontrol.ui.components.MetricChip;
 import com.agency.mtacontrol.ui.components.SparklineChart;
 import com.agency.mtacontrol.ui.components.TimelineView;
 import javafx.stage.Stage;
+import javafx.stage.Window;
 import com.agency.mtacontrol.ui.TableViewEnhancer;
 import com.agency.mtacontrol.ui.TableViewStyler;
 import com.agency.mtacontrol.ui.components.OperationCenterPanel;
@@ -2579,6 +2580,13 @@ public class MainController {
         auditLogNav = new NavigationItem("Audit Log", FontAwesomeSolid.HISTORY);
         auditLogNav.setOnAction(e -> { showAuditLog(); highlightSection(opsSection); });
 
+        NavigationItem myAccessNav = new NavigationItem("My Access History", FontAwesomeSolid.USER_SHIELD);
+        myAccessNav.setOnAction(e -> {
+            Window win = sideNav.getScene() != null ? sideNav.getScene().getWindow() : null;
+            new com.agency.mtacontrol.ui.components.diagnostics.MyAccessHistoryDialog(win).show();
+            highlightSection(opsSection);
+        });
+
         opsSection.addNavItem(dnsNav);
         opsSection.addNavItem(dnsRecordsNav);
         opsSection.addNavItem(dmarcNav);
@@ -2589,6 +2597,7 @@ public class MainController {
         opsSection.addNavItem(bulkOpsNav);
         opsSection.addNavItem(automationNav);
         opsSection.addNavItem(auditLogNav);
+        opsSection.addNavItem(myAccessNav);
 
         sideNav.getChildren().addAll(mtaOpsSection, pmtaSection, awsSection, azureSection, manualServersSection, opsSection);
 
@@ -15657,8 +15666,21 @@ public class MainController {
             setupBtn.setOnAction(e -> {
                 java.nio.file.Path dataDir = java.nio.file.Paths.get(
                         System.getProperty("user.home"), ".config", "mta-control-center-preview");
+                // Only one admin should be reconfiguring team-sync at a time
+                // — two concurrent rewires could leave the bucket in a
+                // half-configured state. Lock is best-effort: if sync isn't
+                // active yet (first-time setup), we skip the lock.
+                Window setupOwner = setupBtn.getScene() != null ? setupBtn.getScene().getWindow() : null;
+                com.agency.mtacontrol.service.sync.ResourceLockService.Lease setupLease = null;
+                if (com.agency.mtacontrol.service.sync.PersonalFileSyncHook.isEnabled()) {
+                    setupLease = com.agency.mtacontrol.ui.components.diagnostics.LockedEditGuard
+                            .acquireOrPrompt(setupOwner, "team-sync-setup", 300, "Team Sync configuration");
+                    if (setupLease == null) return; // admin cancelled
+                }
+                final com.agency.mtacontrol.service.sync.ResourceLockService.Lease releaseMe = setupLease;
                 TeamSyncSetupDialog dialog = new TeamSyncSetupDialog(vaultService, userService, dataDir, syncConfigStore);
                 var result = dialog.showAndWait();
+                if (releaseMe != null) releaseMe.release();
                 result.ifPresent(config -> {
                     try {
                         // Initialize S3SyncService with the new config
