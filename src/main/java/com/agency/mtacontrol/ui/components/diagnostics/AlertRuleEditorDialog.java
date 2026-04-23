@@ -73,7 +73,23 @@ public class AlertRuleEditorDialog {
         stage.setScene(scene);
     }
 
-    public void show() { stage.show(); }
+    public void show() {
+        // Alert rules are team-wide — one rules file, edited by any admin.
+        // Serialize concurrent edits so two admins aren't silently writing
+        // over each other's new rules. Lock releases when the stage hides.
+        final com.agency.mtacontrol.service.sync.ResourceLockService.Lease lease;
+        if (com.agency.mtacontrol.service.sync.PersonalFileSyncHook.isEnabled()) {
+            lease = LockedEditGuard.acquireOrPrompt(
+                    stage.getOwner(), "alert-rules", 300, "Alert Rules");
+            if (lease == null) return; // admin cancelled the conflict
+        } else {
+            lease = null;
+        }
+        stage.setOnHidden(e -> {
+            if (lease != null) lease.release();
+        });
+        stage.show();
+    }
 
     // ──────────────── UI construction ────────────────
 
