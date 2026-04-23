@@ -630,12 +630,37 @@ public class TeamDashboardDialog {
 
         reasonDialog.showAndWait().ifPresent(providedReason -> {
             String admin = UserSession.getInstance().getUsername();
+
+            // Serialize concurrent impersonations of the same target user
+            // across admins. Two admins acting-as the same user at the
+            // same time is confusing and could race on workspace saves.
+            com.agency.mtacontrol.service.sync.ResourceLockService.Lease lease = null;
+            if (com.agency.mtacontrol.service.sync.PersonalFileSyncHook.isEnabled()) {
+                lease = com.agency.mtacontrol.ui.components.diagnostics.LockedEditGuard
+                        .acquireOrPrompt(stage,
+                                "impersonate:" + user.getUsername(),
+                                600,
+                                "impersonation of " + user.getUsername());
+                if (lease == null) return;
+            }
             boolean ok = com.agency.mtacontrol.security.ImpersonationContext.get()
                     .start(admin, user.getUsername(), providedReason);
             if (ok) {
+                // Audit stream entry so the team (and the target user)
+                // sees the impersonation start.
+                try {
+                    com.agency.mtacontrol.service.sync.ActivityStreamService.recordEvent(
+                            "audit.admin.impersonation.start",
+                            user.getUsername(),
+                            java.util.Map.of("reason", providedReason));
+                } catch (Throwable ignored) {}
                 ToastNotification.success("Now acting as '" + user.getUsername() + "'");
                 stage.close(); // close dashboard so admin uses the app as that user
+                // Note: the impersonation lease is intentionally NOT
+                // released here — it lives until impersonation ends.
+                // The session-end path releases it via liveLeases().
             } else {
+                if (lease != null) lease.release();
                 ToastNotification.error("Could not start impersonation");
             }
         });

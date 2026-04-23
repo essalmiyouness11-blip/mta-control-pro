@@ -114,6 +114,28 @@ public final class ImpersonationContext {
             UserSession.getInstance().audit(UserSession.AuditAction.IMPERSONATION_END,
                     "Admin '" + actor + "' ended impersonation of '" + target + "'");
         } catch (Throwable ignored) { /* no session (tests) */ }
+
+        // Activity stream: so the target user sees impersonation ended
+        // on their next My Access History refresh, and live admins see
+        // it in the Live Stream dialog.
+        try {
+            com.agency.mtacontrol.service.sync.ActivityStreamService.recordEvent(
+                    "audit.admin.impersonation.end", target);
+        } catch (Throwable ignored) {}
+
+        // Release the impersonation lock (best-effort — the lease was
+        // taken at impersonation start and is identified by the target
+        // user's resourceId).
+        try {
+            String resourceId = "impersonate:" + target;
+            for (com.agency.mtacontrol.service.sync.ResourceLockService.Lease lease :
+                    com.agency.mtacontrol.service.sync.ResourceLockService.get().liveLeases()) {
+                if (resourceId.equals(lease.resourceId())) {
+                    lease.release();
+                    break;
+                }
+            }
+        } catch (Throwable ignored) {}
         // Notify target that impersonation has ended
         try {
             com.agency.mtacontrol.service.notifications.UserNotificationService.get().notify(
