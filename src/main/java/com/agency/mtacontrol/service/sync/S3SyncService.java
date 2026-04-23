@@ -105,6 +105,11 @@ public class S3SyncService {
         // Ensure the bucket has versioning enabled — gives us free revision
         // history for every vault write (no separate schema needed).
         ensureBucketVersioning();
+
+        // Apply default lifecycle rules (presence expiry, activity expiry,
+        // old-version cost hygiene). PREVIEW auto-applies on an
+        // un-configured bucket; STABLE only warns.
+        ensureLifecycleRules();
     }
 
     /**
@@ -186,6 +191,113 @@ public class S3SyncService {
                     + "Use the stable installer if you need to access a production bucket.");
         }
         log.info("Bucket name \"{}\" accepted for PREVIEW channel.", bucketName);
+    }
+
+    /**
+     * Apply a default lifecycle configuration on the team bucket if none
+     * is already set. We install three rules:
+     * <ul>
+     *   <li><b>presence-expiry</b> — delete {@code presence/*} after 1 day.
+     *       Heartbeats past that are dead sessions; keeping them costs
+     *       more than it pays.</li>
+     *   <li><b>activity-expiry</b> — delete {@code activity/*} after 90 days.
+     *       Short-term team-monitoring data; long-term audit lives under
+     *       {@code audit/*} which is not touched by this rule.</li>
+     *   <li><b>version-tiering</b> — transition non-current versions of
+     *       the team vault files to STANDARD_IA after 30d and GLACIER_IR
+     *       after 90d, then expire them after 365d. History stays
+     *       accessible but cheap.</li>
+     * </ul>
+     *
+     * <p>Safety: we ONLY install these if the bucket has NO lifecycle
+     * config at all. If anything is already there (admin set up custom
+     * rules by hand, or a previous version of this app), we log and skip
+     * — never silently clobber an operator's hand-tuned policy.
+     *
+     * <p>STABLE channel never mutates lifecycle; it only warns if none
+     * is set so the operator knows they're paying for every version
+     * forever until they act.
+     */
+    private void ensureLifecycleRules() {
+        if (s3Client == null || config == null) return;
+        try {
+            boolean hasExisting = false;
+            try {
+                GetBucketLifecycleConfigurationResponse existing =
+                        s3Client.getBucketLifecycleConfiguration(b -> b.bucket(config.getBucket()));
+                hasExisting = existing.rules() != null && !existing.rules().isEmpty();
+            } catch (S3Exception e) {
+                // "NoSuchLifecycleConfiguration" is the expected empty case.
+                if (!"NoSuchLifecycleConfiguration".equals(e.awsErrorDetails().errorCode())) {
+                    throw e;
+                }
+            }
+
+            if (hasExisting) {
+                log.info("Bucket '{}' already has lifecycle rules — leaving them alone.",
+                        config.getBucket());
+                return;
+            }
+
+            if (com.agency.mtacontrol.BuildChannel.isStable()) {
+                log.warn("Bucket '{}' has no lifecycle rules. Consider applying "
+                        + "presence/activity expiry and version tiering for cost hygiene.",
+                        config.getBucket());
+                return;
+            }
+
+            String prefix = config.getPrefix();
+            java.util.List<LifecycleRule> rules = java.util.List.of(
+                    LifecycleRule.builder()
+                            .id("mta-v2-presence-expiry")
+                            .status(ExpirationStatus.ENABLED)
+                            .filter(LifecycleRuleFilter.builder()
+                                    .prefix(prefix + "/presence/").build())
+                            .expiration(LifecycleExpiration.builder().days(1).build())
+                            .build(),
+                    LifecycleRule.builder()
+                            .id("mta-v2-activity-expiry")
+                            .status(ExpirationStatus.ENABLED)
+                            .filter(LifecycleRuleFilter.builder()
+                                    .prefix(prefix + "/activity/").build())
+                            .expiration(LifecycleExpiration.builder().days(90).build())
+                            .build(),
+                    LifecycleRule.builder()
+                            .id("mta-v2-version-tiering")
+                            .status(ExpirationStatus.ENABLED)
+                            .filter(LifecycleRuleFilter.builder()
+                                    .prefix(prefix + "/").build())
+                            .noncurrentVersionTransitions(
+                                    NoncurrentVersionTransition.builder()
+                                            .noncurrentDays(30)
+                                            .storageClass(TransitionStorageClass.STANDARD_IA)
+                                            .build(),
+                                    NoncurrentVersionTransition.builder()
+                                            .noncurrentDays(90)
+                                            .storageClass(TransitionStorageClass.GLACIER_IR)
+                                            .build())
+                            .noncurrentVersionExpiration(
+                                    NoncurrentVersionExpiration.builder()
+                                            .noncurrentDays(365).build())
+                            .build());
+
+            s3Client.putBucketLifecycleConfiguration(b -> b
+                    .bucket(config.getBucket())
+                    .lifecycleConfiguration(cfg -> cfg.rules(rules)));
+            log.info("Installed default lifecycle rules on '{}' (presence=1d, activity=90d, versions tier+expire)",
+                    config.getBucket());
+
+        } catch (S3Exception e) {
+            if (e.statusCode() == 403) {
+                log.warn("No permission to manage lifecycle rules on '{}' — continuing without. "
+                        + "Admin should configure lifecycle manually for cost hygiene.",
+                        config.getBucket());
+            } else {
+                log.warn("Could not ensure lifecycle rules: {}", e.getMessage());
+            }
+        } catch (Exception e) {
+            log.warn("Could not ensure lifecycle rules: {}", e.getMessage());
+        }
     }
 
     // ==================== Object-level channel tagging ====================
