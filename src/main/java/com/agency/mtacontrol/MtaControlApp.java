@@ -70,6 +70,15 @@ public class MtaControlApp extends Application {
     private TeamSyncConfigStore syncConfigStore;
     private Path appDataDir;
 
+    /** Process-wide snapshot of the app data dir, mirrored from the
+     *  {@code appDataDir} field so late-binding UI code that doesn't
+     *  hold an app reference (admin dialogs, diagnostic widgets) can
+     *  reach it. Assigned once during startup; null before then. */
+    private static volatile Path appDataDirGlobal;
+    public static Path getAppDataDir() {
+        return appDataDirGlobal;
+    }
+
     private Stage primaryStage;
 
     @Override
@@ -116,6 +125,7 @@ public class MtaControlApp extends Application {
         try {
             // Phase 1: Minimal critical initialization — show login screen ASAP
             appDataDir = getAppDataDirectory();
+            appDataDirGlobal = appDataDir;
             AuditLogger.getInstance(appDataDir);
 
             // Background: verify audit chain integrity + check for trailing

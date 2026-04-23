@@ -230,6 +230,34 @@ public class TeamActivityDashboard extends BorderPane {
         liveStreamBtn.setOnAction(e -> new LiveActivityStreamDialog(
                 getScene() != null ? getScene().getWindow() : null).show());
 
+        Button breakGlassBtn = new Button("Break-Glass");
+        breakGlassBtn.setGraphic(iconSmall(FontAwesomeSolid.KEY));
+        StyleUtils.applyGhostButton(breakGlassBtn);
+        breakGlassBtn.setTooltip(new Tooltip(
+                "Audited admin access to another user's personal files. "
+                        + "Every use writes an activity-stream event that the "
+                        + "target user will see on their next login."));
+        breakGlassBtn.setOnAction(e -> {
+            var owner = getScene() != null ? getScene().getWindow() : null;
+            java.nio.file.Path vaultDir = com.agency.mtacontrol.MtaControlApp.getAppDataDir();
+            if (vaultDir == null) {
+                ToastNotification.error("App data directory unavailable");
+                return;
+            }
+            new AdminBreakGlassDialog(owner, vaultDir).showAndWait().ifPresent(result -> {
+                if (result != null && result.personalKey() != null) {
+                    try {
+                        ToastNotification.success(
+                                "Access granted for '" + result.targetUsername()
+                                + "' — key fingerprint " + result.keyFingerprint()
+                                + ". Event recorded in activity stream.");
+                    } finally {
+                        com.agency.mtacontrol.security.PersonalKeyService.wipe(result.personalKey());
+                    }
+                }
+            });
+        });
+
         Button alertRulesBtn = new Button("Alert Rules");
         alertRulesBtn.setGraphic(iconSmall(FontAwesomeSolid.BELL));
         StyleUtils.applyGhostButton(alertRulesBtn);
@@ -246,7 +274,8 @@ public class TeamActivityDashboard extends BorderPane {
                 getScene() != null ? getScene().getWindow() : null).show());
 
         HBox header = new HBox(AppTheme.SPACING_MD, icon, titleBox, spacer,
-                refreshBtn, liveStreamBtn, alertRulesBtn, exportScheduleBtn, openAuditBtn);
+                refreshBtn, liveStreamBtn, breakGlassBtn, alertRulesBtn,
+                exportScheduleBtn, openAuditBtn);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(0, 0, 10, 0));
         return header;

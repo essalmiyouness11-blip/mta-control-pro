@@ -146,6 +146,24 @@ public class UserSession {
             com.agency.mtacontrol.service.sync.PresenceService.get().start();
         } catch (Throwable ignored) {}
 
+        // Break-glass awareness: once sync has had a few seconds to warm
+        // up, scan the activity stream for any admin access that targeted
+        // this user. If anything is there, surface a toast so the user
+        // is never in the dark about admins reading their data.
+        com.agency.mtacontrol.service.ThreadPoolManager.get().scheduler().schedule(() -> {
+            try {
+                String summary = com.agency.mtacontrol.service.sync.UserBreakGlassAuditFeed
+                        .loginBannerSummary();
+                if (summary != null) {
+                    Platform.runLater(() -> {
+                        try {
+                            com.agency.mtacontrol.ui.components.ToastNotification.warning(summary);
+                        } catch (Throwable ignored) {}
+                    });
+                }
+            } catch (Throwable ignored) {}
+        }, 5, TimeUnit.SECONDS);
+
         // Re-evaluate per-user visibility filters so any ops/history left in-memory
         // from a previous session are hidden/shown against the new identity.
         try {
