@@ -900,12 +900,33 @@ public class DnsRecordsManagerPane extends VBox {
             if (selectedDomain == null) return;
             DnsRecordService.ProviderInfo pi = selectedDomain.providerInfo;
 
+            // Two admins editing the same DNS record race at the provider
+            // (last-write-wins). Lock the UI flow so they can at least see
+            // each other before clicking Save. ResourceId is per-record so
+            // different records under the same domain don't serialize.
+            javafx.stage.Window lockOwner = getScene() != null ? getScene().getWindow() : null;
+            String resourceId = "dns-record:" + pi.providerName + ":" + pi.domain + ":"
+                    + (record != null && record.getName() != null ? record.getName() : "unknown")
+                    + ":" + (record != null && record.getType() != null ? record.getType() : "?");
+            com.agency.mtacontrol.service.sync.ResourceLockService.Lease lease = null;
+            if (com.agency.mtacontrol.service.sync.PersonalFileSyncHook.isEnabled()) {
+                lease = com.agency.mtacontrol.ui.components.diagnostics.LockedEditGuard
+                        .acquireOrPrompt(lockOwner, resourceId, 300,
+                                "DNS record " + (record != null ? record.getName() : "?"));
+                if (lease == null) return;
+            }
+            final com.agency.mtacontrol.service.sync.ResourceLockService.Lease releaseMe = lease;
+
             DnsRecordEditDialog editDialog = new DnsRecordEditDialog(
                     DnsRecordEditDialog.Mode.EDIT, pi.providerName, pi.domain, pi.capabilities, record);
 
             if (getScene() != null && getScene().getWindow() != null) {
                 editDialog.initOwner(getScene().getWindow());
             }
+
+            editDialog.setOnHidden(e -> {
+                if (releaseMe != null) releaseMe.release();
+            });
 
             editDialog.showAndWait().ifPresent(updated -> {
                 ToastNotification.info("Updating record...");

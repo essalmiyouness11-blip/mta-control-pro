@@ -3261,7 +3261,22 @@ public class MainController {
         // Open dialog button
         Button openDialogBtn = new Button("Open DMARC Builder");
         AppTheme.styleButton(openDialogBtn, AppTheme.ButtonType.PRIMARY);
-        openDialogBtn.setOnAction(e -> new DmarcManagerDialog(vaultService).showAndWait());
+        openDialogBtn.setOnAction(e -> {
+            // DMARC records are team-shared — lock so two admins editing
+            // policies at once don't race on the vault.
+            Window owner = openDialogBtn.getScene() != null ? openDialogBtn.getScene().getWindow() : null;
+            com.agency.mtacontrol.service.sync.ResourceLockService.Lease lease = null;
+            if (com.agency.mtacontrol.service.sync.PersonalFileSyncHook.isEnabled()) {
+                lease = com.agency.mtacontrol.ui.components.diagnostics.LockedEditGuard
+                        .acquireOrPrompt(owner, "dmarc-builder", 300, "DMARC Builder");
+                if (lease == null) return;
+            }
+            try {
+                new DmarcManagerDialog(vaultService).showAndWait();
+            } finally {
+                if (lease != null) lease.release();
+            }
+        });
 
         // Info card
         VBox infoCard = new VBox(12);
@@ -10724,22 +10739,37 @@ public class MainController {
             });
         }));
 
-        // Edit server action
+        // Edit server action — lock per-server so two admins editing the
+        // same server don't silently overwrite each other's changes, but
+        // two admins editing different servers can work in parallel.
         editBtn.setOnAction(e -> PermissionGuard.guard(editBtn, Permission.MANUAL_SERVER_MANAGE, "edit manual servers", () -> {
             Server selected = table.getSelectionModel().getSelectedItem();
             if (selected != null) {
-                AddManualServerDialog dialog = new AddManualServerDialog(vaultService, selected);
-                dialog.initOwner(root.getScene().getWindow());
-                dialog.showAndWait().ifPresent(updatedServer -> {
-                    try {
-                        vaultService.saveCurrentVaultAsync();
-                        refreshAction.run();
-                        ToastNotification.success("Server updated: " + updatedServer.getLabel());
-                    } catch (Exception ex) {
-                        log.error("Failed to save vault", ex);
-                        ToastNotification.error("Failed to save: " + ex.getMessage());
-                    }
-                });
+                Window serverEditOwner = root.getScene() != null ? root.getScene().getWindow() : null;
+                String resourceId = "manual-server:" + (selected.getLabel() != null ? selected.getLabel() : "unknown");
+                com.agency.mtacontrol.service.sync.ResourceLockService.Lease lease = null;
+                if (com.agency.mtacontrol.service.sync.PersonalFileSyncHook.isEnabled()) {
+                    lease = com.agency.mtacontrol.ui.components.diagnostics.LockedEditGuard
+                            .acquireOrPrompt(serverEditOwner, resourceId, 300,
+                                    "server '" + selected.getLabel() + "'");
+                    if (lease == null) return;
+                }
+                try {
+                    AddManualServerDialog dialog = new AddManualServerDialog(vaultService, selected);
+                    dialog.initOwner(root.getScene().getWindow());
+                    dialog.showAndWait().ifPresent(updatedServer -> {
+                        try {
+                            vaultService.saveCurrentVaultAsync();
+                            refreshAction.run();
+                            ToastNotification.success("Server updated: " + updatedServer.getLabel());
+                        } catch (Exception ex) {
+                            log.error("Failed to save vault", ex);
+                            ToastNotification.error("Failed to save: " + ex.getMessage());
+                        }
+                    });
+                } finally {
+                    if (lease != null) lease.release();
+                }
             }
         }));
 
