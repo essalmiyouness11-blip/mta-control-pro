@@ -940,7 +940,21 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
      * @param onVaultUserCreated Callback that receives the User and password for vault-based users
      */
     public static UserCreationResult show(Window owner, Path dataDirectory, BiConsumer<User, char[]> onVaultUserCreated) {
-        AddUserDialog dialog = new AddUserDialog(owner, dataDirectory, onVaultUserCreated);
-        return dialog.showAndWait().orElse(null);
+        // Serialize concurrent "create user" across admins. Two admins
+        // typing the same username at once could both succeed locally
+        // and fight over vault writes on S3 — the lock turns that into
+        // a clean conflict prompt.
+        com.agency.mtacontrol.service.sync.ResourceLockService.Lease lease = null;
+        if (com.agency.mtacontrol.service.sync.PersonalFileSyncHook.isEnabled()) {
+            lease = com.agency.mtacontrol.ui.components.diagnostics.LockedEditGuard
+                    .acquireOrPrompt(owner, "add-user", 300, "User creation");
+            if (lease == null) return null;
+        }
+        try {
+            AddUserDialog dialog = new AddUserDialog(owner, dataDirectory, onVaultUserCreated);
+            return dialog.showAndWait().orElse(null);
+        } finally {
+            if (lease != null) lease.release();
+        }
     }
 }

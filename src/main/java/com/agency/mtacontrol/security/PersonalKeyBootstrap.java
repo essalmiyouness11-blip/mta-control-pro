@@ -148,7 +148,10 @@ public final class PersonalKeyBootstrap {
      * {@code char[]} (so the CryptoEngine password-derivation path accepts
      * it uniformly with real passwords).
      */
-    private static char[] deriveAdminRecoveryPassword(char[] masterPassword) throws Exception {
+    // Package-private for test determinism checks. DO NOT call from
+    // outside the security package — the only legitimate caller in
+    // production is bootstrapForLogin above.
+    static char[] deriveAdminRecoveryPassword(char[] masterPassword) throws Exception {
         PBEKeySpec spec = new PBEKeySpec(
                 masterPassword, ADMIN_RECOVERY_SALT,
                 ADMIN_RECOVERY_PBKDF2_ITERATIONS, ADMIN_RECOVERY_KEY_BITS);
@@ -170,7 +173,9 @@ public final class PersonalKeyBootstrap {
      * password. Returns the raw byte[] (caller owns; gets transferred to
      * session which wipes it on endSession).
      */
-    private static byte[] deriveTeamActivityKey(char[] masterPassword) throws Exception {
+    // Package-private for test determinism checks. DO NOT call from
+    // outside the security package.
+    static byte[] deriveTeamActivityKey(char[] masterPassword) throws Exception {
         PBEKeySpec spec = new PBEKeySpec(
                 masterPassword, TEAM_ACTIVITY_SALT,
                 TEAM_ACTIVITY_PBKDF2_ITERATIONS, TEAM_ACTIVITY_KEY_BITS);
