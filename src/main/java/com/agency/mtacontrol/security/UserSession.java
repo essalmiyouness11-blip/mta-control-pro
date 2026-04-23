@@ -56,6 +56,21 @@ public class UserSession {
      */
     private byte[] personalKey;
 
+    /**
+     * Team-wide activity encryption key (v2 architecture). 256-bit AES key
+     * derived deterministically from the master password at login via
+     * PBKDF2 with a fixed team-activity salt. Every teammate with the same
+     * master password derives the same key, so the activity stream is
+     * encrypted under one team key that any member (or admin) can decrypt.
+     *
+     * <p>Separate from {@link #personalKey} deliberately: personal key is
+     * per-user and protects files admins must break-glass to read;
+     * activity key is team-wide and protects the shared monitoring stream.
+     *
+     * <p>Null before login. Wiped and nulled on endSession().
+     */
+    private byte[] teamActivityKey;
+
     // Audit log (in-memory, can be persisted)
     private final ObservableList<AuditEntry> auditLog = FXCollections.observableArrayList();
     private static final int MAX_AUDIT_ENTRIES = 1000;
@@ -118,6 +133,14 @@ public class UserSession {
         audit(AuditAction.LOGIN, "Session started for user: " + license.getUsername());
         log.info("Session started for user: {} with role: {}", license.getUsername(), license.getRole());
 
+        // Activity stream: tell the team who's here. No-op when sync is off
+        // or when the activity key hasn't been derived yet (STABLE channel).
+        try {
+            com.agency.mtacontrol.service.sync.ActivityStreamService.recordEvent(
+                    "session.login", license.getUsername(),
+                    java.util.Map.of("role", String.valueOf(license.getRole())));
+        } catch (Throwable ignored) {}
+
         // Re-evaluate per-user visibility filters so any ops/history left in-memory
         // from a previous session are hidden/shown against the new identity.
         try {
@@ -147,6 +170,14 @@ public class UserSession {
             String user = username.get();
             audit(AuditAction.LOGOUT, "Session ended for user: " + user);
             log.info("Session ended for user: {}", user);
+
+            // Activity stream: emit BEFORE clearing session state so the
+            // event carries actor/sessionId. Swallows errors — logout must
+            // never fail on telemetry.
+            try {
+                com.agency.mtacontrol.service.sync.ActivityStreamService.recordEvent(
+                        "session.logout", user);
+            } catch (Throwable ignored) {}
         }
 
         this.currentLicense.set(null);
@@ -164,6 +195,10 @@ public class UserSession {
         if (this.personalKey != null) {
             com.agency.mtacontrol.security.PersonalKeyService.wipe(this.personalKey);
             this.personalKey = null;
+        }
+        if (this.teamActivityKey != null) {
+            com.agency.mtacontrol.security.PersonalKeyService.wipe(this.teamActivityKey);
+            this.teamActivityKey = null;
         }
 
         try {
@@ -519,6 +554,17 @@ public class UserSession {
     /** Package-private-ish — only the login bootstrap should set this. */
     public void setPersonalKey(byte[] personalKey) {
         this.personalKey = personalKey;
+    }
+
+    /** The team-wide activity encryption key derived at login. Null on
+     *  STABLE builds or when derivation failed. */
+    public byte[] getTeamActivityKey() {
+        return teamActivityKey;
+    }
+
+    /** Package-private-ish — only the login bootstrap should set this. */
+    public void setTeamActivityKey(byte[] teamActivityKey) {
+        this.teamActivityKey = teamActivityKey;
     }
 
     public ObservableList<AuditEntry> getAuditLog() {

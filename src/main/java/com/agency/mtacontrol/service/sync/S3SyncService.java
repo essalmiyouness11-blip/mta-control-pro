@@ -862,6 +862,40 @@ public class S3SyncService {
     }
 
     /**
+     * Unconditional write of an opaque payload at a relative key under the
+     * team prefix. Used by append-only streams (activity events) where
+     * each key is unique-by-construction (timestamp + sessionId) and no
+     * conditional-write protection is needed.
+     *
+     * <p>Applies channel metadata like every other write. Caller owns the
+     * full key layout below the team prefix.
+     */
+    public PersonalSyncResult pushRawObject(String relativeKey, byte[] data) {
+        if (!initialized) return PersonalSyncResult.error("Sync not initialized");
+        if (relativeKey == null || relativeKey.isBlank()) return PersonalSyncResult.error("key required");
+
+        String key = config.getPrefix() + "/" + relativeKey;
+        try {
+            PutObjectResponse response = s3Client.putObject(
+                    PutObjectRequest.builder()
+                            .bucket(config.getBucket())
+                            .key(key)
+                            .contentType("application/octet-stream")
+                            .serverSideEncryption(ServerSideEncryption.AES256)
+                            .metadata(channelPutMeta())
+                            .build(),
+                    RequestBody.fromBytes(data));
+            return PersonalSyncResult.success(response.eTag());
+
+        } catch (S3Exception e) {
+            if (e.statusCode() == 403) return PersonalSyncResult.error("Access denied: " + e.getMessage());
+            return PersonalSyncResult.error("S3 error: " + e.getMessage());
+        } catch (Exception e) {
+            return PersonalSyncResult.error("Network error: " + e.getMessage());
+        }
+    }
+
+    /**
      * HEAD-only check: does a per-user file exist remotely? Does not pull
      * the body. Used by login flows that want to know whether to pull or
      * start fresh without transferring potentially-large payloads.

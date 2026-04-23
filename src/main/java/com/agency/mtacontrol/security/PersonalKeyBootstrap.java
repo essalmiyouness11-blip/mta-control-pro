@@ -53,6 +53,15 @@ public final class PersonalKeyBootstrap {
     private static final int ADMIN_RECOVERY_PBKDF2_ITERATIONS = 600_000;
     private static final int ADMIN_RECOVERY_KEY_BITS = 256;
 
+    /** Fixed salt for deriving the team-wide activity stream AES key. Every
+     *  teammate with the same master password derives the same key, so
+     *  activity blobs are encrypted under one team key that anyone with
+     *  the master password can decrypt. */
+    private static final byte[] TEAM_ACTIVITY_SALT =
+            "mta-v2-team-activity".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    private static final int TEAM_ACTIVITY_PBKDF2_ITERATIONS = 600_000;
+    private static final int TEAM_ACTIVITY_KEY_BITS = 256;
+
     private PersonalKeyBootstrap() {}
 
     /**
@@ -105,6 +114,16 @@ public final class PersonalKeyBootstrap {
             UserSession.getInstance().setPersonalKey(personalKey);
             // Zeroed out by endSession(); do not wipe here.
             personalKey = null;
+
+            // Derive the team-wide activity encryption key and hand to
+            // session. Failures are non-fatal — activity stream degrades
+            // to no-op without it, but login continues.
+            try {
+                byte[] activityKey = deriveTeamActivityKey(masterPassword);
+                UserSession.getInstance().setTeamActivityKey(activityKey);
+            } catch (Exception e) {
+                log.warn("Team activity key derivation failed for '{}': {}", username, e.getMessage());
+            }
         } catch (SecurityException se) {
             // Most common cause: user changed their login password out-of-band
             // and the existing personal.key.enc's user-wrap no longer matches.
@@ -142,6 +161,24 @@ public final class PersonalKeyBootstrap {
             return encoded.toCharArray();
         } finally {
             java.util.Arrays.fill(bytes, (byte) 0);
+            spec.clearPassword();
+        }
+    }
+
+    /**
+     * Derive the 256-bit team activity encryption key from the master
+     * password. Returns the raw byte[] (caller owns; gets transferred to
+     * session which wipes it on endSession).
+     */
+    private static byte[] deriveTeamActivityKey(char[] masterPassword) throws Exception {
+        PBEKeySpec spec = new PBEKeySpec(
+                masterPassword, TEAM_ACTIVITY_SALT,
+                TEAM_ACTIVITY_PBKDF2_ITERATIONS, TEAM_ACTIVITY_KEY_BITS);
+        SecretKeyFactory factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
+        SecretKey key = factory.generateSecret(spec);
+        try {
+            return key.getEncoded();
+        } finally {
             spec.clearPassword();
         }
     }
