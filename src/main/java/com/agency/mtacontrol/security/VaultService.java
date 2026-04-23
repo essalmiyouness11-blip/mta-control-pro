@@ -417,6 +417,50 @@ public class VaultService {
         catch (Exception e) { return null; }
     }
 
+    /**
+     * Multi-machine onboarding: when a personal file is missing locally and
+     * sync is active, try pulling it from S3 before the caller falls through
+     * to "empty workspace/vault". Writes the pulled payload + ETag side-car
+     * atomically; silent no-op on any failure.
+     *
+     * <p>This is the lazy counterpart to {@code PersonalKeyBootstrap}'s
+     * eager personal-key pull — workspace + personal-vault are pulled
+     * on first access rather than at login, so login stays fast and the
+     * pull cost (decrypt + parse) only hits users who actually open the
+     * feature on the new machine.
+     */
+    private static void tryPullPersonalFileFromS3(String username, String filename, Path localPath) {
+        try {
+            if (!com.agency.mtacontrol.service.sync.PersonalFileSyncHook.isEnabled()) return;
+            com.agency.mtacontrol.service.sync.S3SyncService s3 =
+                    com.agency.mtacontrol.service.sync.PersonalFileSyncHook.currentService();
+            if (s3 == null) return;
+            if (!s3.personalFileExistsRemotely(username, filename)) return;
+
+            com.agency.mtacontrol.service.sync.S3SyncService.PersonalSyncResult result =
+                    s3.pullPersonalFile(username, filename);
+            if (!result.isSuccess() || result.bytes() == null) return;
+
+            Files.createDirectories(localPath.getParent());
+            Path tmp = localPath.resolveSibling(localPath.getFileName() + ".pull-tmp");
+            Files.write(tmp, result.bytes(),
+                    StandardOpenOption.CREATE,
+                    StandardOpenOption.TRUNCATE_EXISTING,
+                    StandardOpenOption.SYNC);
+            Files.move(tmp, localPath,
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE);
+            try {
+                Files.setPosixFilePermissions(localPath, SECURE_FILE_PERMISSIONS);
+            } catch (UnsupportedOperationException ignored) { /* Windows */ }
+            com.agency.mtacontrol.service.sync.PersonalFileETagStore.write(localPath, result.eTag());
+            log.info("Pulled {} from S3 for user '{}' (new machine onboarding)", filename, username);
+        } catch (Exception e) {
+            log.debug("Non-fatal: could not pull {} from S3 for '{}': {}",
+                    filename, username, e.getMessage());
+        }
+    }
+
     /** Path to a specific user's workspace file (not necessarily existing). */
     public Path getUserWorkspacePath(String username) {
         if (username == null || username.isBlank()) {
@@ -446,6 +490,13 @@ public class VaultService {
 
     private UserWorkspace loadUserWorkspaceFromDisk(String username) {
         Path path = getUserWorkspacePath(username);
+        // If local is missing and sync is active, try pulling before falling
+        // through to empty — this is the multi-machine onboarding path: a
+        // user who signed in here for the first time inherits the workspace
+        // they saved on another machine.
+        if (!Files.exists(path)) {
+            tryPullPersonalFileFromS3(username, WORKSPACE_FILENAME, path);
+        }
         if (!Files.exists(path)) {
             UserWorkspace empty = new UserWorkspace();
             empty.setUsername(username);
@@ -575,6 +626,9 @@ public class VaultService {
 
     private PersonalVault loadPersonalVaultFromDisk(String username) {
         Path path = getPersonalVaultPath(username);
+        if (!Files.exists(path)) {
+            tryPullPersonalFileFromS3(username, PERSONAL_VAULT_FILENAME, path);
+        }
         if (!Files.exists(path)) {
             PersonalVault empty = new PersonalVault();
             empty.setUsername(username);
