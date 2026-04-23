@@ -118,8 +118,17 @@ public class TeamActivityDashboard extends BorderPane {
         HBox main = new HBox(AppTheme.SPACING_MD);
         main.setPadding(new Insets(8, 0, 0, 0));
 
-        VBox leftCol = wrapPanel("Live Operations", FontAwesomeSolid.PLAY_CIRCLE,
+        // Online Now lives above Live Operations — compact widget with its
+        // own poller, visible at a glance without opening anything.
+        OnlineNowWidget onlineNow = new OnlineNowWidget();
+        VBox onlineNowPanel = wrapPanel("Online Now", FontAwesomeSolid.USER_CHECK,
+                AppTheme.SUCCESS, onlineNow, 280);
+
+        VBox liveOpsPanel = wrapPanel("Live Operations", FontAwesomeSolid.PLAY_CIRCLE,
                 AppTheme.PRIMARY, liveOpsContainer, 280);
+
+        VBox leftCol = new VBox(AppTheme.SPACING_MD, onlineNowPanel, liveOpsPanel);
+        leftCol.setPrefWidth(280);
         VBox centerCol = wrapPanel("Team Activity Feed", FontAwesomeSolid.STREAM,
                 AppTheme.INFO, feedContainer, 0);
         HBox.setHgrow(centerCol, Priority.ALWAYS);

@@ -141,6 +141,11 @@ public class UserSession {
                     java.util.Map.of("role", String.valueOf(license.getRole())));
         } catch (Throwable ignored) {}
 
+        // Start presence heartbeats so other clients see this user online.
+        try {
+            com.agency.mtacontrol.service.sync.PresenceService.get().start();
+        } catch (Throwable ignored) {}
+
         // Re-evaluate per-user visibility filters so any ops/history left in-memory
         // from a previous session are hidden/shown against the new identity.
         try {
@@ -177,6 +182,12 @@ public class UserSession {
             try {
                 com.agency.mtacontrol.service.sync.ActivityStreamService.recordEvent(
                         "session.logout", user);
+            } catch (Throwable ignored) {}
+
+            // Stop presence heartbeats + delete our own presence object
+            // so other clients see us go offline promptly.
+            try {
+                com.agency.mtacontrol.service.sync.PresenceService.get().stop();
             } catch (Throwable ignored) {}
         }
 
