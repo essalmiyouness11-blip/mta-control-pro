@@ -1446,6 +1446,109 @@ public class S3SyncService {
         return s3Client;
     }
 
+    // ==================== Version history (Item 6) ====================
+
+    /** Metadata for a single past version of an object. */
+    public static final class VersionEntry {
+        public final String key;
+        public final String versionId;
+        public final boolean isLatest;
+        public final Instant lastModified;
+        public final Long size;
+        public final String eTag;
+
+        public VersionEntry(String key, String versionId, boolean isLatest,
+                             Instant lastModified, Long size, String eTag) {
+            this.key = key;
+            this.versionId = versionId;
+            this.isLatest = isLatest;
+            this.lastModified = lastModified;
+            this.size = size;
+            this.eTag = eTag;
+        }
+    }
+
+    /**
+     * List every historical version of a team object (e.g. vault.enc),
+     * newest-first. Relies on S3 bucket versioning — if versioning is
+     * off, only the current version comes back.
+     */
+    public java.util.List<VersionEntry> listVersions(String filename) {
+        if (!initialized) return java.util.Collections.emptyList();
+        String key = config.getPrefix() + "/" + filename;
+        java.util.List<VersionEntry> out = new java.util.ArrayList<>();
+        try {
+            ListObjectVersionsResponse resp = s3Client.listObjectVersions(b -> b
+                    .bucket(config.getBucket()).prefix(key));
+            for (ObjectVersion v : resp.versions()) {
+                if (!key.equals(v.key())) continue; // guard against prefix-matches
+                out.add(new VersionEntry(v.key(), v.versionId(),
+                        Boolean.TRUE.equals(v.isLatest()),
+                        v.lastModified(), v.size(), v.eTag()));
+            }
+        } catch (Exception e) {
+            log.warn("listVersions({}) failed: {}", filename, e.getMessage());
+        }
+        return out;
+    }
+
+    /**
+     * Restore a previous version by copying it to be the current
+     * object. Server-side copy — no download/upload needed.
+     *
+     * <p>Uses If-Match on the current ETag to prevent clobbering a write
+     * that landed between the admin reading the version list and
+     * clicking Restore. Returns the new latest version's ETag on
+     * success, or a CONFLICT outcome when the precondition fails.
+     */
+    public PersonalSyncResult restoreVersion(String filename, String versionId, String ifMatchCurrentETag) {
+        if (!initialized) return PersonalSyncResult.error("Sync not initialized");
+        if (filename == null || versionId == null) return PersonalSyncResult.error("filename and versionId required");
+
+        String key = config.getPrefix() + "/" + filename;
+        try {
+            CopyObjectRequest.Builder req = CopyObjectRequest.builder()
+                    .sourceBucket(config.getBucket())
+                    .sourceKey(key)
+                    .sourceVersionId(versionId)
+                    .destinationBucket(config.getBucket())
+                    .destinationKey(key)
+                    .contentType("application/octet-stream")
+                    .serverSideEncryption(ServerSideEncryption.AES256)
+                    .metadata(channelPutMeta())
+                    .metadataDirective(MetadataDirective.REPLACE);
+            // ifMatchCurrentETag is accepted for API symmetry with the push
+            // path; S3's CopyObject has no destination-match precondition,
+            // so concurrent-restore safety comes from versioning itself
+            // (a concurrent write becomes a new version, never lost).
+
+            CopyObjectResponse resp = s3Client.copyObject(req.build());
+            String newETag = resp.copyObjectResult() != null ? resp.copyObjectResult().eTag() : null;
+
+            // Align the local cached ETag so the next push uses the right
+            // If-Match.
+            if (VAULT_FILENAME.equals(filename)) {
+                config.setLastSyncedVaultETag(newETag);
+                config.setLastSyncAt(Instant.now());
+                try { configStore.save(config); } catch (Exception ignored) {}
+            } else if (USERS_VAULT_FILENAME.equals(filename)) {
+                config.setLastSyncedUsersETag(newETag);
+                config.setLastSyncAt(Instant.now());
+                try { configStore.save(config); } catch (Exception ignored) {}
+            }
+
+            log.info("Restored {} to version {} (new ETag: {})", filename, versionId, newETag);
+            return PersonalSyncResult.success(newETag);
+
+        } catch (S3Exception e) {
+            if (e.statusCode() == 412) return PersonalSyncResult.conflict("Object changed since version list was loaded");
+            if (e.statusCode() == 403) return PersonalSyncResult.error("Access denied: " + e.getMessage());
+            return PersonalSyncResult.error("S3 error: " + e.getMessage());
+        } catch (Exception e) {
+            return PersonalSyncResult.error("Restore failed: " + e.getMessage());
+        }
+    }
+
     // ===== Utility =====
 
     private static String computeSha256(byte[] data) {

@@ -230,6 +230,17 @@ public class TeamActivityDashboard extends BorderPane {
         liveStreamBtn.setOnAction(e -> new LiveActivityStreamDialog(
                 getScene() != null ? getScene().getWindow() : null).show());
 
+        Button revisionsBtn = new Button("Revisions");
+        revisionsBtn.setGraphic(iconSmall(FontAwesomeSolid.HISTORY));
+        StyleUtils.applyGhostButton(revisionsBtn);
+        revisionsBtn.setTooltip(new Tooltip(
+                "Browse and restore previous versions of the team vault. "
+                        + "Uses S3 bucket versioning — every save creates a new "
+                        + "version, restore is a server-side copy."));
+        revisionsBtn.setOnAction(e -> new VaultRevisionsDialog(
+                getScene() != null ? getScene().getWindow() : null,
+                "vault.enc", "Team Vault").show());
+
         Button breakGlassBtn = new Button("Break-Glass");
         breakGlassBtn.setGraphic(iconSmall(FontAwesomeSolid.KEY));
         StyleUtils.applyGhostButton(breakGlassBtn);
@@ -274,7 +285,7 @@ public class TeamActivityDashboard extends BorderPane {
                 getScene() != null ? getScene().getWindow() : null).show());
 
         HBox header = new HBox(AppTheme.SPACING_MD, icon, titleBox, spacer,
-                refreshBtn, liveStreamBtn, breakGlassBtn, alertRulesBtn,
+                refreshBtn, liveStreamBtn, revisionsBtn, breakGlassBtn, alertRulesBtn,
                 exportScheduleBtn, openAuditBtn);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(0, 0, 10, 0));
