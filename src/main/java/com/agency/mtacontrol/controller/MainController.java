@@ -2103,20 +2103,33 @@ public class MainController {
         // Conflict check: make sure we're not editing on top of a stale view
         if (!com.agency.mtacontrol.ui.components.diagnostics.VaultConflictPrompt
                 .checkAndWarnIfStale(vaultService, "add a cloud account")) return;
-        List<String> profiles = getAwsProfiles();
-        AddCloudAccountDialog dialog = new AddCloudAccountDialog(profiles);
 
-        dialog.showAndWait().ifPresent(account -> {
-            if (account != null) {
-                cloudAccountRegistry.addAccount(account);
-                UserSession.getInstance().audit(UserSession.AuditAction.CREDENTIAL_ADD,
-                        "Cloud account added: " + account.getAlias() + " (" + account.getProvider() + ")");
-                log.info("Added cloud account: {}", account.getAlias());
+        // Serialize concurrent add-cloud-account attempts across admins.
+        Window owner = sideNav.getScene() != null ? sideNav.getScene().getWindow() : null;
+        com.agency.mtacontrol.service.sync.ResourceLockService.Lease lease = null;
+        if (com.agency.mtacontrol.service.sync.PersonalFileSyncHook.isEnabled()) {
+            lease = com.agency.mtacontrol.ui.components.diagnostics.LockedEditGuard
+                    .acquireOrPrompt(owner, "cloud-account-add", 300, "Add cloud account");
+            if (lease == null) return;
+        }
+        try {
+            List<String> profiles = getAwsProfiles();
+            AddCloudAccountDialog dialog = new AddCloudAccountDialog(profiles);
 
-                // Prompt to connect immediately
-                openMFASessionDialogForAccount(account);
-            }
-        });
+            dialog.showAndWait().ifPresent(account -> {
+                if (account != null) {
+                    cloudAccountRegistry.addAccount(account);
+                    UserSession.getInstance().audit(UserSession.AuditAction.CREDENTIAL_ADD,
+                            "Cloud account added: " + account.getAlias() + " (" + account.getProvider() + ")");
+                    log.info("Added cloud account: {}", account.getAlias());
+
+                    // Prompt to connect immediately
+                    openMFASessionDialogForAccount(account);
+                }
+            });
+        } finally {
+            if (lease != null) lease.release();
+        }
     }
 
     /**
@@ -2126,18 +2139,35 @@ public class MainController {
         if (!PermissionGuard.executeIfPermitted(Permission.CREDENTIALS_MANAGE, "edit cloud accounts", () -> {})) return;
         if (!com.agency.mtacontrol.ui.components.diagnostics.VaultConflictPrompt
                 .checkAndWarnIfStale(vaultService, "edit this cloud account")) return;
-        List<String> profiles = getAwsProfiles();
-        AddCloudAccountDialog dialog = new AddCloudAccountDialog(account, profiles);
 
-        dialog.showAndWait().ifPresent(updated -> {
-            if (updated != null) {
-                cloudAccountRegistry.updateAccount(updated);
-                cloudAccountSelector.refresh();
-                UserSession.getInstance().audit(UserSession.AuditAction.CREDENTIAL_UPDATE,
-                        "Cloud account updated: " + updated.getAlias() + " (" + updated.getProvider() + ")");
-                log.info("Updated cloud account: {}", updated.getAlias());
-            }
-        });
+        // Per-account lock so two admins editing different accounts don't
+        // serialize against each other, but two admins editing the same
+        // account do.
+        Window owner = sideNav.getScene() != null ? sideNav.getScene().getWindow() : null;
+        String accountId = account != null && account.getAlias() != null ? account.getAlias() : "unknown";
+        com.agency.mtacontrol.service.sync.ResourceLockService.Lease lease = null;
+        if (com.agency.mtacontrol.service.sync.PersonalFileSyncHook.isEnabled()) {
+            lease = com.agency.mtacontrol.ui.components.diagnostics.LockedEditGuard
+                    .acquireOrPrompt(owner, "cloud-account:" + accountId, 300,
+                            "cloud account '" + accountId + "'");
+            if (lease == null) return;
+        }
+        try {
+            List<String> profiles = getAwsProfiles();
+            AddCloudAccountDialog dialog = new AddCloudAccountDialog(account, profiles);
+
+            dialog.showAndWait().ifPresent(updated -> {
+                if (updated != null) {
+                    cloudAccountRegistry.updateAccount(updated);
+                    cloudAccountSelector.refresh();
+                    UserSession.getInstance().audit(UserSession.AuditAction.CREDENTIAL_UPDATE,
+                            "Cloud account updated: " + updated.getAlias() + " (" + updated.getProvider() + ")");
+                    log.info("Updated cloud account: {}", updated.getAlias());
+                }
+            });
+        } finally {
+            if (lease != null) lease.release();
+        }
     }
 
     /**
