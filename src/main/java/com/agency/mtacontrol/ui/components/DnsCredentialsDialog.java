@@ -557,10 +557,27 @@ public class DnsCredentialsDialog extends Dialog<Boolean> {
     }
 
     /**
-     * Static helper to show the dialog.
+     * Static helper to show the dialog. Acquires a pessimistic lock scoped
+     * per-provider so two admins editing the same provider's credentials
+     * concurrently get a conflict prompt instead of silently overwriting
+     * each other. Lock is skipped when sync isn't active (local-only use
+     * must keep working).
      */
     public static boolean show(DnsProvider provider, VaultService vaultService) {
-        DnsCredentialsDialog dialog = new DnsCredentialsDialog(provider, vaultService);
-        return dialog.showAndWait().orElse(false);
+        com.agency.mtacontrol.service.sync.ResourceLockService.Lease lease = null;
+        if (provider != null
+                && com.agency.mtacontrol.service.sync.PersonalFileSyncHook.isEnabled()) {
+            String resourceId = "dns-credentials:" + provider.name();
+            String displayName = provider.name() + " DNS credentials";
+            lease = com.agency.mtacontrol.ui.components.diagnostics.LockedEditGuard
+                    .acquireOrPrompt(null, resourceId, 300, displayName);
+            if (lease == null) return false;
+        }
+        try {
+            DnsCredentialsDialog dialog = new DnsCredentialsDialog(provider, vaultService);
+            return dialog.showAndWait().orElse(false);
+        } finally {
+            if (lease != null) lease.release();
+        }
     }
 }
