@@ -742,6 +742,185 @@ public class S3SyncService {
         }
     }
 
+    // ==================== Per-user personal files (v2) ====================
+    //
+    // Each user has three per-user files that must follow them across
+    // machines so they can log in from a second laptop and get their own
+    // workspace + personal vault back:
+    //
+    //   <prefix>/users/<username>/personal.key.enc    (dual-wrapped AES key)
+    //   <prefix>/users/<username>/workspace.enc       (user's workspace)
+    //   <prefix>/users/<username>/personal-vault.enc  (user's private vault)
+    //
+    // personal.key.enc is tiny (~200 bytes). workspace + personal-vault are
+    // encrypted with the user's personal key, so their ciphertext is opaque
+    // to admins at the S3 layer — admins reading these buckets without
+    // invoking the audited admin-recovery lane see only bytes.
+    //
+    // ETag tracking lives in a side-car file on disk next to each payload:
+    //   personal.key.enc.etag   (plain text, contains the last pushed ETag)
+    //
+    // ETag-based optimistic locking uses the same If-Match / If-None-Match
+    // pattern as the team vault. First-ever push uses If-None-Match:"*" so
+    // two machines racing on first push can't silently overwrite each other.
+
+    /** Build the S3 key for a given user's per-user file. Username is
+     *  filename-sanitized the same way VaultService does it. */
+    private String personalFileKey(String username, String filename) {
+        String safe = username.replaceAll("[^A-Za-z0-9._-]", "_");
+        return config.getPrefix() + "/users/" + safe + "/" + filename;
+    }
+
+    /**
+     * Push a per-user file. Uses If-Match with the supplied ETag (race-free
+     * concurrent-write protection); use {@code null} or empty to require
+     * first-ever creation (If-None-Match:"*"), which is the right call the
+     * first time a machine sees this user.
+     *
+     * @return {@link PersonalSyncResult} with {@code SUCCESS} + new ETag, or
+     *         {@code CONFLICT} when a newer version exists remotely, or an
+     *         error state.
+     */
+    public PersonalSyncResult pushPersonalFile(String username, String filename,
+                                                byte[] data, String ifMatchETag) {
+        if (!initialized) return PersonalSyncResult.error("Sync not initialized");
+        if (username == null || username.isBlank()) return PersonalSyncResult.error("username required");
+
+        String key = personalFileKey(username, filename);
+        try {
+            PutObjectRequest.Builder putBuilder = PutObjectRequest.builder()
+                    .bucket(config.getBucket())
+                    .key(key)
+                    .contentType("application/octet-stream")
+                    .serverSideEncryption(ServerSideEncryption.AES256)
+                    .metadata(channelPutMeta());
+            if (ifMatchETag != null && !ifMatchETag.isBlank()) {
+                putBuilder.ifMatch(ifMatchETag);
+            } else {
+                putBuilder.ifNoneMatch("*");
+            }
+
+            PutObjectResponse response = s3Client.putObject(
+                    putBuilder.build(),
+                    RequestBody.fromBytes(data));
+
+            log.debug("Pushed personal file {} for user '{}' (ETag: {})",
+                    filename, username, response.eTag());
+            return PersonalSyncResult.success(response.eTag());
+
+        } catch (S3Exception e) {
+            if (e.statusCode() == 412) {
+                log.warn("Conflict pushing personal file {} for user '{}' — remote was modified",
+                        filename, username);
+                return PersonalSyncResult.conflict(
+                        "Remote " + filename + " was modified on another machine");
+            }
+            if (e.statusCode() == 403) {
+                return PersonalSyncResult.error("Access denied: " + e.getMessage());
+            }
+            return PersonalSyncResult.error("S3 error: " + e.getMessage());
+        } catch (Exception e) {
+            log.warn("Failed to push personal file {} for '{}': {}",
+                    filename, username, e.getMessage());
+            return PersonalSyncResult.error("Network error: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Pull a per-user file from S3. Returns {@link PersonalSyncResult} with
+     * bytes + ETag on success, or {@code NOT_FOUND} if the file doesn't
+     * exist remotely (this is the normal case for a user's first-ever
+     * login from any machine). Channel metadata is verified on every pull.
+     */
+    public PersonalSyncResult pullPersonalFile(String username, String filename) {
+        if (!initialized) return PersonalSyncResult.error("Sync not initialized");
+        if (username == null || username.isBlank()) return PersonalSyncResult.error("username required");
+
+        String key = personalFileKey(username, filename);
+        try {
+            ResponseBytes<GetObjectResponse> resp = s3Client.getObjectAsBytes(b -> b
+                    .bucket(config.getBucket()).key(key));
+            verifyChannelOrThrow(resp.response().metadata(), key);
+            byte[] data = resp.asByteArray();
+            String etag = resp.response().eTag();
+            log.debug("Pulled personal file {} for user '{}' (ETag: {}, {} bytes)",
+                    filename, username, etag, data.length);
+            return PersonalSyncResult.pulled(data, etag);
+
+        } catch (NoSuchKeyException e) {
+            return PersonalSyncResult.notFound();
+        } catch (S3Exception e) {
+            if (e.statusCode() == 403) {
+                return PersonalSyncResult.error("Access denied: " + e.getMessage());
+            }
+            return PersonalSyncResult.error("S3 error: " + e.getMessage());
+        } catch (Exception e) {
+            log.warn("Failed to pull personal file {} for '{}': {}",
+                    filename, username, e.getMessage());
+            return PersonalSyncResult.error("Network error: " + e.getMessage());
+        }
+    }
+
+    /**
+     * HEAD-only check: does a per-user file exist remotely? Does not pull
+     * the body. Used by login flows that want to know whether to pull or
+     * start fresh without transferring potentially-large payloads.
+     */
+    public boolean personalFileExistsRemotely(String username, String filename) {
+        if (!initialized) return false;
+        try {
+            s3Client.headObject(b -> b.bucket(config.getBucket())
+                    .key(personalFileKey(username, filename)));
+            return true;
+        } catch (NoSuchKeyException e) {
+            return false;
+        } catch (Exception e) {
+            log.debug("HEAD failed for personal file {}/{}: {}", username, filename, e.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Result type for per-user file sync operations. Carries enough state
+     * for callers to decide whether to persist a new ETag, show a conflict
+     * dialog, or silently log a degraded-mode warning.
+     */
+    public static final class PersonalSyncResult {
+        public enum Outcome { SUCCESS, NOT_FOUND, CONFLICT, ERROR }
+
+        private final Outcome outcome;
+        private final String eTag;      // Populated on SUCCESS and on pull() paths.
+        private final byte[] bytes;     // Populated only when pulled.
+        private final String message;
+
+        private PersonalSyncResult(Outcome o, String eTag, byte[] bytes, String msg) {
+            this.outcome = o; this.eTag = eTag; this.bytes = bytes; this.message = msg;
+        }
+        public static PersonalSyncResult success(String eTag) {
+            return new PersonalSyncResult(Outcome.SUCCESS, eTag, null, null);
+        }
+        public static PersonalSyncResult pulled(byte[] bytes, String eTag) {
+            return new PersonalSyncResult(Outcome.SUCCESS, eTag, bytes, null);
+        }
+        public static PersonalSyncResult notFound() {
+            return new PersonalSyncResult(Outcome.NOT_FOUND, null, null, null);
+        }
+        public static PersonalSyncResult conflict(String msg) {
+            return new PersonalSyncResult(Outcome.CONFLICT, null, null, msg);
+        }
+        public static PersonalSyncResult error(String msg) {
+            return new PersonalSyncResult(Outcome.ERROR, null, null, msg);
+        }
+
+        public Outcome outcome() { return outcome; }
+        public String eTag() { return eTag; }
+        public byte[] bytes() { return bytes; }
+        public String message() { return message; }
+        public boolean isSuccess() { return outcome == Outcome.SUCCESS; }
+        public boolean isConflict() { return outcome == Outcome.CONFLICT; }
+        public boolean isNotFound() { return outcome == Outcome.NOT_FOUND; }
+    }
+
     // ===== Metadata =====
 
     public SyncMetadata fetchMetadata() {

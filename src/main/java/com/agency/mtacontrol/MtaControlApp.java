@@ -206,6 +206,10 @@ public class MtaControlApp extends Application {
                                 s3SyncService = new S3SyncService(appDataDir, syncConfigStore);
                                 s3SyncService.initialize(syncConfig);
                                 wireSyncCallbacks();
+                                // Register the per-user file sync hook so VaultService
+                                // and PersonalKeyService local saves fan out to S3.
+                                com.agency.mtacontrol.service.sync.PersonalFileSyncHook
+                                        .setService(s3SyncService);
                                 log.info("Team sync initialized for team: {}", syncConfig.getTeamId());
 
                                 // Start cross-machine audit sync — pushes our audit
@@ -578,6 +582,9 @@ public class MtaControlApp extends Application {
 
         // Shutdown S3SyncService
         if (s3SyncService != null) {
+            // Clear the per-user sync hook BEFORE closing the S3 client, so
+            // late-firing background saves don't race against a closed client.
+            com.agency.mtacontrol.service.sync.PersonalFileSyncHook.setService(null);
             try {
                 s3SyncService.shutdown();
             } catch (Exception e) {

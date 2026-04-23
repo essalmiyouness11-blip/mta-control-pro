@@ -84,6 +84,14 @@ public final class PersonalKeyBootstrap {
         try {
             adminRecoveryPwd = deriveAdminRecoveryPassword(masterPassword);
 
+            // If local has no key, try pulling from S3 first — the user may
+            // have logged in before on another machine. Only then fall
+            // through to generating a fresh key. This is what lets a user
+            // bring their workspace with them to a second laptop.
+            if (!service.personalKeyExists(username)) {
+                tryPullPersonalKeyFromS3(service, username);
+            }
+
             if (service.personalKeyExists(username)) {
                 // Existing user — unwrap and hand to session.
                 personalKey = service.unwrapWithUserPassword(username, userPassword);
@@ -135,6 +143,51 @@ public final class PersonalKeyBootstrap {
         } finally {
             java.util.Arrays.fill(bytes, (byte) 0);
             spec.clearPassword();
+        }
+    }
+
+    /**
+     * Attempt to pull {@code personal.key.enc} from S3 for a user who has
+     * no local copy. This is the multi-machine onboarding path: user logs
+     * into a fresh laptop, their key already exists on S3 from another
+     * machine, we pull it before attempting unwrap.
+     *
+     * <p>All failures are silent — if pull doesn't work (no sync configured,
+     * network down, key never pushed), the caller falls through to
+     * generating a fresh key. No need to block login on this.
+     *
+     * <p>Writes the pulled ETag side-car so the next local save pushes
+     * with If-Match instead of unconditionally creating.
+     */
+    private static void tryPullPersonalKeyFromS3(PersonalKeyService service, String username) {
+        try {
+            if (!com.agency.mtacontrol.service.sync.PersonalFileSyncHook.isEnabled()) {
+                return;
+            }
+            com.agency.mtacontrol.service.sync.S3SyncService s3 =
+                    com.agency.mtacontrol.service.sync.PersonalFileSyncHook.currentService();
+            if (s3 == null) return;
+            if (!s3.personalFileExistsRemotely(username, "personal.key.enc")) return;
+
+            com.agency.mtacontrol.service.sync.S3SyncService.PersonalSyncResult result =
+                    s3.pullPersonalFile(username, "personal.key.enc");
+            if (!result.isSuccess() || result.bytes() == null) return;
+
+            java.nio.file.Path path = service.getPersonalKeyPath(username);
+            java.nio.file.Files.createDirectories(path.getParent());
+            java.nio.file.Path tmp = path.resolveSibling(path.getFileName() + ".pull-tmp");
+            java.nio.file.Files.write(tmp, result.bytes(),
+                    java.nio.file.StandardOpenOption.CREATE,
+                    java.nio.file.StandardOpenOption.TRUNCATE_EXISTING,
+                    java.nio.file.StandardOpenOption.SYNC);
+            java.nio.file.Files.move(tmp, path,
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            com.agency.mtacontrol.service.sync.PersonalFileETagStore.write(path, result.eTag());
+            log.info("Pulled personal.key.enc from S3 for user '{}' (new machine onboarding)", username);
+        } catch (Exception e) {
+            log.debug("Non-fatal: could not pull personal.key.enc from S3 for '{}': {}",
+                    username, e.getMessage());
         }
     }
 }

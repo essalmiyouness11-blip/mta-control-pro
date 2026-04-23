@@ -235,6 +235,11 @@ public final class PersonalKeyService {
 
             try { Files.setPosixFilePermissions(path, SECURE_FILE_PERMS); }
             catch (UnsupportedOperationException ignored) { /* Windows */ }
+
+            // Fire-and-forget S3 push so this key follows the user to other
+            // machines. No-op when sync isn't active.
+            com.agency.mtacontrol.service.sync.PersonalFileSyncHook.pushAfterLocalWrite(
+                    username, FILE_NAME, yaml, path);
         } catch (Exception e) {
             Files.deleteIfExists(tempPath);
             throw e;

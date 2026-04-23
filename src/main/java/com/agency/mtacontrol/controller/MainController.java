@@ -15666,6 +15666,8 @@ public class MainController {
                             s3SyncService = new S3SyncService(dataDir, syncConfigStore);
                         }
                         s3SyncService.initialize(config);
+                        com.agency.mtacontrol.service.sync.PersonalFileSyncHook
+                                .setService(s3SyncService);
                         ToastNotification.success("Team sync configured successfully");
                         // Refresh settings view
                         setContent(buildSettingsView());

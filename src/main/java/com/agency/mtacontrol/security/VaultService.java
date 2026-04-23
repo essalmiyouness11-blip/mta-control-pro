@@ -518,6 +518,11 @@ public class VaultService {
             } catch (UnsupportedOperationException ignored) { /* Windows */ }
 
             log.debug("Workspace saved for user '{}' (revision={})", username, workspace.getRevision());
+
+            // Fire-and-forget S3 push so this workspace follows the user
+            // to other machines. No-op when sync isn't active.
+            com.agency.mtacontrol.service.sync.PersonalFileSyncHook.pushAfterLocalWrite(
+                    username, WORKSPACE_FILENAME, encrypted, path);
         } catch (Exception e) {
             Files.deleteIfExists(tempPath);
             throw e;
@@ -636,6 +641,11 @@ public class VaultService {
             } catch (UnsupportedOperationException ignored) { /* Windows */ }
 
             log.debug("Personal vault saved for user '{}' (revision={})", username, pv.getRevision());
+
+            // Fire-and-forget S3 push so this personal vault follows the
+            // user to other machines. No-op when sync isn't active.
+            com.agency.mtacontrol.service.sync.PersonalFileSyncHook.pushAfterLocalWrite(
+                    username, PERSONAL_VAULT_FILENAME, encrypted, path);
         } catch (Exception e) {
             Files.deleteIfExists(tempPath);
             throw e;
