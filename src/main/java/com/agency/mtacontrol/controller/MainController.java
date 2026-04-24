@@ -8275,6 +8275,22 @@ public class MainController {
                 // Show success toast
                 ToastNotification.success(actionName + " completed: " + instanceNames);
 
+                // Audit: record what the user did + which instances.
+                // Action names are "Start", "Stop", "Reboot", "Terminate".
+                try {
+                    UserSession.AuditAction audit = switch (actionName) {
+                        case "Start" -> UserSession.AuditAction.EC2_START;
+                        case "Stop" -> UserSession.AuditAction.EC2_STOP;
+                        case "Reboot" -> UserSession.AuditAction.EC2_REBOOT;
+                        case "Terminate" -> UserSession.AuditAction.EC2_TERMINATE;
+                        default -> null;
+                    };
+                    if (audit != null) {
+                        UserSession.getInstance().audit(audit,
+                                actionName + " " + instanceIds.size() + " instance(s): " + instanceNames);
+                    }
+                } catch (Throwable ignored) {}
+
                 // Auto-refresh after 2 seconds
                 Timeline autoRefresh = new Timeline(new KeyFrame(Duration.seconds(2), e -> refreshAction.run()));
                 autoRefresh.play();
@@ -10746,6 +10762,9 @@ public class MainController {
                         vaultService.saveCurrentVaultAsync();
                         refreshAction.run();
                         ToastNotification.success("Server added: " + server.getLabel());
+                        UserSession.getInstance().audit(UserSession.AuditAction.MANUAL_SERVER_ADD,
+                                "Manual server added: " + server.getLabel()
+                                + (server.getHost() != null ? " (" + server.getHost() + ")" : ""));
                     } catch (Exception ex) {
                         log.error("Failed to save vault", ex);
                         ToastNotification.error("Failed to save: " + ex.getMessage());
@@ -10777,6 +10796,9 @@ public class MainController {
                             vaultService.saveCurrentVaultAsync();
                             refreshAction.run();
                             ToastNotification.success("Server updated: " + updatedServer.getLabel());
+                            UserSession.getInstance().audit(UserSession.AuditAction.MANUAL_SERVER_UPDATE,
+                                    "Manual server updated: " + updatedServer.getLabel()
+                                    + (updatedServer.getHost() != null ? " (" + updatedServer.getHost() + ")" : ""));
                         } catch (Exception ex) {
                             log.error("Failed to save vault", ex);
                             ToastNotification.error("Failed to save: " + ex.getMessage());
@@ -10800,6 +10822,8 @@ public class MainController {
                             vaultService.saveCurrentVaultAsync();
                             refreshAction.run();
                             ToastNotification.success("Server deleted: " + selected.getLabel());
+                            UserSession.getInstance().audit(UserSession.AuditAction.MANUAL_SERVER_DELETE,
+                                    "Manual server deleted: " + selected.getLabel());
                         } catch (Exception ex) {
                             log.error("Failed to save vault", ex);
                             ToastNotification.error("Failed to save: " + ex.getMessage());

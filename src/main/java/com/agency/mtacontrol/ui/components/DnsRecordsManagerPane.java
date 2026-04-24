@@ -875,6 +875,12 @@ public class DnsRecordsManagerPane extends VBox {
                     if (res.success) {
                         loadRecordsForDomain(selectedDomain);
                         ToastNotification.success("Record created successfully");
+                        try {
+                            com.agency.mtacontrol.security.UserSession.getInstance().audit(
+                                    com.agency.mtacontrol.security.UserSession.AuditAction.DNS_RECORD_ADD,
+                                    "DNS record added: " + pi.providerName + " " + pi.domain + " "
+                                            + record.getType() + " " + record.getName());
+                        } catch (Throwable ignored) {}
                     } else {
                         ToastNotification.error("Create failed: " + res.message);
                         if (res.errorDetail != null) {
@@ -934,6 +940,13 @@ public class DnsRecordsManagerPane extends VBox {
                     if (res.success) {
                         loadRecordsForDomain(selectedDomain);
                         ToastNotification.success("Record updated successfully");
+                        try {
+                            com.agency.mtacontrol.security.UserSession.getInstance().audit(
+                                    com.agency.mtacontrol.security.UserSession.AuditAction.DNS_RECORD_UPDATE,
+                                    "DNS record updated: " + pi.providerName + " " + pi.domain + " "
+                                            + (updated.getType() != null ? updated.getType() : record.getType())
+                                            + " " + (updated.getName() != null ? updated.getName() : record.getName()));
+                        } catch (Throwable ignored) {}
                     } else {
                         ToastNotification.error("Update failed: " + res.message);
                         if (res.errorDetail != null) {
@@ -975,6 +988,12 @@ public class DnsRecordsManagerPane extends VBox {
                     updateDeleteSelectedState();
                     updateStatusBar();
                     ToastNotification.success("Record deleted");
+                    try {
+                        com.agency.mtacontrol.security.UserSession.getInstance().audit(
+                                com.agency.mtacontrol.security.UserSession.AuditAction.DNS_RECORD_DELETE,
+                                "DNS record deleted: " + pi.providerName + " " + pi.domain + " "
+                                        + record.getType() + " " + record.getName());
+                    } catch (Throwable ignored) {}
                 } else {
                     ToastNotification.error("Delete failed: " + res.message);
                     if (res.errorDetail != null) {

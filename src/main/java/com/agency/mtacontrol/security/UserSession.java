@@ -668,8 +668,17 @@ public class UserSession {
         // Destructive operation audit actions
         EC2_TERMINATE("EC2 Terminate"),
         EC2_LAUNCH("EC2 Launch"),
+        EC2_START("EC2 Start"),
+        EC2_STOP("EC2 Stop"),
+        EC2_REBOOT("EC2 Reboot"),
         AZURE_VM_DELETE("Azure VM Delete"),
+        MANUAL_SERVER_ADD("Manual Server Add"),
+        MANUAL_SERVER_UPDATE("Manual Server Update"),
         MANUAL_SERVER_DELETE("Manual Server Delete"),
+        DNS_RECORD_ADD("DNS Record Add"),
+        DNS_RECORD_UPDATE("DNS Record Update"),
+        DNS_RECORD_DELETE("DNS Record Delete"),
+        DMARC_POLICY_SAVE("DMARC Policy Save"),
         // User management audit actions
         USER_CREATE("User Create"),
         USER_DELETE("User Delete"),

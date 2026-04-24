@@ -452,10 +452,19 @@ public class DmarcManagerDialog extends BaseDialog<Void> {
 
         showStatus("Applying DMARC record to _dmarc." + domain + "...", true);
 
+        final String finalDomain = domain;
+        final String finalProvider = provider;
+        final String finalDmarcValue = dmarcValue;
         dnsRecordService.createRecord(providerInfo, record)
                 .thenAccept(result -> Platform.runLater(() -> {
                     if (result.success) {
-                        showStatus("DMARC record created successfully for _dmarc." + domain, true);
+                        showStatus("DMARC record created successfully for _dmarc." + finalDomain, true);
+                        try {
+                            com.agency.mtacontrol.security.UserSession.getInstance().audit(
+                                    com.agency.mtacontrol.security.UserSession.AuditAction.DMARC_POLICY_SAVE,
+                                    "DMARC policy saved: " + finalProvider + " _dmarc." + finalDomain
+                                            + " → " + finalDmarcValue);
+                        } catch (Throwable ignored) {}
                     } else {
                         String detail = result.errorDetail != null ? ": " + result.errorDetail : "";
                         showStatus("Failed to create DMARC record" + detail, false);

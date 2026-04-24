@@ -683,6 +683,10 @@ public class TeamActivityDashboard extends BorderPane {
     }
 
     /** Clickable chips that pre-configure the feed filters to common admin scopes. */
+    /** Currently-selected quick-view chip label (for visual active state). */
+    private String activeQuickView = "All";
+    private final java.util.Map<String, Label> quickViewChips = new java.util.LinkedHashMap<>();
+
     private HBox buildQuickViewChips() {
         HBox box = new HBox(AppTheme.SPACING_XS);
         box.setAlignment(Pos.CENTER_LEFT);
@@ -693,30 +697,33 @@ public class TeamActivityDashboard extends BorderPane {
                 + "-fx-font-weight: 600;");
         box.getChildren().add(prompt);
 
+        // "Auth events" now catches LOGIN / LOGOUT / LOGIN_FAILED /
+        // PERMISSION_DENIED instead of only LOGIN-prefixed actions.
+        // "Security" maps to SECURITY_VIOLATION which is a real action code
+        // (+SSH_HOST_KEY_MISMATCH via the prefix AUTH-like match below).
         box.getChildren().addAll(
                 quickViewChip("All", "", "", "", AppTheme.NEUTRAL),
                 quickViewChip("Only failures", "", "", "OPERATION_FAILED", AppTheme.DANGER),
                 quickViewChip("Only me", "", currentUsername(), "", AppTheme.INFO),
                 quickViewChip("Operations", "", "", "OPERATION_", AppTheme.PRIMARY),
-                quickViewChip("Auth events", "", "", "LOGIN", AppTheme.SUCCESS),
-                quickViewChip("Security", "", "", "SECURITY", AppTheme.WARNING));
+                quickViewChip("Auth events", "", "", "__AUTH__", AppTheme.SUCCESS),
+                quickViewChip("Security", "", "", "SECURITY_VIOLATION", AppTheme.WARNING));
         return box;
     }
 
     private Node quickViewChip(String label, String search, String user, String action, String color) {
         Label chip = new Label(label);
-        chip.setStyle(
-                "-fx-font-size: 10px; -fx-font-weight: 700;"
-                + "-fx-text-fill: " + color + ";"
-                + "-fx-background-color: transparent;"
-                + "-fx-border-color: " + color + ";"
-                + "-fx-border-width: 1;"
-                + "-fx-border-radius: 10;"
-                + "-fx-background-radius: 10;"
-                + "-fx-padding: 2 8 2 8;");
         chip.setCursor(javafx.scene.Cursor.HAND);
+        chip.setUserData(color);
+        styleQuickViewChip(chip, label.equals(activeQuickView));
+        quickViewChips.put(label, chip);
+
         Tooltip.install(chip, new Tooltip("Apply filter: " + label));
         chip.setOnMouseClicked(e -> {
+            activeQuickView = label;
+            for (var entry : quickViewChips.entrySet()) {
+                styleQuickViewChip(entry.getValue(), entry.getKey().equals(activeQuickView));
+            }
             feedSearch.setText(search);
             if (user == null || user.isEmpty()) {
                 feedUserFilter.setValue(null);
@@ -729,6 +736,32 @@ public class TeamActivityDashboard extends BorderPane {
             applyFeedPredicate();
         });
         return chip;
+    }
+
+    /** Paint a chip as active (filled) or inactive (outline). */
+    private void styleQuickViewChip(Label chip, boolean active) {
+        String color = (String) chip.getUserData();
+        if (active) {
+            chip.setStyle(
+                    "-fx-font-size: 10px; -fx-font-weight: 700;"
+                    + "-fx-text-fill: white;"
+                    + "-fx-background-color: " + color + ";"
+                    + "-fx-border-color: " + color + ";"
+                    + "-fx-border-width: 1;"
+                    + "-fx-border-radius: 10;"
+                    + "-fx-background-radius: 10;"
+                    + "-fx-padding: 2 8 2 8;");
+        } else {
+            chip.setStyle(
+                    "-fx-font-size: 10px; -fx-font-weight: 700;"
+                    + "-fx-text-fill: " + color + ";"
+                    + "-fx-background-color: transparent;"
+                    + "-fx-border-color: " + color + ";"
+                    + "-fx-border-width: 1;"
+                    + "-fx-border-radius: 10;"
+                    + "-fx-background-radius: 10;"
+                    + "-fx-padding: 2 8 2 8;");
+        }
     }
 
     private static String currentUsername() {
@@ -765,10 +798,18 @@ public class TeamActivityDashboard extends BorderPane {
                     && !userSel.equalsIgnoreCase(e.getUsername())) return false;
             if (actionSel != null && !actionSel.isEmpty()) {
                 String act = e.getAction() != null ? e.getAction() : "";
-                // Support prefix matches from quick-view chips (e.g. "OPERATION_", "LOGIN").
-                boolean match = actionSel.endsWith("_") || actionSel.equals("LOGIN") || actionSel.equals("SECURITY")
-                        ? act.startsWith(actionSel)
-                        : act.equals(actionSel);
+                boolean match;
+                if ("__AUTH__".equals(actionSel)) {
+                    // Auth-events pseudo-filter: catches LOGIN / LOGOUT /
+                    // LOGIN_FAILED / PERMISSION_DENIED. Previously the
+                    // "LOGIN" prefix missed LOGOUT and PERMISSION_DENIED.
+                    match = act.equals("LOGIN") || act.equals("LOGOUT")
+                            || act.equals("LOGIN_FAILED") || act.equals("PERMISSION_DENIED");
+                } else if (actionSel.endsWith("_")) {
+                    match = act.startsWith(actionSel);
+                } else {
+                    match = act.equals(actionSel);
+                }
                 if (!match) return false;
             }
             if (!q.isEmpty()) {
@@ -781,7 +822,17 @@ public class TeamActivityDashboard extends BorderPane {
             }
             return true;
         });
-        feedSummaryLabel.setText(filteredFeed.size() + " of " + feedData.size() + " shown");
+        // Summary + zero-match hint with a clickable reset.
+        int shown = filteredFeed.size();
+        int total = feedData.size();
+        if (shown == 0 && total > 0) {
+            feedSummaryLabel.setText("Filter matched 0 of " + total + " — click \"All\" to reset");
+            feedSummaryLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.WARNING
+                    + "; -fx-font-weight: 600;");
+        } else {
+            feedSummaryLabel.setText(shown + " of " + total + " shown");
+            feedSummaryLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+        }
     }
 
     // ──────────────── Productivity Overview panel ────────────────
