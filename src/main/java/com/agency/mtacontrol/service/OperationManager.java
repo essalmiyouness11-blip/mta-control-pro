@@ -228,6 +228,17 @@ public class OperationManager {
                             .setActiveOperation(typeName);
                 } catch (Throwable ignored) {}
 
+                // V1 audit log: EVERY operation submitted gets a local
+                // audit entry, regardless of type. Was the big coverage
+                // gap — operations were only logged via activity stream
+                // and users couldn't see them in the main feed.
+                try {
+                    String typeName = operation.getType() != null ? operation.getType().name() : "UNKNOWN";
+                    com.agency.mtacontrol.security.UserSession.getInstance().audit(
+                            com.agency.mtacontrol.security.UserSession.AuditAction.OPERATION_START,
+                            operation.getName() + " (" + typeName + ")");
+                } catch (Throwable ignored) {}
+
                 // Wrap task execution with cancellation check
                 OperationResult result = task.call();
 
@@ -251,6 +262,11 @@ public class OperationManager {
                                     "operation.complete", operation.getName(),
                                     java.util.Map.of("id", operation.getId()));
                         } catch (Throwable ignored) {}
+                        try {
+                            com.agency.mtacontrol.security.UserSession.getInstance().audit(
+                                    com.agency.mtacontrol.security.UserSession.AuditAction.OPERATION_COMPLETE,
+                                    operation.getName() + ": " + (result.getMessage() == null ? "Success" : result.getMessage()));
+                        } catch (Throwable ignored) {}
                     } else {
                         operation.setProgress(100);  // Also set to 100 on failure
                         operation.setStatus(OperationStatus.FAILED);
@@ -267,6 +283,11 @@ public class OperationManager {
                                     "operation.failed", operation.getName(),
                                     java.util.Map.of("id", operation.getId(),
                                             "reason", String.valueOf(result.getMessage())));
+                        } catch (Throwable ignored) {}
+                        try {
+                            com.agency.mtacontrol.security.UserSession.getInstance().audit(
+                                    com.agency.mtacontrol.security.UserSession.AuditAction.OPERATION_FAILED,
+                                    operation.getName() + ": " + (result.getMessage() == null ? "Failed" : result.getMessage()));
                         } catch (Throwable ignored) {}
                     }
                     // Clear presence marker regardless of outcome.
