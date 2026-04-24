@@ -212,18 +212,24 @@ public class User {
 
     /**
      * Returns true if the user has unrestricted access to all cloud accounts.
-     * Admins always have unrestricted access. For others, null/empty means unrestricted.
+     * Only admins default to unrestricted. Non-admin users with null/empty
+     * allowed set have NO access (safe default), not unrestricted access.
      */
     public boolean hasUnrestrictedAccountAccess() {
-        return role == Role.ADMIN || allowedAccountIds == null || allowedAccountIds.isEmpty();
+        return role == Role.ADMIN;
     }
 
     /**
      * Checks if the user can access a specific cloud account by ID.
+     * Non-admin users must have the account ID explicitly in
+     * {@code allowedAccountIds} — an empty / null set denies access.
      */
     public boolean canAccessAccount(String accountId) {
-        if (hasUnrestrictedAccountAccess()) {
+        if (role == Role.ADMIN) {
             return true;
+        }
+        if (allowedAccountIds == null || allowedAccountIds.isEmpty()) {
+            return false;
         }
         return allowedAccountIds.contains(accountId);
     }

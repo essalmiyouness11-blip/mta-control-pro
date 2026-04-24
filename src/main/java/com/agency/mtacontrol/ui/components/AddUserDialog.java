@@ -480,17 +480,14 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
         accountAccessPanel.setPadding(new Insets(16));
         accountAccessPanel.getStyleClass().add("card-flat");
 
-        // Unrestricted toggle
+        // Unrestricted toggle — admin-only. Non-admins must tick specific
+        // accounts; null/empty allowed-ids means NO access for non-admins.
         unrestrictedAccessCheck = new CheckBox("All Accounts (Unrestricted)");
         unrestrictedAccessCheck.setSelected(true);
         unrestrictedAccessCheck.getStyleClass().add("label-field");
-        unrestrictedAccessCheck.setOnAction(e -> {
-            boolean unrestricted = unrestrictedAccessCheck.isSelected();
-            accountChecks.values().forEach(cb -> {
-                cb.setDisable(unrestricted);
-                if (unrestricted) cb.setSelected(false);
-            });
-        });
+        unrestrictedAccessCheck.setDisable(true);
+        unrestrictedAccessCheck.setVisible(false);
+        unrestrictedAccessCheck.setManaged(false);
         accountAccessPanel.getChildren().add(unrestrictedAccessCheck);
 
         // Admin notice (shown/hidden based on role)
@@ -498,6 +495,14 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
         adminNotice.getStyleClass().add("label-helper");
         adminNotice.setVisible(false);
         adminNotice.setManaged(false);
+
+        Label nonAdminNotice = new Label(
+                "Tick each cloud account this user may access. No ticks = no access.");
+        nonAdminNotice.getStyleClass().add("label-helper");
+        nonAdminNotice.setStyle("-fx-text-fill: " + AppTheme.WARNING_DARK + ";");
+        nonAdminNotice.setVisible(true);
+        nonAdminNotice.setManaged(true);
+        accountAccessPanel.getChildren().add(nonAdminNotice);
 
         // Load configured accounts
         CloudAccountRegistry registry = CloudAccountRegistry.getInstance();
@@ -516,7 +521,9 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
                 }
                 CheckBox cb = new CheckBox(providerTag + account.getDisplayName() + regionInfo);
                 cb.getStyleClass().add("label-helper");
-                cb.setDisable(true); // Disabled by default since "All Accounts" is checked
+                // Enabled by default for non-admin creation; role listener
+                // flips to disabled+checked when admin role is selected.
+                cb.setDisable(false);
                 accountChecks.put(account.getId(), cb);
                 accountAccessPanel.getChildren().add(cb);
             }
@@ -529,13 +536,26 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
         accountAccessPanel.getChildren().add(adminNotice);
 
         // React to vault role changes — ADMIN always gets all accounts
+        // (checkboxes auto-ticked + locked). Non-admin gets a free pick
+        // with no default: admin must explicitly tick at least one account
+        // or the user will have zero cloud access.
         vaultRoleCombo.valueProperty().addListener((obs, old, val) -> {
             boolean isAdmin = val == User.Role.ADMIN;
-            unrestrictedAccessCheck.setSelected(true);
-            unrestrictedAccessCheck.setDisable(isAdmin);
-            accountChecks.values().forEach(cb -> cb.setDisable(true));
+            unrestrictedAccessCheck.setSelected(isAdmin);
+            unrestrictedAccessCheck.setVisible(isAdmin);
+            unrestrictedAccessCheck.setManaged(isAdmin);
+            accountChecks.values().forEach(cb -> {
+                if (isAdmin) {
+                    cb.setSelected(true);
+                    cb.setDisable(true);
+                } else {
+                    cb.setDisable(false);
+                }
+            });
             adminNotice.setVisible(isAdmin);
             adminNotice.setManaged(isAdmin);
+            nonAdminNotice.setVisible(!isAdmin);
+            nonAdminNotice.setManaged(!isAdmin);
         });
 
         section.getChildren().add(accountAccessPanel);

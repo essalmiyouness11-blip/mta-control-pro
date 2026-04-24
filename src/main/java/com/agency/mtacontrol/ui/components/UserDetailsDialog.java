@@ -620,24 +620,29 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
                 && (UserSession.getInstance().getCurrentLicense().getRole() == Role.ADMIN
                     || UserSession.getInstance().getCurrentLicense().getRole() == Role.SUPER_ADMIN);
 
-        // Unrestricted toggle
+        // Unrestricted toggle — only meaningful for admin users.
+        // For non-admin roles, null/empty allowed-ids now means NO access
+        // (safe default). So "Unrestricted" for a non-admin would just
+        // save null and lock them out. Hide it entirely for non-admins;
+        // they must explicitly tick at least one account.
         unrestrictedAccessCheck = new CheckBox("All Accounts (Unrestricted)");
         unrestrictedAccessCheck.setSelected(user.hasUnrestrictedAccountAccess());
         unrestrictedAccessCheck.getStyleClass().add("label-field");
-        unrestrictedAccessCheck.setDisable(!canEdit || isAdmin);
-        unrestrictedAccessCheck.setOnAction(e -> {
-            boolean unrestricted = unrestrictedAccessCheck.isSelected();
-            accountChecks.values().forEach(cb -> {
-                cb.setDisable(unrestricted || !canEdit);
-                if (unrestricted) cb.setSelected(false);
-            });
-        });
+        unrestrictedAccessCheck.setDisable(true); // Admin-only and locked
+        unrestrictedAccessCheck.setVisible(isAdmin);
+        unrestrictedAccessCheck.setManaged(isAdmin);
         accessBox.getChildren().add(unrestrictedAccessCheck);
 
         if (isAdmin) {
             Label adminNote = new Label("Administrators always have access to all accounts");
             adminNote.getStyleClass().add("label-helper");
             accessBox.getChildren().add(adminNote);
+        } else {
+            Label nonAdminNote = new Label(
+                    "Tick each cloud account this user may access. No ticks = no access.");
+            nonAdminNote.getStyleClass().add("label-helper");
+            nonAdminNote.setStyle("-fx-text-fill: " + AppTheme.WARNING_DARK + ";");
+            accessBox.getChildren().add(nonAdminNote);
         }
 
         // Load configured accounts
@@ -659,7 +664,9 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
                 CheckBox cb = new CheckBox(providerTag + account.getDisplayName() + regionInfo);
                 cb.getStyleClass().add("label-helper");
                 cb.setSelected(allowedIds != null && allowedIds.contains(account.getId()));
-                cb.setDisable(!canEdit || unrestrictedAccessCheck.isSelected());
+                // Admin users always have all accounts — boxes disabled + shown checked
+                cb.setDisable(!canEdit || isAdmin);
+                if (isAdmin) cb.setSelected(true);
                 accountChecks.put(account.getId(), cb);
                 accessBox.getChildren().add(cb);
             }
@@ -669,12 +676,22 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
             accessBox.getChildren().add(noAccounts);
         }
 
-        // React to role changes
+        // React to role changes — admin gets all accounts auto-ticked
+        // and locked; non-admin role gets free pick (default none, admin
+        // must tick at least one to grant access).
         roleCombo.valueProperty().addListener((obs, old, val) -> {
             boolean nowAdmin = val == User.Role.ADMIN;
-            unrestrictedAccessCheck.setSelected(true);
-            unrestrictedAccessCheck.setDisable(!canEdit || nowAdmin);
-            accountChecks.values().forEach(cb -> cb.setDisable(true));
+            unrestrictedAccessCheck.setSelected(nowAdmin);
+            unrestrictedAccessCheck.setVisible(nowAdmin);
+            unrestrictedAccessCheck.setManaged(nowAdmin);
+            accountChecks.values().forEach(cb -> {
+                if (nowAdmin) {
+                    cb.setSelected(true);
+                    cb.setDisable(true);
+                } else {
+                    cb.setDisable(!canEdit);
+                }
+            });
         });
 
         section.getChildren().add(accessBox);

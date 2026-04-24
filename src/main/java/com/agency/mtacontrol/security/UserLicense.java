@@ -435,11 +435,18 @@ public class UserLicense {
      */
     @JsonIgnore
     public boolean canAccessAccount(String accountId) {
+        // Admins keep unrestricted access regardless of the allowed set.
         if (role == Role.ADMIN || role == Role.SUPER_ADMIN) {
             return true;
         }
+        // Non-admin: null/empty now means NO access (safe default).
+        // Previously null meant "unrestricted", which allowed operators
+        // to see every cloud account whenever an admin forgot to tick a
+        // specific one. Admins assigning a user to "only op_1" must now
+        // explicitly include op_1 in the set; no accidental wide-open
+        // fallback.
         if (allowedAccountIds == null || allowedAccountIds.isEmpty()) {
-            return true;
+            return false;
         }
         return allowedAccountIds.contains(accountId);
     }

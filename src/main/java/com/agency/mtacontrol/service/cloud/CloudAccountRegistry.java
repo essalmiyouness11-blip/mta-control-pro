@@ -627,14 +627,23 @@ public class CloudAccountRegistry {
 
     /**
      * Gets accounts visible to the current user.
-     * ADMIN/SUPER_ADMIN see all. Others see only their allowed accounts.
-     * null/empty allowedAccountIds means unrestricted (all accounts).
+     * ADMIN/SUPER_ADMIN see all. Non-admin users see only the accounts
+     * in their allowedAccountIds set. Null/empty set = no visible accounts.
+     * (The previous behaviour — null meant "unrestricted" — was the root
+     * cause of operators seeing every account when admins forgot to tick
+     * specific ones.)
      */
     public ObservableList<CloudAccount> getVisibleAccounts() {
         UserLicense license = getCurrentLicense();
-        if (license == null || license.getAllowedAccountIds() == null || license.getAllowedAccountIds().isEmpty()) {
+        if (license == null) return FXCollections.observableArrayList();
+        // Admin shortcut: return the full backing list for live updates.
+        if (license.getRole() == com.agency.mtacontrol.security.Role.ADMIN
+                || license.getRole() == com.agency.mtacontrol.security.Role.SUPER_ADMIN) {
             return accounts;
         }
+        // Non-admin: always filter via canAccessAccount — which now
+        // returns false on null/empty set, matching UserLicense's safe
+        // default.
         ObservableList<CloudAccount> visible = FXCollections.observableArrayList();
         for (CloudAccount account : accounts) {
             if (license.canAccessAccount(account.getId())) {
@@ -674,14 +683,14 @@ public class CloudAccountRegistry {
 
     /**
      * Check if the current user can access the currently active account.
+     * Delegates to {@link UserLicense#canAccessAccount} which now treats
+     * null/empty allowed-ids as "no access" for non-admin users.
      */
     public boolean canCurrentUserAccessActiveAccount() {
         CloudAccount active = activeAccount.get();
         if (active == null) return false;
         UserLicense license = getCurrentLicense();
-        if (license == null || license.getAllowedAccountIds() == null || license.getAllowedAccountIds().isEmpty()) {
-            return true; // Unrestricted
-        }
+        if (license == null) return false;
         return license.canAccessAccount(active.getId());
     }
 
