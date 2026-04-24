@@ -18,6 +18,8 @@ import org.slf4j.LoggerFactory;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import javafx.beans.value.ChangeListener;
 
 /**
  * Central registry for minimized dialogs and active background operations.
@@ -86,6 +88,15 @@ public class TaskTrayService {
     private final ObservableList<TaskTrayItem> items = FXCollections.observableArrayList();
     /** Operation ID → tray item, so we can update progress and remove on completion. */
     private final Map<String, TaskTrayItem> opIndex = new HashMap<>();
+
+    /** Listeners we attached via watchOperation, keyed by operation id.
+     *  Tracked so removeOperation can detach them — otherwise every
+     *  operation ever seen leaks 2 listeners against its own properties,
+     *  and 200-op sessions accumulate 400+ stale references. */
+    private record OpListeners(Operation op,
+                                ChangeListener<OperationStatus> statusListener,
+                                ChangeListener<Number> progressListener) {}
+    private final ConcurrentHashMap<String, OpListeners> watchedOps = new ConcurrentHashMap<>();
     private boolean operationListenerInstalled = false;
 
     private TaskTrayService() {}
@@ -228,6 +239,11 @@ public class TaskTrayService {
         if (item != null) {
             Platform.runLater(() -> items.remove(item));
         }
+        // Always detach listeners even if the item wasn't in opIndex
+        // (e.g. it was added but not yet rendered, or transitioned to
+        // terminal state before the tray picked it up). The invariant:
+        // every call to watchOperation has a matching unwatchOperation.
+        unwatchOperation(opId);
     }
 
     /**
@@ -236,17 +252,34 @@ public class TaskTrayService {
      * listeners internally guard against duplicate updates.
      */
     private void watchOperation(Operation op) {
+        if (op == null) return;
+        // Guard: don't attach a second pair of listeners if this op is
+        // already watched (seed-then-listChange can see the same op twice).
+        if (watchedOps.containsKey(op.getId())) return;
         try {
-            op.statusProperty().addListener((obs, o, n) -> addOrUpdateOperation(op));
-            op.progressProperty().addListener((obs, o, n) -> {
+            ChangeListener<OperationStatus> statusListener = (obs, o, n) -> addOrUpdateOperation(op);
+            ChangeListener<Number> progressListener = (obs, o, n) -> {
                 TaskTrayItem item = opIndex.get(op.getId());
                 if (item != null) {
                     Platform.runLater(() -> item.progress.set(n.doubleValue()));
                 }
-            });
+            };
+            op.statusProperty().addListener(statusListener);
+            op.progressProperty().addListener(progressListener);
+            watchedOps.put(op.getId(), new OpListeners(op, statusListener, progressListener));
         } catch (Exception e) {
             // Operation may not expose these as JavaFX properties — fall back
             // to polling on the OperationManager observable list ticks.
         }
+    }
+
+    /** Detach any listeners this service attached to the given op id.
+     *  Called from {@link #removeOperation} so completed ops don't leak
+     *  listener references for the rest of the app session. */
+    private void unwatchOperation(String opId) {
+        OpListeners tracked = watchedOps.remove(opId);
+        if (tracked == null) return;
+        try { tracked.op.statusProperty().removeListener(tracked.statusListener); } catch (Exception ignored) {}
+        try { tracked.op.progressProperty().removeListener(tracked.progressListener); } catch (Exception ignored) {}
     }
 }

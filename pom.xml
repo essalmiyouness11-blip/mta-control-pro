@@ -266,6 +266,11 @@
                     <options>
                         <option>--add-opens=javafx.graphics/javafx.scene=ALL-UNNAMED</option>
                         <option>-Dmtacontrol.disableTeamFeatures=${mtacontrol.disableTeamFeatures}</option>
+                        <!-- Match the jpackage Netty caps for dev runs. -->
+                        <option>-Dio.netty.maxDirectMemory=134217728</option>
+                        <option>-Dreactor.netty.ioWorkerCount=2</option>
+                        <option>-Dreactor.netty.ioSelectCount=1</option>
+                        <option>-Dio.netty.eventLoopThreads=2</option>
                     </options>
                 </configuration>
             </plugin>
@@ -451,6 +456,20 @@
                              our request sizes. -->
                         <option>-Dio.netty.maxDirectMemory=134217728</option>
                         <option>-Dio.netty.noPreferDirect=true</option>
+                        <!-- Cap Netty event-loop thread count. Default is
+                             CPU-count, so an 8-core laptop spawns 8 Netty
+                             threads + selectors just for the Azure SDK's
+                             reactor-netty client. 2 is ample for a desktop
+                             app whose AWS SDK uses Apache client anyway.
+                             Takes effect when reactor-netty inits, i.e.
+                             only when Azure actually makes a call. -->
+                        <option>-Dreactor.netty.ioWorkerCount=2</option>
+                        <option>-Dreactor.netty.ioSelectCount=1</option>
+                        <!-- Netty's own event-loop fallback knob for code
+                             paths that use Netty directly (AWS Netty-NIO
+                             client, which we avoid, plus anything
+                             transitive). Same rationale. -->
+                        <option>-Dio.netty.eventLoopThreads=2</option>
                         <option>--add-opens=javafx.graphics/javafx.scene=ALL-UNNAMED</option>
                     </javaOptions>
                 </configuration>

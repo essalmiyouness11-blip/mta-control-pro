@@ -246,7 +246,13 @@ public class ThresholdAlertService {
     // Storage
     private final Map<String, ThresholdConfig> thresholds = new ConcurrentHashMap<>();
     private final ObservableList<Alert> activeAlerts = FXCollections.observableArrayList();
-    private final List<Alert> alertHistory = new CopyOnWriteArrayList<>();
+    // Bounded ring buffer of recent alerts. Was an unbounded CopyOnWriteArrayList
+    // which (a) grew forever over a long session and (b) cost O(n) full-array
+    // copy per add. ArrayDeque + synchronized access keeps memory predictable
+    // (1000 entries × ~200 bytes ≈ 200 KB ceiling) and per-add cost O(1).
+    private static final int ALERT_HISTORY_MAX = 1000;
+    private final java.util.ArrayDeque<Alert> alertHistory = new java.util.ArrayDeque<>(ALERT_HISTORY_MAX);
+    private final Object alertHistoryLock = new Object();
     private final Map<String, LocalDateTime> lastAlertTime = new ConcurrentHashMap<>();
 
     // Persistence
@@ -346,10 +352,13 @@ public class ThresholdAlertService {
                                double value, AlertSeverity severity) {
         Alert alert = new Alert(config, serverId, serverName, value, severity);
 
-        Platform.runLater(() -> {
-            activeAlerts.add(alert);
-            alertHistory.add(alert);
-        });
+        Platform.runLater(() -> activeAlerts.add(alert));
+        synchronized (alertHistoryLock) {
+            alertHistory.addLast(alert);
+            while (alertHistory.size() > ALERT_HISTORY_MAX) {
+                alertHistory.pollFirst();
+            }
+        }
 
         log.warn("Alert triggered: {} - {} on {} = {}",
                 severity.getDisplayName(), config.getName(), serverName, value);
@@ -456,11 +465,17 @@ public class ThresholdAlertService {
     }
 
     public List<Alert> getAlertHistory() {
-        return new ArrayList<>(alertHistory);
+        synchronized (alertHistoryLock) {
+            return new ArrayList<>(alertHistory);
+        }
     }
 
     public List<Alert> getAlertHistory(LocalDateTime since) {
-        return alertHistory.stream()
+        List<Alert> snapshot;
+        synchronized (alertHistoryLock) {
+            snapshot = new ArrayList<>(alertHistory);
+        }
+        return snapshot.stream()
                 .filter(a -> a.getTriggeredAt().isAfter(since))
                 .toList();
     }

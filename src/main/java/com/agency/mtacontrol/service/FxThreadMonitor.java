@@ -31,7 +31,11 @@ public final class FxThreadMonitor {
 
     private static final long WARN_THRESHOLD_MS = 100;   // >100ms = noticeable lag
     private static final long SEVERE_THRESHOLD_MS = 500;  // >500ms = UI freeze
-    private static final long POLL_INTERVAL_MS = 2000;    // Check every 2 seconds
+    // 15s instead of 2s — this is a diagnostic, not a user-facing signal.
+    // At 2s we were waking the CPU 30x/minute to check FX latency, which
+    // prevents laptop CPU power states from dropping. Long-stalls get
+    // caught just as well at 15s cadence.
+    private static final long POLL_INTERVAL_MS = 15_000;
 
     private static ScheduledExecutorService scheduler;
     private static final AtomicLong peakLatencyMs = new AtomicLong(0);
@@ -54,6 +58,12 @@ public final class FxThreadMonitor {
         });
 
         scheduler.scheduleAtFixedRate(() -> {
+            // Respect idle mode: if the window is minimised there is no
+            // FX latency worth sampling. Saves wake-ups on the FX thread
+            // when the user isn't looking at us.
+            if (com.agency.mtacontrol.service.IdleModeService.get().isHidden()) {
+                return;
+            }
             long submitTime = System.nanoTime();
             Platform.runLater(() -> {
                 long latency = (System.nanoTime() - submitTime) / 1_000_000; // ms

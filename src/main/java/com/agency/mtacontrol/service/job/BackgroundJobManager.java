@@ -85,9 +85,13 @@ public class BackgroundJobManager {
             return t;
         });
 
-        // Heartbeat tick every 2s — flushes persistent job state to H2 so the
-        // recovery dialog can detect crashes on next launch.
-        watchdog.scheduleAtFixedRate(this::flushHeartbeats, 2, 2, TimeUnit.SECONDS);
+        // Heartbeat tick every 10s — flushes persistent job state to H2 so
+        // the recovery dialog can detect crashes on next launch. Was 2s,
+        // which was 30x/min wake-ups for persistence-staleness that nobody
+        // needed to be that fresh: if the app crashes between ticks, the
+        // recovery dialog just shows the last-known state from up to 10s
+        // prior. In practice no user cares about that granularity.
+        watchdog.scheduleAtFixedRate(this::flushHeartbeats, 10, 10, TimeUnit.SECONDS);
 
         Runtime.getRuntime().addShutdownHook(new Thread(this::shutdown, "mta-job-shutdown"));
         log.info("BackgroundJobManager started with {} worker threads", workerCount);

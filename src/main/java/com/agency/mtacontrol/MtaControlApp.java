@@ -85,6 +85,12 @@ public class MtaControlApp extends Application {
     public void start(Stage stage) {
         this.primaryStage = stage;
 
+        // Wire the idle-mode signal to the primary stage early so any
+        // scheduler that spins up during init can respect it. Listeners
+        // are attached directly to stage.focusedProperty / iconifiedProperty,
+        // so no additional polling runs because of this.
+        com.agency.mtacontrol.service.IdleModeService.get().attach(stage);
+
         log.info("Starting {} v{} — build channel: {}",
                 APP_NAME, APP_VERSION, BuildChannel.current());
 

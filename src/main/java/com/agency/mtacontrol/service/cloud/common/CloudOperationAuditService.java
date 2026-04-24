@@ -28,11 +28,23 @@ public class CloudOperationAuditService {
     // Singleton instance
     private static CloudOperationAuditService instance;
 
-    // In-memory audit log (thread-safe)
-    private final CopyOnWriteArrayList<CloudOperationAuditEntry> auditLog = new CopyOnWriteArrayList<>();
+    // In-memory audit log, bounded ring buffer. Was a CopyOnWriteArrayList
+    // which duplicated the whole backing array on every add (O(n) per add,
+    // ~40 KB allocation at 10k entries). ArrayDeque + a lock gives O(1)
+    // add + O(1) trim and zero copy overhead. Readers that stream take a
+    // snapshot via arrayDequeSnapshot() so the lock window stays tiny.
+    private final java.util.ArrayDeque<CloudOperationAuditEntry> auditLog = new java.util.ArrayDeque<>(10_000);
+    private final Object auditLogLock = new Object();
 
     // Maximum entries to keep in memory
     private static final int MAX_ENTRIES = 10000;
+
+    /** Snapshot under lock — callers stream over the returned list without holding anything. */
+    private List<CloudOperationAuditEntry> auditSnapshot() {
+        synchronized (auditLogLock) {
+            return new ArrayList<>(auditLog);
+        }
+    }
 
     private CloudOperationAuditService() {
     }
@@ -164,7 +176,7 @@ public class CloudOperationAuditService {
         Instant fromInstant = from.atStartOfDay().atZone(java.time.ZoneId.systemDefault()).toInstant();
         Instant toInstant = to.plusDays(1).atStartOfDay().atZone(java.time.ZoneId.systemDefault()).toInstant();
 
-        return auditLog.stream()
+        return auditSnapshot().stream()
                 .filter(e -> e.getUsername() != null && e.getUsername().equals(username))
                 .filter(e -> !e.getTimestamp().isBefore(fromInstant) && e.getTimestamp().isBefore(toInstant))
                 .collect(Collectors.toList());
@@ -177,7 +189,7 @@ public class CloudOperationAuditService {
         Instant fromInstant = from.atStartOfDay().atZone(java.time.ZoneId.systemDefault()).toInstant();
         Instant toInstant = to.plusDays(1).atStartOfDay().atZone(java.time.ZoneId.systemDefault()).toInstant();
 
-        return auditLog.stream()
+        return auditSnapshot().stream()
                 .filter(e -> e.getResourceGroup() != null && e.getResourceGroup().equalsIgnoreCase(resourceGroup))
                 .filter(e -> !e.getTimestamp().isBefore(fromInstant) && e.getTimestamp().isBefore(toInstant))
                 .collect(Collectors.toList());
@@ -190,7 +202,7 @@ public class CloudOperationAuditService {
         Instant fromInstant = from.atStartOfDay().atZone(java.time.ZoneId.systemDefault()).toInstant();
         Instant toInstant = to.plusDays(1).atStartOfDay().atZone(java.time.ZoneId.systemDefault()).toInstant();
 
-        return auditLog.stream()
+        return auditSnapshot().stream()
                 .filter(e -> !e.isAuthorized())
                 .filter(e -> !e.getTimestamp().isBefore(fromInstant) && e.getTimestamp().isBefore(toInstant))
                 .collect(Collectors.toList());
@@ -203,7 +215,7 @@ public class CloudOperationAuditService {
         Instant fromInstant = from.atStartOfDay().atZone(java.time.ZoneId.systemDefault()).toInstant();
         Instant toInstant = to.plusDays(1).atStartOfDay().atZone(java.time.ZoneId.systemDefault()).toInstant();
 
-        return auditLog.stream()
+        return auditSnapshot().stream()
                 .filter(e -> e.isAuthorized() && !e.isSuccess())
                 .filter(e -> !e.getTimestamp().isBefore(fromInstant) && e.getTimestamp().isBefore(toInstant))
                 .collect(Collectors.toList());
@@ -213,22 +225,26 @@ public class CloudOperationAuditService {
      * Get recent entries (last N).
      */
     public List<CloudOperationAuditEntry> getRecentEntries(int count) {
-        int size = auditLog.size();
-        if (size <= count) {
-            return new ArrayList<>(auditLog);
+        synchronized (auditLogLock) {
+            int size = auditLog.size();
+            if (size <= count) return new ArrayList<>(auditLog);
+            List<CloudOperationAuditEntry> tail = new ArrayList<>(count);
+            int skip = size - count;
+            int i = 0;
+            for (CloudOperationAuditEntry e : auditLog) {
+                if (i++ >= skip) tail.add(e);
+            }
+            return tail;
         }
-        return new ArrayList<>(auditLog.subList(size - count, size));
     }
 
     // ==================== Internal Methods ====================
 
     private void addEntry(CloudOperationAuditEntry entry) {
-        // Trim if exceeds max
-        while (auditLog.size() >= MAX_ENTRIES) {
-            auditLog.remove(0);
+        synchronized (auditLogLock) {
+            while (auditLog.size() >= MAX_ENTRIES) auditLog.pollFirst();
+            auditLog.addLast(entry);
         }
-        auditLog.add(entry);
-
         // Persist to H2 database
         persistToDatabase(entry);
     }
@@ -259,13 +275,13 @@ public class CloudOperationAuditService {
      * Clear all entries (for testing).
      */
     public void clear() {
-        auditLog.clear();
+        synchronized (auditLogLock) { auditLog.clear(); }
     }
 
     /**
      * Get entry count.
      */
     public int getEntryCount() {
-        return auditLog.size();
+        synchronized (auditLogLock) { return auditLog.size(); }
     }
 }
