@@ -133,13 +133,20 @@ public class UserSession {
         audit(AuditAction.LOGIN, "Session started for user: " + license.getUsername());
         log.info("Session started for user: {} with role: {}", license.getUsername(), license.getRole());
 
-        // Activity stream: tell the team who's here. No-op when sync is off
-        // or when the activity key hasn't been derived yet (STABLE channel).
-        try {
-            com.agency.mtacontrol.service.sync.ActivityStreamService.recordEvent(
-                    "session.login", license.getUsername(),
-                    java.util.Map.of("role", String.valueOf(license.getRole())));
-        } catch (Throwable ignored) {}
+        // Activity stream: tell the team who's here. Fires on a delay
+        // because bootstrapForLogin (which derives the team activity key)
+        // runs AFTER this method. If we emit here directly the call bails
+        // at the activityKey==null guard and session.login never reaches
+        // S3. 2-second defer gives bootstrap time to complete.
+        final String finalUser = license.getUsername();
+        final String finalRole = String.valueOf(license.getRole());
+        com.agency.mtacontrol.service.ThreadPoolManager.get().scheduler().schedule(() -> {
+            try {
+                com.agency.mtacontrol.service.sync.ActivityStreamService.recordEvent(
+                        "session.login", finalUser,
+                        java.util.Map.of("role", finalRole));
+            } catch (Throwable ignored) {}
+        }, 2, TimeUnit.SECONDS);
 
         // Start presence heartbeats so other clients see this user online.
         try {
