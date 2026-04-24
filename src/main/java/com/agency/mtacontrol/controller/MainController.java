@@ -2629,10 +2629,32 @@ public class MainController {
         sideNav.getChildren().add(adminSection);
 
         // ===== Permission-Based Sidebar Visibility =====
+        // Whole-section gates (hide the section for anyone without at
+        // least one of its member permissions):
         PermissionGuard.bindVisible(adminSection, Permission.SETTINGS_MANAGE, Permission.USERS_MANAGE);
+        // PMTA Management is infrastructure configuration — operators
+        // should not see it at all. Gated on PMTA_CONFIG which only
+        // ADMIN/SUPER_ADMIN carry by default.
+        PermissionGuard.bindVisible(pmtaSection, Permission.PMTA_CONFIG);
+        // Manual Servers list is view+manage, but neither VIEWER nor
+        // OPERATOR has a reason to see it — gating on MANUAL_SERVER_MANAGE
+        // hides it from both. If you want operators to SEE but not edit,
+        // add a MANUAL_SERVER_VIEW permission later.
+        PermissionGuard.bindVisible(manualServersSection, Permission.MANUAL_SERVER_MANAGE);
+
+        // Individual-nav gates (section visible for everyone, but
+        // sensitive sub-items hidden):
         PermissionGuard.bindVisible(pmtaConfigNav, Permission.PMTA_CONFIG);
+        PermissionGuard.bindVisible(pmtaStatusNav, Permission.PMTA_CONFIG);
+        PermissionGuard.bindVisible(pmtaDkimNav, Permission.PMTA_CONFIG);
+        PermissionGuard.bindVisible(pmtaQueueNav, Permission.PMTA_CONFIG);
         PermissionGuard.bindVisible(sshCredentialsNav, Permission.SSH_MANAGE);
         PermissionGuard.bindVisible(awsSpotInstancesNav, Permission.EC2_LAUNCH);
+        // Bulk Operations + Automation invoke multiple destructive ops in
+        // sequence — gate on OPERATIONS_EXECUTE (which OPERATOR has), but
+        // VIEWER / DNS_MANAGER shouldn't see them.
+        PermissionGuard.bindVisible(bulkOpsNav, Permission.OPERATIONS_EXECUTE);
+        PermissionGuard.bindVisible(automationNav, Permission.OPERATIONS_EXECUTE);
 
         // Theme toggle at bottom of sidebar
         Region sidebarSpacer = new Region();
@@ -8245,6 +8267,25 @@ public class MainController {
     private void executeInstanceAction(String actionName, List<String> instanceIds, String instanceNames,
                                        Label statusLabel, Runnable refreshAction,
                                        java.util.function.Function<List<String>, EC2InstanceService.OperationResult> action) {
+        // Permission guard — previously missing. An operator with
+        // OPERATIONS_EXECUTE may power-cycle instances; a VIEWER may not.
+        // Terminate is an even stronger action and is already separately
+        // guarded at the button-click site via EC2_TERMINATE.
+        if (!UserSession.getInstance().hasPermission(Permission.OPERATIONS_EXECUTE)) {
+            statusLabel.setText("✗ Permission denied: " + actionName
+                    + " requires Operations Execute.");
+            com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel,
+                    com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.DANGER);
+            statusLabel.setVisible(true);
+            statusLabel.setManaged(true);
+            try {
+                UserSession.getInstance().audit(UserSession.AuditAction.PERMISSION_DENIED,
+                        "Attempted EC2 " + actionName + " on " + instanceIds.size()
+                        + " instance(s) without OPERATIONS_EXECUTE");
+            } catch (Throwable ignored) {}
+            return;
+        }
+
         if (!hasActiveAwsSession()) {
             statusLabel.setText("⚠ No active AWS session.");
             com.agency.mtacontrol.ui.theme.StyleUtils.applyStatusLabel(statusLabel, com.agency.mtacontrol.ui.theme.StyleUtils.StatusLabelType.WARNING);
