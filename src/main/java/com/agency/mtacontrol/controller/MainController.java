@@ -57,7 +57,6 @@ import com.agency.mtacontrol.ui.components.SshCredentialManagerDialog;
 import com.agency.mtacontrol.ui.components.SetPtrDialog;
 import com.agency.mtacontrol.ui.components.NotificationDrawer;
 import com.agency.mtacontrol.ui.components.ToastNotification;
-import com.agency.mtacontrol.ui.components.WelcomeTourDialog;
 import com.agency.mtacontrol.ui.components.HealthHeatmap;
 import com.agency.mtacontrol.ui.components.MetricChip;
 import com.agency.mtacontrol.ui.components.SparklineChart;
@@ -523,26 +522,6 @@ public class MainController {
             }
         } catch (Exception e) {
             log.warn("BackgroundJobManager bootstrap failed: {}", e.getMessage());
-        }
-
-        // Show welcome tour on first launch (after the dashboard renders)
-        try {
-            com.agency.mtacontrol.service.UserPreferencesService prefs =
-                com.agency.mtacontrol.service.UserPreferencesService.getInstance();
-            if (prefs != null && !prefs.isWelcomeTourCompleted()) {
-                Platform.runLater(() -> {
-                    try {
-                        Stage owner = (Stage) contentArea.getScene().getWindow();
-                        WelcomeTourDialog tour = WelcomeTourDialog.buildDefaultTour(owner);
-                        tour.setOnHidden(ev -> prefs.setWelcomeTourCompleted(true));
-                        tour.start();
-                    } catch (Exception ex) {
-                        log.warn("Could not show welcome tour: {}", ex.getMessage());
-                    }
-                });
-            }
-        } catch (Exception e) {
-            log.warn("Welcome tour check failed: {}", e.getMessage());
         }
 
         log.info("Deferred initialization complete");
@@ -8124,31 +8103,7 @@ public class MainController {
         // Enhanced table toolbar (column toggle + CSV export)
         HBox tableEnhancerBar = new TableViewEnhancer<>(table).buildCompactToolbar();
 
-        // Fleet health heatmap above the table — shows colored grid of all instances
-        HealthHeatmap<Server> ec2Heatmap = new HealthHeatmap<>();
-        ec2Heatmap.setTitle("Fleet Health");
-        ec2Heatmap.setOnCellClick(s -> {
-            table.getSelectionModel().select(s);
-            table.scrollTo(s);
-        });
-        Runnable refreshEc2Heatmap = () -> ec2Heatmap.setItems(cachedServers,
-            s -> s.getDisplayName() != null ? s.getDisplayName() : (s.getId() != null ? s.getId() : "server"),
-            s -> {
-                Server.HealthStatus hs = s.getHealthStatus();
-                if (hs == Server.HealthStatus.HEALTHY) return HealthHeatmap.Status.HEALTHY;
-                if (hs == Server.HealthStatus.NEEDS_ATTENTION) return HealthHeatmap.Status.WARNING;
-                if (hs == Server.HealthStatus.CRITICAL) return HealthHeatmap.Status.CRITICAL;
-                return HealthHeatmap.Status.UNKNOWN;
-            });
-        refreshEc2Heatmap.run();
-        // Refresh heatmap whenever cachedServers changes
-        cachedServers.addListener((javafx.collections.ListChangeListener<Server>) c -> refreshEc2Heatmap.run());
-
-        TitledPane heatmapPane = new TitledPane("Fleet Visualization", ec2Heatmap);
-        heatmapPane.setExpanded(false);
-        heatmapPane.getStyleClass().add("card-flat");
-
-        view.getChildren().addAll(titleBox, chipsBar, searchBar, statusLabel, actionBar, heatmapPane, tableEnhancerBar, table, rowCountLabel);
+        view.getChildren().addAll(titleBox, chipsBar, searchBar, statusLabel, actionBar, tableEnhancerBar, table, rowCountLabel);
 
         // Staggered entrance
         com.agency.mtacontrol.ui.PageTransitions.staggerFadeIn(50, titleBox, searchBar, actionBar, table).play();
@@ -15520,36 +15475,6 @@ public class MainController {
 
         shortcutsRow.getChildren().addAll(shortcutsIconBox, shortcutsInfo, viewShortcutsBtn, rebindShortcutsBtn);
 
-        // Welcome tour row — re-runnable
-        HBox tourRow = new HBox(12);
-        tourRow.getStyleClass().add("settings-provider-row");
-        tourRow.setAlignment(Pos.CENTER_LEFT);
-
-        StackPane tourIconBox = buildSettingsIconBox(FontAwesomeSolid.ROCKET, AppTheme.PRIMARY);
-        VBox tourInfo = new VBox(2);
-        Label tourName = new Label("Welcome Tour");
-        tourName.getStyleClass().add("label-section-header");
-        Label tourDesc = new Label("Replay the introductory feature tour");
-        tourDesc.getStyleClass().add("label-caption");
-        tourInfo.getChildren().addAll(tourName, tourDesc);
-        HBox.setHgrow(tourInfo, Priority.ALWAYS);
-
-        Button replayTourBtn = new Button("Replay");
-        FontIcon replayIcon = new FontIcon(FontAwesomeSolid.REDO);
-        replayIcon.setIconSize(12);
-        replayTourBtn.setGraphic(replayIcon);
-        replayTourBtn.getStyleClass().addAll("button");
-        replayTourBtn.setOnAction(e -> {
-            try {
-                Stage owner = (Stage) contentArea.getScene().getWindow();
-                WelcomeTourDialog tour = WelcomeTourDialog.buildDefaultTour(owner);
-                tour.start();
-            } catch (Exception ex) {
-                ToastNotification.error("Could not show tour: " + ex.getMessage());
-            }
-        });
-        tourRow.getChildren().addAll(tourIconBox, tourInfo, replayTourBtn);
-
         // Version info row
         HBox versionRow = new HBox(12);
         versionRow.getStyleClass().add("settings-info-row");
@@ -15565,7 +15490,7 @@ public class MainController {
         verInfo.getChildren().addAll(verName, verDesc);
         versionRow.getChildren().addAll(verIconBox, verInfo);
 
-        appRows.getChildren().addAll(themeRow, densityRow, contrastRow, soundRow, alertsRow, schedRow, reportRow, shortcutsRow, tourRow, versionRow);
+        appRows.getChildren().addAll(themeRow, densityRow, contrastRow, soundRow, alertsRow, schedRow, reportRow, shortcutsRow, versionRow);
         appCard.getChildren().add(appRows);
 
         // ===== Team Sync Card =====
