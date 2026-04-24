@@ -8,12 +8,17 @@ import com.agency.mtacontrol.service.sync.S3SyncService;
 import com.agency.mtacontrol.service.sync.SyncResult;
 import com.agency.mtacontrol.service.sync.TeamSyncConfigStore;
 import javafx.application.Platform;
+import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.layout.*;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Circle;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
+import org.kordamp.ikonli.javafx.FontIcon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -23,30 +28,99 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * Admin dialog for configuring S3-based team vault synchronization.
- * Allows setting up the S3 bucket, initializing the remote, and generating join codes.
+ *
+ * <p>Four visible steps the admin walks through:
+ * <ol>
+ *   <li><b>Configure</b> — bucket + region + IAM credentials</li>
+ *   <li><b>Test</b>      — HeadBucket round-trip to prove connectivity</li>
+ *   <li><b>Initialize</b> — first push of vault.enc + users.enc to the S3 prefix</li>
+ *   <li><b>Share</b>     — generate a join code (optionally passphrase-encrypted)</li>
+ * </ol>
+ *
+ * <p>The dialog shows a step indicator strip so the admin can see their
+ * progress. Each action button enables only when its prerequisite step
+ * has succeeded — you can't Initialize before Test passes, can't Share
+ * before Initialize succeeds. This replaces the old "all four buttons
+ * enabled at once, hope you click in the right order" pattern.
  */
 public class TeamSyncSetupDialog extends BaseDialog<TeamSyncConfig> {
 
     private static final Logger log = LoggerFactory.getLogger(TeamSyncSetupDialog.class);
+
+    /** IAM policy the admin needs to attach to the sync user. Kept here
+     *  so the "View IAM Policy" button can copy it to clipboard. Matches
+     *  what the app actually needs (bucket-level + object-level + optional
+     *  versioning / lifecycle for auto-setup). */
+    private static final String IAM_POLICY_TEMPLATE = """
+            {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Sid": "BucketLevelAccess",
+                  "Effect": "Allow",
+                  "Action": [
+                    "s3:ListBucket",
+                    "s3:GetBucketLocation",
+                    "s3:ListBucketVersions",
+                    "s3:GetBucketVersioning",
+                    "s3:PutBucketVersioning",
+                    "s3:GetLifecycleConfiguration",
+                    "s3:PutLifecycleConfiguration"
+                  ],
+                  "Resource": "arn:aws:s3:::<YOUR-BUCKET-NAME>"
+                },
+                {
+                  "Sid": "ObjectReadWrite",
+                  "Effect": "Allow",
+                  "Action": [
+                    "s3:GetObject",
+                    "s3:GetObjectVersion",
+                    "s3:PutObject",
+                    "s3:DeleteObject"
+                  ],
+                  "Resource": "arn:aws:s3:::<YOUR-BUCKET-NAME>/*"
+                }
+              ]
+            }
+            """;
 
     private final VaultService vaultService;
     private final UserService userService;
     private final Path appDataDir;
     private final TeamSyncConfigStore configStore;
 
+    // ── Form controls ──
     private TextField bucketField;
     private ComboBox<String> regionCombo;
     private TextField accessKeyField;
     private PasswordField secretKeyField;
-    private Label statusLabel;
-    private ProgressIndicator progressIndicator;
+    private TextField secretKeyPlainField;
+    private ToggleButton revealSecretToggle;
+
+    // ── Status / step UI ──
+    private final HBox stepStrip = new HBox(0);
+    private final Circle[] stepDots = new Circle[4];
+    private final Label[] stepLabels = new Label[4];
+    private final VBox statusCard = new VBox(4);
+    private final FontIcon statusIcon = new FontIcon();
+    private final Label statusMessage = new Label();
+    private final ProgressIndicator progressIndicator = new ProgressIndicator();
+
+    // ── Action buttons ──
     private Button testButton;
     private Button initButton;
     private Button generateCodeButton;
+
+    // ── Join code output ──
+    private VBox joinCodeSection;
     private TextArea joinCodeArea;
 
     private S3SyncService syncService;
     private TeamSyncConfig resultConfig;
+
+    /** Current step (0-based). Step 0 = Configure (editing), 1 = Test passed,
+     *  2 = Initialized, 3 = Join code generated. */
+    private int currentStep = 0;
 
     public TeamSyncSetupDialog(VaultService vaultService, UserService userService,
                                 Path appDataDir, TeamSyncConfigStore configStore) {
@@ -59,15 +133,18 @@ public class TeamSyncSetupDialog extends BaseDialog<TeamSyncConfig> {
         setHeaderDescription("Configure an S3 bucket to share your vault with team members.");
         buildContent();
         wrapContentInScrollPane();
-        setDialogSizeConstraints(450, 540, 640, 500, 620, 750);
+        setDialogSizeConstraints(520, 620, 720, 560, 680, 820);
 
         setResultConverter(buttonType -> resultConfig);
     }
 
-    private void buildContent() {
-        // S3 Configuration section
-        Label configSection = createSectionHeader("S3 Configuration");
+    // ==================== Layout ====================
 
+    private void buildContent() {
+        addContent(buildStepStrip());
+        addContent(createSeparator());
+
+        // ── S3 Configuration ──
         bucketField = createStyledTextField("my-team-vault-bucket");
         regionCombo = createStyledComboBox();
         regionCombo.getItems().addAll(
@@ -77,74 +154,29 @@ public class TeamSyncSetupDialog extends BaseDialog<TeamSyncConfig> {
                 "sa-east-1", "ca-central-1", "me-south-1", "af-south-1"
         );
         regionCombo.setValue("eu-west-1");
+        addContent(createSectionHeader("S3 Configuration"));
+        addContent(createFormRow("S3 Bucket", bucketField));
+        addContent(createFormRow("Region", regionCombo));
 
-        addContent(
-                configSection,
-                createFormRow("S3 Bucket", bucketField),
-                createFormRow("Region", regionCombo)
-        );
-
-        // IAM Credentials section
-        Label credSection = createSectionHeader("IAM Credentials");
-        Label credInfo = new Label("Create an IAM user with S3-only access to this bucket. See the IAM policy template.");
-        credInfo.setWrapText(true);
-        credInfo.setStyle("-fx-font-size: 12px; -fx-text-fill: " + COLOR_TEXT_SUBTLE + ";");
+        // ── IAM Credentials ──
+        addContent(createSeparator());
+        addContent(buildIamHeader());
 
         accessKeyField = createStyledTextField("AKIA...");
-        secretKeyField = new PasswordField();
-        secretKeyField.setPromptText("Secret access key");
-        secretKeyField.setStyle("-fx-font-size: 13px; -fx-padding: 8 12; " +
-                "-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: " + COLOR_BORDER + "; " +
-                "-fx-border-radius: 4; -fx-background-radius: 4;");
-        secretKeyField.setPrefHeight(36);
+        addContent(createFormRow("Access Key ID", accessKeyField));
+        addContent(createFormRow("Secret Key", buildSecretKeyControl()));
 
-        addContent(
-                createSeparator(),
-                credSection, credInfo,
-                createFormRow("Access Key ID", accessKeyField),
-                createFormRow("Secret Key", secretKeyField)
-        );
+        // ── Status card + progress ──
+        addContent(createSeparator());
+        addContent(buildStatusCard());
 
-        // Status and progress
-        statusLabel = new Label();
-        statusLabel.setWrapText(true);
-        statusLabel.getStyleClass().add("font-sm");
-        statusLabel.setVisible(false);
+        // ── Join code area (hidden until Share step) ──
+        joinCodeSection = buildJoinCodeSection();
+        addContent(joinCodeSection);
+        joinCodeSection.setVisible(false);
+        joinCodeSection.setManaged(false);
 
-        progressIndicator = new ProgressIndicator();
-        progressIndicator.setMaxSize(20, 20);
-        progressIndicator.setVisible(false);
-
-        HBox statusBox = new HBox(8);
-        statusBox.setAlignment(Pos.CENTER_LEFT);
-        statusBox.getChildren().addAll(progressIndicator, statusLabel);
-
-        addContent(createSeparator(), statusBox);
-
-        // Join code output area (hidden until generated)
-        Label codeSection = createSectionHeader("Team Join Code");
-        codeSection.setVisible(false);
-        codeSection.setManaged(false);
-
-        joinCodeArea = createStyledTextArea("", 3);
-        joinCodeArea.setEditable(false);
-        joinCodeArea.setVisible(false);
-        joinCodeArea.setManaged(false);
-
-        Button copyButton = new Button("Copy to Clipboard");
-        styleSecondaryButton(copyButton);
-        copyButton.setVisible(false);
-        copyButton.setManaged(false);
-        copyButton.setOnAction(e -> {
-            ClipboardContent content = new ClipboardContent();
-            content.putString(joinCodeArea.getText());
-            Clipboard.getSystemClipboard().setContent(content);
-            showStatus("Join code copied to clipboard!", false);
-        });
-
-        addContent(codeSection, joinCodeArea, copyButton);
-
-        // Footer buttons
+        // ── Footer buttons ──
         Button cancelBtn = new Button("Cancel");
         styleSecondaryButton(cancelBtn);
         cancelBtn.setOnAction(e -> {
@@ -165,33 +197,246 @@ public class TeamSyncSetupDialog extends BaseDialog<TeamSyncConfig> {
         generateCodeButton = new Button("Generate Join Code");
         styleSuccessButton(generateCodeButton);
         generateCodeButton.setDisable(true);
-        generateCodeButton.setOnAction(e -> {
-            String code = S3SyncService.generateJoinCode(resultConfig);
-            joinCodeArea.setText(code);
-
-            // Show code UI
-            for (var node : contentContainer.getChildren()) {
-                if (node == codeSection || node == joinCodeArea || node == copyButton) {
-                    node.setVisible(true);
-                    node.setManaged(true);
-                }
-            }
-            codeSection.setVisible(true);
-            codeSection.setManaged(true);
-            joinCodeArea.setVisible(true);
-            joinCodeArea.setManaged(true);
-            copyButton.setVisible(true);
-            copyButton.setManaged(true);
-        });
+        generateCodeButton.setOnAction(e -> handleGenerateJoinCode());
 
         setFooterButtons(cancelBtn, testButton, initButton, generateCodeButton);
+
+        updateStep(0);
     }
+
+    // ── Step strip ──
+
+    private Node buildStepStrip() {
+        HBox strip = new HBox(0);
+        strip.setAlignment(Pos.CENTER_LEFT);
+        strip.setPadding(new Insets(8, 0, 8, 0));
+
+        String[] labels = {"Configure", "Test", "Initialize", "Share"};
+        for (int i = 0; i < labels.length; i++) {
+            stepDots[i] = new Circle(7, Color.web(AppTheme.border()));
+            stepDots[i].setStroke(Color.web(AppTheme.border()));
+            stepDots[i].setStrokeWidth(1);
+
+            stepLabels[i] = new Label(labels[i]);
+            stepLabels[i].setStyle("-fx-font-size: 11px; -fx-font-weight: 600; -fx-text-fill: "
+                    + AppTheme.textSecondary() + ";");
+
+            VBox item = new VBox(4, stepDots[i], stepLabels[i]);
+            item.setAlignment(Pos.CENTER);
+            item.setPrefWidth(110);
+            strip.getChildren().add(item);
+
+            if (i < labels.length - 1) {
+                Region connector = new Region();
+                connector.setPrefHeight(2);
+                connector.setMaxHeight(2);
+                HBox.setHgrow(connector, Priority.ALWAYS);
+                connector.setStyle("-fx-background-color: " + AppTheme.border() + ";");
+                VBox connectorWrap = new VBox(connector);
+                connectorWrap.setAlignment(Pos.CENTER);
+                connectorWrap.setPadding(new Insets(0, 0, 18, 0));
+                HBox.setHgrow(connectorWrap, Priority.ALWAYS);
+                strip.getChildren().add(connectorWrap);
+            }
+        }
+        stepStrip.getChildren().setAll(strip);
+        return stepStrip;
+    }
+
+    private void updateStep(int step) {
+        this.currentStep = step;
+        for (int i = 0; i < stepDots.length; i++) {
+            boolean done = i < step;
+            boolean active = i == step;
+            Color dot = done
+                    ? Color.web(AppTheme.SUCCESS)
+                    : active ? Color.web(AppTheme.PRIMARY) : Color.web(AppTheme.border());
+            stepDots[i].setFill(dot);
+            stepDots[i].setStroke(dot);
+            String color = done ? AppTheme.SUCCESS
+                    : active ? AppTheme.PRIMARY : AppTheme.textSecondary();
+            String weight = active ? "700" : "600";
+            stepLabels[i].setStyle("-fx-font-size: 11px; -fx-font-weight: " + weight
+                    + "; -fx-text-fill: " + color + ";");
+        }
+    }
+
+    // ── IAM header with "View Policy" helper ──
+
+    private Node buildIamHeader() {
+        Label credSection = createSectionHeader("IAM Credentials");
+        Label credInfo = new Label(
+                "Create an IAM user with S3 access scoped to this bucket. "
+                + "Click \"View IAM Policy\" to copy a ready-made policy to your clipboard.");
+        credInfo.setWrapText(true);
+        credInfo.setStyle("-fx-font-size: 12px; -fx-text-fill: " + COLOR_TEXT_SUBTLE + ";");
+
+        Button iamPolicyBtn = new Button("View IAM Policy");
+        FontIcon copyIcon = new FontIcon(FontAwesomeSolid.COPY);
+        copyIcon.setIconSize(11);
+        iamPolicyBtn.setGraphic(copyIcon);
+        styleSecondaryButton(iamPolicyBtn);
+        iamPolicyBtn.setOnAction(e -> {
+            String policy = IAM_POLICY_TEMPLATE;
+            String bucket = bucketField.getText().trim();
+            if (!bucket.isBlank()) {
+                policy = policy.replace("<YOUR-BUCKET-NAME>", bucket);
+            }
+            ClipboardContent content = new ClipboardContent();
+            content.putString(policy);
+            Clipboard.getSystemClipboard().setContent(content);
+            showStatus("IAM policy copied to clipboard — paste into AWS Console → IAM → Users.",
+                    StatusKind.INFO);
+        });
+
+        HBox topRow = new HBox(10, credSection, iamPolicyBtn);
+        topRow.setAlignment(Pos.CENTER_LEFT);
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        topRow.getChildren().add(1, spacer);
+
+        VBox box = new VBox(6, topRow, credInfo);
+        return box;
+    }
+
+    // ── Secret key field with reveal toggle ──
+
+    private Node buildSecretKeyControl() {
+        secretKeyField = new PasswordField();
+        secretKeyField.setPromptText("Secret access key");
+        styleLikeTextField(secretKeyField);
+
+        secretKeyPlainField = new TextField();
+        secretKeyPlainField.setPromptText("Secret access key");
+        styleLikeTextField(secretKeyPlainField);
+        secretKeyPlainField.setVisible(false);
+        secretKeyPlainField.setManaged(false);
+
+        // Keep the two fields' values bound so toggling doesn't lose input
+        secretKeyField.textProperty().bindBidirectional(secretKeyPlainField.textProperty());
+
+        revealSecretToggle = new ToggleButton();
+        FontIcon eye = new FontIcon(FontAwesomeSolid.EYE);
+        eye.setIconSize(12);
+        revealSecretToggle.setGraphic(eye);
+        revealSecretToggle.setTooltip(new Tooltip("Show / hide secret"));
+        revealSecretToggle.setStyle("-fx-background-color: transparent; -fx-border-color: "
+                + COLOR_BORDER + "; -fx-border-radius: 4; -fx-padding: 6 8;");
+        revealSecretToggle.setOnAction(e -> {
+            boolean shown = revealSecretToggle.isSelected();
+            secretKeyPlainField.setVisible(shown);
+            secretKeyPlainField.setManaged(shown);
+            secretKeyField.setVisible(!shown);
+            secretKeyField.setManaged(!shown);
+            FontIcon icon = new FontIcon(shown ? FontAwesomeSolid.EYE_SLASH : FontAwesomeSolid.EYE);
+            icon.setIconSize(12);
+            revealSecretToggle.setGraphic(icon);
+        });
+
+        StackPane stack = new StackPane(secretKeyField, secretKeyPlainField);
+        HBox.setHgrow(stack, Priority.ALWAYS);
+        HBox row = new HBox(6, stack, revealSecretToggle);
+        row.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(row, Priority.ALWAYS);
+        return row;
+    }
+
+    private void styleLikeTextField(TextInputControl field) {
+        field.setStyle("-fx-font-size: 13px; -fx-padding: 8 12; "
+                + "-fx-background-color: " + AppTheme.surface() + "; -fx-border-color: "
+                + COLOR_BORDER + "; -fx-border-radius: 4; -fx-background-radius: 4;");
+        field.setPrefHeight(36);
+    }
+
+    // ── Status card ──
+
+    private enum StatusKind {
+        IDLE, INFO, SUCCESS, WARNING, ERROR
+    }
+
+    private Node buildStatusCard() {
+        statusIcon.setIconSize(16);
+        statusMessage.setWrapText(true);
+        statusMessage.setStyle("-fx-font-size: 12px; -fx-font-weight: 500;");
+
+        HBox row = new HBox(8, progressIndicator, statusIcon, statusMessage);
+        row.setAlignment(Pos.CENTER_LEFT);
+        progressIndicator.setMaxSize(16, 16);
+        progressIndicator.setVisible(false);
+        progressIndicator.setManaged(false);
+
+        statusCard.getChildren().setAll(row);
+        statusCard.setPadding(new Insets(10, 12, 10, 12));
+        statusCard.setMaxWidth(Double.MAX_VALUE);
+        // Start hidden — only visible once something to say
+        statusCard.setVisible(false);
+        statusCard.setManaged(false);
+        applyStatusKind(StatusKind.IDLE);
+        return statusCard;
+    }
+
+    private void applyStatusKind(StatusKind kind) {
+        String bg, fg, border, iconLit;
+        switch (kind) {
+            case SUCCESS -> { bg = "rgba(34,197,94,0.12)"; fg = AppTheme.SUCCESS; border = AppTheme.SUCCESS; iconLit = FontAwesomeSolid.CHECK_CIRCLE.getDescription(); }
+            case WARNING -> { bg = "rgba(245,158,11,0.12)"; fg = AppTheme.WARNING; border = AppTheme.WARNING; iconLit = FontAwesomeSolid.EXCLAMATION_TRIANGLE.getDescription(); }
+            case ERROR   -> { bg = "rgba(239,68,68,0.12)";  fg = AppTheme.DANGER;  border = AppTheme.DANGER;  iconLit = FontAwesomeSolid.TIMES_CIRCLE.getDescription(); }
+            case INFO    -> { bg = "rgba(59,130,246,0.10)"; fg = AppTheme.INFO;    border = AppTheme.INFO;    iconLit = FontAwesomeSolid.INFO_CIRCLE.getDescription(); }
+            default      -> { bg = "transparent";           fg = AppTheme.textSecondary(); border = COLOR_BORDER; iconLit = FontAwesomeSolid.CIRCLE.getDescription(); }
+        }
+        statusCard.setStyle("-fx-background-color: " + bg + "; -fx-border-color: " + border
+                + "; -fx-border-radius: 6; -fx-background-radius: 6;");
+        statusMessage.setStyle("-fx-font-size: 12px; -fx-font-weight: 500; -fx-text-fill: " + fg + ";");
+        statusIcon.setIconLiteral(iconLit);
+        try { statusIcon.setIconColor(Color.web(fg)); } catch (Exception ignored) {}
+    }
+
+    private void showStatus(String message, StatusKind kind) {
+        statusMessage.setText(message);
+        applyStatusKind(kind);
+        statusCard.setVisible(true);
+        statusCard.setManaged(true);
+    }
+
+    // ── Join code section ──
+
+    private VBox buildJoinCodeSection() {
+        Label header = createSectionHeader("Team Join Code");
+        Label hint = new Label(
+                "Share this code with teammates. They'll enter it in \"Join Team\" on their install "
+                + "to connect to the same S3 vault. You can generate a fresh code at any time from Settings.");
+        hint.setWrapText(true);
+        hint.setStyle("-fx-font-size: 12px; -fx-text-fill: " + COLOR_TEXT_SUBTLE + ";");
+
+        joinCodeArea = createStyledTextArea("", 3);
+        joinCodeArea.setEditable(false);
+
+        Button copyButton = new Button("Copy to Clipboard");
+        FontIcon copyIcon = new FontIcon(FontAwesomeSolid.COPY);
+        copyIcon.setIconSize(11);
+        copyButton.setGraphic(copyIcon);
+        styleSecondaryButton(copyButton);
+        copyButton.setOnAction(e -> {
+            ClipboardContent content = new ClipboardContent();
+            content.putString(joinCodeArea.getText());
+            Clipboard.getSystemClipboard().setContent(content);
+            showStatus("Join code copied to clipboard.", StatusKind.SUCCESS);
+        });
+
+        HBox btnRow = new HBox(8, copyButton);
+        btnRow.setAlignment(Pos.CENTER_LEFT);
+
+        VBox box = new VBox(8, createSeparator(), header, hint, joinCodeArea, btnRow);
+        return box;
+    }
+
+    // ==================== Actions ====================
 
     private void handleTestConnection() {
         if (!validateFields()) return;
 
         setWorking(true);
-        showStatus("Testing connection...", false);
+        showStatus("Testing connection…", StatusKind.INFO);
 
         TeamSyncConfig config = buildConfig();
 
@@ -206,17 +451,22 @@ public class TeamSyncSetupDialog extends BaseDialog<TeamSyncConfig> {
                 Platform.runLater(() -> {
                     setWorking(false);
                     if (connected) {
-                        showStatus("Connection successful!", false);
+                        showStatus("Connection successful — your IAM user can reach the bucket.",
+                                StatusKind.SUCCESS);
                         initButton.setDisable(false);
+                        updateStep(2);
                     } else {
-                        showStatus("Connection failed. Check bucket name, region, and credentials.", true);
+                        showStatus(
+                                "Connection failed. Verify the bucket exists in the selected region "
+                                + "and that your IAM user has s3:ListBucket + object read/write.",
+                                StatusKind.ERROR);
                         initButton.setDisable(true);
                     }
                 });
             } catch (Exception e) {
                 Platform.runLater(() -> {
                     setWorking(false);
-                    showStatus("Connection error: " + e.getMessage(), true);
+                    showStatus("Connection error: " + e.getMessage(), StatusKind.ERROR);
                 });
             }
         });
@@ -224,7 +474,7 @@ public class TeamSyncSetupDialog extends BaseDialog<TeamSyncConfig> {
 
     private void handleInitialize() {
         setWorking(true);
-        showStatus("Pushing vault to S3...", false);
+        showStatus("Pushing vault to S3…", StatusKind.INFO);
 
         String username = com.agency.mtacontrol.security.UserSession.getInstance().getUsername();
 
@@ -246,22 +496,36 @@ public class TeamSyncSetupDialog extends BaseDialog<TeamSyncConfig> {
                         resultConfig.setLastSyncAt(syncService.getConfig().getLastSyncAt());
                         resultConfig.setLastSyncedBy(syncService.getConfig().getLastSyncedBy());
 
-                        showStatus("Remote initialized successfully! Generate a join code to share with your team.", false);
+                        showStatus(
+                                "Remote initialized. Generate a join code to share with teammates.",
+                                StatusKind.SUCCESS);
                         generateCodeButton.setDisable(false);
                         initButton.setDisable(true);
+                        updateStep(3);
                     } else {
-                        showStatus("Initialization failed: " + result.message(), true);
+                        showStatus("Initialization failed: " + result.message(), StatusKind.ERROR);
                     }
                 });
             } catch (Exception e) {
                 log.error("Failed to initialize remote", e);
                 Platform.runLater(() -> {
                     setWorking(false);
-                    showStatus("Error: " + e.getMessage(), true);
+                    showStatus("Error: " + e.getMessage(), StatusKind.ERROR);
                 });
             }
         });
     }
+
+    private void handleGenerateJoinCode() {
+        String code = S3SyncService.generateJoinCode(resultConfig);
+        joinCodeArea.setText(code);
+        joinCodeSection.setVisible(true);
+        joinCodeSection.setManaged(true);
+        showStatus("Join code generated. Copy and share it securely with your team.",
+                StatusKind.SUCCESS);
+    }
+
+    // ==================== Helpers ====================
 
     private TeamSyncConfig buildConfig() {
         TeamSyncConfig config = new TeamSyncConfig();
@@ -278,34 +542,36 @@ public class TeamSyncSetupDialog extends BaseDialog<TeamSyncConfig> {
 
     private boolean validateFields() {
         if (bucketField.getText().trim().isEmpty()) {
-            showStatus("Please enter an S3 bucket name.", true);
+            showStatus("Please enter an S3 bucket name.", StatusKind.WARNING);
+            bucketField.requestFocus();
             return false;
         }
         if (accessKeyField.getText().trim().isEmpty()) {
-            showStatus("Please enter an IAM access key ID.", true);
+            showStatus("Please enter the IAM access key ID.", StatusKind.WARNING);
+            accessKeyField.requestFocus();
             return false;
         }
         if (secretKeyField.getText().trim().isEmpty()) {
-            showStatus("Please enter an IAM secret access key.", true);
+            showStatus("Please enter the IAM secret access key.", StatusKind.WARNING);
+            (revealSecretToggle.isSelected() ? secretKeyPlainField : secretKeyField).requestFocus();
             return false;
         }
         return true;
     }
 
-    private void showStatus(String message, boolean isError) {
-        statusLabel.setText(message);
-        statusLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " +
-                (isError ? COLOR_DANGER : COLOR_SUCCESS) + ";");
-        statusLabel.setVisible(true);
-    }
-
     private void setWorking(boolean working) {
         progressIndicator.setVisible(working);
+        progressIndicator.setManaged(working);
+        statusIcon.setVisible(!working);
+        statusIcon.setManaged(!working);
         testButton.setDisable(working);
-        initButton.setDisable(working);
+        initButton.setDisable(working || currentStep < 2);
+        generateCodeButton.setDisable(working || currentStep < 3);
         bucketField.setDisable(working);
         regionCombo.setDisable(working);
         accessKeyField.setDisable(working);
         secretKeyField.setDisable(working);
+        secretKeyPlainField.setDisable(working);
+        revealSecretToggle.setDisable(working);
     }
 }
