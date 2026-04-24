@@ -7,16 +7,19 @@ import com.agency.mtacontrol.security.VaultService;
 import com.agency.mtacontrol.service.sync.S3SyncService;
 import com.agency.mtacontrol.service.sync.SyncResult;
 import com.agency.mtacontrol.service.sync.TeamSyncConfigStore;
+import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.*;
+import javafx.scene.image.ImageView;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
+import javafx.util.Duration;
 import org.kordamp.ikonli.fontawesome5.FontAwesomeSolid;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.slf4j.Logger;
@@ -111,9 +114,18 @@ public class TeamSyncSetupDialog extends BaseDialog<TeamSyncConfig> {
     private Button initButton;
     private Button generateCodeButton;
 
+    // ── Live bucket precheck ──
+    private final Label precheckHint = new Label();
+    private final PauseTransition precheckDebounce = new PauseTransition(Duration.millis(650));
+    private Button applyDetectedRegionBtn;
+
     // ── Join code output ──
     private VBox joinCodeSection;
     private TextArea joinCodeArea;
+    private ImageView joinCodeQrView;
+    private ToggleButton qrToggle;
+    private CheckBox encryptJoinCodeCheck;
+    private PasswordField joinPassphraseField;
 
     private S3SyncService syncService;
     private TeamSyncConfig resultConfig;
@@ -158,6 +170,19 @@ public class TeamSyncSetupDialog extends BaseDialog<TeamSyncConfig> {
         addContent(createFormRow("S3 Bucket", bucketField));
         addContent(createFormRow("Region", regionCombo));
 
+        // Live bucket-exists + region auto-detect hint row (appears once
+        // all four fields are non-empty; debounced so we don't thrash
+        // HeadBucket on every keystroke).
+        precheckHint.setWrapText(true);
+        precheckHint.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_TEXT_SUBTLE + ";");
+        applyDetectedRegionBtn = new Button("Use this region");
+        applyDetectedRegionBtn.setVisible(false);
+        applyDetectedRegionBtn.setManaged(false);
+        styleSecondaryButton(applyDetectedRegionBtn);
+        HBox precheckRow = new HBox(8, precheckHint, applyDetectedRegionBtn);
+        precheckRow.setAlignment(Pos.CENTER_LEFT);
+        addContent(precheckRow);
+
         // ── IAM Credentials ──
         addContent(createSeparator());
         addContent(buildIamHeader());
@@ -201,7 +226,70 @@ public class TeamSyncSetupDialog extends BaseDialog<TeamSyncConfig> {
 
         setFooterButtons(cancelBtn, testButton, initButton, generateCodeButton);
 
+        // Wire live bucket precheck: any change to the four inputs restarts
+        // a 650ms debounce; when it fires, HeadBucket probes the bucket
+        // with the current credentials and shows an inline hint.
+        precheckDebounce.setOnFinished(e -> runBucketPrecheck());
+        Runnable schedule = () -> {
+            precheckHint.setText("");
+            applyDetectedRegionBtn.setVisible(false);
+            applyDetectedRegionBtn.setManaged(false);
+            precheckDebounce.stop();
+            precheckDebounce.playFromStart();
+        };
+        bucketField.textProperty().addListener((o, a, b) -> schedule.run());
+        accessKeyField.textProperty().addListener((o, a, b) -> schedule.run());
+        secretKeyField.textProperty().addListener((o, a, b) -> schedule.run());
+        regionCombo.valueProperty().addListener((o, a, b) -> schedule.run());
+
+        applyDetectedRegionBtn.setOnAction(e -> {
+            String detected = (String) applyDetectedRegionBtn.getUserData();
+            if (detected != null && !detected.isBlank()) {
+                if (!regionCombo.getItems().contains(detected)) regionCombo.getItems().add(detected);
+                regionCombo.setValue(detected);
+            }
+        });
+
+        cancelBtn.setText("Set up later");
+
         updateStep(0);
+    }
+
+    /** Fire a single precheck with current field values. Runs on the IO
+     *  pool so the FX thread stays responsive. Updates the hint label
+     *  + "Use this region" button on completion. */
+    private void runBucketPrecheck() {
+        String bucket = bucketField.getText().trim();
+        String region = regionCombo.getValue();
+        String access = accessKeyField.getText().trim();
+        String secret = secretKeyField.getText().trim();
+        if (bucket.isEmpty() || access.isEmpty() || secret.isEmpty() || region == null) {
+            precheckHint.setText("");
+            return;
+        }
+        precheckHint.setText("Checking bucket…");
+        precheckHint.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_TEXT_SUBTLE + ";");
+
+        CompletableFuture.supplyAsync(() ->
+                S3SyncService.precheckBucket(bucket, region, access, secret))
+                .thenAccept(result -> Platform.runLater(() -> {
+                    String color;
+                    String prefix;
+                    switch (result.outcome) {
+                        case EXISTS -> { color = AppTheme.SUCCESS; prefix = "✓  "; }
+                        case REGION_MISMATCH -> { color = AppTheme.WARNING; prefix = "⚠  "; }
+                        case NOT_FOUND, NETWORK_ERROR -> { color = AppTheme.DANGER; prefix = "✗  "; }
+                        case ACCESS_DENIED, INVALID_CREDENTIALS -> { color = AppTheme.DANGER; prefix = "✗  "; }
+                        default -> { color = COLOR_TEXT_SUBTLE; prefix = ""; }
+                    }
+                    precheckHint.setText(prefix + result.message);
+                    precheckHint.setStyle("-fx-font-size: 11px; -fx-text-fill: " + color + ";");
+                    boolean showApply = result.outcome == S3SyncService.BucketPrecheck.Outcome.REGION_MISMATCH
+                            && result.detectedRegion != null && !result.detectedRegion.isBlank();
+                    applyDetectedRegionBtn.setUserData(result.detectedRegion);
+                    applyDetectedRegionBtn.setVisible(showApply);
+                    applyDetectedRegionBtn.setManaged(showApply);
+                }));
     }
 
     // ── Step strip ──
@@ -403,13 +491,71 @@ public class TeamSyncSetupDialog extends BaseDialog<TeamSyncConfig> {
     private VBox buildJoinCodeSection() {
         Label header = createSectionHeader("Team Join Code");
         Label hint = new Label(
-                "Share this code with teammates. They'll enter it in \"Join Team\" on their install "
-                + "to connect to the same S3 vault. You can generate a fresh code at any time from Settings.");
+                "Share this code with teammates — paste it into \"Join Team\" on their install. "
+                + "Encrypt it with a passphrase you share out-of-band (chat, phone) for extra safety, "
+                + "since plain join codes contain AWS credentials.");
         hint.setWrapText(true);
         hint.setStyle("-fx-font-size: 12px; -fx-text-fill: " + COLOR_TEXT_SUBTLE + ";");
 
+        // Passphrase row — opt-in encryption of the join code
+        encryptJoinCodeCheck = new CheckBox("Encrypt with passphrase");
+        encryptJoinCodeCheck.setStyle("-fx-font-size: 12px;");
+        joinPassphraseField = new PasswordField();
+        joinPassphraseField.setPromptText("Shared passphrase (teammate will be prompted)");
+        joinPassphraseField.setDisable(true);
+        joinPassphraseField.setPrefHeight(34);
+        joinPassphraseField.setStyle("-fx-font-size: 12px; -fx-padding: 6 10;");
+        encryptJoinCodeCheck.selectedProperty().addListener((o, a, b) -> {
+            joinPassphraseField.setDisable(!b);
+            if (!b) joinPassphraseField.clear();
+        });
+        HBox passphraseRow = new HBox(8, encryptJoinCodeCheck, joinPassphraseField);
+        HBox.setHgrow(joinPassphraseField, Priority.ALWAYS);
+        passphraseRow.setAlignment(Pos.CENTER_LEFT);
+
         joinCodeArea = createStyledTextArea("", 3);
         joinCodeArea.setEditable(false);
+
+        // QR code view — toggleable with the text code. Lets a teammate
+        // scan from their phone's camera app rather than copy-pasting a
+        // 300-char base64 blob.
+        joinCodeQrView = new ImageView();
+        joinCodeQrView.setFitWidth(240);
+        joinCodeQrView.setFitHeight(240);
+        joinCodeQrView.setPreserveRatio(true);
+        joinCodeQrView.setVisible(false);
+        joinCodeQrView.setManaged(false);
+        HBox qrWrap = new HBox(joinCodeQrView);
+        qrWrap.setAlignment(Pos.CENTER);
+        qrWrap.setVisible(false);
+        qrWrap.setManaged(false);
+
+        qrToggle = new ToggleButton("Show as QR");
+        FontIcon qrIcon = new FontIcon(FontAwesomeSolid.QRCODE);
+        qrIcon.setIconSize(11);
+        qrToggle.setGraphic(qrIcon);
+        qrToggle.setStyle("-fx-font-size: 12px; -fx-padding: 6 10;");
+        qrToggle.setOnAction(e -> {
+            boolean showQr = qrToggle.isSelected();
+            if (showQr) {
+                var img = QrCodeRenderer.render(joinCodeArea.getText(), 240);
+                if (img == null) {
+                    showStatus("Join code too large to render as QR. Use text.", StatusKind.WARNING);
+                    qrToggle.setSelected(false);
+                    return;
+                }
+                joinCodeQrView.setImage(img);
+                qrToggle.setText("Hide QR");
+            } else {
+                qrToggle.setText("Show as QR");
+            }
+            joinCodeQrView.setVisible(showQr);
+            joinCodeQrView.setManaged(showQr);
+            qrWrap.setVisible(showQr);
+            qrWrap.setManaged(showQr);
+            joinCodeArea.setVisible(!showQr);
+            joinCodeArea.setManaged(!showQr);
+        });
 
         Button copyButton = new Button("Copy to Clipboard");
         FontIcon copyIcon = new FontIcon(FontAwesomeSolid.COPY);
@@ -423,10 +569,11 @@ public class TeamSyncSetupDialog extends BaseDialog<TeamSyncConfig> {
             showStatus("Join code copied to clipboard.", StatusKind.SUCCESS);
         });
 
-        HBox btnRow = new HBox(8, copyButton);
+        HBox btnRow = new HBox(8, copyButton, qrToggle);
         btnRow.setAlignment(Pos.CENTER_LEFT);
 
-        VBox box = new VBox(8, createSeparator(), header, hint, joinCodeArea, btnRow);
+        VBox box = new VBox(8, createSeparator(), header, hint, passphraseRow,
+                joinCodeArea, qrWrap, btnRow);
         return box;
     }
 
@@ -517,11 +664,31 @@ public class TeamSyncSetupDialog extends BaseDialog<TeamSyncConfig> {
     }
 
     private void handleGenerateJoinCode() {
-        String code = S3SyncService.generateJoinCode(resultConfig);
+        String code;
+        boolean encrypted = encryptJoinCodeCheck.isSelected();
+        if (encrypted) {
+            String passphrase = joinPassphraseField.getText();
+            if (passphrase == null || passphrase.length() < 8) {
+                showStatus("Encryption passphrase must be at least 8 characters.",
+                        StatusKind.WARNING);
+                joinPassphraseField.requestFocus();
+                return;
+            }
+            code = S3SyncService.generateJoinCode(resultConfig, passphrase);
+        } else {
+            code = S3SyncService.generateJoinCode(resultConfig);
+        }
         joinCodeArea.setText(code);
         joinCodeSection.setVisible(true);
         joinCodeSection.setManaged(true);
-        showStatus("Join code generated. Copy and share it securely with your team.",
+        // If QR was visible, re-render for the new code
+        if (qrToggle.isSelected()) {
+            var img = QrCodeRenderer.render(code, 240);
+            if (img != null) joinCodeQrView.setImage(img);
+        }
+        showStatus(encrypted
+                ? "Encrypted join code generated. Share the code AND the passphrase (out-of-band)."
+                : "Join code generated. Copy and share it securely with your team.",
                 StatusKind.SUCCESS);
     }
 

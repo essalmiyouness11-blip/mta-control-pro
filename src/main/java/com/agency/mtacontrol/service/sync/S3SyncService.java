@@ -515,6 +515,107 @@ public class S3SyncService {
         }
     }
 
+    /**
+     * Result of {@link #precheckBucket}. Carries bucket-existence +
+     * detected region so the setup dialog can auto-suggest the right
+     * region without making the admin remember it.
+     */
+    public static final class BucketPrecheck {
+        public enum Outcome { EXISTS, REGION_MISMATCH, NOT_FOUND, ACCESS_DENIED, INVALID_CREDENTIALS, NETWORK_ERROR, OTHER }
+        public final Outcome outcome;
+        /** The region AWS reports for the bucket, if we could detect it. */
+        public final String detectedRegion;
+        public final String message;
+        public BucketPrecheck(Outcome outcome, String detectedRegion, String message) {
+            this.outcome = outcome;
+            this.detectedRegion = detectedRegion;
+            this.message = message;
+        }
+    }
+
+    /**
+     * Cheap bucket existence + region probe. Uses HeadBucket which returns
+     * {@code x-amz-bucket-region} even on 301/403, so we can tell the user
+     * "your bucket is actually in eu-west-1, not us-east-1" without needing
+     * perfect credentials or region alignment upfront.
+     *
+     * <p>Intended for live pre-flight feedback in the Team Sync setup
+     * dialog, not for gating actual sync. {@link #initialize} still
+     * performs the full channel + config validation.
+     */
+    public static BucketPrecheck precheckBucket(String bucketName, String region,
+                                                  String accessKeyId, String secretKey) {
+        if (bucketName == null || bucketName.isBlank()) {
+            return new BucketPrecheck(BucketPrecheck.Outcome.OTHER, null, "Bucket name required");
+        }
+        String effectiveRegion = (region == null || region.isBlank()) ? "us-east-1" : region;
+
+        S3Client probe = null;
+        try {
+            probe = S3Client.builder()
+                    .region(Region.of(effectiveRegion))
+                    .credentialsProvider(StaticCredentialsProvider.create(
+                            AwsBasicCredentials.create(
+                                    accessKeyId == null ? "" : accessKeyId,
+                                    secretKey == null ? "" : secretKey)))
+                    .build();
+            var resp = probe.headBucket(b -> b.bucket(bucketName));
+            String bucketRegion = resp.bucketRegion();
+            if (bucketRegion == null || bucketRegion.equalsIgnoreCase(effectiveRegion)) {
+                return new BucketPrecheck(BucketPrecheck.Outcome.EXISTS, bucketRegion,
+                        "Bucket reachable");
+            }
+            return new BucketPrecheck(BucketPrecheck.Outcome.REGION_MISMATCH, bucketRegion,
+                    "Bucket is actually in " + bucketRegion + " — update the region field");
+        } catch (S3Exception e) {
+            // HeadBucket still surfaces bucketRegion on 301 / 400 responses
+            // via the SDK's "errorMessage / extendedRequestId" — try to fish
+            // it out if available.
+            String maybeRegion = null;
+            try {
+                if (e.awsErrorDetails() != null && e.awsErrorDetails().sdkHttpResponse() != null) {
+                    maybeRegion = e.awsErrorDetails().sdkHttpResponse()
+                            .firstMatchingHeader("x-amz-bucket-region").orElse(null);
+                }
+            } catch (Exception ignored) {}
+            int status = e.statusCode();
+            if (status == 301 && maybeRegion != null) {
+                return new BucketPrecheck(BucketPrecheck.Outcome.REGION_MISMATCH, maybeRegion,
+                        "Bucket is actually in " + maybeRegion + " — update the region field");
+            }
+            if (status == 404) {
+                return new BucketPrecheck(BucketPrecheck.Outcome.NOT_FOUND, null,
+                        "Bucket '" + bucketName + "' does not exist in this account");
+            }
+            if (status == 403) {
+                // Could be "bucket exists, no perms" OR "wrong credentials"
+                // — HEAD doesn't disambiguate. If the error mentions signature,
+                // it's credentials; otherwise it's permissions.
+                String code = e.awsErrorDetails() != null ? e.awsErrorDetails().errorCode() : "";
+                String msg = e.getMessage() == null ? "" : e.getMessage().toLowerCase();
+                if ("SignatureDoesNotMatch".equals(code) || "InvalidAccessKeyId".equals(code)
+                        || msg.contains("signature") || msg.contains("invalid access key")) {
+                    return new BucketPrecheck(BucketPrecheck.Outcome.INVALID_CREDENTIALS, maybeRegion,
+                            "Access key or secret is wrong");
+                }
+                return new BucketPrecheck(BucketPrecheck.Outcome.ACCESS_DENIED, maybeRegion,
+                        "IAM user can't HeadBucket — add s3:ListBucket on the bucket");
+            }
+            return new BucketPrecheck(BucketPrecheck.Outcome.OTHER, maybeRegion,
+                    "S3 error: " + e.getMessage());
+        } catch (software.amazon.awssdk.core.exception.SdkClientException e) {
+            return new BucketPrecheck(BucketPrecheck.Outcome.NETWORK_ERROR, null,
+                    "Cannot reach S3 — check your network / VPN");
+        } catch (Exception e) {
+            return new BucketPrecheck(BucketPrecheck.Outcome.OTHER, null,
+                    "Unexpected: " + e.getMessage());
+        } finally {
+            if (probe != null) {
+                try { probe.close(); } catch (Exception ignored) {}
+            }
+        }
+    }
+
     // ===== Pull Operations =====
 
     public SyncResult pullVault() {
