@@ -7809,11 +7809,22 @@ public class MainController {
                     return;
                 }
                 List<Server> servers = r.getServers();
+                List<IpAllocation> discoveredEips = r.getElasticIps();
                 cachedServers.setAll(servers);
                 // Refresh dashboard heatmap to reflect new server list
                 refreshDashboardHeatmap();
                 // Sync filtered list so table shows data
                 filteredServers.setAll(servers);
+
+                // Push the EIPs from the same parallel fetch into the
+                // Elastic IPs table caches — so navigating to Elastic IPs
+                // after an EC2 refresh shows the data already, no second
+                // refresh needed.
+                if (discoveredEips != null) {
+                    cachedElasticIps.setAll(discoveredEips);
+                    filteredElasticIps.setAll(discoveredEips);
+                }
+
                 // Save to per-account cache for instant switching
                 CloudAccount activeAcc = cloudAccountRegistry.getActiveAccount();
                 if (activeAcc != null) {
@@ -7824,9 +7835,15 @@ public class MainController {
                             perAccountServers.remove(oldestKey);
                         }
                     }
+                    if (discoveredEips != null) {
+                        perAccountElasticIps.put(activeAcc.getId(), new java.util.ArrayList<>(discoveredEips));
+                    }
                 }
                 countLabel.setText("(" + servers.size() + ")");
                 ec2RefreshLabel.setText("Last refreshed: " + java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")));
+                if (discoveredEips != null && ipsCard != null) {
+                    ipsCard.setValue(java.text.NumberFormat.getIntegerInstance().format(discoveredEips.size()));
+                }
 
                 if (instancesCard != null) {
                     long running = servers.stream()
