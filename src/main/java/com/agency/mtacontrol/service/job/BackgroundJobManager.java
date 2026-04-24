@@ -308,6 +308,12 @@ public class BackgroundJobManager {
         }
     }
 
+    /** Current logged-in user's display username, or null if no session. */
+    private static String currentUsernameSafe() {
+        try { return com.agency.mtacontrol.security.UserSession.getInstance().getUsername(); }
+        catch (Throwable t) { return null; }
+    }
+
     private void persistRunning(BackgroundJob job) {
         try {
             DatabaseService db = DatabaseService.getInstance();
@@ -324,6 +330,10 @@ public class BackgroundJobManager {
             rec.itemCount = op.getTotalItems();
             rec.successCount = Math.max(0, op.getProcessedItems() - op.getErrorCount());
             rec.errorCount = op.getErrorCount();
+            // Populate username so the crash-recovery dialog can attribute
+            // the interrupted op to the admin who started it. Was previously
+            // left null — recovery showed "— / —" columns for user.
+            rec.username = currentUsernameSafe();
             repo.save(rec);
         } catch (Exception e) {
             log.debug("persistRunning failed: {}", e.getMessage());
@@ -348,6 +358,7 @@ public class BackgroundJobManager {
             rec.itemCount = op.getTotalItems();
             rec.successCount = Math.max(0, op.getProcessedItems() - op.getErrorCount());
             rec.errorCount = op.getErrorCount();
+            rec.username = currentUsernameSafe();
             if (result != null && !result.getErrors().isEmpty()) {
                 rec.errors = new ArrayList<>(result.getErrors());
             }
