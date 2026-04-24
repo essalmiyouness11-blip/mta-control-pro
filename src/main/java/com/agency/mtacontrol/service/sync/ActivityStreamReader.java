@@ -120,6 +120,55 @@ public final class ActivityStreamReader {
         return new PollResult(events, newCursor);
     }
 
+    /**
+     * Fetch up to {@code maxEvents} activity events from the last
+     * {@code hoursBack} hours, newest-first. Used by the Team Activity
+     * Feed to merge activity-stream events with the local audit trail.
+     *
+     * <p>Walks partitions hour-by-hour from now backward. Returns what it
+     * can read in one pass — network/decrypt failures on individual
+     * objects are logged and skipped, not propagated.
+     */
+    public static List<Event> pollRecent(int hoursBack, int maxEvents) {
+        byte[] activityKey = UserSession.getInstance().getTeamActivityKey();
+        if (activityKey == null) return Collections.emptyList();
+        if (!PersonalFileSyncHook.isEnabled()) return Collections.emptyList();
+        S3SyncService sync = PersonalFileSyncHook.currentService();
+        if (sync == null) return Collections.emptyList();
+        S3Client s3 = sync.getS3Client();
+        if (s3 == null) return Collections.emptyList();
+
+        String bucket = sync.getConfig().getBucket();
+        String teamPrefix = sync.getConfig().getPrefix();
+        Instant now = Instant.now();
+
+        List<S3Object> objects = new ArrayList<>();
+        for (int h = 0; h <= hoursBack; h++) {
+            String hourPrefix = teamPrefix + "/" + ACTIVITY_PREFIX + "/"
+                    + HOUR_FORMAT.format(now.minusSeconds((long) h * 3600)) + "/";
+            objects.addAll(listAfter(s3, bucket, hourPrefix, ""));
+            if (objects.size() >= maxEvents * 2) break;
+        }
+        // Newest-first by S3 key (key embeds UTC millis prefix).
+        objects.sort((a, b) -> b.key().compareTo(a.key()));
+        if (objects.size() > maxEvents) objects = objects.subList(0, maxEvents);
+
+        List<Event> events = new ArrayList<>(objects.size());
+        for (S3Object obj : objects) {
+            try {
+                ResponseBytes<GetObjectResponse> resp = s3.getObjectAsBytes(b -> b
+                        .bucket(bucket).key(obj.key()));
+                byte[] plaintext = CRYPTO.decryptWithKey(resp.asByteArray(), activityKey);
+                @SuppressWarnings("unchecked")
+                Map<String, Object> parsed = JSON.readValue(plaintext, Map.class);
+                events.add(Event.from(parsed, obj.key()));
+            } catch (Exception e) {
+                log.debug("Could not read activity object {}: {}", obj.key(), e.getMessage());
+            }
+        }
+        return events;
+    }
+
     private static List<S3Object> listAfter(S3Client s3, String bucket,
                                              String prefix, String cursor) {
         try {

@@ -447,6 +447,29 @@ public class TeamActivityDashboard extends BorderPane {
             } catch (Exception e) {
                 recent = List.of();
             }
+
+            // Fold in v2 activity-stream events from S3 — these carry
+            // session.login / operation.start / vault.save / break-glass /
+            // impersonation markers that the v1 audit log doesn't see.
+            // Previously only viewable via the separate Live Stream dialog;
+            // now they show up in the same unified feed.
+            try {
+                List<com.agency.mtacontrol.service.sync.ActivityStreamReader.Event> activity =
+                        com.agency.mtacontrol.service.sync.ActivityStreamReader.pollRecent(24, 200);
+                if (!activity.isEmpty()) {
+                    java.util.List<AuditLogger.AuditEntry> merged = new java.util.ArrayList<>(recent);
+                    for (var e : activity) merged.add(toAuditEntry(e));
+                    merged.sort((a, b) -> {
+                        if (a.getTimestamp() == null) return 1;
+                        if (b.getTimestamp() == null) return -1;
+                        return b.getTimestamp().compareTo(a.getTimestamp());
+                    });
+                    if (merged.size() > 200) merged = merged.subList(0, 200);
+                    recent = merged;
+                }
+            } catch (Throwable t) {
+                // Stream unavailable — just show the v1 entries we already have.
+            }
             try {
                 // 7 days (not 14) keeps the chart query cheap. Limited to 2000
                 // entries — plenty for histogram buckets even on active teams
@@ -1125,5 +1148,53 @@ public class TeamActivityDashboard extends BorderPane {
         if (a.contains("MODIFY") || a.contains("UPDATE") || a.contains("EDIT")) return AppTheme.WARNING_DARK;
         if (a.contains("IMPERSONATION")) return AppTheme.ACCENT;
         return AppTheme.TEXT_PRIMARY;
+    }
+
+    /**
+     * Convert a v2 activity-stream event into an AuditEntry so the feed
+     * can render both alongside each other. The action string is
+     * upper-snake-case-ified so the existing quick-view prefix filters
+     * (OPERATION_, __AUTH__) also catch activity events — "operation.start"
+     * becomes "OPERATION_START", "session.login" becomes "SESSION_LOGIN",
+     * "audit.admin.breakglass.access" becomes "AUDIT_ADMIN_BREAKGLASS_ACCESS".
+     */
+    private static AuditLogger.AuditEntry toAuditEntry(
+            com.agency.mtacontrol.service.sync.ActivityStreamReader.Event e) {
+        AuditLogger.AuditEntry row = new AuditLogger.AuditEntry();
+        row.setTimestamp(e.timestamp());
+        String rawAction = e.action() == null ? "ACTIVITY" : e.action();
+        String normalized = rawAction.toUpperCase().replace('.', '_');
+        row.setAction(normalized);
+        // Human-friendly display derived from the dotted form
+        row.setActionDisplay(toDisplay(rawAction));
+        row.setUsername(e.actor());
+        row.setSessionId(e.sessionId());
+        row.setMachineId(e.machineId());
+        // Details: include target + flattened metadata as a readable blob
+        StringBuilder details = new StringBuilder();
+        if (e.target() != null && !e.target().isEmpty()) details.append(e.target());
+        if (e.metadata() != null && !e.metadata().isEmpty()) {
+            if (details.length() > 0) details.append(" · ");
+            for (var entry : e.metadata().entrySet()) {
+                details.append(entry.getKey()).append("=").append(entry.getValue()).append(" ");
+            }
+        }
+        row.setDetails(details.toString().trim());
+        return row;
+    }
+
+    /** "operation.start" → "Operation Start"; "audit.admin.breakglass.access"
+     *  → "Audit: Admin Breakglass Access". Purely cosmetic. */
+    private static String toDisplay(String action) {
+        String[] parts = action.split("\\.");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < parts.length; i++) {
+            if (i > 0) sb.append(i == 1 && "audit".equalsIgnoreCase(parts[0]) ? ": " : " ");
+            String p = parts[i];
+            if (p.isEmpty()) continue;
+            sb.append(Character.toUpperCase(p.charAt(0)));
+            if (p.length() > 1) sb.append(p.substring(1));
+        }
+        return sb.toString();
     }
 }
