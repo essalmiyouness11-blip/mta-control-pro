@@ -311,7 +311,26 @@ public class SecondaryIPRenewalService {
      * Discovers secondary IPs for selected instances.
      * Only returns IPs attached to secondary private IPs (excludes primary).
      */
+    /**
+     * Legacy API — returns an empty list on failure, which is indistinguishable
+     * from "genuinely no secondary IPs". Prefer {@link #discoverSecondaryIPsResult}
+     * for new code so callers can render a proper "couldn't load" state.
+     */
     public List<SecondaryIPInfo> discoverSecondaryIPs(List<String> instanceIds) {
+        AwsCallResult<List<SecondaryIPInfo>> r = discoverSecondaryIPsResult(instanceIds);
+        return r.isOk() ? r.value() : new ArrayList<>();
+    }
+
+    /**
+     * Discover secondary IPs with a discriminated result. Distinguishes
+     * empty-list-because-no-IPs from empty-list-because-the-call-failed.
+     * Retries network failures with exponential backoff.
+     */
+    public AwsCallResult<List<SecondaryIPInfo>> discoverSecondaryIPsResult(List<String> instanceIds) {
+        return AwsCallWrapper.call("discover-secondary-ips", () -> discoverSecondaryIPsInternal(instanceIds));
+    }
+
+    private List<SecondaryIPInfo> discoverSecondaryIPsInternal(List<String> instanceIds) throws Exception {
         List<SecondaryIPInfo> result = new ArrayList<>();
 
         try {
@@ -391,7 +410,11 @@ public class SecondaryIPRenewalService {
                 }
             }
         } catch (Exception e) {
-            log.error("Error discovering secondary IPs: {}", e.getMessage(), e);
+            // Don't swallow — let AwsCallWrapper classify + retry.
+            // The legacy signature catches and returns the empty list above;
+            // the Result signature propagates so callers see the real status.
+            log.debug("Error discovering secondary IPs (will be classified + retried): {}", e.getMessage());
+            throw e;
         }
 
         return result;

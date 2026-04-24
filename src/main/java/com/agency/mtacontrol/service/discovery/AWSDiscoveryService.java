@@ -237,11 +237,17 @@ public class AWSDiscoveryService {
         DiscoveryResult result = new DiscoveryResult();
 
         try {
-            // Discover instances first
-            List<Server> servers = discoverInstances();
+            // Fire both in parallel — they hit different AWS APIs and the
+            // SDK's own connection pool handles the concurrency. Cuts
+            // full-refresh latency roughly in half for populated accounts.
+            var ioPool = com.agency.mtacontrol.service.ThreadPoolManager.get().ioPool();
+            var serversFuture = java.util.concurrent.CompletableFuture.supplyAsync(
+                    this::discoverInstances, ioPool);
+            var ipsFuture = java.util.concurrent.CompletableFuture.supplyAsync(
+                    this::discoverElasticIps, ioPool);
 
-            // Discover Elastic IPs
-            List<IpAllocation> allIps = discoverElasticIps();
+            List<Server> servers = serversFuture.join();
+            List<IpAllocation> allIps = ipsFuture.join();
 
             // Map IPs to servers by instance ID (already resolved via ENI enrichment)
             Map<String, List<IpAllocation>> ipsByInstance = allIps.stream()
@@ -263,9 +269,14 @@ public class AWSDiscoveryService {
             result.setSuccess(true);
 
             long elapsed = System.currentTimeMillis() - startTime;
-            log.info("Full discovery completed in {}ms: {} servers, {} IPs",
+            log.info("Full discovery completed in {}ms: {} servers, {} IPs (parallel)",
                     elapsed, servers.size(), allIps.size());
 
+        } catch (java.util.concurrent.CompletionException ce) {
+            Throwable cause = ce.getCause() != null ? ce.getCause() : ce;
+            log.error("Full discovery failed", cause);
+            result.setSuccess(false);
+            result.setError(cause.getMessage());
         } catch (Exception e) {
             log.error("Full discovery failed", e);
             result.setSuccess(false);
@@ -273,6 +284,22 @@ public class AWSDiscoveryService {
         }
 
         return result;
+    }
+
+    /**
+     * Same as {@link #performFullDiscovery()} but returns a discriminated
+     * {@link com.agency.mtacontrol.service.cloud.AwsCallResult} so UI
+     * code can distinguish "account genuinely empty" from "couldn't load"
+     * and retry network failures with proper backoff.
+     */
+    public com.agency.mtacontrol.service.cloud.AwsCallResult<DiscoveryResult> performFullDiscoveryResult() {
+        return com.agency.mtacontrol.service.cloud.AwsCallWrapper.call("full-discovery", () -> {
+            DiscoveryResult r = performFullDiscovery();
+            if (!r.isSuccess()) {
+                throw new RuntimeException(r.getError() == null ? "Discovery failed" : r.getError());
+            }
+            return r;
+        });
     }
 
     /**

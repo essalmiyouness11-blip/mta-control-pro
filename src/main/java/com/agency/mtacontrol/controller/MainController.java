@@ -5371,7 +5371,36 @@ public class MainController {
                         .collect(java.util.stream.Collectors.toList());
 
                 log.info("Fetching secondary IPs for {} instances: {}", instanceIds.size(), instanceIds);
-                var ips = service.discoverSecondaryIPs(instanceIds);
+                var discoveryResult = service.discoverSecondaryIPsResult(instanceIds);
+                if (!discoveryResult.isOk()) {
+                    // Don't render "No Secondary IPs Found" when the call failed —
+                    // distinguish network/access errors from genuine empty results.
+                    final String errMsg = discoveryResult.errorMessage();
+                    final var status = discoveryResult.status();
+                    Platform.runLater(() -> {
+                        if (status == com.agency.mtacontrol.service.cloud.AwsCallResult.Status.CANCELLED) {
+                            dialog.close();
+                            return;
+                        }
+                        dialog.setHeaderText("Couldn't Load Secondary IPs");
+                        Label errorLabel = new Label(
+                                (status == com.agency.mtacontrol.service.cloud.AwsCallResult.Status.NETWORK_ERROR
+                                        ? "Network issue while contacting AWS:\n\n"
+                                        : status == com.agency.mtacontrol.service.cloud.AwsCallResult.Status.ACCESS_DENIED
+                                                ? "Permission denied:\n\n"
+                                                : "AWS error:\n\n")
+                                + errMsg
+                                + "\n\nRetry from the Secondary IPs button after checking your connection / credentials.");
+                        errorLabel.setWrapText(true);
+                        errorLabel.setStyle("-fx-font-size: " + (int) AppTheme.FONT_MD + "px; -fx-text-fill: " + AppTheme.DANGER + ";");
+                        VBox errorContent = new VBox(errorLabel);
+                        errorContent.setPadding(new Insets(24));
+                        errorContent.setPrefWidth(500);
+                        dialog.getDialogPane().setContent(errorContent);
+                    });
+                    return;
+                }
+                var ips = discoveryResult.value();
                 log.info("Found {} secondary IPs", ips.size());
 
                 // Build the formatted string: privateIP|rdns
@@ -7755,17 +7784,31 @@ public class MainController {
             refreshBtn.setDisable(true);
             refreshBtn.setText("Refreshing...");
 
-            Task<List<Server>> discoveryTask = new Task<>() {
+            // Fire instances + Elastic IPs together so the table has both
+            // on first render — previously only instances were fetched and
+            // users had to refresh the Elastic IPs view separately to see
+            // EIP attribution, which was a confusing UX.
+            Task<AWSDiscoveryService.DiscoveryResult> discoveryTask = new Task<>() {
                 @Override
-                protected List<Server> call() {
+                protected AWSDiscoveryService.DiscoveryResult call() {
                     AWSClientFactory factory = createActiveClientFactory();
                     AWSDiscoveryService discovery = new AWSDiscoveryService(factory);
-                    return discovery.discoverInstances();
+                    return discovery.performFullDiscovery();
                 }
             };
 
             discoveryTask.setOnSucceeded(event -> {
-                List<Server> servers = discoveryTask.getValue();
+                AWSDiscoveryService.DiscoveryResult r = discoveryTask.getValue();
+                if (!r.isSuccess()) {
+                    refreshBtn.setGraphic(originalIcon);
+                    refreshBtn.setDisable(false);
+                    refreshBtn.setText("Refresh");
+                    String err = r.getError() == null ? "Unknown error" : r.getError();
+                    ec2RefreshLabel.setText("Discovery failed: " + err);
+                    ToastNotification.error("Discovery failed: " + err);
+                    return;
+                }
+                List<Server> servers = r.getServers();
                 cachedServers.setAll(servers);
                 // Refresh dashboard heatmap to reflect new server list
                 refreshDashboardHeatmap();
