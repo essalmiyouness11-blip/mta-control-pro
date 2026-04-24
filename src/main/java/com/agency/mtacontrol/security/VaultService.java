@@ -277,6 +277,25 @@ public class VaultService {
     public boolean isVaultStale() {
         if (currentVault == null || currentPassword == null) return false;
         if (!Files.exists(getVaultPath())) return false;
+
+        // Short-circuit when team sync isn't active: the only sources of an
+        // "external writer" are (a) a peer machine pulling via S3 and (b)
+        // a second instance of this app running concurrently. (b) is a
+        // rare edge case we don't pretend to handle. (a) requires sync to
+        // be on. Skipping the check here eliminates the common false
+        // positive on fresh single-machine installs where the in-memory
+        // revision can drift from disk during post-init saves.
+        try {
+            com.agency.mtacontrol.service.sync.S3SyncService sync =
+                    com.agency.mtacontrol.service.sync.PersonalFileSyncHook.currentService();
+            if (sync == null || !sync.isInitialized() || !sync.isSyncEnabled()) {
+                return false;
+            }
+        } catch (Throwable ignored) {
+            // If we can't determine sync state, fall through to the full
+            // check — conservative default.
+        }
+
         try {
             byte[] encrypted = Files.readAllBytes(getVaultPath());
             byte[] decrypted = cryptoEngine.decrypt(encrypted, currentPassword);
