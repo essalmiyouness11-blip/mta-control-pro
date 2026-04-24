@@ -120,11 +120,14 @@ public final class ActivityStreamService {
                 String relativeKey = ACTIVITY_PREFIX + "/" + partition + "/" + filename;
 
                 S3SyncService.PersonalSyncResult result = s3.pushRawObject(relativeKey, ciphertext);
-                if (!result.isSuccess()) {
-                    log.debug("Activity event '{}' push non-success: {}", action, result.message());
+                if (result.isSuccess()) {
+                    log.info("Activity event pushed: action={} target={} key={}",
+                            action, target, relativeKey);
+                } else {
+                    log.warn("Activity event '{}' push non-success: {}", action, result.message());
                 }
             } catch (Exception e) {
-                log.debug("Activity event '{}' push failed: {}", action, e.getMessage());
+                log.warn("Activity event '{}' push failed: {}", action, e.getMessage());
             }
         });
     }

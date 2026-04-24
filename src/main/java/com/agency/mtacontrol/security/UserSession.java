@@ -146,12 +146,17 @@ public class UserSession {
             com.agency.mtacontrol.service.sync.PresenceService.get().start();
         } catch (Throwable ignored) {}
 
-        // Diagnostic: log team activity key state so we can tell when the
-        // activity stream silently no-ops (key null = no events ever push).
-        log.info("Activity-stream state after login: teamActivityKey={}, personalKey={}, syncHookEnabled={}",
-                teamActivityKey != null ? "derived" : "NULL (events will NOT publish)",
-                personalKey != null ? "set" : "null",
-                com.agency.mtacontrol.service.sync.PersonalFileSyncHook.isEnabled());
+        // Diagnostic: log team activity key state AFTER bootstrap runs.
+        // startSession fires before PersonalKeyBootstrap, so we defer the
+        // read by a few seconds. If the keys still read null here, the
+        // v2 personal-key path really failed and activity events won't
+        // publish.
+        com.agency.mtacontrol.service.ThreadPoolManager.get().scheduler().schedule(() -> {
+            log.info("Activity-stream state (post-bootstrap): teamActivityKey={}, personalKey={}, syncHookEnabled={}",
+                    teamActivityKey != null ? "derived" : "NULL (events will NOT publish)",
+                    personalKey != null ? "set" : "null",
+                    com.agency.mtacontrol.service.sync.PersonalFileSyncHook.isEnabled());
+        }, 3, TimeUnit.SECONDS);
 
         // Break-glass awareness: once sync has had a few seconds to warm
         // up, scan the activity stream for any admin access that targeted
