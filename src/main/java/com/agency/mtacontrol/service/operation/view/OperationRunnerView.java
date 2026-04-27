@@ -363,29 +363,35 @@ public class OperationRunnerView<I, O> extends VBox {
     }
 
     /**
-     * Typed-confirmation gate before cancelling a DESTRUCTIVE / CAUTION-class
-     * operation that's currently running. The user has to type the literal
-     * word {@code CANCEL} into the prompt — guards against an accidental
-     * click that would leave AWS / DNS in a half-mutated state (e.g. a
-     * renewal between Phase 2 Release and Phase 4 Associate).
+     * Confirmation gate before cancelling a DESTRUCTIVE / CAUTION-class
+     * operation that's currently running. Single Yes/No prompt — no typed
+     * input — but the message explicitly warns that a partially-mutated
+     * phase will be left in its current state. Simple enough for routine
+     * use, prominent enough that an accidental click on Cancel doesn't
+     * silently abort.
      *
      * @return true if the user confirmed and cancel should proceed
      */
     private boolean confirmDestructiveCancel() {
-        javafx.scene.control.TextInputDialog dlg = new javafx.scene.control.TextInputDialog("");
+        javafx.scene.control.Alert dlg = new javafx.scene.control.Alert(
+                javafx.scene.control.Alert.AlertType.CONFIRMATION);
         dlg.setTitle("Cancel destructive operation?");
         dlg.setHeaderText("Cancelling now may leave AWS in a half-state");
         dlg.setContentText(
                 "This is a destructive operation. If a phase has already partially mutated "
               + "AWS (e.g. some IPs released but not yet re-allocated), cancelling here "
-              + "will leave those resources in their current state.\n\n"
-              + "Type CANCEL to confirm:");
+              + "will leave those resources in their current state.\n\nCancel anyway?");
+        javafx.scene.control.ButtonType yes = new javafx.scene.control.ButtonType(
+                "Cancel operation",
+                javafx.scene.control.ButtonBar.ButtonData.YES);
+        javafx.scene.control.ButtonType no = new javafx.scene.control.ButtonType(
+                "Keep running",
+                javafx.scene.control.ButtonBar.ButtonData.NO);
+        dlg.getButtonTypes().setAll(no, yes);
         if (getScene() != null && getScene().getWindow() != null) {
             dlg.initOwner(getScene().getWindow());
         }
-        return dlg.showAndWait()
-                .map(s -> s != null && "CANCEL".equals(s.trim()))
-                .orElse(false);
+        return dlg.showAndWait().map(b -> b == yes).orElse(false);
     }
 
     /**

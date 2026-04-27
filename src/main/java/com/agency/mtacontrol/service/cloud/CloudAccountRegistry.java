@@ -283,13 +283,23 @@ public class CloudAccountRegistry {
     /**
      * Sets the active account for operations.
      * Rejects if the current user does not have access to the account.
+     *
+     * @return true if the active account changed, false if blocked by ACL
      */
-    public void setActiveAccount(CloudAccount account) {
+    public boolean setActiveAccount(CloudAccount account) {
         if (account != null) {
             UserLicense license = getCurrentLicense();
             if (license != null && !license.canAccessAccount(account.getId())) {
                 log.warn("User {} denied access to account: {}", license.getUsername(), account.getAlias());
-                return;
+                // Show a toast so the user knows the click did nothing —
+                // silent rejection used to look like the dropdown was frozen.
+                try {
+                    javafx.application.Platform.runLater(() ->
+                            com.agency.mtacontrol.ui.components.ToastNotification.warning(
+                                    "Access denied to '" + account.getAlias()
+                                  + "' — your account is not authorized for this cloud account."));
+                } catch (Throwable ignored) { /* headless tests, etc. */ }
+                return false;
             }
         }
         activeAccount.set(account);
@@ -297,6 +307,7 @@ public class CloudAccountRegistry {
             account.setLastUsed(Instant.now());
             log.info("Active account set to: {}", account.getAlias());
         }
+        return true;
     }
 
     /**
