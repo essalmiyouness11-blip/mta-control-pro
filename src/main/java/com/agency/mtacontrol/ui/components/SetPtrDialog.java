@@ -1098,10 +1098,12 @@ public class SetPtrDialog extends Dialog<Void> {
                 } else {
                     domainNames = List.of();
                 }
+                // Per-user DNS domain ACL — see DnsDomainAcl.
+                final List<String> filtered = com.agency.mtacontrol.security.DnsDomainAcl.filter(domainNames);
                 Platform.runLater(() -> {
                     existingDomainCombo.getItems().clear();
-                    existingDomainCombo.getItems().addAll(domainNames);
-                    if (!domainNames.isEmpty()) {
+                    existingDomainCombo.getItems().addAll(filtered);
+                    if (!filtered.isEmpty()) {
                         existingDomainCombo.getSelectionModel().selectFirst();
                         existingDomainCombo.setPromptText("Select domain");
                         boolean isDesec = "DeSec".equals(provider);
@@ -1987,10 +1989,12 @@ public class SetPtrDialog extends Dialog<Void> {
                     } else {
                         domainNames = List.of();
                     }
+                    // Per-user DNS domain ACL — see DnsDomainAcl.
+                    final List<String> filtered2 = com.agency.mtacontrol.security.DnsDomainAcl.filter(domainNames);
                     Platform.runLater(() -> {
                         existingDomainCombo.getItems().clear();
-                        existingDomainCombo.getItems().addAll(domainNames);
-                        if (!domainNames.isEmpty()) {
+                        existingDomainCombo.getItems().addAll(filtered2);
+                        if (!filtered2.isEmpty()) {
                             existingDomainCombo.getSelectionModel().selectFirst();
                             existingDomainCombo.setPromptText("Select domain");
                         } else {

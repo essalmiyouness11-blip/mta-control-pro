@@ -234,9 +234,20 @@ public class SetPtrOperation
                         case QUEUED -> { /* no-op */ }
                         case DNS_SETUP, DNS_RECORDS, PROPAGATING, VERIFYING_DNS, SETTING_PTR ->
                                 t.markRunning(phaseLabel);
-                        case COMPLETED -> t.markSuccess(phaseLabel);
-                        case FAILED -> t.markFailed(phaseLabel);
-                        case SKIPPED -> t.markSkipped(phaseLabel);
+                        case COMPLETED -> {
+                            t.markSuccess(phaseLabel);
+                            // Increment the runner-view "✓ ✗ ⊘" counter pill
+                            // so it stops contradicting the result footer.
+                            s.incrementSuccess();
+                        }
+                        case FAILED -> {
+                            t.markFailed(phaseLabel);
+                            s.incrementFailed();
+                        }
+                        case SKIPPED -> {
+                            t.markSkipped(phaseLabel);
+                            s.incrementSkipped();
+                        }
                     }
                 }
             }

@@ -55,12 +55,13 @@ public class DryRunPreviewDialog {
      */
     public static boolean showAndConfirm(IPRenewalModel model) {
         List<ChangeRow> rows = computeChanges(model);
+        java.util.List<String> skipNotes = computeSkipNotes(model);
 
         Dialog<Boolean> dialog = new Dialog<>();
         dialog.setTitle("Dry-Run Preview — Planned Changes");
         dialog.setHeaderText(null);
-        dialog.getDialogPane().setPrefWidth(820);
-        dialog.getDialogPane().setPrefHeight(540);
+        dialog.getDialogPane().setPrefWidth(880);
+        dialog.getDialogPane().setPrefHeight(620);
 
         ButtonType proceed = new ButtonType("Proceed with Execution", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL, proceed);
@@ -82,7 +83,20 @@ public class DryRunPreviewDialog {
         try { icon.setIconColor(javafx.scene.paint.Color.web(AppTheme.PRIMARY)); } catch (Exception ignored) {}
         Label title = new Label("Review planned changes before execution");
         title.setStyle("-fx-font-size: 14px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
-        Label subtitle = new Label(rows.size() + " change(s) will be applied. Destructive changes are highlighted in red.");
+
+        // Counts split per category so the subtitle stops claiming
+        // "0 changes" when 20 EIPs are about to be released+reallocated.
+        long ec2Rows = rows.stream().filter(r -> isEc2Type(r.recordType.get())).count();
+        long dnsRows = rows.size() - ec2Rows;
+        String subtitleText;
+        if (rows.isEmpty()) {
+            subtitleText = "Nothing to do — no public IPs are attached and no DNS changes are configured.";
+        } else {
+            subtitleText = ec2Rows + " EC2 change" + (ec2Rows == 1 ? "" : "s")
+                    + "  ·  " + dnsRows + " DNS change" + (dnsRows == 1 ? "" : "s")
+                    + "  ·  destructive rows are red";
+        }
+        Label subtitle = new Label(subtitleText);
         subtitle.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
 
         VBox titleBox = new VBox(2, title, subtitle);
@@ -141,7 +155,22 @@ public class DryRunPreviewDialog {
         Label stats = new Label(creates + " create · " + modifies + " modify · " + deletes + " delete");
         stats.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
 
-        VBox content = new VBox(AppTheme.SPACING_SM, header, table, stats);
+        // Skipped phases — show explicitly so the user knows which steps
+        // were intentionally disabled vs accidentally not configured.
+        VBox skipBox = new VBox(2);
+        if (!skipNotes.isEmpty()) {
+            Label skipTitle = new Label("Skipped phases");
+            skipTitle.setStyle("-fx-font-size: 11px; -fx-font-weight: 700; -fx-text-fill: "
+                    + AppTheme.TEXT_SECONDARY + ";");
+            skipBox.getChildren().add(skipTitle);
+            for (String note : skipNotes) {
+                Label l = new Label("⏭️  " + note);
+                l.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
+                skipBox.getChildren().add(l);
+            }
+        }
+
+        VBox content = new VBox(AppTheme.SPACING_SM, header, table, stats, skipBox);
         content.setPadding(new Insets(12));
         dialog.getDialogPane().setContent(content);
 
@@ -159,18 +188,27 @@ public class DryRunPreviewDialog {
     private static List<ChangeRow> computeChanges(IPRenewalModel model) {
         List<ChangeRow> rows = new ArrayList<>();
 
-        // IP release/allocation plan — one per selected IP
+        // IP release/allocation plan — one pair per selected IP. We also
+        // emit a single row for private-only IPs (no current public IP)
+        // so the dry-run never shows "0 changes" while the operator is
+        // about to mutate AWS.
         Map<String, List<com.agency.mtacontrol.service.cloud.SecondaryIPRenewalService.SecondaryIPInfo>>
                 ipsByInstance = model.ipsByInstance();
         for (String instanceId : model.getSelectedInstanceIds()) {
             var ips = ipsByInstance.get(instanceId);
             if (ips == null) continue;
             for (var ip : ips) {
-                if (ip.publicIp != null && !ip.publicIp.isBlank()) {
+                boolean hasPublic = ip.publicIp != null && !ip.publicIp.isBlank();
+                if (hasPublic) {
                     rows.add(new ChangeRow("DELETE", instanceId, "Elastic IP",
-                            "Release " + ip.publicIp + " (private: " + ip.privateIp + ")"));
+                            "Release " + ip.publicIp + "  (private " + ip.privateIp + ")"));
                     rows.add(new ChangeRow("CREATE", instanceId, "Elastic IP",
-                            "Allocate new IP for private " + ip.privateIp));
+                            "Allocate fresh EIP for private " + ip.privateIp));
+                } else {
+                    // No current EIP attached → renewal will allocate one
+                    // from scratch (no release step needed).
+                    rows.add(new ChangeRow("CREATE", instanceId, "Elastic IP",
+                            "Allocate new EIP for private " + ip.privateIp + "  (no current public IP)"));
                 }
             }
         }
@@ -254,5 +292,33 @@ public class DryRunPreviewDialog {
             case "MODIFY" -> AppTheme.WARNING_DARK;
             default -> AppTheme.TEXT_PRIMARY;
         };
+    }
+
+    /** Identify EC2-side rows so we can split the count from DNS-side rows. */
+    private static boolean isEc2Type(String type) {
+        return type != null && type.equalsIgnoreCase("Elastic IP");
+    }
+
+    /**
+     * Phases the renewal will skip given the current model state. Surfaced as
+     * "⏭️ Phase X — reason" lines under the table so the user can see e.g.
+     * "DMARC TXT publish — disabled in step 3" without having to remember
+     * what they configured back on step 2/3.
+     */
+    private static java.util.List<String> computeSkipNotes(IPRenewalModel model) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (!model.rdnsEnabledProperty().get()) {
+            out.add("Remove old RDNS — RDNS disabled in step 2");
+            out.add("Set new PTR records — RDNS disabled in step 2");
+        } else if (model.rdnsGroups().isEmpty()) {
+            out.add("Remove old RDNS / Set new PTR — no RDNS groups configured");
+        }
+        if (!model.spfEnabledProperty().get()) {
+            out.add("Publish SPF TXT records — SPF/DMARC disabled in step 3");
+            out.add("Publish DMARC TXT records — SPF/DMARC disabled in step 3");
+        } else if (model.spfGroups().isEmpty()) {
+            out.add("Publish SPF / DMARC TXT — no SPF groups configured");
+        }
+        return out;
     }
 }

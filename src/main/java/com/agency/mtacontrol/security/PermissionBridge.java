@@ -91,11 +91,17 @@ public final class PermissionBridge {
             }
         }
 
-        // Check license system
+        // Check license system. IMPORTANT: read the license directly off the
+        // session — never call {@code session.hasPermission(...)} from here,
+        // because UserSession.hasPermission falls back to this method when
+        // the license is missing, and that produces an infinite ping-pong
+        // (StackOverflowError seen in the wild). Going via the license
+        // breaks the loop and is the same check semantically.
         if (newPerm != null) {
             UserSession session = UserSession.getInstance();
-            if (session.isAuthenticated()) {
-                licenseResult = session.hasPermission(newPerm);
+            UserLicense lic = session.getCurrentLicense();
+            if (session.isAuthenticated() && lic != null) {
+                licenseResult = lic.hasPermission(newPerm);
             }
         }
 
@@ -104,8 +110,9 @@ public final class PermissionBridge {
             newPerm = mapToNewPermission(legacyPerm);
             if (newPerm != null) {
                 UserSession session = UserSession.getInstance();
-                if (session.isAuthenticated()) {
-                    licenseResult = session.hasPermission(newPerm);
+                UserLicense lic = session.getCurrentLicense();
+                if (session.isAuthenticated() && lic != null) {
+                    licenseResult = lic.hasPermission(newPerm);
                 }
             }
         }

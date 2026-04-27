@@ -108,7 +108,15 @@ public final class ResourceLockService {
         if (ownerSessionId == null) ownerSessionId = "no-session-" + UUID.randomUUID();
 
         // First try: create exclusively. Works in the uncontested case.
-        PutObjectResponse created = tryCreate(s3, bucket, key, resourceId, ttl, ownerSessionId);
+        // If the lock service can't reach S3 at all (UnknownHostException, etc.)
+        // we surface that as an explicit error rather than letting the caller
+        // see a misleading "busy" state — the resource isn't busy, the lock
+        // service is offline.
+        TryCreateResult firstAttempt = tryCreateChecked(s3, bucket, key, resourceId, ttl, ownerSessionId);
+        if (firstAttempt.networkError) {
+            return AcquireResult.error("Cannot reach lock service: " + firstAttempt.errorMessage);
+        }
+        PutObjectResponse created = firstAttempt.response;
         if (created != null) {
             return success(sync, s3, resourceId, key, ttl, ownerSessionId, created.eTag());
         }
@@ -117,9 +125,12 @@ public final class ResourceLockService {
         Lock existing = readExisting(s3, bucket, key);
         if (existing == null) {
             // GET raced with a delete — retry once more; if still no luck, report busy.
-            created = tryCreate(s3, bucket, key, resourceId, ttl, ownerSessionId);
-            if (created != null) {
-                return success(sync, s3, resourceId, key, ttl, ownerSessionId, created.eTag());
+            TryCreateResult retry = tryCreateChecked(s3, bucket, key, resourceId, ttl, ownerSessionId);
+            if (retry.networkError) {
+                return AcquireResult.error("Cannot reach lock service: " + retry.errorMessage);
+            }
+            if (retry.response != null) {
+                return success(sync, s3, resourceId, key, ttl, ownerSessionId, retry.response.eTag());
             }
             return AcquireResult.busy(null);
         }
@@ -161,9 +172,32 @@ public final class ResourceLockService {
 
     private PutObjectResponse tryCreate(S3Client s3, String bucket, String key,
                                          String resourceId, int ttlSeconds, String sessionId) {
+        return tryCreateChecked(s3, bucket, key, resourceId, ttlSeconds, sessionId).response;
+    }
+
+    /**
+     * Internal result type for {@link #tryCreateChecked} so callers can tell
+     * the difference between "lock already taken" (response==null, no error)
+     * and "couldn't even reach S3" (networkError=true). The bare
+     * {@link #tryCreate} wrapper above stays for any path that doesn't care.
+     */
+    private static final class TryCreateResult {
+        final PutObjectResponse response;
+        final boolean networkError;
+        final String errorMessage;
+        private TryCreateResult(PutObjectResponse r, boolean net, String msg) {
+            this.response = r; this.networkError = net; this.errorMessage = msg;
+        }
+        static TryCreateResult ok(PutObjectResponse r) { return new TryCreateResult(r, false, null); }
+        static TryCreateResult alreadyExists() { return new TryCreateResult(null, false, null); }
+        static TryCreateResult network(String msg) { return new TryCreateResult(null, true, msg); }
+    }
+
+    private TryCreateResult tryCreateChecked(S3Client s3, String bucket, String key,
+                                              String resourceId, int ttlSeconds, String sessionId) {
         try {
             byte[] body = lockBody(resourceId, ttlSeconds, sessionId);
-            return s3.putObject(
+            PutObjectResponse r = s3.putObject(
                     PutObjectRequest.builder()
                             .bucket(bucket).key(key)
                             .contentType("application/json")
@@ -171,14 +205,52 @@ public final class ResourceLockService {
                             .ifNoneMatch("*")
                             .build(),
                     RequestBody.fromBytes(body));
+            return TryCreateResult.ok(r);
         } catch (S3Exception e) {
-            if (e.statusCode() == 412) return null; // already exists
+            if (e.statusCode() == 412) return TryCreateResult.alreadyExists();
             log.warn("Lock create failed for {}: {}", resourceId, e.getMessage());
-            return null;
+            // Server returned an error but we DID reach S3 — not a network failure.
+            return TryCreateResult.alreadyExists();
         } catch (Exception e) {
             log.warn("Lock create error for {}: {}", resourceId, e.getMessage());
-            return null;
+            // Surface DNS / connection / SSL / other transport failures as
+            // network errors so the UI can say "lock service unreachable"
+            // instead of "still locked after force".
+            if (isNetworkError(e)) {
+                return TryCreateResult.network(friendlyNetworkMessage(e));
+            }
+            return TryCreateResult.alreadyExists();
         }
+    }
+
+    private static boolean isNetworkError(Throwable t) {
+        for (Throwable c = t; c != null; c = c.getCause()) {
+            if (c instanceof java.net.UnknownHostException) return true;
+            if (c instanceof java.net.ConnectException) return true;
+            if (c instanceof java.net.SocketTimeoutException) return true;
+            if (c instanceof software.amazon.awssdk.core.exception.SdkClientException
+                    && c.getMessage() != null
+                    && (c.getMessage().contains("UnknownHostException")
+                        || c.getMessage().contains("Unable to execute HTTP request"))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String friendlyNetworkMessage(Throwable t) {
+        for (Throwable c = t; c != null; c = c.getCause()) {
+            if (c instanceof java.net.UnknownHostException) {
+                return "DNS resolution failed for the S3 endpoint — check your internet connection.";
+            }
+            if (c instanceof java.net.ConnectException) {
+                return "Couldn't connect to the S3 endpoint — check your internet connection.";
+            }
+            if (c instanceof java.net.SocketTimeoutException) {
+                return "S3 endpoint timed out — check your internet connection.";
+            }
+        }
+        return t.getMessage() != null ? t.getMessage() : "Network error contacting S3.";
     }
 
     private Lock tryReplace(S3Client s3, String bucket, String key, String ifMatchETag,

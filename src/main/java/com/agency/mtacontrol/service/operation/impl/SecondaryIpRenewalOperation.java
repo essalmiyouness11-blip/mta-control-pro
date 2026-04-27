@@ -58,6 +58,9 @@ public class SecondaryIpRenewalOperation
     public static final String ATTR_NEW_IP = "newIp";
     public static final String ATTR_RDNS = "rdns";
     public static final String ATTR_PHASE = "phase";
+    /** Per-IP failure reason — surfaced in a dedicated table column so users
+     *  can see *why* a row failed instead of just "FAILED" with no context. */
+    public static final String ATTR_ERROR = "error";
 
     private final SecondaryIPRenewalService service;
 
@@ -176,32 +179,57 @@ public class SecondaryIpRenewalOperation
             if (ip.publicIp != null) byOldPublicIp.put(ip.publicIp, t);
         }
 
-        SecondaryIPRenewalService.ProgressCallback bridge = (pct, message) -> {
-            // Cooperative pause/cancel at every progress tick — the service calls
-            // the callback between natural boundaries (each IP, each phase) so
-            // blocking here blocks the service worker without mid-API-call
-            // interruption.
-            try { ctx.awaitResume(); ctx.checkCancelled(); }
-            catch (com.agency.mtacontrol.service.job.CancelledException ce) { throw ce; }
-            if (message != null) {
-                // Phase advancement via message-text sniffing. The service's
-                // own phase markers are tagged "📋 PHASE N/M" so we match those
-                // first and fall back to softer keyword matches.
-                if (message.contains("PHASE 1")) s.setCurrentPhase(0);
-                else if (message.contains("PHASE 2")) s.setCurrentPhase(1);
-                else if (message.contains("PHASE 3")) s.setCurrentPhase(2);
-                else if (message.contains("PHASE 4")) s.setCurrentPhase(3);
-                else if (message.contains("PHASE 5") || message.contains("Propagation")) s.setCurrentPhase(4);
-                else if (message.contains("PHASE 6") || message.contains("PTR") || message.contains("SPF")) s.setCurrentPhase(5);
+        SecondaryIPRenewalService.ProgressCallback bridge = new SecondaryIPRenewalService.ProgressCallback() {
+            @Override
+            public void onProgress(int pct, String message) {
+                // Cooperative pause/cancel at every progress tick — the service calls
+                // the callback between natural boundaries (each IP, each phase) so
+                // blocking here blocks the service worker without mid-API-call
+                // interruption.
+                try { ctx.awaitResume(); ctx.checkCancelled(); }
+                catch (com.agency.mtacontrol.service.job.CancelledException ce) { throw ce; }
+                if (message != null) {
+                    // Phase advancement via message-text sniffing. The service's
+                    // own phase markers are tagged "📋 PHASE N/M" so we match those
+                    // first and fall back to softer keyword matches.
+                    if (message.contains("PHASE 1")) s.setCurrentPhase(0);
+                    else if (message.contains("PHASE 2")) s.setCurrentPhase(1);
+                    else if (message.contains("PHASE 3")) s.setCurrentPhase(2);
+                    else if (message.contains("PHASE 4")) s.setCurrentPhase(3);
+                    else if (message.contains("PHASE 5") || message.contains("Propagation")) s.setCurrentPhase(4);
+                    else if (message.contains("PHASE 6") || message.contains("PTR") || message.contains("SPF")) s.setCurrentPhase(5);
 
-                s.logInfo(message);
+                    s.logInfo(message);
 
-                // Per-target live update: find known IPs in the message and
-                // walk the target through RUNNING / attribute update for
-                // each milestone the message represents.
-                applyMessageToTargets(message, byPrivateIp, byOldPublicIp);
+                    // Per-target live update from message text — kept as a
+                    // belt-and-suspenders fallback for any milestone the
+                    // service emits without a structured detail (e.g. RDNS
+                    // delete log lines). The structured onIpDetail hook below
+                    // handles allocation authoritatively.
+                    applyMessageToTargets(message, byPrivateIp, byOldPublicIp);
+                }
+                if (pct >= 0) s.pushProgress(pct / 100.0);
             }
-            if (pct >= 0) s.pushProgress(pct / 100.0);
+
+            @Override
+            public void onIpDetail(SecondaryIPRenewalService.IPRenewalDetail detail) {
+                // Authoritative per-IP update direct from the service. No
+                // text parsing — match by privateIp and copy the fields that
+                // are present on the detail.
+                if (detail == null || detail.privateIp == null) return;
+                Target t = byPrivateIp.get(detail.privateIp);
+                if (t == null) return;
+                if (detail.newPublicIp != null) {
+                    t.putAttribute(ATTR_NEW_IP, detail.newPublicIp);
+                }
+                if (detail.newRdns != null && !detail.newRdns.isBlank()) {
+                    t.putAttribute(ATTR_RDNS, detail.newRdns);
+                }
+                if (detail.phase != null) {
+                    t.putAttribute(ATTR_PHASE, detail.phase);
+                }
+                t.markRunning();
+            }
         };
 
         RenewalResult result = service.renewSecondaryIPs(
@@ -217,6 +245,47 @@ public class SecondaryIpRenewalOperation
         applyDetails(s, result);
         writeOperationAudit(input, result, startedAt);
         return result;
+    }
+
+    /**
+     * Re-run the renewal on the IPs whose targets ended in FAILED. The 6-phase
+     * workflow is destructive (Release → Allocate → Associate → DNS) and not
+     * safe to "resume from the failing phase" — IPs in different states
+     * shouldn't share a phase pass. So retry rebuilds a smaller {@link Input}
+     * containing only the failed IPs and re-runs {@link #execute} on it.
+     */
+    @Override
+    public RenewalResult retry(Input input, java.util.List<Target> failedOnly,
+                                JobContext ctx) throws Exception {
+        if (input == null || input.ips == null || failedOnly == null || failedOnly.isEmpty()) {
+            return new RenewalResult();
+        }
+        // Failed Target IDs are encoded as "<instanceId>::<privateIp>" in
+        // getTargets(). Match each failed target back to its SecondaryIPInfo.
+        java.util.Set<String> failedIds = new java.util.HashSet<>();
+        for (Target t : failedOnly) {
+            if (t != null && t.getId() != null) failedIds.add(t.getId());
+        }
+        java.util.List<com.agency.mtacontrol.service.cloud.SecondaryIPRenewalService.SecondaryIPInfo> retryIps =
+                new java.util.ArrayList<>();
+        for (var ip : input.ips) {
+            if (ip == null) continue;
+            String id = ip.instanceId + "::" + ip.privateIp;
+            if (failedIds.contains(id)) retryIps.add(ip);
+        }
+        if (retryIps.isEmpty()) return new RenewalResult();
+
+        Input retryInput = new Input();
+        retryInput.ips = retryIps;
+        retryInput.rdnsGroups = input.rdnsGroups;
+        retryInput.spfGroups = input.spfGroups;
+        retryInput.spfDmarcService = input.spfDmarcService;
+
+        // Seed targets in the fresh job state — execute() looks them up via
+        // findTarget() and won't update any row that isn't registered.
+        ctx.getState().setTargets(getTargets(retryInput));
+        ctx.getState().logInfo("Retrying " + retryIps.size() + " failed IP(s)…");
+        return execute(retryInput, ctx);
     }
 
     /** Record this renewal in OperationAuditLog with target IPs + instances so
@@ -399,12 +468,19 @@ public class SecondaryIpRenewalOperation
                     d.spfGroupName != null ? "SET" : (d.success ? "—" : "FAILED"));
             if (d.spfDomain != null) t.putAttribute(ATTR_DOMAIN, d.spfDomain);
 
+            // Per-IP outcome → counter pill + row state + visible error string.
             if (d.success) {
+                t.putAttribute(ATTR_ERROR, "");
                 t.markSuccess(d.newPublicIp != null ? "→ " + d.newPublicIp : "done");
+                s.incrementSuccess();
             } else if (d.error != null) {
+                t.putAttribute(ATTR_ERROR, d.error);
                 t.markFailed(d.error);
+                s.incrementFailed();
             } else if (t.getState() == Target.State.QUEUED) {
+                t.putAttribute(ATTR_ERROR, "Not processed");
                 t.markSkipped("not processed");
+                s.incrementSkipped();
             }
         }
     }
@@ -483,6 +559,16 @@ public class SecondaryIpRenewalOperation
         }
 
         table.getColumns().add(status);
+
+        // Error column — shows the per-IP failure reason for FAILED rows.
+        // Hidden-as-empty for SUCCESS rows; copyable so users can paste the
+        // message into a ticket. Always added (last column) so a user can
+        // immediately see *why* something failed without opening the log.
+        TableColumn<Target, String> errorCol = attributeColumn("Error", ATTR_ERROR);
+        errorCol.setCellFactory(col -> com.agency.mtacontrol.service.operation.view.CellFactories.copyableCell());
+        errorCol.setPrefWidth(280);
+        table.getColumns().add(errorCol);
+
         return table;
     }
 

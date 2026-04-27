@@ -305,23 +305,27 @@ public class ElasticIPReleaseWorkflow {
             for (IpReleaseInfo ip : ips) {
                 hook.run();
                 ptrIndex++;
-                progressCallback.onProgress("Resetting PTR for " + ip.publicIp
-                        + " (" + ip.allocationId + ")", ptrIndex, total);
+                // We used to emit "Resetting PTR for X" here BEFORE knowing
+                // whether AWS even had a PTR set on this allocation. That
+                // produced noisy paired log lines like "Resetting PTR for X"
+                // immediately followed by "No PTR to reset for X" — making
+                // it look like the reset didn't apply when it never had to.
+                // Now we only emit the outcome line.
                 try {
-                    // Always try to reset PTR - it's safe even if no PTR exists
                     ClearPtrResult ptrResult = clearPtrRecord(ec2, ip.allocationId, ip.publicIp);
                     if (ptrResult.initiated) {
                         ip.ptrCleared = true;
                         result.ptrClearedCount++;
                         ptrResetCount++;
-                        progressCallback.onProgress("PTR reset initiated for " + ip.publicIp, ptrIndex, total);
+                        progressCallback.onProgress("PTR reset for " + ip.publicIp
+                                + " (" + ip.allocationId + ")", ptrIndex, total);
                     } else if (ptrResult.isExternal) {
                         // External PTR (DNS provider) - log but continue
                         log.info("External PTR detected for {}: {}", ip.publicIp, ptrResult.error);
                         progressCallback.onProgress("External PTR detected for " + ip.publicIp
-                                + " — continuing", ptrIndex, total);
+                                + " — must be cleared at the DNS provider", ptrIndex, total);
                     } else {
-                        progressCallback.onProgress("No PTR to reset for " + ip.publicIp, ptrIndex, total);
+                        progressCallback.onProgress("No PTR set on " + ip.publicIp + " — nothing to reset", ptrIndex, total);
                     }
                     // No error - continue with release even if reset didn't apply
                 } catch (Exception e) {

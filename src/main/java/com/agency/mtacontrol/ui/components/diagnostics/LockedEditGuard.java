@@ -49,6 +49,11 @@ public final class LockedEditGuard {
         ResourceLockService.AcquireResult first = ResourceLockService.get().tryAcquire(resourceId, ttlSeconds);
         if (first.isAcquired()) return first.lease();
         if (first.outcome() == ResourceLockService.AcquireResult.Outcome.ERROR) {
+            // Network / config failure (S3 unreachable, sync not configured, etc.)
+            // Surface the underlying message so the user knows it's not a
+            // contention issue ("Could not acquire lock — Cannot reach lock
+            // service: DNS resolution failed…") and can fix the network or
+            // cancel rather than retry forever.
             showError(owner, displayName, first.error());
             return null;
         }

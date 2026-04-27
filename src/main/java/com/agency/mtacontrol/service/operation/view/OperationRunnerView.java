@@ -251,7 +251,22 @@ public class OperationRunnerView<I, O> extends VBox {
         planBtn.setOnAction(e -> runPlan());
         executeBtn.setOnAction(e -> runExecute());
         cancelBtn.setOnAction(e -> {
-            if (currentJob != null) currentJob.cancel();
+            if (currentJob == null) return;
+            // For DESTRUCTIVE / CAUTION operations, require a typed confirmation
+            // before tearing down an in-flight job. The renewal/release flows
+            // can leave AWS in a half-state if cancelled mid-Phase 2 (Release)
+            // or mid-Phase 3 (Allocate); the typed gate forces the user to
+            // pause and acknowledge that risk instead of clicking through it.
+            OperationMetadata.Danger dangerLevel =
+                    metadata != null ? metadata.getDanger() : OperationMetadata.Danger.NORMAL;
+            boolean dangerous = dangerLevel == OperationMetadata.Danger.DESTRUCTIVE
+                    || dangerLevel == OperationMetadata.Danger.CAUTION;
+            boolean midFlight = boundState != null
+                    && boundState.getStatus() == ExecutionState.Status.RUNNING;
+            if (dangerous && midFlight) {
+                if (!confirmDestructiveCancel()) return;
+            }
+            currentJob.cancel();
         });
         pauseBtn.setOnAction(e -> {
             if (currentJob != null) currentJob.pause();
@@ -345,6 +360,32 @@ public class OperationRunnerView<I, O> extends VBox {
                 }
             });
         });
+    }
+
+    /**
+     * Typed-confirmation gate before cancelling a DESTRUCTIVE / CAUTION-class
+     * operation that's currently running. The user has to type the literal
+     * word {@code CANCEL} into the prompt — guards against an accidental
+     * click that would leave AWS / DNS in a half-mutated state (e.g. a
+     * renewal between Phase 2 Release and Phase 4 Associate).
+     *
+     * @return true if the user confirmed and cancel should proceed
+     */
+    private boolean confirmDestructiveCancel() {
+        javafx.scene.control.TextInputDialog dlg = new javafx.scene.control.TextInputDialog("");
+        dlg.setTitle("Cancel destructive operation?");
+        dlg.setHeaderText("Cancelling now may leave AWS in a half-state");
+        dlg.setContentText(
+                "This is a destructive operation. If a phase has already partially mutated "
+              + "AWS (e.g. some IPs released but not yet re-allocated), cancelling here "
+              + "will leave those resources in their current state.\n\n"
+              + "Type CANCEL to confirm:");
+        if (getScene() != null && getScene().getWindow() != null) {
+            dlg.initOwner(getScene().getWindow());
+        }
+        return dlg.showAndWait()
+                .map(s -> s != null && "CANCEL".equals(s.trim()))
+                .orElse(false);
     }
 
     /**

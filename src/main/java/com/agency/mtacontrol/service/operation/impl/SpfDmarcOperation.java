@@ -91,12 +91,26 @@ public class SpfDmarcOperation
         public String spfRecord;
         public String dmarcRecord;
         public boolean wipeRan;
+        /** True when Wipe was attempted but threw — distinguishes failed from skipped. */
+        public boolean wipeFailed;
         public int aRecordsAdded;
+        /** True when A Records was attempted but threw — distinguishes failed from skipped. */
+        public boolean aRecordsFailed;
         public boolean spfSuccess;
+        /** True when SPF was attempted but threw / returned false. */
+        public boolean spfFailed;
         public boolean dmarcSuccess;
+        /** True when DMARC was attempted but threw / returned false. */
+        public boolean dmarcFailed;
         /** True when this group had nothing enabled (no wipe, no A, no SPF, no DMARC). */
         public boolean skipped;
         public String error;
+
+        /** Per-component fail messages so the row tooltip / log can explain *why*. */
+        public String wipeError;
+        public String aRecordsError;
+        public String spfError;
+        public String dmarcError;
     }
 
     public static class Result {
@@ -268,15 +282,22 @@ public class SpfDmarcOperation
                                 GroupResult gr = runGroup(s, ctx, g, t, artifact);
                                 groupResults.add(gr);
                                 synchronized (result) {
-                                    if (gr.error == null
+                                    boolean allOk = (gr.error == null)
                                             && (gr.spfSuccess || !g.enableSpf)
-                                            && (gr.dmarcSuccess || !g.enableDmarc)) {
+                                            && (gr.dmarcSuccess || !g.enableDmarc)
+                                            && !gr.wipeFailed
+                                            && !gr.aRecordsFailed;
+                                    if (allOk) {
                                         result.successCount++;
                                         if (t != null) { t.putAttribute(ATTR_PHASE, "Done"); t.markSuccess(summarize(gr)); }
                                     } else {
                                         result.failedCount++;
                                         if (t != null) { t.putAttribute(ATTR_PHASE, "Failed"); t.markFailed(gr.error != null ? gr.error : "Partial failure"); }
                                     }
+                                    // Per-component counter pills — one tick / cross / dash
+                                    // for each enabled component so partial successes are
+                                    // visible (e.g. SPF ✓ + A ✗ shows "1 ✓ · 1 ✗" not "0 ✓ · 1 ✗").
+                                    incrementPerComponentStats(s, g, gr);
                                 }
                                 s.publishArtifact(ARTIFACT_RECORDS, snapshot(artifact));
                             } catch (Exception ex) {
@@ -286,6 +307,7 @@ public class SpfDmarcOperation
                                 groupResults.add(fail);
                                 synchronized (result) { result.failedCount++; }
                                 if (t != null) { t.putAttribute(ATTR_PHASE, "Failed"); t.markFailed(ex.getMessage()); }
+                                s.incrementFailed();
                                 s.logError("[" + labelFor(g) + "] Error: " + ex.getMessage());
                                 s.addError(ex, "Group " + labelFor(g));
                             } finally {
@@ -330,12 +352,78 @@ public class SpfDmarcOperation
         // result pane and artifact preview stay deterministic.
         result.groups.addAll(groupResults);
 
-        StringBuilder done = new StringBuilder("SPF/DMARC complete: ")
+        // Adaptive completion message — title depends on what was actually
+        // attempted. "SPF/DMARC complete" reads wrong if DMARC was disabled
+        // across every group; "SPF + DMARC complete" reads wrong when only
+        // SPF ran. The title is computed from the union of enabled toggles.
+        String title = adaptiveCompletionTitle(input);
+        StringBuilder done = new StringBuilder(title).append(": ")
                 .append(result.successCount).append(" / ").append(input.groups.size());
         if (result.failedCount > 0) done.append(" · ").append(result.failedCount).append(" failed");
         if (result.skippedCount > 0) done.append(" · ").append(result.skippedCount).append(" skipped");
         s.logSuccess(done.toString());
         return result;
+    }
+
+    /**
+     * Build a completion message that reflects what was actually requested.
+     * Examples:
+     *   "SPF complete"            (enableSpf only)
+     *   "SPF + A records complete" (enableSpf + addARecords)
+     *   "SPF + DMARC complete"   (both)
+     *   "Wipe + SPF complete"   (wipeExisting + enableSpf)
+     */
+    private static String adaptiveCompletionTitle(Input input) {
+        boolean anyWipe = false, anyA = false, anySpf = false, anyDmarc = false;
+        if (input != null && input.groups != null) {
+            for (GroupRequest g : input.groups) {
+                if (g == null) continue;
+                if (g.wipeExisting) anyWipe = true;
+                if (g.addARecords && g.ips != null && !g.ips.isEmpty()) anyA = true;
+                if (g.enableSpf) anySpf = true;
+                if (g.enableDmarc) anyDmarc = true;
+            }
+        }
+        java.util.List<String> parts = new java.util.ArrayList<>();
+        if (anyWipe) parts.add("Wipe");
+        if (anyA) parts.add("A records");
+        if (anySpf) parts.add("SPF");
+        if (anyDmarc) parts.add("DMARC");
+        if (parts.isEmpty()) return "Run complete";
+        return String.join(" + ", parts) + " complete";
+    }
+
+    /**
+     * Increment the runner-view counter pills per component. Each enabled
+     * component contributes one tick / cross / dash based on its outcome.
+     * A group with SPF=ok + A=fail + DMARC=disabled produces 1 ✓ · 1 ✗ · 1 ⊘
+     * — far more honest than the previous all-or-nothing whole-group counter.
+     */
+    private static void incrementPerComponentStats(ExecutionState s, GroupRequest g, GroupResult gr) {
+        if (s == null || g == null || gr == null) return;
+        // Wipe
+        if (g.wipeExisting) {
+            if (gr.wipeFailed) s.incrementFailed();
+            else if (gr.wipeRan) s.incrementSuccess();
+        } // not enabled = not counted; the phase stepper already shows it as SKIPPED
+
+        // A Records
+        if (g.addARecords && g.ips != null && !g.ips.isEmpty()) {
+            if (gr.aRecordsFailed) s.incrementFailed();
+            else if (gr.aRecordsAdded > 0) s.incrementSuccess();
+        }
+
+        // SPF
+        if (g.enableSpf) {
+            if (gr.spfFailed) s.incrementFailed();
+            else if (gr.spfSuccess) s.incrementSuccess();
+        }
+
+        // DMARC
+        if (g.enableDmarc) {
+            if (gr.dmarcFailed) s.incrementFailed();
+            else if (gr.dmarcSuccess) s.incrementSuccess();
+        }
     }
 
     /** Thread-safe read of the artifact buffer for the progress publisher. */
@@ -351,6 +439,16 @@ public class SpfDmarcOperation
         gr.provider = g.provider;
 
         SpfDmarcConfig cfg = buildConfig(g);
+
+        // Compute which phases will be skipped up front so the stepper can
+        // mark them with a distinct glyph instead of leaving them at PENDING
+        // forever. Done once per group; running this multiple times for
+        // parallel groups is harmless because skipPhase only fires when the
+        // phase is still PENDING.
+        if (!g.wipeExisting) s.skipPhase(0);
+        if (!(g.addARecords && g.ips != null && !g.ips.isEmpty())) s.skipPhase(1);
+        if (!g.enableSpf) s.skipPhase(2);
+        if (!g.enableDmarc) s.skipPhase(3);
 
         try {
             // ---------- Phase: Wipe (optional) ----------
@@ -388,13 +486,19 @@ public class SpfDmarcOperation
                         s.logSuccess("[" + g.name + "] Wipe OK");
                     }
                 } catch (Exception wipeEx) {
+                    gr.wipeFailed = true;
+                    gr.wipeError = wipeEx.getMessage();
                     if (t != null) t.putAttribute(ATTR_WIPE, "failed");
                     s.logError("[" + g.name + "] Wipe failed: " + wipeEx.getMessage());
                     s.addError(wipeEx, "Wipe for " + g.name);
                     // Non-fatal — continue with apply so user still gets SPF/DMARC
                 }
             }
-            ctx.checkCancelled();
+            // Honor pause/cancel between phases. checkCancelled alone only
+            // catches cancel — pausing the runner did nothing because the
+            // worker never blocked on the pause flag. awaitResume blocks
+            // while paused and throws on cancel.
+            ctx.awaitResume(); ctx.checkCancelled();
 
             // ---------- Phase: A Records (optional) ----------
             if (g.addARecords && g.ips != null && !g.ips.isEmpty()) {
@@ -414,12 +518,14 @@ public class SpfDmarcOperation
                     if (t != null) t.putAttribute(ATTR_A_RECORDS, String.valueOf(gr.aRecordsAdded));
                     s.logSuccess("[" + g.name + "] Added " + gr.aRecordsAdded + " A record(s)");
                 } catch (Exception aEx) {
+                    gr.aRecordsFailed = true;
+                    gr.aRecordsError = aEx.getMessage();
                     if (t != null) t.putAttribute(ATTR_A_RECORDS, "failed");
                     s.logError("[" + g.name + "] A records failed: " + aEx.getMessage());
-                    gr.error = "A records: " + aEx.getMessage();
+                    if (gr.error == null) gr.error = "A records: " + aEx.getMessage();
                 }
             }
-            ctx.checkCancelled();
+            ctx.awaitResume(); ctx.checkCancelled();
 
             // ---------- Phase: SPF TXT ----------
             if (g.enableSpf) {
@@ -430,14 +536,21 @@ public class SpfDmarcOperation
                     if (t != null) t.putAttribute(ATTR_SPF_VALUE, gr.spfRecord);
                     s.logInfo("[" + g.name + "] SPF: " + gr.spfRecord);
                     gr.spfSuccess = applySpf(g, cfg);
-                    if (gr.spfSuccess) s.logSuccess("[" + g.name + "] SPF published");
-                    else s.logError("[" + g.name + "] SPF failed");
+                    if (gr.spfSuccess) {
+                        s.logSuccess("[" + g.name + "] SPF published");
+                    } else {
+                        gr.spfFailed = true;
+                        gr.spfError = "SPF apply returned false";
+                        s.logError("[" + g.name + "] SPF failed");
+                    }
                 } catch (Exception spfEx) {
+                    gr.spfFailed = true;
+                    gr.spfError = spfEx.getMessage();
                     s.logError("[" + g.name + "] SPF error: " + spfEx.getMessage());
-                    gr.error = "SPF: " + spfEx.getMessage();
+                    if (gr.error == null) gr.error = "SPF: " + spfEx.getMessage();
                 }
             }
-            ctx.checkCancelled();
+            ctx.awaitResume(); ctx.checkCancelled();
 
             // ---------- Phase: DMARC TXT ----------
             if (g.enableDmarc) {
@@ -449,9 +562,16 @@ public class SpfDmarcOperation
                     if (t != null) t.putAttribute(ATTR_DMARC_VALUE, gr.dmarcRecord);
                     s.logInfo("[" + g.name + "] DMARC: " + gr.dmarcRecord);
                     gr.dmarcSuccess = applyDmarc(g, cfg);
-                    if (gr.dmarcSuccess) s.logSuccess("[" + g.name + "] DMARC published");
-                    else s.logError("[" + g.name + "] DMARC failed");
+                    if (gr.dmarcSuccess) {
+                        s.logSuccess("[" + g.name + "] DMARC published");
+                    } else {
+                        gr.dmarcFailed = true;
+                        gr.dmarcError = "DMARC apply returned false";
+                        s.logError("[" + g.name + "] DMARC failed");
+                    }
                 } catch (Exception dmEx) {
+                    gr.dmarcFailed = true;
+                    gr.dmarcError = dmEx.getMessage();
                     s.logError("[" + g.name + "] DMARC error: " + dmEx.getMessage());
                     if (gr.error == null) gr.error = "DMARC: " + dmEx.getMessage();
                 }

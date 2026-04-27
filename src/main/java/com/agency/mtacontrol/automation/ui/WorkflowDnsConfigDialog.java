@@ -656,13 +656,17 @@ public class WorkflowDnsConfigDialog extends Stage {
                     }
                 }
 
+                // Per-user DNS domain ACL — see DnsDomainAcl. Filtering once here
+                // covers all three provider switch branches above.
+                domains = new java.util.ArrayList<>(com.agency.mtacontrol.security.DnsDomainAcl.filter(domains));
                 providerDomains.put(provider, domains);
 
+                final java.util.List<String> domainsForUi = domains;
                 Platform.runLater(() -> {
                     domainCombo.getItems().clear();
-                    domainCombo.getItems().addAll(domains);
-                    if (!domains.isEmpty()) {
-                        domainCombo.setValue(domains.get(0));
+                    domainCombo.getItems().addAll(domainsForUi);
+                    if (!domainsForUi.isEmpty()) {
+                        domainCombo.setValue(domainsForUi.get(0));
                     }
                 });
             } catch (Exception e) {

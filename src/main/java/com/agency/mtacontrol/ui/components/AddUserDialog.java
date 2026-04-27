@@ -67,14 +67,21 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
     private final Map<String, CheckBox> accountChecks = new HashMap<>();
     private VBox accountAccessPanel;
 
+    // DNS domain access checkboxes (only rendered if the caller supplied
+    // any configured DNS zones)
+    private final Map<String, CheckBox> dnsDomainChecks = new HashMap<>();
+    private final java.util.List<String> configuredDnsDomains;
+
     // Panels that switch based on user type
     private VBox vaultOptionsPanel;
     private VBox licenseOptionsPanel;
 
-    public AddUserDialog(Window owner, Path dataDirectory, BiConsumer<User, char[]> onVaultUserCreated) {
+    public AddUserDialog(Window owner, Path dataDirectory, BiConsumer<User, char[]> onVaultUserCreated,
+                         java.util.List<String> configuredDnsDomains) {
         this.owner = owner;
         this.dataDirectory = dataDirectory;
         this.onVaultUserCreated = onVaultUserCreated;
+        this.configuredDnsDomains = configuredDnsDomains;
 
         initOwner(owner);
         setTitle("Add New User");
@@ -157,6 +164,11 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
 
         // Cloud Account Access
         form.getChildren().add(createAccountAccessSection());
+
+        // DNS Domain Access (only rendered if zones are configured)
+        if (configuredDnsDomains != null && !configuredDnsDomains.isEmpty()) {
+            form.getChildren().add(createDnsDomainAccessSection());
+        }
 
         ScrollPane scrollPane = new ScrollPane(form);
         scrollPane.setFitToWidth(true);
@@ -575,6 +587,71 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
         return selected.isEmpty() ? null : selected;
     }
 
+    private VBox createDnsDomainAccessSection() {
+        VBox section = createSection("DNS Domain Access", FontAwesomeSolid.GLOBE);
+
+        Label desc = new Label(
+                "Choose which DNS zones this user can manage (rDNS / SPF / DKIM / DMARC / records):");
+        desc.getStyleClass().add("label-caption");
+        section.getChildren().add(desc);
+
+        VBox panel = new VBox(8);
+        panel.setPadding(new Insets(16));
+        panel.getStyleClass().add("card-flat");
+
+        Label nonAdminNotice = new Label(
+                "Tick each DNS zone this user may manage. No ticks = no DNS access.");
+        nonAdminNotice.getStyleClass().add("label-helper");
+        nonAdminNotice.setStyle("-fx-text-fill: " + AppTheme.WARNING_DARK + ";");
+        panel.getChildren().add(nonAdminNotice);
+
+        Label adminNotice = new Label("Administrators always have access to all DNS domains.");
+        adminNotice.getStyleClass().add("label-helper");
+        adminNotice.setVisible(false);
+        adminNotice.setManaged(false);
+
+        Separator sep = new Separator();
+        sep.setPadding(new Insets(4, 0, 4, 0));
+        panel.getChildren().add(sep);
+
+        for (String domain : configuredDnsDomains) {
+            CheckBox cb = new CheckBox(domain);
+            cb.getStyleClass().add("label-helper");
+            cb.setDisable(false);
+            dnsDomainChecks.put(domain, cb);
+            panel.getChildren().add(cb);
+        }
+
+        panel.getChildren().add(adminNotice);
+
+        vaultRoleCombo.valueProperty().addListener((obs, old, val) -> {
+            boolean isAdmin = val == User.Role.ADMIN;
+            dnsDomainChecks.values().forEach(cb -> {
+                if (isAdmin) {
+                    cb.setSelected(true);
+                    cb.setDisable(true);
+                } else {
+                    cb.setDisable(false);
+                }
+            });
+            adminNotice.setVisible(isAdmin);
+            adminNotice.setManaged(isAdmin);
+            nonAdminNotice.setVisible(!isAdmin);
+            nonAdminNotice.setManaged(!isAdmin);
+        });
+
+        section.getChildren().add(panel);
+        return section;
+    }
+
+    private Set<String> getSelectedDnsDomains() {
+        Set<String> selected = new java.util.HashSet<>();
+        for (Map.Entry<String, CheckBox> e : dnsDomainChecks.entrySet()) {
+            if (e.getValue().isSelected()) selected.add(e.getKey());
+        }
+        return selected.isEmpty() ? null : selected;
+    }
+
     private VBox createSection(String title, FontAwesomeSolid icon) {
         VBox section = new VBox(12);
 
@@ -666,6 +743,9 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
             user.setActive(true);
             user.setCreatedAt(java.time.Instant.now());
             user.setAllowedAccountIds(getSelectedAccountIds());
+            if (configuredDnsDomains != null && !configuredDnsDomains.isEmpty()) {
+                user.setAllowedDnsDomains(getSelectedDnsDomains());
+            }
 
             // Notify callback to save user with password
             if (onVaultUserCreated != null) {
@@ -794,6 +874,9 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
             license.setAdditionalPermissions(additional);
             license.setRevokedPermissions(revoked);
             license.setAllowedAccountIds(getSelectedAccountIds());
+            if (configuredDnsDomains != null && !configuredDnsDomains.isEmpty()) {
+                license.setAllowedDnsDomains(getSelectedDnsDomains());
+            }
 
             // Re-sign with updated data
             licenseManager.signLicense(license);
@@ -959,7 +1042,9 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
      * @param dataDirectory The data directory for storing licenses
      * @param onVaultUserCreated Callback that receives the User and password for vault-based users
      */
-    public static UserCreationResult show(Window owner, Path dataDirectory, BiConsumer<User, char[]> onVaultUserCreated) {
+    public static UserCreationResult show(Window owner, Path dataDirectory,
+                                          BiConsumer<User, char[]> onVaultUserCreated,
+                                          java.util.List<String> configuredDnsDomains) {
         // Serialize concurrent "create user" across admins. Two admins
         // typing the same username at once could both succeed locally
         // and fight over vault writes on S3 — the lock turns that into
@@ -971,7 +1056,7 @@ public class AddUserDialog extends Dialog<AddUserDialog.UserCreationResult> {
             if (lease == null) return null;
         }
         try {
-            AddUserDialog dialog = new AddUserDialog(owner, dataDirectory, onVaultUserCreated);
+            AddUserDialog dialog = new AddUserDialog(owner, dataDirectory, onVaultUserCreated, configuredDnsDomains);
             return dialog.showAndWait().orElse(null);
         } finally {
             if (lease != null) lease.release();

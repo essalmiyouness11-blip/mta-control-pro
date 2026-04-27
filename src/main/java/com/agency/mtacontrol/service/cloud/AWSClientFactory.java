@@ -115,42 +115,40 @@ public class AWSClientFactory {
     }
 
     public Ec2Client createEc2Client() {
-        return ec2ClientCache.computeIfAbsent(region.id(), r ->
-                Ec2Client.builder()
-                        .region(region)
-                        .credentialsProvider(credentialsProvider)
-                        .overrideConfiguration(CLIENT_CONFIG)
-                        .httpClient(getSharedHttpClient())
-                        .build()
-        );
+        // Build a fresh client per call. Caching was previously used here for
+        // throughput, but it surfaced "ScheduledFutureTask … rejected from
+        // ScheduledThreadPoolExecutor[Terminated]" errors whenever any path
+        // (try-with-resources, factory.close(), STS credential refresh, idle
+        // teardown by the SDK) terminated the cached client's internal
+        // timeout scheduler — leaving the next caller with a dead reference.
+        // The actual cost saved by caching was negligible (the heavy resource
+        // is the HTTP connection pool, which we share via the static
+        // sharedHttpClient anyway).
+        return Ec2Client.builder()
+                .region(region)
+                .credentialsProvider(credentialsProvider)
+                .overrideConfiguration(CLIENT_CONFIG)
+                .httpClient(getSharedHttpClient())
+                .build();
     }
 
-    /**
-     * Creates or retrieves a cached EC2 client for a specific region.
-     * Callers should NOT close the returned client — it is managed by this factory.
-     */
+    /** Build a fresh EC2 client for a specific region — see {@link #createEc2Client()}. */
     public Ec2Client createEc2Client(String regionName) {
-        return ec2ClientCache.computeIfAbsent(regionName, r ->
-                Ec2Client.builder()
-                        .region(Region.of(r))
-                        .credentialsProvider(credentialsProvider)
-                        .overrideConfiguration(CLIENT_CONFIG)
-                        .httpClient(getSharedHttpClient())
-                        .build()
-        );
+        return Ec2Client.builder()
+                .region(Region.of(regionName))
+                .credentialsProvider(credentialsProvider)
+                .overrideConfiguration(CLIENT_CONFIG)
+                .httpClient(getSharedHttpClient())
+                .build();
     }
 
     /**
-     * Closes all cached clients. Call when the factory is no longer needed.
+     * No-op: kept for API compatibility. Clients are no longer cached, so
+     * there's nothing to close at the factory level. The shared HTTP client
+     * (static, used across factories) is intentionally never closed during
+     * normal operation — see {@link #getSharedHttpClient()}.
      */
     public void close() {
-        ec2ClientCache.values().forEach(client -> {
-            try {
-                client.close();
-            } catch (Exception e) {
-                // ignore close errors
-            }
-        });
         ec2ClientCache.clear();
     }
 

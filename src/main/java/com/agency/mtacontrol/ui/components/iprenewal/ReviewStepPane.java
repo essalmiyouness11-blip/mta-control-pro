@@ -294,10 +294,17 @@ public class ReviewStepPane {
         VBox content = new VBox(AppTheme.SPACING_MD);
         content.setFillWidth(true);
 
-        // Warning banner — themed
+        // Warning banner — themed. Includes an explicit "point of no return"
+        // line so the operator understands why mid-execution cancel is unsafe:
+        // once Phase 2 (Release) starts, AWS has freed EIPs that cannot be
+        // re-acquired. The runner will refuse to cancel destructively until
+        // Phase 5 (Propagation) completes.
         HBox warning = com.agency.mtacontrol.ui.theme.StyleUtils.createWarningBox(
                 "This operation will RELEASE existing secondary IPs and allocate NEW ones. "
-                + "Make sure you have saved any important IP information.");
+                + "Make sure you have saved any important IP information.\n\n"
+                + "⚠ Point of no return: once Phase 2 (Release) starts, cancelling will leave "
+                + "AWS in a half-state. The runner will require a typed confirmation to cancel "
+                + "after that point.");
         content.getChildren().add(warning);
 
         // Summary cards (populated by updateReview)

@@ -83,6 +83,56 @@ public class DnsRecordService {
         this.auditService = auditService;
     }
 
+    // ==================== DNS Domain ACL ====================
+
+    /**
+     * True if the currently-logged-in user may manage the given DNS zone.
+     * Admin / super-admin always true. Non-admins must have the zone in
+     * their {@code allowedDnsDomains} set (null / empty = no access).
+     *
+     * <p>When no session is active (e.g. unit tests or admin tooling before
+     * login), returns true — call sites that need a hard requirement should
+     * enforce authentication upstream.
+     */
+    private boolean currentUserCanAccessDomain(String domain) {
+        if (domain == null || domain.isBlank()) return true;
+        try {
+            com.agency.mtacontrol.security.UserSession s =
+                    com.agency.mtacontrol.security.UserSession.getInstance();
+            if (!s.isAuthenticated()) return true;
+            com.agency.mtacontrol.security.UserLicense lic = s.getCurrentLicense();
+            if (lic == null) return true;
+            return lic.canAccessDnsDomain(domain);
+        } catch (Exception e) {
+            log.debug("DNS ACL check failed (fail-open to keep app usable): {}", e.getMessage());
+            return true;
+        }
+    }
+
+    /**
+     * Shared guard for CRUD entry points. Returns a failed OperationResult
+     * if the current user is not allowed to touch this domain, else null.
+     */
+    private OperationResult denyIfNoDomainAccess(ProviderInfo providerInfo) {
+        String domain = providerInfo != null ? providerInfo.domain : null;
+        if (!currentUserCanAccessDomain(domain)) {
+            String user = safeCurrentUsername();
+            log.warn("DNS ACL deny: user '{}' has no access to zone '{}'", user, domain);
+            return OperationResult.fail(
+                    "Access denied for DNS zone '" + domain + "'",
+                    "Your account is not authorized to manage this DNS zone. Ask an admin.");
+        }
+        return null;
+    }
+
+    private String safeCurrentUsername() {
+        try {
+            return com.agency.mtacontrol.security.UserSession.getInstance().getUsername();
+        } catch (Exception e) {
+            return "unknown";
+        }
+    }
+
     // ==================== 1. Provider Discovery ====================
 
     /**
@@ -102,6 +152,9 @@ public class DnsRecordService {
             return providers;
         }
 
+        // getVisibleCredentials() now exempts DNS provider creds from cloud-
+        // account scope filtering at the source (see AccountScope); DNS zones
+        // are gated by the DNS domain ACL below, not cloud scope.
         List<Credentials> visibleCreds = vault.getVisibleCredentials();
         for (Credentials cred : visibleCreds) {
             if (cred instanceof Credentials.CloudflareCredentials cf) {
@@ -166,6 +219,9 @@ public class DnsRecordService {
             return null;
         }
 
+        // getVisibleCredentials() now exempts DNS provider creds from cloud-
+        // account scope filtering at the source (see AccountScope); DNS zones
+        // are gated by the DNS domain ACL below, not cloud scope.
         List<Credentials> visibleCreds = vault.getVisibleCredentials();
 
         switch (providerInfo.providerName) {
@@ -222,6 +278,13 @@ public class DnsRecordService {
      */
     public CompletableFuture<List<UnifiedDnsRecord>> listRecords(ProviderInfo providerInfo) {
         return CompletableFuture.supplyAsync(() -> {
+            // ACL: read is also gated — operators without this zone shouldn't
+            // even see the current records, which would leak structure.
+            if (!currentUserCanAccessDomain(providerInfo != null ? providerInfo.domain : null)) {
+                log.warn("DNS ACL deny on listRecords: user '{}' → zone '{}'",
+                        safeCurrentUsername(), providerInfo != null ? providerInfo.domain : "?");
+                return List.<UnifiedDnsRecord>of();
+            }
             try {
                 DnsProvider provider = createProviderInstance(providerInfo);
                 if (provider == null) {
@@ -262,6 +325,8 @@ public class DnsRecordService {
      */
     public CompletableFuture<OperationResult> createRecord(ProviderInfo providerInfo, UnifiedDnsRecord record) {
         return CompletableFuture.supplyAsync(() -> {
+            OperationResult denied = denyIfNoDomainAccess(providerInfo);
+            if (denied != null) return denied;
             // Validate
             String validationError = DnsRecordValidator.validate(record);
             if (validationError != null) {
@@ -319,6 +384,8 @@ public class DnsRecordService {
                                                             UnifiedDnsRecord oldRecord,
                                                             UnifiedDnsRecord newRecord) {
         return CompletableFuture.supplyAsync(() -> {
+            OperationResult denied = denyIfNoDomainAccess(providerInfo);
+            if (denied != null) return denied;
             // Validate new record
             String validationError = DnsRecordValidator.validate(newRecord);
             if (validationError != null) {
@@ -375,6 +442,8 @@ public class DnsRecordService {
      */
     public CompletableFuture<OperationResult> deleteRecord(ProviderInfo providerInfo, UnifiedDnsRecord record) {
         return CompletableFuture.supplyAsync(() -> {
+            OperationResult denied = denyIfNoDomainAccess(providerInfo);
+            if (denied != null) return denied;
             // Check capabilities
             if (!providerInfo.capabilities.contains(DnsProviderCapability.DELETE_RECORD)) {
                 return OperationResult.fail("Provider does not support deleting records", null);
@@ -1041,7 +1110,22 @@ public class DnsRecordService {
             }
 
             log.info("Resolved {} total providers (after Namecheap expansion)", resolved.size());
-            return resolved;
+
+            // Filter by the logged-in user's DNS domain ACL. Admins are
+            // pass-through; operators only see zones they're allowed on.
+            // Unresolved Namecheap entries (domain == null) are kept so
+            // admins still see their credential exists.
+            List<ProviderInfo> visible = new ArrayList<>();
+            for (ProviderInfo pi : resolved) {
+                if (pi.domain == null || currentUserCanAccessDomain(pi.domain)) {
+                    visible.add(pi);
+                }
+            }
+            if (visible.size() != resolved.size()) {
+                log.info("DNS ACL filtered {} of {} zones for user '{}'",
+                        resolved.size() - visible.size(), resolved.size(), safeCurrentUsername());
+            }
+            return visible;
         });
     }
 

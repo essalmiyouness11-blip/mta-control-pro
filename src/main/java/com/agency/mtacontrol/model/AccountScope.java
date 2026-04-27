@@ -77,12 +77,28 @@ public final class AccountScope {
 
     /**
      * Filter a list of credentials by account visibility.
+     *
+     * <p>DNS provider credentials (Cloudflare, Namecheap, GoDaddy, DeSec) are
+     * global — they are NOT tied to an AWS/Azure cloud account and must never
+     * be stripped by the cloud-account scope filter. Access to DNS zones is
+     * governed separately by the per-user DNS domain ACL
+     * ({@code User.allowedDnsDomains} / {@code UserLicense.allowedDnsDomains})
+     * enforced in {@code DnsRecordService}. Cloud credentials (AWS, Azure) and
+     * any other account-scoped credentials go through the normal
+     * {@link #isVisible(String)} check.
      */
     public static List<Credentials> filterCredentials(List<Credentials> all) {
         if (all == null) return List.of();
         return all.stream()
-                .filter(c -> isVisible(c.getCloudAccountId()))
+                .filter(c -> isDnsProviderCredential(c) || isVisible(c.getCloudAccountId()))
                 .collect(Collectors.toList());
+    }
+
+    private static boolean isDnsProviderCredential(Credentials c) {
+        return c instanceof Credentials.CloudflareCredentials
+                || c instanceof Credentials.NamecheapCredentials
+                || c instanceof Credentials.GodaddyCredentials
+                || c instanceof Credentials.DesecCredentials;
     }
 
     /**

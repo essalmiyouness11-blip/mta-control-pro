@@ -330,7 +330,8 @@ public class DmarcManagerDialog extends BaseDialog<Void> {
             break;
         }
 
-        return domains;
+        // Per-user DNS domain ACL — see DnsDomainAcl.
+        return com.agency.mtacontrol.security.DnsDomainAcl.filter(domains);
     }
 
     // ==================== DMARC Record Building ====================

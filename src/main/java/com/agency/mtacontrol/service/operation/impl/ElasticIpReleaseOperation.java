@@ -268,10 +268,15 @@ public class ElasticIpReleaseOperation
                     if (t == null) continue;
                     if (ip.released) {
                         if (t.getState() != Target.State.SUCCESS) t.markSuccess("released");
+                        // Increment the runner-view counter pill so the dialog's
+                        // "0 ✓ · 0 ✗" stops contradicting the footer's "Released: N/M".
+                        s.incrementSuccess();
                     } else if (ip.error != null) {
                         t.markFailed(ip.error);
+                        s.incrementFailed();
                     } else if (t.getState() == Target.State.QUEUED || t.getState() == Target.State.RUNNING) {
                         t.markFailed("not released");
+                        s.incrementFailed();
                     }
                 }
             }
@@ -279,6 +284,19 @@ public class ElasticIpReleaseOperation
                     + (r.failedCount > 0 ? " (" + r.failedCount + " failed)" : ""));
             if (r.errors != null) {
                 for (String err : r.errors) s.logError(err);
+            }
+        } else if (input.ips != null) {
+            // Workflow threw before returning a result (e.g. UnknownHostException
+            // mid-Disassociate). Mark all still-queued/running targets as failed
+            // so the table doesn't leave 20 rows stuck on "Reset PTR" / RUNNING.
+            for (IpReleaseInfo ip : input.ips) {
+                Target t = s.findTarget(ip.allocationId != null ? ip.allocationId : ip.publicIp);
+                if (t == null) continue;
+                Target.State st = t.getState();
+                if (st == Target.State.QUEUED || st == Target.State.RUNNING) {
+                    t.markFailed("Workflow aborted before completion");
+                    s.incrementFailed();
+                }
             }
         }
         writeOperationAudit(input, r, startedAt, false);

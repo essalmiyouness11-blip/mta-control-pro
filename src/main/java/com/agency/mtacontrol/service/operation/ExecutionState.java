@@ -231,6 +231,32 @@ public class ExecutionState {
         }
     }
 
+    /**
+     * Mark a specific phase as {@link Phase.State#SKIPPED} without altering
+     * {@code currentPhaseIndex}. Used when an operation's optional step is
+     * disabled (e.g. SPF/DMARC's "Wipe" when {@code wipeExisting=false}) so
+     * the phase stepper renders a distinct skipped glyph instead of leaving
+     * the circle stuck at PENDING after the run completes.
+     */
+    public void skipPhase(int index) {
+        runOnFx(() -> {
+            if (index >= 0 && index < phases.size()
+                    && phases.get(index).getState() == Phase.State.PENDING) {
+                phases.get(index).markSkipped();
+            }
+        });
+    }
+
+    /** Convenience: skip a phase by name. No-op if the name doesn't match. */
+    public void skipPhase(String name) {
+        for (int i = 0; i < phases.size(); i++) {
+            if (phases.get(i).getName().equals(name)) {
+                skipPhase(i);
+                return;
+            }
+        }
+    }
+
     public void failCurrentPhase() {
         runOnFx(() -> {
             int idx = currentPhaseIndex.get();

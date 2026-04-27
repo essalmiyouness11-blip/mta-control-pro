@@ -1082,10 +1082,34 @@ public class LoginController {
             case VIEWER -> Role.VIEWER;
         };
 
-        // Create a UserLicense from the legacy user
+        // Create a UserLicense from the legacy user. Everything the admin
+        // configured on the vault User that maps to a license field must be
+        // copied here or the runtime ACL checks will see an empty license.
         UserLicense license = UserLicense.create(user.getUsername(), null, newRole);
         license.setDisplayName(user.getDisplayName() != null ? user.getDisplayName() : user.getUsername());
         license.setAllowedAccountIds(user.getAllowedAccountIds());
+        license.setAllowedDnsDomains(user.getAllowedDnsDomains());
+        if (user.getAdditionalPermissions() != null) {
+            // Map legacy User.Permission → license Permission via PermissionBridge
+            java.util.Set<com.agency.mtacontrol.security.Permission> adds =
+                    java.util.EnumSet.noneOf(com.agency.mtacontrol.security.Permission.class);
+            for (com.agency.mtacontrol.model.User.Permission p : user.getAdditionalPermissions()) {
+                com.agency.mtacontrol.security.Permission mapped =
+                        com.agency.mtacontrol.security.PermissionBridge.mapToNewPermission(p);
+                if (mapped != null) adds.add(mapped);
+            }
+            license.setAdditionalPermissions(adds);
+        }
+        if (user.getRevokedPermissions() != null) {
+            java.util.Set<com.agency.mtacontrol.security.Permission> revs =
+                    java.util.EnumSet.noneOf(com.agency.mtacontrol.security.Permission.class);
+            for (com.agency.mtacontrol.model.User.Permission p : user.getRevokedPermissions()) {
+                com.agency.mtacontrol.security.Permission mapped =
+                        com.agency.mtacontrol.security.PermissionBridge.mapToNewPermission(p);
+                if (mapped != null) revs.add(mapped);
+            }
+            license.setRevokedPermissions(revs);
+        }
         license.setSignatureValid(true); // Internal trust — created from authenticated user
 
         // Start the new permission session

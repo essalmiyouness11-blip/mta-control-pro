@@ -927,7 +927,8 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
             }
             break;
         }
-        return domains;
+        // Per-user DNS domain ACL — see DnsDomainAcl.
+        return com.agency.mtacontrol.security.DnsDomainAcl.filter(domains);
     }
 
     private DnsProvider createDnsProvider() {

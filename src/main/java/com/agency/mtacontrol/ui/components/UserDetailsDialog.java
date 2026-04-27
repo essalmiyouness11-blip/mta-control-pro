@@ -59,15 +59,23 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
     private CheckBox unrestrictedAccessCheck;
     private final Map<String, CheckBox> accountChecks = new HashMap<>();
 
+    // DNS domain access — one checkbox per configured zone
+    private final Map<String, CheckBox> dnsDomainChecks = new HashMap<>();
+
+    // Domain list supplied by the caller — null/empty ⇒ section hidden.
+    private final List<String> configuredDnsDomains;
+
     private ActionType lastAction = ActionType.NONE;
 
     public UserDetailsDialog(Window owner, User user, Path dataDirectory,
-                             UserService userService, boolean isCurrentUser) {
+                             UserService userService, boolean isCurrentUser,
+                             List<String> configuredDnsDomains) {
         this.owner = owner;
         this.user = user;
         this.dataDirectory = dataDirectory;
         this.userService = userService;
         this.isCurrentUser = isCurrentUser;
+        this.configuredDnsDomains = configuredDnsDomains;
 
         initOwner(owner);
         setTitle("User Details - " + user.getUsername());
@@ -168,6 +176,11 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
         // Cloud Account Access Section
         form.getChildren().add(createAccountAccessSection());
 
+        // DNS Domain Access Section (only shown if there are configured zones)
+        if (configuredDnsDomains != null && !configuredDnsDomains.isEmpty()) {
+            form.getChildren().add(createDnsDomainAccessSection());
+        }
+
         // Activity Section
         form.getChildren().add(createActivitySection());
 
@@ -241,8 +254,13 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
         permBox.setPadding(new Insets(16));
         permBox.getStyleClass().add("card");
 
-        Label hint = new Label("Permissions are determined by the user's role. " +
-                "Individual permission overrides are available for license-based users.");
+        boolean canEdit = canEditTarget();
+
+        Label hint = new Label(canEdit
+                ? "Ticks below show the user's effective permissions. Untick a role-default "
+                  + "to revoke it; tick a role-denied box to grant it. Overrides save on Save Changes."
+                : "Permissions are determined by the user's role. Editing another user's overrides "
+                  + "requires admin rights.");
         hint.getStyleClass().add("label-helper");
         hint.setWrapText(true);
         permBox.getChildren().add(hint);
@@ -262,7 +280,7 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
             String displayName = formatPermissionName(perm.name());
             CheckBox cb = new CheckBox(displayName);
             cb.setSelected(user.hasPermission(perm));
-            cb.setDisable(true); // Permissions controlled by role for vault users
+            cb.setDisable(!canEdit);
             cb.getStyleClass().add("label-helper");
 
             Tooltip tooltip = new Tooltip("Permission: " + perm.name());
@@ -281,6 +299,23 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
         permBox.getChildren().add(permGrid);
         section.getChildren().add(permBox);
         return section;
+    }
+
+    /**
+     * Admin editing another (non-self) user? That's the only situation where
+     * role + permission overrides are editable. A user viewing themselves can
+     * only change their display name / email / password.
+     */
+    private boolean canEditTarget() {
+        if (isCurrentUser) return false;
+        UserSession s = UserSession.getInstance();
+        if (!s.isAuthenticated()) return false;
+        // Only the session's license role is exposed on UserSession; v2
+        // always wraps the vault admin in a license so checking license
+        // ADMIN / SUPER_ADMIN covers both vault- and license-based admins.
+        return s.getCurrentLicense() != null
+                && (s.getCurrentLicense().getRole() == Role.ADMIN
+                    || s.getCurrentLicense().getRole() == Role.SUPER_ADMIN);
     }
 
     private VBox createActivitySection() {
@@ -334,12 +369,19 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
         Button exportBtn = createActionButton("Export Data", FontAwesomeSolid.DOWNLOAD, "#20c997");
         exportBtn.setOnAction(e -> handleExportUserData());
 
+        // Force Logout — write revocation file picked up by the target's
+        // heartbeat tick (≤30s). Disabled for self (use Logout menu instead)
+        // and when the viewer is not admin.
+        Button forceLogoutBtn = createActionButton("Force Logout", FontAwesomeSolid.SIGN_OUT_ALT, COLOR_WARNING);
+        forceLogoutBtn.setOnAction(e -> handleForceLogout());
+        forceLogoutBtn.setDisable(isCurrentUser || !canEditTarget());
+
         // Delete User (not for current user)
         Button deleteBtn = createActionButton("Delete User", FontAwesomeSolid.TRASH_ALT, COLOR_DANGER);
         deleteBtn.setOnAction(e -> handleDeleteUser());
         deleteBtn.setDisable(isCurrentUser);
 
-        actionsPane.getChildren().addAll(resetPwdBtn, genLicenseBtn, exportBtn, deleteBtn);
+        actionsPane.getChildren().addAll(resetPwdBtn, genLicenseBtn, exportBtn, forceLogoutBtn, deleteBtn);
 
         section.getChildren().add(actionsPane);
         return section;
@@ -379,7 +421,10 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
 
     private void handleSaveChanges() {
         try {
-            // Update user fields
+            // Snapshot before-state so we can diff for the audit record.
+            // Captured BEFORE any setter fires on `user`.
+            Snapshot before = Snapshot.of(user);
+
             user.setDisplayName(displayNameField.getText().trim());
             user.setEmail(emailField.getText().trim());
 
@@ -387,10 +432,25 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
                 user.setRole(roleCombo.getValue());
                 user.setActive(activeCheckBox.isSelected());
                 user.setAllowedAccountIds(getSelectedAccountIds());
+                // Only touch DNS domains if the section was rendered
+                // (configured zones exist); otherwise leave the previous
+                // value untouched.
+                if (configuredDnsDomains != null && !configuredDnsDomains.isEmpty()) {
+                    user.setAllowedDnsDomains(getSelectedDnsDomains());
+                }
+                // Permission overrides: for each box that diverges from the
+                // role baseline, record it. Baseline is computed against a
+                // temp user with the newly-selected role so role changes
+                // reset the baseline, not pile overrides on top.
+                applyPermissionOverrides(user, roleCombo.getValue());
             }
 
             // Save to vault
             userService.updateUser(user);
+
+            // Emit audit diff before showing the toast so that even if the
+            // caller closes/refreshes the dialog we already have the entry.
+            emitAuditDiff(before, Snapshot.of(user));
 
             lastAction = ActionType.UPDATED;
             ToastNotification.success("User updated successfully");
@@ -399,6 +459,101 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
         } catch (Exception e) {
             log.error("Failed to update user", e);
             showError("Failed to update user: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Walk the checkbox grid and compute which permissions diverge from the
+     * role baseline: unticked + role-would-grant = revoked; ticked + role-
+     * would-deny = additional. Sets are null-if-empty to keep the vault JSON
+     * compact.
+     */
+    private void applyPermissionOverrides(User target, User.Role role) {
+        User baseline = new User(target.getUsername(), target.getDisplayName(), role);
+        baseline.setActive(true); // evaluate role perms ignoring active flag
+        Set<User.Permission> added = EnumSet.noneOf(User.Permission.class);
+        Set<User.Permission> revoked = EnumSet.noneOf(User.Permission.class);
+        for (Map.Entry<User.Permission, CheckBox> e : permissionChecks.entrySet()) {
+            User.Permission p = e.getKey();
+            boolean ticked = e.getValue().isSelected();
+            boolean baselineHas = baseline.hasPermission(p);
+            if (ticked && !baselineHas) added.add(p);
+            else if (!ticked && baselineHas) revoked.add(p);
+        }
+        target.setAdditionalPermissions(added.isEmpty() ? null : added);
+        target.setRevokedPermissions(revoked.isEmpty() ? null : revoked);
+    }
+
+    private void emitAuditDiff(Snapshot before, Snapshot after) {
+        List<String> changes = new ArrayList<>();
+        if (!Objects.equals(before.displayName, after.displayName))
+            changes.add("displayName: '" + before.displayName + "' → '" + after.displayName + "'");
+        if (!Objects.equals(before.email, after.email))
+            changes.add("email: '" + before.email + "' → '" + after.email + "'");
+        if (before.role != after.role)
+            changes.add("role: " + before.role + " → " + after.role);
+        if (before.active != after.active)
+            changes.add("active: " + before.active + " → " + after.active);
+        if (!Objects.equals(before.allowedAccountIds, after.allowedAccountIds))
+            changes.add("allowedAccountIds: " + fmt(before.allowedAccountIds)
+                    + " → " + fmt(after.allowedAccountIds));
+        if (!Objects.equals(before.allowedDnsDomains, after.allowedDnsDomains))
+            changes.add("allowedDnsDomains: " + fmt(before.allowedDnsDomains)
+                    + " → " + fmt(after.allowedDnsDomains));
+        if (!Objects.equals(before.additional, after.additional))
+            changes.add("additionalPermissions: " + fmt(before.additional)
+                    + " → " + fmt(after.additional));
+        if (!Objects.equals(before.revoked, after.revoked))
+            changes.add("revokedPermissions: " + fmt(before.revoked)
+                    + " → " + fmt(after.revoked));
+
+        if (changes.isEmpty()) return; // nothing actually changed
+
+        String details = "Edited user '" + user.getUsername() + "' — " + String.join("; ", changes);
+        UserSession.getInstance().audit(UserSession.AuditAction.USER_EDIT, details);
+    }
+
+    private static String fmt(Set<?> s) {
+        return (s == null || s.isEmpty()) ? "∅" : s.toString();
+    }
+
+    /**
+     * Snapshot of the editable surface for diffing. Held as immutable copies
+     * so setter mutations on `user` between snapshot and compare don't leak.
+     */
+    private static final class Snapshot {
+        final String displayName;
+        final String email;
+        final User.Role role;
+        final boolean active;
+        final Set<String> allowedAccountIds;
+        final Set<String> allowedDnsDomains;
+        final Set<User.Permission> additional;
+        final Set<User.Permission> revoked;
+
+        private Snapshot(String displayName, String email, User.Role role, boolean active,
+                         Set<String> allowedAccountIds, Set<String> allowedDnsDomains,
+                         Set<User.Permission> additional, Set<User.Permission> revoked) {
+            this.displayName = displayName;
+            this.email = email;
+            this.role = role;
+            this.active = active;
+            this.allowedAccountIds = allowedAccountIds;
+            this.allowedDnsDomains = allowedDnsDomains;
+            this.additional = additional;
+            this.revoked = revoked;
+        }
+
+        static Snapshot of(User u) {
+            return new Snapshot(
+                    u.getDisplayName(),
+                    u.getEmail(),
+                    u.getRole(),
+                    u.isActive(),
+                    u.getAllowedAccountIds() == null ? null : new HashSet<>(u.getAllowedAccountIds()),
+                    u.getAllowedDnsDomains() == null ? null : new HashSet<>(u.getAllowedDnsDomains()),
+                    u.getAdditionalPermissions() == null ? null : EnumSet.copyOf(u.getAdditionalPermissions()),
+                    u.getRevokedPermissions() == null ? null : EnumSet.copyOf(u.getRevokedPermissions()));
         }
     }
 
@@ -572,6 +727,49 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
         ToastNotification.success("User data copied to clipboard");
     }
 
+    private void handleForceLogout() {
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
+                "Force '" + user.getUsername() + "' to log out?\n\n"
+                + "They will be signed out within 30 seconds on their next heartbeat tick. "
+                + "Any unsaved work in their app will be lost.",
+                ButtonType.CANCEL,
+                new ButtonType("Force logout", ButtonBar.ButtonData.YES));
+        confirm.setTitle("Force logout");
+        confirm.setHeaderText(null);
+        confirm.initOwner(owner);
+        confirm.showAndWait().ifPresent(bt -> {
+            if (bt.getButtonData() != ButtonBar.ButtonData.YES) return;
+            try {
+                // Revocation file lives under <dataDir>/sessions/; SessionRegistry
+                // resolves that path itself.
+                SessionRegistry registry = new SessionRegistry(dataDirectory);
+                registry.revoke(user.getUsername(), null);
+
+                String admin = UserSession.getInstance().getUsername();
+                UserSession.getInstance().audit(
+                        UserSession.AuditAction.USER_SUSPEND,
+                        "Force-logged-out '" + user.getUsername() + "' by " + admin);
+
+                try {
+                    com.agency.mtacontrol.service.notifications.UserNotificationService.get().notify(
+                            com.agency.mtacontrol.model.UserNotification.Type.SESSION_REVOKED,
+                            com.agency.mtacontrol.model.UserNotification.Severity.WARNING,
+                            user.getUsername(), admin,
+                            "Your session was revoked by " + admin,
+                            "You were forcibly logged out from all active sessions.");
+                } catch (Exception notifyEx) {
+                    log.debug("Notification send failed (non-fatal): {}", notifyEx.getMessage());
+                }
+
+                ToastNotification.success("Revocation issued — '" + user.getUsername()
+                        + "' will log out within 30s");
+            } catch (Exception ex) {
+                log.error("Force-logout failed", ex);
+                showError("Force-logout failed: " + ex.getMessage());
+            }
+        });
+    }
+
     private void handleDeleteUser() {
         Alert confirm = new Alert(Alert.AlertType.WARNING);
         confirm.setTitle("Delete User");
@@ -698,6 +896,75 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
         return section;
     }
 
+    private VBox createDnsDomainAccessSection() {
+        VBox section = createSection("DNS Domain Access", FontAwesomeSolid.GLOBE);
+
+        VBox box = new VBox(8);
+        box.setPadding(new Insets(16));
+        box.getStyleClass().add("card");
+
+        boolean isAdmin = user.getRole() == User.Role.ADMIN;
+        boolean canEdit = canEditTarget();
+
+        if (isAdmin) {
+            Label adminNote = new Label(
+                    "Administrators always have access to all DNS domains.");
+            adminNote.getStyleClass().add("label-helper");
+            box.getChildren().add(adminNote);
+        } else {
+            Label hint = new Label(
+                    "Tick each DNS zone this user may manage (rDNS, SPF, DKIM, DMARC, "
+                  + "A/CNAME/TXT records). No ticks = no DNS access.");
+            hint.getStyleClass().add("label-helper");
+            hint.setWrapText(true);
+            hint.setStyle("-fx-text-fill: " + AppTheme.WARNING_DARK + ";");
+            box.getChildren().add(hint);
+        }
+
+        Separator sep = new Separator();
+        sep.setPadding(new Insets(4, 0, 4, 0));
+        box.getChildren().add(sep);
+
+        Set<String> allowed = user.getAllowedDnsDomains();
+        for (String domain : configuredDnsDomains) {
+            CheckBox cb = new CheckBox(domain);
+            cb.getStyleClass().add("label-helper");
+            boolean selected = isAdmin
+                    || (allowed != null && allowed.stream()
+                            .anyMatch(d -> d != null && d.equalsIgnoreCase(domain)));
+            cb.setSelected(selected);
+            // Admin rows are auto-ticked and locked (matches cloud-account UX)
+            cb.setDisable(isAdmin || !canEdit);
+            dnsDomainChecks.put(domain, cb);
+            box.getChildren().add(cb);
+        }
+
+        // React to role changes — admin gets all domains auto-ticked and
+        // locked; non-admin role gets free pick (default none).
+        roleCombo.valueProperty().addListener((obs, old, val) -> {
+            boolean nowAdmin = val == User.Role.ADMIN;
+            dnsDomainChecks.values().forEach(cb -> {
+                if (nowAdmin) {
+                    cb.setSelected(true);
+                    cb.setDisable(true);
+                } else {
+                    cb.setDisable(!canEdit);
+                }
+            });
+        });
+
+        section.getChildren().add(box);
+        return section;
+    }
+
+    private Set<String> getSelectedDnsDomains() {
+        Set<String> selected = new HashSet<>();
+        for (Map.Entry<String, CheckBox> e : dnsDomainChecks.entrySet()) {
+            if (e.getValue().isSelected()) selected.add(e.getKey());
+        }
+        return selected.isEmpty() ? null : selected;
+    }
+
     private Set<String> getSelectedAccountIds() {
         if (unrestrictedAccessCheck.isSelected()) {
             return null;
@@ -812,7 +1079,8 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
      * manage your own profile even if sync is down.
      */
     public static UserAction show(Window owner, User user, Path dataDirectory,
-                                   UserService userService, boolean isCurrentUser) {
+                                   UserService userService, boolean isCurrentUser,
+                                   List<String> configuredDnsDomains) {
         com.agency.mtacontrol.service.sync.ResourceLockService.Lease lease = null;
         if (!isCurrentUser
                 && com.agency.mtacontrol.service.sync.PersonalFileSyncHook.isEnabled()) {
@@ -826,7 +1094,8 @@ public class UserDetailsDialog extends Dialog<UserDetailsDialog.UserAction> {
             }
         }
         try {
-            UserDetailsDialog dialog = new UserDetailsDialog(owner, user, dataDirectory, userService, isCurrentUser);
+            UserDetailsDialog dialog = new UserDetailsDialog(owner, user, dataDirectory,
+                    userService, isCurrentUser, configuredDnsDomains);
             return dialog.showAndWait().orElse(new UserAction(ActionType.NONE, user));
         } finally {
             if (lease != null) lease.release();

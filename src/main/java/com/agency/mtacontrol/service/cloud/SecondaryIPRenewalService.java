@@ -607,6 +607,11 @@ public class SecondaryIPRenewalService {
                 }
             }
 
+            if (ipsWithRdns.isEmpty()) {
+                notifyProgress(progressCallback, 15,
+                        "⏭️ PHASE 1/5 SKIPPED | No existing RDNS to remove");
+            }
+
             if (!ipsWithRdns.isEmpty()) {
                 AtomicInteger rdnsRemoveCount = new AtomicInteger(0);
                 AtomicInteger rdnsRemoveSuccess = new AtomicInteger(0);
@@ -906,6 +911,11 @@ public class SecondaryIPRenewalService {
                             detail.newPublicIp = newAllocation.getPublicIp();
                             detail.phase = "ALLOCATED";
 
+                            // Authoritative per-IP update: lets the UI fill in
+                            // the "New IP" cell immediately instead of waiting
+                            // for end-of-run results.
+                            notifyIpDetail(progressCallback, detail);
+
                             int success = allocSuccess.incrementAndGet();
                             int count = allocCount.incrementAndGet();
                             int progress = 45 + (count * 5 / totalAlloc); // 45-50%
@@ -958,6 +968,7 @@ public class SecondaryIPRenewalService {
                                 detail.newPublicIp = alloc.getPublicIp();
                                 detail.newAllocationId = alloc.getAllocationId();
                                 detail.phase = "ALLOCATED";
+                                notifyIpDetail(progressCallback, detail);
                                 allocSuccess.incrementAndGet();
                                 allocFailed.decrementAndGet();
                                 notifyProgress(progressCallback, -1, "✅ Retry Alloc OK | " + ip.privateIp + " → " + alloc.getPublicIp());
@@ -1337,6 +1348,8 @@ public class SecondaryIPRenewalService {
                         ? CompletableFuture.completedFuture(null)
                         : CompletableFuture.allOf(ptrSetFutures.toArray(new CompletableFuture[0]));
             } else {
+                notifyProgress(progressCallback, -1,
+                        "⏭️ PTR step SKIPPED | No RDNS groups configured");
                 ptrFuture = CompletableFuture.completedFuture(null);
             }
 
@@ -1393,6 +1406,8 @@ public class SecondaryIPRenewalService {
                         ? CompletableFuture.completedFuture(null)
                         : CompletableFuture.allOf(txtFutures.toArray(new CompletableFuture[0]));
             } else {
+                notifyProgress(progressCallback, -1,
+                        "⏭️ SPF/DMARC step SKIPPED | No SPF groups configured");
                 spfTxtFuture = CompletableFuture.completedFuture(null);
             }
 
@@ -2110,6 +2125,21 @@ public class SecondaryIPRenewalService {
     }
 
     /**
+     * Fire the structured per-IP detail hook (lets UIs update the matching
+     * row by {@code privateIp} without parsing message text). Safe to call
+     * with a partial detail — null fields are simply not surfaced.
+     */
+    private void notifyIpDetail(ProgressCallback callback, IPRenewalDetail detail) {
+        if (callback != null && detail != null) {
+            try {
+                callback.onIpDetail(detail);
+            } catch (Exception e) {
+                log.debug("onIpDetail listener threw (non-fatal): {}", e.getMessage());
+            }
+        }
+    }
+
+    /**
      * Record a successful SPF/DMARC TXT record write to the DNS audit log.
      * The Instance Details dialog reads this table to display SPF/DMARC
      * configuration; without this write, those sections stay "Not found"
@@ -2337,5 +2367,18 @@ public class SecondaryIPRenewalService {
      */
     public interface ProgressCallback {
         void onProgress(int percentage, String message);
+
+        /**
+         * Structured per-IP progress hook. Called by the service whenever a
+         * specific IP transitions phase or has authoritative new fields
+         * (e.g. {@code newPublicIp} after allocation). UI implementations
+         * should match by {@code privateIp} and update the corresponding
+         * row directly — far more reliable than parsing log messages.
+         *
+         * <p>Default is a no-op so existing implementations stay compatible.
+         */
+        default void onIpDetail(IPRenewalDetail detail) {
+            // no-op default
+        }
     }
 }

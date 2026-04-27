@@ -102,6 +102,20 @@ public class User {
     // Cloud account access restriction (null = unrestricted, empty = no access)
     private Set<String> allowedAccountIds;
 
+    // DNS domain access restriction. Same safe-default semantics as
+    // allowedAccountIds: admin is always unrestricted, non-admin with a
+    // null or empty set has NO access. Domains are stored as the canonical
+    // lowercase zone name (e.g. "pawclips.io") — the key DnsRecordService
+    // exposes on ProviderInfo.domain.
+    private Set<String> allowedDnsDomains;
+
+    // Per-permission overrides layered on top of the role baseline. An admin
+    // can grant a single Permission (additionalPermissions) or revoke one
+    // (revokedPermissions) without swapping the whole role. Revocations win
+    // over additions; both layer on top of whatever the role grants.
+    private Set<Permission> additionalPermissions;
+    private Set<Permission> revokedPermissions;
+
     // Activation code system
     private String activationCode;
     private Instant activationCodeExpiry;
@@ -201,6 +215,30 @@ public class User {
         this.allowedAccountIds = allowedAccountIds;
     }
 
+    public Set<String> getAllowedDnsDomains() {
+        return allowedDnsDomains;
+    }
+
+    public void setAllowedDnsDomains(Set<String> allowedDnsDomains) {
+        this.allowedDnsDomains = allowedDnsDomains;
+    }
+
+    public Set<Permission> getAdditionalPermissions() {
+        return additionalPermissions;
+    }
+
+    public void setAdditionalPermissions(Set<Permission> additionalPermissions) {
+        this.additionalPermissions = additionalPermissions;
+    }
+
+    public Set<Permission> getRevokedPermissions() {
+        return revokedPermissions;
+    }
+
+    public void setRevokedPermissions(Set<Permission> revokedPermissions) {
+        this.revokedPermissions = revokedPermissions;
+    }
+
     public String getActivationCode() { return activationCode; }
     public void setActivationCode(String activationCode) { this.activationCode = activationCode; }
 
@@ -234,6 +272,26 @@ public class User {
         return allowedAccountIds.contains(accountId);
     }
 
+    /**
+     * Checks if the user can access a specific DNS domain / zone. Matches
+     * the cloud-account semantics: admins are always unrestricted; non-admin
+     * users with a null or empty allowed set have NO access. Comparison is
+     * case-insensitive on the canonical zone name.
+     */
+    public boolean canAccessDnsDomain(String domain) {
+        if (role == Role.ADMIN) {
+            return true;
+        }
+        if (domain == null || allowedDnsDomains == null || allowedDnsDomains.isEmpty()) {
+            return false;
+        }
+        String needle = domain.toLowerCase(java.util.Locale.ROOT);
+        for (String d : allowedDnsDomains) {
+            if (d != null && d.toLowerCase(java.util.Locale.ROOT).equals(needle)) return true;
+        }
+        return false;
+    }
+
     public boolean canExecuteOperations() {
         return role == Role.ADMIN || role == Role.OPERATOR;
     }
@@ -248,6 +306,15 @@ public class User {
     public boolean hasPermission(Permission permission) {
         if (!active) {
             return false;
+        }
+
+        // Explicit revocation always wins (even over role defaults).
+        if (revokedPermissions != null && revokedPermissions.contains(permission)) {
+            return false;
+        }
+        // Explicit grant short-circuits to true if the role would have denied.
+        if (additionalPermissions != null && additionalPermissions.contains(permission)) {
+            return true;
         }
 
         return switch (role) {

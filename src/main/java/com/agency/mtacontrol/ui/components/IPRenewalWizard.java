@@ -652,7 +652,7 @@ public class IPRenewalWizard extends WizardDialog {
                         new Thread(() -> {
                             try {
                                 CloudflareDnsService svc = new CloudflareDnsService(creds);
-                                List<String> domains = svc.listDomains();
+                                List<String> domains = com.agency.mtacontrol.security.DnsDomainAcl.filter(svc.listDomains());
                                 Platform.runLater(() -> {
                                     domainCombo.setPromptText("Select domain");
                                     domainCombo.getItems().addAll(domains);
@@ -689,7 +689,7 @@ public class IPRenewalWizard extends WizardDialog {
                         new Thread(() -> {
                             try {
                                 NamecheapDnsService svc = new NamecheapDnsService(creds, "temp.com");
-                                List<String> domains = svc.listDomains();
+                                List<String> domains = com.agency.mtacontrol.security.DnsDomainAcl.filter(svc.listDomains());
                                 Platform.runLater(() -> {
                                     domainCombo.setPromptText("Select domain");
                                     domainCombo.getItems().addAll(domains);
@@ -719,7 +719,7 @@ public class IPRenewalWizard extends WizardDialog {
                         new Thread(() -> {
                             try {
                                 GodaddyDnsService svc = new GodaddyDnsService(creds, "temp.com");
-                                List<String> domains = svc.listDomains();
+                                List<String> domains = com.agency.mtacontrol.security.DnsDomainAcl.filter(svc.listDomains());
                                 Platform.runLater(() -> {
                                     domainCombo.setPromptText("Select domain");
                                     domainCombo.getItems().addAll(domains);

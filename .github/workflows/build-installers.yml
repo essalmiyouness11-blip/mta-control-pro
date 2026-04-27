@@ -3,11 +3,11 @@ name: Build Installers
 on:
   push:
     tags:
-      # Only build from v1 tags on main. v2 previews come from a separate
-      # workflow (build-preview-installers.yml) on the v2-multiuser branch.
-      # This prevents a stray v2.x tag from shipping preview builds as if
-      # they were stable releases.
+      # Production tags. v2.0+ ships from this workflow as the stable line
+      # for the new repo (mta-control-pro). v1.x retained as a fallback for
+      # any legacy backport tags.
       - 'v1.*'
+      - 'v2.*'
   workflow_dispatch:
 
 permissions:
@@ -16,8 +16,8 @@ permissions:
 env:
   JAVA_VERSION: '21'
   JAVAFX_VERSION: '21.0.2'
-  APP_VERSION: '1.6.9'
-  SHADED_JAR: 'mta-control-center-1.6.9-shaded.jar'
+  APP_VERSION: '2.0.0'
+  SHADED_JAR: 'mta-control-center-2.0.0-shaded.jar'
 
 jobs:
   # ─────────────────────────────────────────────

@@ -67,7 +67,13 @@ public class AWSDiscoveryService {
 
         log.info("Starting EC2 instance discovery");
 
-        try { Ec2Client ec2 = clientFactory.createEc2Client();
+        // Wrap in AwsCallWrapper so transient DNS / network blips get
+        // 3-attempt exponential-backoff retries (300ms / 900ms / 2500ms)
+        // before bubbling up. The user sees a single recoverable hiccup
+        // as a brief delay rather than an interrupting error toast.
+        com.agency.mtacontrol.service.cloud.AwsCallResult<List<Server>> result =
+                com.agency.mtacontrol.service.cloud.AwsCallWrapper.call("ec2-discover-instances", () -> {
+            Ec2Client ec2 = clientFactory.createEc2Client();
             DescribeInstancesResponse response = ec2.describeInstances(
                     DescribeInstancesRequest.builder()
                             .filters(Filter.builder()
@@ -76,25 +82,33 @@ public class AWSDiscoveryService {
                                     .build())
                             .build()
             );
-
             List<Server> servers = new ArrayList<>();
-
             for (Reservation reservation : response.reservations()) {
                 for (Instance instance : reservation.instances()) {
-                    Server server = mapInstanceToServer(instance);
-                    servers.add(server);
+                    servers.add(mapInstanceToServer(instance));
                 }
             }
+            return servers;
+        });
 
+        if (result.isOk()) {
+            List<Server> servers = result.value();
             log.info("Discovered {} EC2 instances", servers.size());
             cachedInstances = servers;
             cachedInstancesAt = now;
             return servers;
-
-        } catch (Exception e) {
-            log.error("Failed to discover EC2 instances", e);
-            throw new RuntimeException("EC2 discovery failed: " + com.agency.mtacontrol.service.cloud.AWSNetworkService.getFriendlyErrorMessage(e), e);
         }
+
+        // Final-failure fallback: if we have ANY prior cache, return it
+        // stale rather than crashing the user's workflow. Better to show
+        // last-known instances than wipe the table on a brief outage.
+        if (cached != null) {
+            log.warn("EC2 discovery failed after retries ({}); returning stale cache of {} instances",
+                    result.errorMessage(), cached.size());
+            return cached;
+        }
+        log.error("EC2 discovery failed and no cache to fall back to: {}", result.errorMessage());
+        throw new RuntimeException("EC2 discovery failed: " + result.errorMessage());
     }
 
     /**
@@ -132,32 +146,37 @@ public class AWSDiscoveryService {
 
         log.info("Starting Elastic IP discovery");
 
-        try { Ec2Client ec2 = clientFactory.createEc2Client();
+        // Same retry+stale-fallback pattern as discoverInstances: transient
+        // DNS / STS / network blips never surface as scary toasts, and on
+        // total failure the user keeps their previously-loaded view.
+        com.agency.mtacontrol.service.cloud.AwsCallResult<List<IpAllocation>> result =
+                com.agency.mtacontrol.service.cloud.AwsCallWrapper.call("ec2-discover-elastic-ips", () -> {
+            Ec2Client ec2 = clientFactory.createEc2Client();
             DescribeAddressesResponse response = ec2.describeAddresses();
-
-            // Create allocations from addresses
             List<IpAllocation> allocations = response.addresses().stream()
                     .map(this::mapAddressToAllocation)
                     .collect(Collectors.toList());
-
-            // Resolve instance IDs from network interfaces for IPs missing direct instance association
             enrichWithInstanceIdsFromENI(ec2, allocations);
-
-            // Batch fetch PTR records
             enrichWithPtrRecords(ec2, allocations);
-
-            // Batch fetch instance names
             enrichWithInstanceNames(ec2, allocations);
+            return allocations;
+        });
 
+        if (result.isOk()) {
+            List<IpAllocation> allocations = result.value();
             log.info("Discovered {} Elastic IPs", allocations.size());
             cachedElasticIps = allocations;
             cachedElasticIpsAt = now;
             return allocations;
-
-        } catch (Exception e) {
-            log.error("Failed to discover Elastic IPs", e);
-            throw new RuntimeException("Elastic IP discovery failed: " + com.agency.mtacontrol.service.cloud.AWSNetworkService.getFriendlyErrorMessage(e), e);
         }
+
+        if (cached != null) {
+            log.warn("Elastic IP discovery failed after retries ({}); returning stale cache of {} IPs",
+                    result.errorMessage(), cached.size());
+            return cached;
+        }
+        log.error("Elastic IP discovery failed and no cache to fall back to: {}", result.errorMessage());
+        throw new RuntimeException("Elastic IP discovery failed: " + result.errorMessage());
     }
 
     /**

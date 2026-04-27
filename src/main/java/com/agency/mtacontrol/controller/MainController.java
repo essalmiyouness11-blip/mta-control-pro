@@ -5096,12 +5096,25 @@ public class MainController {
 
     /**
      * Drop cached factories — called on logout and when the active account
-     * changes so stale credentials don't leak across sessions.
+     * changes so subsequent {@code createActiveClientFactory()} calls build a
+     * fresh factory bound to the new account's credentials.
+     *
+     * <p><b>Important:</b> we do NOT call {@code f.close()} here. Many
+     * long-lived services (ElasticIPService, SecondaryIPRenewalService, etc.)
+     * captured the previous factory at MainController construction time and
+     * may still hold an Ec2Client reference for an in-flight call. Closing
+     * those clients here terminates each client's internal
+     * {@code ScheduledThreadPoolExecutor} (the SDK's per-client timer pool
+     * used for {@code apiCallTimeout}) and the next call from the holder
+     * fails with {@code "ScheduledFutureTask … rejected from
+     * ScheduledThreadPoolExecutor[Terminated]"}.
+     *
+     * <p>Letting the unreferenced factories + clients become GC-eligible once
+     * their last holder releases them is safe: the SDK's timer threads are
+     * daemons (they don't block JVM exit), and the actual HTTP connection
+     * pool lives on the static shared HTTP client.
      */
     private void invalidateAwsClientFactoryCache() {
-        for (AWSClientFactory f : awsClientFactoryCache.values()) {
-            try { f.close(); } catch (Exception ignored) {}
-        }
         awsClientFactoryCache.clear();
     }
 
@@ -10805,7 +10818,7 @@ public class MainController {
                         ToastNotification.success("Server added: " + server.getLabel());
                         UserSession.getInstance().audit(UserSession.AuditAction.MANUAL_SERVER_ADD,
                                 "Manual server added: " + server.getLabel()
-                                + (server.getHost() != null ? " (" + server.getHost() + ")" : ""));
+                                + (server.getSshHost() != null ? " (" + server.getSshHost() + ")" : ""));
                     } catch (Exception ex) {
                         log.error("Failed to save vault", ex);
                         ToastNotification.error("Failed to save: " + ex.getMessage());
@@ -10839,7 +10852,7 @@ public class MainController {
                             ToastNotification.success("Server updated: " + updatedServer.getLabel());
                             UserSession.getInstance().audit(UserSession.AuditAction.MANUAL_SERVER_UPDATE,
                                     "Manual server updated: " + updatedServer.getLabel()
-                                    + (updatedServer.getHost() != null ? " (" + updatedServer.getHost() + ")" : ""));
+                                    + (updatedServer.getSshHost() != null ? " (" + updatedServer.getSshHost() + ")" : ""));
                         } catch (Exception ex) {
                             log.error("Failed to save vault", ex);
                             ToastNotification.error("Failed to save: " + ex.getMessage());
@@ -16201,7 +16214,8 @@ public class MainController {
                             log.error("Failed to save vault user", ex);
                             ToastNotification.error("Failed to save user: " + ex.getMessage());
                         }
-                    }
+                    },
+                    fetchConfiguredDnsDomainsSnapshot()
             );
             if (result != null) {
                 // Refresh the table
@@ -16530,18 +16544,51 @@ public class MainController {
         boolean isCurrentUser = sessionManager.getCurrentUser() != null &&
                 sessionManager.getCurrentUser().getId().equals(user.getId());
 
+        // Fetch configured DNS zones so the admin can pick which ones the
+        // user may manage. Block up to 5s — if DNS discovery hangs, fall
+        // back to an empty list (section hides itself).
+        java.util.List<String> dnsDomains = fetchConfiguredDnsDomainsSnapshot();
+
         UserDetailsDialog.UserAction result = UserDetailsDialog.show(
                 root.getScene().getWindow(),
                 user,
                 dataDir,
                 userService,
-                isCurrentUser
+                isCurrentUser,
+                dnsDomains
         );
 
         // Refresh the view if changes were made
         if (result != null && result.getActionType() != UserDetailsDialog.ActionType.NONE) {
             log.info("User action completed: {} for user: {}", result.getActionType(), user.getUsername());
             showUserManagement();
+        }
+    }
+
+    /**
+     * One-shot snapshot of configured DNS zones for picker UIs. Blocks up
+     * to 5 seconds — DNS discovery is normally sub-second but network
+     * hiccups on Namecheap can slow it. On timeout or error, returns an
+     * empty list and the dialog hides the DNS Domain Access section.
+     */
+    private java.util.List<String> fetchConfiguredDnsDomainsSnapshot() {
+        try {
+            com.agency.mtacontrol.service.dns.DnsRecordService svc =
+                    new com.agency.mtacontrol.service.dns.DnsRecordService(
+                            vaultService,
+                            new com.agency.mtacontrol.service.dns.DnsAuditService());
+            var providers = svc.getConfiguredProvidersResolved()
+                    .get(5, java.util.concurrent.TimeUnit.SECONDS);
+            java.util.LinkedHashSet<String> domains = new java.util.LinkedHashSet<>();
+            for (var p : providers) {
+                if (p.domain != null && !p.domain.isBlank()) {
+                    domains.add(p.domain.toLowerCase(java.util.Locale.ROOT));
+                }
+            }
+            return new java.util.ArrayList<>(domains);
+        } catch (Exception e) {
+            log.warn("DNS domain discovery failed for picker: {}", e.getMessage());
+            return java.util.List.of();
         }
     }
 

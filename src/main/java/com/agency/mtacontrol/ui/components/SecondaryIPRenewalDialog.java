@@ -2515,9 +2515,37 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
      * runner's phase stepper + per-IP before/after table + streaming log.
      */
     private void launchInAdvancedRunner() {
+        // Permission gate: this is a destructive bulk operation. Even though
+        // the parent route already gates entry, the dialog should refuse to
+        // launch if the session lost permission since open (e.g., admin
+        // demoted the user).
+        if (!com.agency.mtacontrol.security.UserSession.getInstance().hasPermission(
+                com.agency.mtacontrol.model.User.Permission.EXECUTE_BULK_OPERATIONS)
+            && !com.agency.mtacontrol.security.UserSession.getInstance().hasPermission(
+                com.agency.mtacontrol.model.User.Permission.EXECUTE_IP_OPERATIONS)) {
+            showError("Permission denied",
+                    "Your account is not authorized to renew secondary IPs. "
+                  + "Ask an admin to grant EXECUTE_IP_OPERATIONS or EXECUTE_BULK_OPERATIONS.");
+            return;
+        }
+
         List<InstanceRowData> selectedInstances = getSelectedInstances();
         if (selectedInstances.isEmpty()) {
             showError("No Selection", "Please select at least one instance to renew.");
+            return;
+        }
+        // Account ACL: the dialog operates on whatever cloud account is
+        // active in CloudAccountRegistry. If somehow a user reached this
+        // dialog while the active account is outside their allowed set
+        // (e.g. admin revoked access mid-session), block the launch.
+        com.agency.mtacontrol.service.cloud.CloudAccountRegistry registry =
+                com.agency.mtacontrol.service.cloud.CloudAccountRegistry.getInstance();
+        if (registry != null && !registry.canCurrentUserAccessActiveAccount()) {
+            com.agency.mtacontrol.service.cloud.CloudAccount active = registry.getActiveAccount();
+            showError("Account access denied",
+                    "You no longer have access to "
+                  + (active != null ? active.getDisplayName() : "this cloud account")
+                  + ". Switch to an allowed account or ask an admin.");
             return;
         }
         List<SecondaryIPInfo> ipsToRenew = new ArrayList<>();

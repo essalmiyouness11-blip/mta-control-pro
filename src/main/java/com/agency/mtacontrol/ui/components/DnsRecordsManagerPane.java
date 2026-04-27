@@ -120,6 +120,10 @@ public class DnsRecordsManagerPane extends VBox {
         sep.setMaxHeight(1);
         sep.getStyleClass().add("separator-line");
 
+        // Live progress strip — binds to the current user's active DNS-type
+        // operations. Hidden when nothing's running (zero visual cost).
+        VBox activeOpsStrip = buildActiveOperationsStrip();
+
         // SplitPane: sidebar | records panel
         SplitPane splitPane = new SplitPane();
         splitPane.getStyleClass().add("bg-primary");
@@ -135,10 +139,132 @@ public class DnsRecordsManagerPane extends VBox {
         SplitPane.setResizableWithParent(sidebar, false);
         VBox.setVgrow(splitPane, Priority.ALWAYS);
 
-        getChildren().addAll(header, sep, splitPane);
+        getChildren().addAll(header, sep, activeOpsStrip, splitPane);
 
         // Staggered fade-in entrance
         com.agency.mtacontrol.ui.PageTransitions.staggerFadeIn(60, header, splitPane).play();
+    }
+
+    /**
+     * Inline, per-user, DNS-scoped live progress strip. Binds to
+     * {@link OperationManager#getOperationsForCurrentUser()} — already filtered
+     * by the caller's role (operators see only their own, admins see all), so
+     * ACL is inherited automatically. Rows show progress bar, counter, phase
+     * message, ETA, and a Cancel button. The whole strip is hidden + unmanaged
+     * when no DNS ops are active so it consumes zero vertical space.
+     */
+    private VBox buildActiveOperationsStrip() {
+        VBox strip = new VBox(6);
+        strip.setPadding(new Insets(8, 16, 4, 16));
+        strip.getStyleClass().add("bg-primary");
+        strip.setVisible(false);
+        strip.setManaged(false);
+
+        Label stripTitle = new Label("Active DNS operations");
+        stripTitle.getStyleClass().add("label-caption");
+
+        HBox titleRow = new HBox(8);
+        titleRow.setAlignment(Pos.CENTER_LEFT);
+        FontIcon spinnerIcon = new FontIcon(FontAwesomeSolid.SPINNER);
+        spinnerIcon.setIconSize(12);
+        spinnerIcon.setIconColor(Color.web(AppTheme.PRIMARY));
+        Hyperlink openCenter = new Hyperlink("Open Operation Center");
+        openCenter.setOnAction(e -> {
+            try { OperationCenterPanel.expandPanel(); }
+            catch (Exception ex) { log.debug("Failed to expand Operation Center: {}", ex.getMessage()); }
+        });
+        Region sp = new Region();
+        HBox.setHgrow(sp, Priority.ALWAYS);
+        titleRow.getChildren().addAll(spinnerIcon, stripTitle, sp, openCenter);
+
+        VBox rowsBox = new VBox(4);
+
+        // Source: user-scoped live list. ACL is enforced upstream.
+        ObservableList<OperationManager.Operation> userOps =
+                OperationManager.getInstance().getOperationsForCurrentUser();
+
+        Runnable rebuild = () -> {
+            rowsBox.getChildren().clear();
+            int activeCount = 0;
+            for (OperationManager.Operation op : userOps) {
+                if (!isDnsOp(op)) continue;
+                if (!isActive(op)) continue;
+                rowsBox.getChildren().add(buildOpRow(op));
+                activeCount++;
+            }
+            boolean show = activeCount > 0;
+            strip.setVisible(show);
+            strip.setManaged(show);
+        };
+
+        // Rebuild on any list or status change. Debounce with Platform.runLater
+        // coalescing so burst updates from a 66-record delete don't thrash the UI.
+        userOps.addListener((javafx.collections.ListChangeListener<OperationManager.Operation>) c ->
+                Platform.runLater(rebuild));
+        // Also rebuild whenever any op transitions state (an op going COMPLETED
+        // should disappear from the strip even though the list itself hasn't changed).
+        userOps.forEach(op -> op.statusProperty().addListener((o, a, b) -> Platform.runLater(rebuild)));
+        userOps.addListener((javafx.collections.ListChangeListener<OperationManager.Operation>) c -> {
+            while (c.next()) {
+                if (c.wasAdded()) {
+                    for (OperationManager.Operation op : c.getAddedSubList()) {
+                        op.statusProperty().addListener((o, a, b) -> Platform.runLater(rebuild));
+                    }
+                }
+            }
+        });
+
+        rebuild.run();
+
+        strip.getChildren().addAll(titleRow, rowsBox);
+        return strip;
+    }
+
+    private static boolean isDnsOp(OperationManager.Operation op) {
+        if (op == null || op.getType() == null) return false;
+        return switch (op.getType()) {
+            case DNS_UPDATE, PTR_MANAGEMENT, DKIM, SPF_DMARC -> true;
+            default -> false;
+        };
+    }
+
+    private static boolean isActive(OperationManager.Operation op) {
+        OperationManager.OperationStatus s = op.getStatus();
+        return s == OperationManager.OperationStatus.RUNNING
+                || s == OperationManager.OperationStatus.PENDING
+                || s == OperationManager.OperationStatus.PAUSED;
+    }
+
+    private HBox buildOpRow(OperationManager.Operation op) {
+        HBox row = new HBox(10);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setPadding(new Insets(4, 8, 4, 8));
+        row.getStyleClass().add("card-flat");
+
+        FontIcon typeIcon = new FontIcon(FontAwesomeSolid.DATABASE);
+        typeIcon.setIconSize(12);
+        typeIcon.setIconColor(Color.web(op.getType().getColor()));
+
+        Label name = new Label(op.getName());
+        name.setMinWidth(220);
+        name.setStyle("-fx-font-weight: 600;");
+
+        ProgressBar bar = new ProgressBar();
+        bar.setPrefWidth(200);
+        bar.progressProperty().bind(op.progressProperty().divide(100.0));
+
+        Label msg = new Label();
+        msg.textProperty().bind(op.messageProperty());
+        msg.getStyleClass().add("label-caption");
+        HBox.setHgrow(msg, Priority.ALWAYS);
+        msg.setMaxWidth(Double.MAX_VALUE);
+
+        Button cancelBtn = new Button("Cancel");
+        cancelBtn.getStyleClass().add("button-outline");
+        cancelBtn.setOnAction(e -> OperationManager.getInstance().cancelOperation(op.getId()));
+
+        row.getChildren().addAll(typeIcon, name, bar, msg, cancelBtn);
+        return row;
     }
 
     private HBox buildPageHeader() {
@@ -1120,7 +1246,15 @@ public class DnsRecordsManagerPane extends VBox {
                 });
             });
 
-            ToastNotification.info("Deleting " + total + " records in background — check Operation Center for progress");
+            // Clickable toast — opens Operation Center when tapped. Inline
+            // strip above also shows live progress without leaving this pane.
+            ToastNotification.info(
+                    "Deleting " + total + " records in background — click to open Operation Center",
+                    5000,
+                    () -> {
+                        try { OperationCenterPanel.expandPanel(); }
+                        catch (Exception ex) { log.debug("Failed to expand Operation Center: {}", ex.getMessage()); }
+                    });
         } catch (Exception e) {
             log.error("Error in handleBulkDelete", e);
             ToastNotification.error("Error: " + e.getMessage());

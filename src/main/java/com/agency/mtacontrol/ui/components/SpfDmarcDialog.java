@@ -1389,11 +1389,44 @@ public class SpfDmarcDialog extends Dialog<Void> {
         List<com.agency.mtacontrol.service.operation.impl.SpfDmarcOperation.GroupRequest> groups = new ArrayList<>();
 
         if (isGroupMode) {
-            List<SpfGroupData> validGroups = groupConfigModels.stream()
-                    .filter(g -> g.provider != null && g.account != null && g.domain != null)
-                    .toList();
+            // Validate every group up front and tell the user EXACTLY which
+            // ones are incomplete + why. The previous behavior silently
+            // filtered out any group missing provider/account/domain — so a
+            // user with 3 cards saw the operation run with only 1 group and
+            // had no idea where the other 2 went.
+            List<SpfGroupData> validGroups = new ArrayList<>();
+            List<String> incomplete = new ArrayList<>();
+            int idx = 0;
+            for (SpfGroupData g : groupConfigModels) {
+                idx++;
+                List<String> missing = new ArrayList<>();
+                if (g.provider == null || g.provider.isBlank()) missing.add("DNS provider");
+                if (g.account == null || g.account.isBlank()) missing.add("account");
+                if (g.domain == null || g.domain.isBlank()) missing.add("domain");
+                if (g.ips == null || g.ips.isEmpty()) missing.add("IPs");
+                if (missing.isEmpty()) {
+                    validGroups.add(g);
+                } else {
+                    String label = (g.name != null && !g.name.isBlank()) ? g.name : ("Group " + idx);
+                    incomplete.add(label + " — missing: " + String.join(", ", missing));
+                }
+            }
+            if (!incomplete.isEmpty()) {
+                String detail = String.join("\n", incomplete);
+                javafx.scene.control.Alert err = new javafx.scene.control.Alert(
+                        javafx.scene.control.Alert.AlertType.ERROR);
+                err.setTitle("Incomplete groups");
+                err.setHeaderText(incomplete.size()
+                        + " group(s) are missing required fields — cannot apply");
+                err.setContentText(detail
+                      + "\n\nFix or remove the listed groups, then click Apply Records again.");
+                err.initOwner(getDialogPane().getScene() != null
+                        ? getDialogPane().getScene().getWindow() : null);
+                err.showAndWait();
+                return;
+            }
             if (validGroups.isEmpty()) {
-                ToastNotification.warning("No valid group configurations found.");
+                ToastNotification.warning("Add at least one group before applying.");
                 return;
             }
             for (SpfGroupData gc : validGroups) {
@@ -1415,6 +1448,12 @@ public class SpfDmarcDialog extends Dialog<Void> {
                 // still preserved for forward compat but overridden here.
                 r.wipeExisting = groupWipeCheck != null && groupWipeCheck.isSelected();
                 fillSharedOptions(r);
+                // Group Mode: per-group fields override the dialog-level
+                // widgets. Each group's card has its own SPF mechanisms,
+                // DMARC sp= / pct= / ruf= so the user can configure each
+                // group differently. Without this, all groups would inherit
+                // the (hidden, group-mode-irrelevant) dialog-level values.
+                applyGroupOverrides(r, gc);
                 groups.add(r);
             }
         } else {
@@ -1477,6 +1516,39 @@ public class SpfDmarcDialog extends Dialog<Void> {
         r.rufEmail = rufEmailField.getText().trim().isEmpty() ? null : rufEmailField.getText().trim();
         r.dmarcPct = dmarcPctSpinner.getValue();
         r.subdomainPolicy = getSubdomainPolicyValue();
+    }
+
+    /**
+     * Override the request's SPF / DMARC fields with per-group values from
+     * {@link SpfGroupData}. Called after {@link #fillSharedOptions} in Group
+     * Mode so each group's own widgets take precedence over the dialog-level
+     * inputs (which are hidden in group mode anyway).
+     */
+    private void applyGroupOverrides(
+            com.agency.mtacontrol.service.operation.impl.SpfDmarcOperation.GroupRequest r,
+            SpfGroupData gc) {
+        if (gc == null) return;
+        // SPF mechanisms — per-group checkboxes
+        r.includeA = gc.includeA;
+        r.includeMx = gc.includeMx;
+        // SPF policy — strip the human-readable suffix ("~all (SoftFail)" → "~all")
+        if (gc.spfPolicy != null && !gc.spfPolicy.isBlank()) {
+            r.spfPolicy = gc.spfPolicy.split(" ")[0];
+        }
+        // DMARC core
+        if (gc.dmarcPolicy != null && !gc.dmarcPolicy.isBlank()) {
+            r.dmarcPolicy = gc.dmarcPolicy;
+        }
+        if (gc.dmarcEmail != null && !gc.dmarcEmail.isBlank()) {
+            r.ruaEmail = gc.dmarcEmail.trim();
+        }
+        if (gc.rufEmail != null && !gc.rufEmail.isBlank()) {
+            r.rufEmail = gc.rufEmail.trim();
+        }
+        // DMARC pct + sp — null sp means omit the tag entirely
+        r.dmarcPct = gc.dmarcPct;
+        r.subdomainPolicy = (gc.subdomainPolicy != null && !gc.subdomainPolicy.isBlank())
+                ? gc.subdomainPolicy : null;
     }
 
     // =========================================================================
@@ -1638,7 +1710,9 @@ public class SpfDmarcDialog extends Dialog<Void> {
             break;
         }
 
-        return domains;
+        // Per-user DNS domain ACL — operators must only see zones admin
+        // assigned to them, even if the underlying credential can list more.
+        return com.agency.mtacontrol.security.DnsDomainAcl.filter(domains);
     }
 
     private void updatePreview() {
@@ -2114,13 +2188,65 @@ public class SpfDmarcDialog extends Dialog<Void> {
         dmarcCombo.setPrefWidth(150);
         StyleUtils.applyComboBox(dmarcCombo);
 
-        // DMARC email field
+        // SPF mechanism checkboxes (RFC 7208) — when checked, the generated
+        // record adds the corresponding mechanism token: "+a" / "+mx".
+        // These map to GroupRequest.includeA / includeMx in the operation.
+        CheckBox includeACheck = new CheckBox("Include A records (+a)");
+        includeACheck.setSelected(model.includeA);
+        includeACheck.setTooltip(new Tooltip(
+                "Add the +a mechanism — authorizes any host listed in the domain's A records to send mail."));
+        includeACheck.getStyleClass().add("styled-checkbox");
+        includeACheck.selectedProperty().addListener((o, ov, nv) -> { model.includeA = nv; scheduleAutoSave(); });
+
+        CheckBox includeMxCheck = new CheckBox("Include MX servers (+mx)");
+        includeMxCheck.setSelected(model.includeMx);
+        includeMxCheck.setTooltip(new Tooltip(
+                "Add the +mx mechanism — authorizes any host listed in the domain's MX records."));
+        includeMxCheck.getStyleClass().add("styled-checkbox");
+        includeMxCheck.selectedProperty().addListener((o, ov, nv) -> { model.includeMx = nv; scheduleAutoSave(); });
+
+        // DMARC rua email field (rua= aggregate-report URI).
         TextField emailField = new TextField(saved != null && saved.dmarcEmail != null ? saved.dmarcEmail : "");
-        emailField.setPromptText("rua/ruf email (optional)");
+        emailField.setPromptText("rua= aggregate-report email (optional)");
         emailField.setPrefHeight(34);
         StyleUtils.applyTextField(emailField);
         HBox.setHgrow(emailField, Priority.ALWAYS);
         emailField.textProperty().addListener((o, ov, nv) -> { model.dmarcEmail = nv; scheduleAutoSave(); });
+
+        // DMARC ruf= forensic-report URI — separate from rua. Many real-world
+        // configs send aggregate to one address and forensic to another.
+        TextField rufField = new TextField(saved != null && saved.rufEmail != null ? saved.rufEmail : "");
+        rufField.setPromptText("ruf= forensic-report email (optional)");
+        rufField.setPrefHeight(34);
+        StyleUtils.applyTextField(rufField);
+        HBox.setHgrow(rufField, Priority.ALWAYS);
+        rufField.textProperty().addListener((o, ov, nv) -> { model.rufEmail = nv; scheduleAutoSave(); });
+
+        // DMARC sp= subdomain policy. Defaults to "(inherit p=)" — sent as
+        // null so the operation omits the sp= tag and downstream resolvers
+        // fall back to the parent policy.
+        ComboBox<String> spCombo = new ComboBox<>();
+        spCombo.getItems().addAll("(inherit)", "none", "quarantine", "reject");
+        spCombo.setValue(saved != null && saved.subdomainPolicy != null && !saved.subdomainPolicy.isBlank()
+                ? saved.subdomainPolicy : "(inherit)");
+        spCombo.setPrefHeight(34);
+        spCombo.setPrefWidth(150);
+        StyleUtils.applyComboBox(spCombo);
+        spCombo.setTooltip(new Tooltip("DMARC sp= — policy applied to subdomains. (inherit) omits the tag."));
+        spCombo.setOnAction(e -> {
+            String v = spCombo.getValue();
+            model.subdomainPolicy = ("(inherit)".equals(v) || v == null || v.isBlank()) ? null : v;
+            scheduleAutoSave();
+        });
+
+        // DMARC pct= apply percentage (0–100). 100 = full enforcement.
+        Spinner<Integer> pctSpinner = new Spinner<>(0, 100, model.dmarcPct);
+        pctSpinner.setEditable(true);
+        pctSpinner.setPrefHeight(34);
+        pctSpinner.setPrefWidth(80);
+        pctSpinner.setTooltip(new Tooltip(
+                "DMARC pct= — percent of failing mail to apply policy to (0–100)."));
+        pctSpinner.valueProperty().addListener((o, ov, nv) -> { model.dmarcPct = nv != null ? nv : 100; scheduleAutoSave(); });
 
         // A Records widgets
         CheckBox addARecordsCheck = new CheckBox("Add A records for IPs");
@@ -2187,9 +2313,22 @@ public class SpfDmarcDialog extends Dialog<Void> {
                 inlineLabel("DMARC:"), dmarcCombo);
         policyRow.setAlignment(Pos.CENTER_LEFT);
 
-        // 3. DMARC email row
-        HBox emailRow = new HBox(AppTheme.SPACING_SM, rowLabel("DMARC Email:"), emailField);
+        // 2b. SPF mechanisms — Include A / Include MX checkboxes (RFC 7208).
+        HBox spfMechRow = new HBox(AppTheme.SPACING_SM,
+                rowLabel("SPF mechanisms:"), includeACheck, includeMxCheck);
+        spfMechRow.setAlignment(Pos.CENTER_LEFT);
+
+        // 2c. DMARC advanced — sp= subdomain policy + pct= percentage.
+        HBox dmarcAdvRow = new HBox(AppTheme.SPACING_SM,
+                rowLabel("DMARC sp:"), spCombo,
+                inlineLabel("Apply %:"), pctSpinner);
+        dmarcAdvRow.setAlignment(Pos.CENTER_LEFT);
+
+        // 3. DMARC rua / ruf email rows (rua = aggregate, ruf = forensic).
+        HBox emailRow = new HBox(AppTheme.SPACING_SM, rowLabel("DMARC rua:"), emailField);
         emailRow.setAlignment(Pos.CENTER_LEFT);
+        HBox rufRow = new HBox(AppTheme.SPACING_SM, rowLabel("DMARC ruf:"), rufField);
+        rufRow.setAlignment(Pos.CENTER_LEFT);
 
         // 4. A records (checkbox + indented options row, mirrors wizard)
         HBox aRecordOptions = new HBox(AppTheme.SPACING_SM,
@@ -2205,7 +2344,8 @@ public class SpfDmarcDialog extends Dialog<Void> {
         dnsRow.setAlignment(Pos.CENTER_LEFT);
 
         configSection.getChildren().addAll(
-                subdomainRow, policyRow, emailRow,
+                subdomainRow, policyRow, spfMechRow, dmarcAdvRow,
+                emailRow, rufRow,
                 addARecordsCheck, aRecordOptions, dnsRow);
 
         // Sync UI -> model on every change, then auto-save
@@ -2214,7 +2354,11 @@ public class SpfDmarcDialog extends Dialog<Void> {
         spfCombo.setOnAction(e -> { model.spfPolicy = spfCombo.getValue(); scheduleAutoSave(); });
         dmarcCombo.setOnAction(e -> { model.dmarcPolicy = dmarcCombo.getValue(); scheduleAutoSave(); });
 
-        // ─── IP footer (collapsible) ───
+        // ─── IP footer — interactive multi-select picker ───
+        // Previously this was a read-only "Show IPs" footer that only listed
+        // whatever the group already had. That made manually-added groups
+        // permanently empty (no UI to ASSIGN IPs). Now every chip is a
+        // ToggleButton bound to model.ips: click to add/remove.
         VBox ipFooterContainer = new VBox(0);
         ipFooterContainer.getStyleClass().add("bg-secondary");
 
@@ -2226,35 +2370,73 @@ public class SpfDmarcDialog extends Dialog<Void> {
         ipIcon.setIconSize(12);
         ipIcon.setIconColor(Color.web(AppTheme.textTertiary()));
 
-        Label ipSummary = new Label(ips.size() + " IP addresses assigned");
+        Label ipSummary = new Label(ips.size() + " of " + publicIps.size() + " IPs assigned");
         ipSummary.getStyleClass().add("label-caption");
 
         Region footerSpacer = new Region();
         HBox.setHgrow(footerSpacer, Priority.ALWAYS);
 
+        // The chip container — one ToggleButton per IP in the dialog's
+        // public-IP pool. Toggling adds/removes from model.ips.
         FlowPane ipTags = new FlowPane(4, 4);
         ipTags.setVisible(false);
         ipTags.setManaged(false);
         ipTags.setPadding(new Insets(4, AppTheme.SPACING_LG, AppTheme.SPACING_SM, AppTheme.SPACING_LG));
-        // IP tags are lazy-loaded on first expand (see toggleBtn below)
-        Button toggleBtn = new Button(ips.isEmpty() ? "No IPs" : "Show IPs");
+
+        // Build the toggle chips up front (publicIps is small — ≤200 in
+        // realistic scenarios; lazy-load no longer needed since toggling
+        // requires the chips to be live anyway).
+        java.util.Set<String> assigned = new java.util.HashSet<>(model.ips != null ? model.ips : java.util.List.of());
+        for (String ip : publicIps) {
+            javafx.scene.control.ToggleButton chip = new javafx.scene.control.ToggleButton(ip);
+            chip.getStyleClass().addAll("chip", "mono");
+            chip.setSelected(assigned.contains(ip));
+            chip.selectedProperty().addListener((o, ov, nv) -> {
+                if (model.ips == null) model.ips = new java.util.ArrayList<>();
+                if (nv) {
+                    if (!model.ips.contains(ip)) model.ips.add(ip);
+                } else {
+                    model.ips.remove(ip);
+                }
+                ipSummary.setText(model.ips.size() + " of " + publicIps.size() + " IPs assigned");
+                ipCount.setText(model.ips.size() + " IPs");
+                refreshStatusPill.run();
+                scheduleAutoSave();
+            });
+            ipTags.getChildren().add(chip);
+        }
+
+        // Header buttons: Show/Hide + Select all / None for fast assignment.
+        Button toggleBtn = new Button(publicIps.isEmpty() ? "No IPs available"
+                : (model.ips != null && !model.ips.isEmpty() ? "Edit IPs" : "Assign IPs"));
         StyleUtils.applyLinkButton(toggleBtn);
+        Button selectAllBtn = new Button("All");
+        StyleUtils.applyLinkButton(selectAllBtn);
+        selectAllBtn.setVisible(false); selectAllBtn.setManaged(false);
+        Button selectNoneBtn = new Button("None");
+        StyleUtils.applyLinkButton(selectNoneBtn);
+        selectNoneBtn.setVisible(false); selectNoneBtn.setManaged(false);
+
         toggleBtn.setOnAction(e -> {
             boolean show = !ipTags.isVisible();
             ipTags.setVisible(show);
             ipTags.setManaged(show);
-            toggleBtn.setText(show ? "Hide IPs" : "Show IPs");
-            // Lazy-load IP tags on first expand
-            if (show && ipTags.getChildren().isEmpty()) {
-                for (String ip : ips) {
-                    Label tag = new Label(ip);
-                    tag.getStyleClass().addAll("chip", "mono");
-                    ipTags.getChildren().add(tag);
-                }
+            selectAllBtn.setVisible(show); selectAllBtn.setManaged(show);
+            selectNoneBtn.setVisible(show); selectNoneBtn.setManaged(show);
+            toggleBtn.setText(show ? "Done" : (model.ips != null && !model.ips.isEmpty() ? "Edit IPs" : "Assign IPs"));
+        });
+        selectAllBtn.setOnAction(e -> {
+            for (javafx.scene.Node n : ipTags.getChildren()) {
+                if (n instanceof javafx.scene.control.ToggleButton tb) tb.setSelected(true);
+            }
+        });
+        selectNoneBtn.setOnAction(e -> {
+            for (javafx.scene.Node n : ipTags.getChildren()) {
+                if (n instanceof javafx.scene.control.ToggleButton tb) tb.setSelected(false);
             }
         });
 
-        ipFooter.getChildren().addAll(ipIcon, ipSummary, footerSpacer, toggleBtn);
+        ipFooter.getChildren().addAll(ipIcon, ipSummary, footerSpacer, selectAllBtn, selectNoneBtn, toggleBtn);
         ipFooterContainer.getChildren().addAll(ipFooter, ipTags);
 
         // Copy button wiring
@@ -2452,6 +2634,20 @@ public class SpfDmarcDialog extends Dialog<Void> {
         public boolean allIpsForARecords = true;  // true = all group IPs, false = custom count
         public int aRecordCount = 1;              // used when allIpsForARecords is false (min 1)
         public List<String> ips;
+
+        // ── SPF mechanisms (RFC 7208) ──
+        /** Include {@code a} mechanism — authorize the domain's A records. */
+        public boolean includeA = false;
+        /** Include {@code mx} mechanism — authorize the domain's MX hosts. */
+        public boolean includeMx = false;
+
+        // ── DMARC tags (RFC 7489) ──
+        /** {@code sp=} — policy for subdomains. null/empty = inherit p=. */
+        public String subdomainPolicy;
+        /** {@code pct=} — percentage of mail to apply policy to. Default 100. */
+        public int dmarcPct = 100;
+        /** {@code ruf=} — forensic-report URI (separate from rua). */
+        public String rufEmail;
     }
 
 

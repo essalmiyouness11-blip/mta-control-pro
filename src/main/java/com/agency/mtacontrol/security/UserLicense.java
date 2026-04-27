@@ -91,6 +91,12 @@ public class UserLicense {
     @JsonProperty("allowedAccountIds")
     private Set<String> allowedAccountIds;
 
+    // DNS domain access restriction. Mirrors allowedAccountIds semantics:
+    // admin / super_admin always unrestricted; non-admins with null or
+    // empty set have NO access (safe default).
+    @JsonProperty("allowedDnsDomains")
+    private Set<String> allowedDnsDomains;
+
     // Resource scope restrictions for cloud operations
     @JsonProperty("resourceScopeRestriction")
     private ResourceScopeRestriction resourceScopeRestriction;
@@ -427,6 +433,34 @@ public class UserLicense {
 
     public void setAllowedAccountIds(Set<String> allowedAccountIds) {
         this.allowedAccountIds = allowedAccountIds;
+    }
+
+    public Set<String> getAllowedDnsDomains() {
+        return allowedDnsDomains;
+    }
+
+    public void setAllowedDnsDomains(Set<String> allowedDnsDomains) {
+        this.allowedDnsDomains = allowedDnsDomains;
+    }
+
+    /**
+     * Checks if this license allows access to a specific DNS zone / domain.
+     * Admins / super-admins always true; non-admin users must have the
+     * domain in the allowed set — null or empty set denies access.
+     */
+    @JsonIgnore
+    public boolean canAccessDnsDomain(String domain) {
+        if (role == Role.ADMIN || role == Role.SUPER_ADMIN) {
+            return true;
+        }
+        if (domain == null || allowedDnsDomains == null || allowedDnsDomains.isEmpty()) {
+            return false;
+        }
+        String needle = domain.toLowerCase(java.util.Locale.ROOT);
+        for (String d : allowedDnsDomains) {
+            if (d != null && d.toLowerCase(java.util.Locale.ROOT).equals(needle)) return true;
+        }
+        return false;
     }
 
     /**
