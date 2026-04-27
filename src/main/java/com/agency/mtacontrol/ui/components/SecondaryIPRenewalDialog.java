@@ -2519,9 +2519,9 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         // the parent route already gates entry, the dialog should refuse to
         // launch if the session lost permission since open (e.g., admin
         // demoted the user).
-        if (!com.agency.mtacontrol.security.UserSession.getInstance().hasPermission(
+        if (!com.agency.mtacontrol.security.PermissionBridge.hasPermission(
                 com.agency.mtacontrol.model.User.Permission.EXECUTE_BULK_OPERATIONS)
-            && !com.agency.mtacontrol.security.UserSession.getInstance().hasPermission(
+            && !com.agency.mtacontrol.security.PermissionBridge.hasPermission(
                 com.agency.mtacontrol.model.User.Permission.EXECUTE_IP_OPERATIONS)) {
             showError("Permission denied",
                     "Your account is not authorized to renew secondary IPs. "
