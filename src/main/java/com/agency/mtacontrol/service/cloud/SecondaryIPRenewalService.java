@@ -705,7 +705,13 @@ public class SecondaryIPRenewalService {
 
                                 detail.phase = "RELEASING";
 
-                                // Then release with retry
+                                // Then release with retry. releaseWithRetry now THROWS on
+                                // final failure (with the real AWS error in the message),
+                                // so the catch block below records the actual cause —
+                                // e.g. "Rate exceeded", "InvalidAllocationID.NotFound" —
+                                // instead of the generic "Release failed after retries"
+                                // that used to be shown for every failed row. A boolean
+                                // false now means "interrupted" and is silent.
                                 if (releaseWithRetry(ip.allocationId)) {
                                     detail.oldIpReleased = true;
                                     detail.phase = "RELEASED";
@@ -715,15 +721,9 @@ public class SecondaryIPRenewalService {
                                     int progress = 20 + (count * 15 / totalRelease);
                                     notifyProgress(progressCallback, progress,
                                             "🗑️ Released | ✓ " + success + "/" + totalRelease + " | " + ip.publicIp);
-                                } else {
-                                    detail.oldIpReleased = false;
-                                    detail.error = "Release failed after retries";
-                                    detail.phase = "RELEASE_FAILED";
-                                    failedReleases.incrementAndGet();
-                                    releaseCount.incrementAndGet();
-                                    notifyProgress(progressCallback, -1,
-                                            "❌ Release FAILED | " + ip.publicIp + " - Could not release after retries");
                                 }
+                                // else branch = interrupted; silent. Errors throw and
+                                // land in the catch below with the real message.
                             } finally {
                                 rateLimiter.release();
                                 if (!stopRequested) Thread.sleep(toMs(batchDelaySeconds));
@@ -733,13 +733,14 @@ public class SecondaryIPRenewalService {
                                 autoPauseOnNetworkError(progressCallback, detail.privateIp, e);
                                 return; // Don't mark as failed — will be retried after resume
                             }
-                            detail.error = "Release failed: " + e.getMessage();
+                            String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+                            detail.error = msg;  // ← raw AWS error, not generic
                             detail.phase = "RELEASE_FAILED";
                             failedReleases.incrementAndGet();
                             releaseCount.incrementAndGet();
-                            log.error("Failed to release IP {}: {}", ip.publicIp, e.getMessage());
+                            log.error("Failed to release IP {}: {}", ip.publicIp, msg);
                             notifyProgress(progressCallback, -1,
-                                    "❌ Release ERROR | " + ip.publicIp + " - " + e.getMessage());
+                                    "❌ Release FAILED | " + ip.publicIp + " — " + msg);
                         }
                     }, executorService);
                     releaseFutures.add(future);
@@ -1745,19 +1746,17 @@ public class SecondaryIPRenewalService {
                                     int progress = 30 + (count * 50 / totalRelease);
                                     notifyProgress(progressCallback, progress,
                                             "🗑️ Released | ✓ " + success + "/" + totalRelease + " | " + ip.publicIp);
-                                } else {
-                                    detail.oldIpReleased = false;
-                                    detail.error = "Release failed after retries";
-                                    detail.phase = "RELEASE_FAILED";
-                                    failedReleases.incrementAndGet();
-                                    releaseCount.incrementAndGet();
                                 }
+                                // else (false) = interrupted, silent. Errors throw
+                                // and are handled in the catch below with the actual
+                                // AWS message instead of a generic placeholder.
                             } finally {
                                 rateLimiter.release();
                                 if (!stopRequested) Thread.sleep(toMs(batchDelaySeconds));
                             }
                         } catch (Exception e) {
-                            detail.error = "Release failed: " + e.getMessage();
+                            String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+                            detail.error = msg;  // ← raw AWS error, not generic
                             detail.phase = "RELEASE_FAILED";
                             failedReleases.incrementAndGet();
                             releaseCount.incrementAndGet();
@@ -2032,6 +2031,14 @@ public class SecondaryIPRenewalService {
         throw new RuntimeException("IP disassociation failed after " + retryAttempts + " attempts: " + lastError);
     }
 
+    /**
+     * Returns true on success. On final failure throws a RuntimeException whose
+     * message includes the actual AWS error text from the last attempt — so
+     * the caller's catch block can write a meaningful per-IP error string
+     * (e.g. "Rate exceeded", "InvalidAllocationID.NotFound") instead of the
+     * generic "Release failed after retries" that hid the cause from users.
+     * Returns false silently only when the worker thread was interrupted.
+     */
     private boolean releaseWithRetry(String allocationId) {
         String lastError = null;
         for (int attempt = 0; attempt < retryAttempts; attempt++) {
@@ -2054,7 +2061,10 @@ public class SecondaryIPRenewalService {
                 }
             }
         }
-        return false;
+        // Surface the actual AWS error to the caller — previously the boolean
+        // return swallowed it and every failed row showed the same generic text.
+        throw new RuntimeException("Release failed after " + retryAttempts
+                + " attempts: " + (lastError != null ? lastError : "unknown error"));
     }
 
     private IpAllocation allocateWithRetry(List<String> bannedIds) {
