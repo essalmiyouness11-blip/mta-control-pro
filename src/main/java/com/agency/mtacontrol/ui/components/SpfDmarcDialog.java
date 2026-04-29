@@ -1429,6 +1429,53 @@ public class SpfDmarcDialog extends Dialog<Void> {
                 ToastNotification.warning("Add at least one group before applying.");
                 return;
             }
+
+            // Cross-group overlap detection. Group Mode is meant to SPLIT the
+            // IP pool into distinct subsets — each group ships its own SPF
+            // record listing only its own IPs. If the same IP ends up in
+            // multiple groups, every group's SPF record contains it, which
+            // (a) makes the records identical for the duplicated IP and
+            // (b) usually means the operator forgot to deselect it from one
+            // of the groups. Surface it explicitly and let them decide.
+            Map<String, List<String>> ipToGroups = new LinkedHashMap<>();
+            for (SpfGroupData gc : validGroups) {
+                String groupLabel = (gc.name != null && !gc.name.isBlank()) ? gc.name : "(unnamed)";
+                if (gc.ips != null) {
+                    for (String ip : gc.ips) {
+                        ipToGroups.computeIfAbsent(ip, k -> new ArrayList<>()).add(groupLabel);
+                    }
+                }
+            }
+            List<String> overlaps = ipToGroups.entrySet().stream()
+                    .filter(e -> e.getValue().size() > 1)
+                    .map(e -> e.getKey() + "  →  " + String.join(", ", e.getValue()))
+                    .toList();
+            if (!overlaps.isEmpty()) {
+                javafx.scene.control.Alert dlg = new javafx.scene.control.Alert(
+                        javafx.scene.control.Alert.AlertType.CONFIRMATION);
+                dlg.setTitle("IPs assigned to multiple groups");
+                dlg.setHeaderText(overlaps.size()
+                        + " IP(s) appear in more than one group");
+                String preview = overlaps.size() <= 10
+                        ? String.join("\n", overlaps)
+                        : String.join("\n", overlaps.subList(0, 10))
+                          + "\n…and " + (overlaps.size() - 10) + " more";
+                dlg.setContentText(
+                        "Group Mode normally splits the IP pool — each group's SPF "
+                      + "record lists only its own IPs. Overlapping IPs end up in "
+                      + "every group's SPF record.\n\n" + preview
+                      + "\n\nGo back and fix, or apply anyway?");
+                javafx.scene.control.ButtonType applyAnyway = new javafx.scene.control.ButtonType(
+                        "Apply anyway", javafx.scene.control.ButtonBar.ButtonData.YES);
+                javafx.scene.control.ButtonType goBack = new javafx.scene.control.ButtonType(
+                        "Go back", javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE);
+                dlg.getButtonTypes().setAll(goBack, applyAnyway);
+                dlg.initOwner(getDialogPane().getScene() != null
+                        ? getDialogPane().getScene().getWindow() : null);
+                java.util.Optional<javafx.scene.control.ButtonType> choice = dlg.showAndWait();
+                if (choice.isEmpty() || choice.get() != applyAnyway) return;
+            }
+
             for (SpfGroupData gc : validGroups) {
                 Credentials creds = getCredentials(gc.provider, gc.account);
                 if (creds == null) continue;
@@ -2386,7 +2433,37 @@ public class SpfDmarcDialog extends Dialog<Void> {
         // Build the toggle chips up front (publicIps is small — ≤200 in
         // realistic scenarios; lazy-load no longer needed since toggling
         // requires the chips to be live anyway).
+        //
+        // Cross-group hint: each chip checks whether the IP is already in
+        // ANOTHER group's model.ips and applies a warning style + tooltip
+        // so the operator sees the overlap at-a-glance. The user is still
+        // free to keep the overlap (apply-time confirms) — this is a
+        // non-blocking hint, not a hard constraint.
         java.util.Set<String> assigned = new java.util.HashSet<>(model.ips != null ? model.ips : java.util.List.of());
+        java.util.Map<String, javafx.scene.control.ToggleButton> chipsByIp = new java.util.HashMap<>();
+        Runnable refreshOverlapStyles = () -> {
+            for (var entry : chipsByIp.entrySet()) {
+                String ip = entry.getKey();
+                javafx.scene.control.ToggleButton c = entry.getValue();
+                java.util.List<String> otherGroups = new java.util.ArrayList<>();
+                for (SpfGroupData other : groupConfigModels) {
+                    if (other == model || other.ips == null) continue;
+                    if (other.ips.contains(ip)) {
+                        otherGroups.add(other.name != null && !other.name.isBlank() ? other.name : "(unnamed)");
+                    }
+                }
+                if (!otherGroups.isEmpty()) {
+                    if (!c.getStyleClass().contains("chip-overlap")) c.getStyleClass().add("chip-overlap");
+                    c.setStyle("-fx-border-color: " + AppTheme.warning() + "; -fx-border-width: 1.5; -fx-text-fill: " + AppTheme.warning() + ";");
+                    c.setTooltip(new Tooltip("Already assigned to: " + String.join(", ", otherGroups)
+                            + "\nApplying with overlap will publish this IP in every listed group's SPF record."));
+                } else {
+                    c.getStyleClass().remove("chip-overlap");
+                    c.setStyle("");
+                    c.setTooltip(null);
+                }
+            }
+        };
         for (String ip : publicIps) {
             javafx.scene.control.ToggleButton chip = new javafx.scene.control.ToggleButton(ip);
             chip.getStyleClass().addAll("chip", "mono");
@@ -2401,10 +2478,13 @@ public class SpfDmarcDialog extends Dialog<Void> {
                 ipSummary.setText(model.ips.size() + " of " + publicIps.size() + " IPs assigned");
                 ipCount.setText(model.ips.size() + " IPs");
                 refreshStatusPill.run();
+                refreshOverlapStyles.run();
                 scheduleAutoSave();
             });
+            chipsByIp.put(ip, chip);
             ipTags.getChildren().add(chip);
         }
+        refreshOverlapStyles.run(); // initial pass — overlap from saved/auto-grouped state
 
         // Header buttons: Show/Hide + Select all / None for fast assignment.
         Button toggleBtn = new Button(publicIps.isEmpty() ? "No IPs available"

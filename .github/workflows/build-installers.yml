@@ -16,8 +16,8 @@ permissions:
 env:
   JAVA_VERSION: '21'
   JAVAFX_VERSION: '21.0.2'
-  APP_VERSION: '2.0.2'
-  SHADED_JAR: 'mta-control-center-2.0.2-shaded.jar'
+  APP_VERSION: '2.0.3'
+  SHADED_JAR: 'mta-control-center-2.0.3-shaded.jar'
 
 jobs:
   # ─────────────────────────────────────────────
