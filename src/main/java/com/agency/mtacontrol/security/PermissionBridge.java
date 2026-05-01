@@ -185,8 +185,10 @@ public final class PermissionBridge {
             case AZURE_IP_ALLOCATE, AZURE_IP_RELEASE, AZURE_IP_ASSOCIATE -> User.Permission.EXECUTE_IP_OPERATIONS;
             // Team Sync permissions map to admin-level
             case TEAM_SYNC_MANAGE, TEAM_SYNC_FORCE_PUSH -> User.Permission.CHANGE_SYSTEM_SETTINGS;
-            // EC2 operations
-            case EC2_TERMINATE, EC2_LAUNCH -> User.Permission.CONFIGURE_AWS;
+            // EC2 operations (incl. Spot Fleet — gated separately at the
+            // new-permission layer, but maps to the same legacy bucket since
+            // the legacy User.Permission enum has no spot-specific entry).
+            case EC2_TERMINATE, EC2_LAUNCH, SPOT_FLEET_MANAGE, INSTANCE_RENAME -> User.Permission.CONFIGURE_AWS;
             // Manual server, SSH, PMTA
             case MANUAL_SERVER_MANAGE -> User.Permission.CONFIGURE_AWS;
             case SSH_MANAGE -> User.Permission.CONFIGURE_AWS;

@@ -17,6 +17,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -54,6 +55,16 @@ public class AzureCloudService implements CloudService {
 
     private AzureResourceManager getAzure() {
         return credentialsManager.getAzureResourceManager();
+    }
+
+    /**
+     * Public accessor for the underlying Azure SDK handle, used by surface-level
+     * services that need direct SDK access (e.g. {@code AzureRenameService}'s
+     * {@code DisplayName} tag write). Avoid using this from controllers — prefer
+     * the operation-level methods on this service or {@link CloudService}.
+     */
+    public AzureResourceManager getAzureResourceManager() {
+        return getAzure();
     }
 
     @Override
@@ -680,7 +691,11 @@ public class AzureCloudService implements CloudService {
     private Server convertVmToServer(VirtualMachine vm) {
         Server server = new Server();
         server.setId(vm.id());
-        server.setLabel(vm.name());
+        // DisplayName tag (set by AzureRenameService) overrides the VM resource name
+        // for UI purposes; falls back to vm.name() when unset.
+        Map<String, String> tags = vm.tags();
+        String displayName = tags != null ? tags.get(com.agency.mtacontrol.service.rename.AzureRenameService.DISPLAY_NAME_TAG) : null;
+        server.setLabel(displayName != null && !displayName.isBlank() ? displayName : vm.name());
         server.setProvider(CloudProvider.AZURE);
         server.setRegion(vm.regionName());
         server.setInstanceType(vm.size().toString());

@@ -45,6 +45,21 @@ public enum Permission {
     // EC2 Instance Operations
     EC2_TERMINATE("ec2:terminate", "Terminate EC2 Instances", "Permanently terminate EC2 instances"),
     EC2_LAUNCH("ec2:launch", "Launch EC2 Instances", "Launch new EC2 instances"),
+    /**
+     * Distinct from {@link #EC2_LAUNCH} so admins can grant Spot Fleet
+     * authority to specific operators without also enabling on-demand
+     * EC2 launches. ADMIN inherits this; OPERATOR does NOT by default
+     * — admins must explicitly tick it per operator in User Details.
+     */
+    SPOT_FLEET_MANAGE("ec2:spot-fleet:manage", "Manage Spot Fleet",
+            "Create, modify, and cancel Spot Fleet requests (admin-only by default)"),
+
+    /**
+     * Rename instances/servers (Name tag for AWS/Azure, registry name for Manual Servers).
+     * Single + bulk + inline-edit. Granted to ADMIN and OPERATOR by default.
+     */
+    INSTANCE_RENAME("instance:rename", "Rename Instances",
+            "Rename EC2 instances, Azure VMs, and Manual Servers (single, bulk, inline-edit)"),
 
     // Manual Server Operations
     MANUAL_SERVER_MANAGE("manual:manage", "Manage Manual Servers", "Add, edit, delete manual servers"),

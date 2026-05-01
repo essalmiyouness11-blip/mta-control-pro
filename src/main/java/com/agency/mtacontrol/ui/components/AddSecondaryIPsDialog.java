@@ -75,6 +75,7 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
     private CheckBox allocatePublicIpsCheck;
     private Label totalOperationsLabel;
     private Label statusLabel;
+    private Label capacityBanner;
 
     // Buttons — execution surface lives in the runner (see openInRunner())
     private Button executeBtn;
@@ -161,6 +162,18 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
         javafx.scene.layout.VBox content = new javafx.scene.layout.VBox(16);
         content.setPadding(new Insets(20));
         javafx.scene.layout.VBox.setVgrow(content, javafx.scene.layout.Priority.ALWAYS);
+
+        // Capacity banner — appears only when at least one selected instance is at max capacity.
+        // Empty by default; refreshed by refreshCapacityBanner() after analyze and on every change.
+        capacityBanner = new Label();
+        capacityBanner.setWrapText(true);
+        capacityBanner.setMaxWidth(Double.MAX_VALUE);
+        capacityBanner.setVisible(false);
+        capacityBanner.setManaged(false);
+        capacityBanner.setStyle("-fx-padding: 10 14; -fx-background-radius: 6; -fx-border-radius: 6; "
+                + "-fx-background-color: #FEF3C7; -fx-border-color: #F59E0B; -fx-border-width: 1; "
+                + "-fx-text-fill: #92400E; -fx-font-weight: 600;");
+        content.getChildren().add(capacityBanner);
 
         // Instance table
         content.getChildren().add(buildInstanceTable());
@@ -364,14 +377,44 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
 
     /** Launches the add-secondary-IPs operation inside the unified OperationRunnerView. */
     private void openInRunner() {
+        // Build distinct buckets so we can give an actionable error instead of "select something".
         List<InstanceIPInfo> selected = instanceData.stream()
                 .filter(InstanceIPInfo::isSelected)
-                .filter(i -> i.getIpsToAdd() > 0)
                 .collect(Collectors.toList());
         if (selected.isEmpty()) {
-            new Alert(Alert.AlertType.WARNING, "Select at least one instance with IPs to add.").showAndWait();
+            new Alert(Alert.AlertType.WARNING,
+                    "No instances are selected. Tick the checkbox next to each instance you want to add IPs to.")
+                    .showAndWait();
             return;
         }
+
+        long atMax = selected.stream().filter(i -> i.getAvailableSlots() == 0).count();
+        long withSlots = selected.stream().filter(i -> i.getAvailableSlots() > 0).count();
+        long withWork = selected.stream().filter(i -> i.getIpsToAdd() > 0).count();
+
+        if (withWork == 0) {
+            String msg;
+            if (atMax == selected.size()) {
+                msg = "All " + selected.size() + " selected instance(s) are already at maximum IP capacity:\n\n"
+                        + selected.stream().limit(5)
+                                .map(i -> "  • " + i.getName() + " — " + i.getCurrentSecondaryIps()
+                                        + "/" + i.getMaxSecondaryIps() + " secondary IPs in use")
+                                .collect(Collectors.joining("\n"))
+                        + (selected.size() > 5 ? "\n  • …" : "")
+                        + "\n\nPick a larger instance type, or release existing secondary IPs first.";
+            } else if (withSlots > 0) {
+                msg = "Set 'IPs per instance' to at least 1 (currently 0), or tick 'Fill to maximum capacity'.";
+            } else {
+                msg = "No work to do — all rows resolve to 0 IPs to add.";
+            }
+            Alert a = new Alert(Alert.AlertType.WARNING, msg);
+            a.setHeaderText("Cannot add IPs");
+            a.showAndWait();
+            return;
+        }
+
+        // Some have work, some don't — keep only those with work.
+        selected = selected.stream().filter(i -> i.getIpsToAdd() > 0).collect(Collectors.toList());
 
         com.agency.mtacontrol.service.operation.impl.AddSecondaryIpsOperation.Input input =
                 new com.agency.mtacontrol.service.operation.impl.AddSecondaryIpsOperation.Input();
@@ -427,7 +470,12 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
 
         analyzeTask.setOnSucceeded(e -> {
             instanceData.setAll(analyzeTask.getValue());
-            instanceData.forEach(info -> info.setSelected(true));
+            // Wire each row's selectedProperty so toggling the row checkbox updates
+            // totals + banner live (previously only the spinner triggered updates).
+            instanceData.forEach(info -> {
+                info.setSelected(true);
+                info.selectedProperty().addListener((o, was, now) -> updateTotals());
+            });
             updateIpsToAdd();
             statusLabel.setText("Ready - " + instanceData.size() + " instances analyzed");
             appendLog("Analysis complete. Found " + instanceData.size() + " instances.");
@@ -492,15 +540,62 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
 
     private void updateIpsToAdd() {
         for (InstanceIPInfo info : instanceData) {
+            int avail = info.getAvailableSlots();
+            int requested;
             if (fillToMaxCheck.isSelected()) {
-                info.setIpsToAdd(info.getAvailableSlots());
+                requested = avail;
             } else {
-                int requested = ipsPerInstanceSpinner.getValue();
-                info.setIpsToAdd(Math.min(requested, info.getAvailableSlots()));
+                requested = ipsPerInstanceSpinner.getValue();
+            }
+            int actual = Math.min(requested, avail);
+            info.setIpsToAdd(actual);
+
+            // Per-row status reflects WHY actual may be less than requested,
+            // so the user understands the decision instead of seeing a silent zero.
+            if (info.getStatus() != null && info.getStatus().startsWith("Error")) {
+                // preserve analysis errors
+            } else if (avail == 0) {
+                info.setStatus("At max capacity (" + info.getCurrentSecondaryIps()
+                        + "/" + info.getMaxSecondaryIps() + ")");
+            } else if (actual < requested) {
+                info.setStatus("Capped at " + actual + " (only " + avail + " slot(s) free)");
+            } else {
+                info.setStatus("Ready · will add " + actual);
             }
         }
         updateTotals();
         instanceTable.refresh();
+    }
+
+    /**
+     * Show an actionable banner when one or more selected instances are already
+     * at max secondary-IP capacity. Surfaces the count up-front so the user
+     * understands "0 To Add" before clicking Execute.
+     */
+    private void refreshCapacityBanner() {
+        if (capacityBanner == null) return;
+        long selected = instanceData.stream().filter(InstanceIPInfo::isSelected).count();
+        long atMax = instanceData.stream()
+                .filter(InstanceIPInfo::isSelected)
+                .filter(i -> i.getAvailableSlots() == 0)
+                .count();
+        if (atMax == 0 || selected == 0) {
+            capacityBanner.setVisible(false);
+            capacityBanner.setManaged(false);
+            return;
+        }
+        String msg;
+        if (atMax == selected) {
+            msg = "⚠ All " + selected + " selected instance(s) are already at maximum secondary-IP capacity. "
+                    + "Pick a larger instance type or release existing IPs first — or untick the affected rows.";
+        } else {
+            msg = "⚠ " + atMax + " of " + selected
+                    + " selected instance(s) are at max capacity and will be skipped. "
+                    + "The remaining " + (selected - atMax) + " will receive IPs.";
+        }
+        capacityBanner.setText(msg);
+        capacityBanner.setVisible(true);
+        capacityBanner.setManaged(true);
     }
 
     private void updateTotals() {
@@ -512,6 +607,8 @@ public class AddSecondaryIPsDialog extends Dialog<Void> {
         int totalPublic = allocatePublicIpsCheck.isSelected() ? totalPrivate : 0;
 
         totalOperationsLabel.setText(String.format("Total operations: %d private IPs, %d public IPs", totalPrivate, totalPublic));
+
+        refreshCapacityBanner();
     }
 
     /**

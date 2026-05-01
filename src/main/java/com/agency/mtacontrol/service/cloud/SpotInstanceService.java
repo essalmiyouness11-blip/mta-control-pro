@@ -19,6 +19,18 @@ import java.util.stream.Collectors;
 public class SpotInstanceService {
     private static final Logger log = LoggerFactory.getLogger(SpotInstanceService.class);
 
+    /**
+     * Whitelist of instance types operators are allowed to request via
+     * Spot Fleet. Constraint comes from product policy: keep cost predictable
+     * and stop accidental mxlarge/24xlarge requests. Validation runs both
+     * client-side (combo box) and here in the service so an admin script
+     * or future REST surface can't bypass the UI.
+     */
+    public static final java.util.Set<String> ALLOWED_INSTANCE_TYPES = java.util.Set.of(
+            "t2.micro", "t2.small", "t2.medium",
+            "t3.micro", "t3.small", "t3.medium"
+    );
+
     private final Ec2Client ec2Client;
 
     public SpotInstanceService(Ec2Client ec2Client) {
@@ -40,6 +52,44 @@ public class SpotInstanceService {
             log.error("Failed to describe spot instance requests", e);
             throw new RuntimeException("Failed to list spot instances: " + AWSNetworkService.getFriendlyErrorMessage(e), e);
         }
+    }
+
+    /**
+     * Describe all spot fleet requests in the region. Each fleet is mapped to a
+     * {@link SpotInstance} row so the table can render fleets and standalone
+     * requests in a single unified view (matching the AWS Console "Spot Requests" page).
+     *
+     * The {@code instanceId} field on a fleet row is set to {@code "(fleet)"} as a
+     * placeholder — fleets don't have a single instance, but rather many child
+     * {@code sir-} requests. Capacity (e.g. {@code "1 of 2"}) goes in {@code statusMessage}.
+     */
+    public List<SpotInstance> describeSpotFleetRequests() {
+        try {
+            DescribeSpotFleetRequestsResponse response = ec2Client.describeSpotFleetRequests();
+            return response.spotFleetRequestConfigs().stream()
+                    .map(this::mapFleetToSpotInstance)
+                    .collect(Collectors.toList());
+        } catch (Exception e) {
+            log.error("Failed to describe spot fleet requests", e);
+            // Don't throw — fleets are an optional layer; return empty so the
+            // standalone-request listing still works if fleet describe fails
+            // (e.g. IAM is missing the spot-fleet read permission).
+            return new ArrayList<>();
+        }
+    }
+
+    /**
+     * Unified listing combining fleets ({@code sfr-}) and standalone instance
+     * requests ({@code sir-}), mirroring the AWS Console's "Spot Requests" page.
+     * Fleets sort first (parents before children).
+     */
+    public List<SpotInstance> describeAllSpotRequests() {
+        List<SpotInstance> fleets = describeSpotFleetRequests();
+        List<SpotInstance> instances = describeSpotInstanceRequests();
+        List<SpotInstance> combined = new ArrayList<>(fleets.size() + instances.size());
+        combined.addAll(fleets);
+        combined.addAll(instances);
+        return combined;
     }
 
     /**
@@ -141,6 +191,157 @@ public class SpotInstanceService {
     }
 
     /**
+     * Request a Spot Fleet — the multi-instance, AZ-distributed Spot API.
+     * Unlike {@link #requestSpotInstances} this requires an IAM fleet role
+     * (Spot Fleet calls EC2 on the user's behalf via {@code PassRole}). The
+     * caller supplies the role ARN on the config; if missing we fall back to
+     * the conventional {@code aws-ec2-spot-fleet-tagging-role} name and let
+     * AWS surface a clear error if the role doesn't exist.
+     *
+     * <p>Validation:
+     * <ul>
+     *   <li>Instance type must be in {@link #ALLOWED_INSTANCE_TYPES}.
+     *       Rejected here (not at the dialog) so future callers (CLI, REST)
+     *       can't bypass the constraint.</li>
+     *   <li>iamFleetRole must be set — fleet creation will fail
+     *       cryptically without it.</li>
+     * </ul>
+     *
+     * @param config request data; subnet/SG/AMI etc. are reused from the
+     *               existing single-request flow
+     * @param createdByUsername the application user requesting this fleet,
+     *                          stamped as a tag on the fleet for audit
+     * @return the SpotFleetRequestId from AWS
+     */
+    public String requestSpotFleet(SpotRequestConfig config, String createdByUsername) {
+        // Validate type whitelist
+        String type = config.getInstanceType();
+        if (type == null || !ALLOWED_INSTANCE_TYPES.contains(type)) {
+            throw new IllegalArgumentException(
+                    "Instance type '" + type + "' is not allowed. Allowed: "
+                  + String.join(", ", ALLOWED_INSTANCE_TYPES));
+        }
+        if (config.getAmiId() == null || config.getAmiId().isBlank()) {
+            throw new IllegalArgumentException("AMI ID is required");
+        }
+
+        try {
+            // Build the per-launch spec — SpotFleetLaunchSpecification mirrors
+            // RequestSpotLaunchSpecification but lives under SpotFleet APIs.
+            SpotFleetLaunchSpecification.Builder launchSpec = SpotFleetLaunchSpecification.builder()
+                    .imageId(config.getAmiId())
+                    .instanceType(InstanceType.fromValue(type));
+
+            if (config.getKeyName() != null && !config.getKeyName().isEmpty()) {
+                launchSpec.keyName(config.getKeyName());
+            }
+
+            if (config.getAvailabilityZone() != null) {
+                launchSpec.placement(SpotPlacement.builder()
+                        .availabilityZone(config.getAvailabilityZone())
+                        .build());
+            }
+
+            if (config.getVolumeSize() > 0) {
+                EbsBlockDevice ebs = EbsBlockDevice.builder()
+                        .volumeSize(config.getVolumeSize())
+                        .volumeType(VolumeType.fromValue(config.getVolumeType() != null ? config.getVolumeType() : "gp3"))
+                        .deleteOnTermination(config.isDeleteOnTermination())
+                        .build();
+                launchSpec.blockDeviceMappings(BlockDeviceMapping.builder()
+                        .deviceName("/dev/sda1")
+                        .ebs(ebs)
+                        .build());
+            }
+
+            if (config.getSubnetId() != null) {
+                InstanceNetworkInterfaceSpecification.Builder networkInterface =
+                        InstanceNetworkInterfaceSpecification.builder()
+                                .deviceIndex(0)
+                                .subnetId(config.getSubnetId())
+                                .deleteOnTermination(true);
+                if (config.isAutoAssignPublicIp()) {
+                    networkInterface.associatePublicIpAddress(true);
+                }
+                if (config.getSecurityGroupIds() != null && !config.getSecurityGroupIds().isEmpty()) {
+                    networkInterface.groups(config.getSecurityGroupIds());
+                }
+                if (config.getSecondaryPrivateIpCount() > 0) {
+                    networkInterface.secondaryPrivateIpAddressCount(config.getSecondaryPrivateIpCount());
+                }
+                launchSpec.networkInterfaces(networkInterface.build());
+            } else if (config.getSecurityGroupIds() != null && !config.getSecurityGroupIds().isEmpty()) {
+                launchSpec.securityGroups(config.getSecurityGroupIds().stream()
+                        .map(id -> GroupIdentifier.builder().groupId(id).build())
+                        .collect(Collectors.toList()));
+            }
+
+            // Tag instances with the application user who requested the
+            // fleet — audit trail for "who created sir-xxx".
+            if (createdByUsername != null && !createdByUsername.isBlank()) {
+                launchSpec.tagSpecifications(SpotFleetTagSpecification.builder()
+                        .resourceType(ResourceType.INSTANCE)
+                        .tags(
+                                software.amazon.awssdk.services.ec2.model.Tag.builder()
+                                        .key("mta-control-center:createdBy").value(createdByUsername).build(),
+                                software.amazon.awssdk.services.ec2.model.Tag.builder()
+                                        .key("mta-control-center:createdAt")
+                                        .value(java.time.Instant.now().toString()).build()
+                        )
+                        .build());
+            }
+
+            // Build the fleet request config
+            String iamFleetRole = config.getIamFleetRole();
+            if (iamFleetRole == null || iamFleetRole.isBlank()) {
+                throw new IllegalArgumentException(
+                        "Spot Fleet IAM role ARN is required. Default is "
+                      + "arn:aws:iam::<ACCOUNT_ID>:role/aws-ec2-spot-fleet-tagging-role");
+            }
+
+            SpotFleetRequestConfigData.Builder fleetConfig = SpotFleetRequestConfigData.builder()
+                    .iamFleetRole(iamFleetRole)
+                    .targetCapacity(config.getInstanceCount())
+                    .spotPrice(config.getMaxPrice())
+                    .launchSpecifications(launchSpec.build())
+                    .terminateInstancesWithExpiration(true)
+                    // MAINTAIN keeps the fleet at target capacity if instances
+                    // are interrupted; REQUEST is one-shot. Map from the
+                    // existing one-time/persistent toggle.
+                    .type("persistent".equalsIgnoreCase(config.getRequestType())
+                            ? FleetType.MAINTAIN : FleetType.REQUEST)
+                    // Lowest-price across the AZs/types — predictable cost.
+                    .allocationStrategy(AllocationStrategy.LOWEST_PRICE);
+
+            if (config.getValidUntil() != null) {
+                Instant validUntil = config.getValidUntil().atZone(ZoneId.systemDefault()).toInstant();
+                fleetConfig.validUntil(validUntil);
+            }
+            if (config.getInterruptionBehavior() != null) {
+                fleetConfig.instanceInterruptionBehavior(
+                        InstanceInterruptionBehavior.fromValue(config.getInterruptionBehavior()));
+            }
+
+            RequestSpotFleetResponse response = ec2Client.requestSpotFleet(
+                    RequestSpotFleetRequest.builder()
+                            .spotFleetRequestConfig(fleetConfig.build())
+                            .build());
+
+            String fleetId = response.spotFleetRequestId();
+            log.info("Spot Fleet request created: {} (by '{}', type={}, count={})",
+                    fleetId, createdByUsername, type, config.getInstanceCount());
+            return fleetId;
+
+        } catch (IllegalArgumentException ie) {
+            throw ie; // surfaced verbatim — these are user-fixable validation errors
+        } catch (Exception e) {
+            log.error("Failed to request spot fleet", e);
+            throw new RuntimeException(
+                    "Failed to request Spot Fleet: " + AWSNetworkService.getFriendlyErrorMessage(e), e);
+        }
+    }
+
+    /**
      * Cancel spot fleet requests and terminate associated instances.
      */
     public void cancelSpotFleetRequests(List<String> fleetRequestIds) {
@@ -158,6 +359,126 @@ public class SpotInstanceService {
         } catch (Exception e) {
             log.error("Failed to cancel spot fleet requests", e);
             throw new RuntimeException("Failed to cancel spot fleet requests: " + AWSNetworkService.getFriendlyErrorMessage(e), e);
+        }
+    }
+
+    /**
+     * Cancel a mixed list of spot request IDs ({@code sir-...} and {@code sfr-...}/{@code fleet-...}),
+     * routing each to the correct AWS API:
+     * <ul>
+     *   <li>{@code sfr-...} / {@code fleet-...} → {@code CancelSpotFleetRequests}
+     *       with {@code terminateInstances=true} (parent + children both gone).</li>
+     *   <li>{@code sir-...} → {@code CancelSpotInstanceRequests} (cancels the request).
+     *       To match the "delete" semantic, the associated underlying instance
+     *       (if any) is also terminated.</li>
+     * </ul>
+     * Returns a structured result so callers can display partial-success messages
+     * instead of conflating "fleet cancel failed" with "instance request cancel failed".
+     */
+    public CancelResult cancelSpotRequests(List<String> ids,
+                                            java.util.function.Function<String, String> instanceIdResolver) {
+        if (ids == null || ids.isEmpty()) {
+            return new CancelResult(0, 0, 0, java.util.Collections.emptyList());
+        }
+
+        List<String> fleetIds = new java.util.ArrayList<>();
+        List<String> sirIds = new java.util.ArrayList<>();
+        List<String> unknownIds = new java.util.ArrayList<>();
+        for (String id : ids) {
+            if (id == null || id.isBlank()) continue;
+            if (id.startsWith("sfr-") || id.startsWith("fleet-")) {
+                fleetIds.add(id);
+            } else if (id.startsWith("sir-")) {
+                sirIds.add(id);
+            } else {
+                unknownIds.add(id);
+            }
+        }
+
+        int fleetsCancelled = 0;
+        int sirsCancelled = 0;
+        int instancesTerminated = 0;
+        List<String> errors = new java.util.ArrayList<>();
+
+        if (!fleetIds.isEmpty()) {
+            try {
+                ec2Client.cancelSpotFleetRequests(CancelSpotFleetRequestsRequest.builder()
+                        .spotFleetRequestIds(fleetIds)
+                        .terminateInstances(true)
+                        .build());
+                fleetsCancelled = fleetIds.size();
+                log.info("Cancelled {} spot fleet request(s)", fleetsCancelled);
+            } catch (Exception e) {
+                log.error("Failed to cancel spot fleet requests {}", fleetIds, e);
+                errors.add("Fleet cancel failed: " + AWSNetworkService.getFriendlyErrorMessage(e));
+            }
+        }
+
+        if (!sirIds.isEmpty()) {
+            try {
+                ec2Client.cancelSpotInstanceRequests(CancelSpotInstanceRequestsRequest.builder()
+                        .spotInstanceRequestIds(sirIds)
+                        .build());
+                sirsCancelled = sirIds.size();
+                log.info("Cancelled {} spot instance request(s)", sirsCancelled);
+            } catch (Exception e) {
+                log.error("Failed to cancel spot instance requests {}", sirIds, e);
+                errors.add("Instance request cancel failed: " + AWSNetworkService.getFriendlyErrorMessage(e));
+            }
+
+            // For sir-* the cancel doesn't terminate the instance — do that explicitly
+            // so the user gets the same "delete everything" semantic as the fleet path.
+            if (instanceIdResolver != null) {
+                List<String> toTerminate = new java.util.ArrayList<>();
+                for (String sir : sirIds) {
+                    String instanceId = instanceIdResolver.apply(sir);
+                    if (instanceId != null && !instanceId.isBlank()
+                            && !"-".equals(instanceId) && instanceId.startsWith("i-")) {
+                        toTerminate.add(instanceId);
+                    }
+                }
+                if (!toTerminate.isEmpty()) {
+                    try {
+                        ec2Client.terminateInstances(TerminateInstancesRequest.builder()
+                                .instanceIds(toTerminate)
+                                .build());
+                        instancesTerminated = toTerminate.size();
+                        log.info("Terminated {} instance(s) backing cancelled sir- requests", instancesTerminated);
+                    } catch (Exception e) {
+                        log.error("Failed to terminate {} instance(s)", toTerminate, e);
+                        errors.add("Instance terminate failed: " + AWSNetworkService.getFriendlyErrorMessage(e));
+                    }
+                }
+            }
+        }
+
+        if (!unknownIds.isEmpty()) {
+            errors.add("Unrecognized request IDs (not sir-/sfr-): " + String.join(", ", unknownIds));
+        }
+
+        return new CancelResult(fleetsCancelled, sirsCancelled, instancesTerminated, errors);
+    }
+
+    /** Result of a mixed-type cancel operation. */
+    public static final class CancelResult {
+        public final int fleetsCancelled;
+        public final int sirsCancelled;
+        public final int instancesTerminated;
+        public final List<String> errors;
+
+        public CancelResult(int fleetsCancelled, int sirsCancelled, int instancesTerminated, List<String> errors) {
+            this.fleetsCancelled = fleetsCancelled;
+            this.sirsCancelled = sirsCancelled;
+            this.instancesTerminated = instancesTerminated;
+            this.errors = errors;
+        }
+
+        public boolean isFullSuccess() {
+            return errors.isEmpty();
+        }
+
+        public int totalCancelled() {
+            return fleetsCancelled + sirsCancelled;
         }
     }
 
@@ -206,6 +527,58 @@ public class SpotInstanceService {
             log.error("Failed to get spot price history", e);
             return new ArrayList<>();
         }
+    }
+
+    /**
+     * Map a Spot Fleet request to a {@link SpotInstance} row so it can render in the
+     * unified table alongside standalone {@code sir-} requests. Fleets don't have a
+     * single child instance, so {@code instanceId} is set to a constant marker and
+     * capacity ("X of Y fulfilled") is stuffed into {@code statusMessage}.
+     */
+    private SpotInstance mapFleetToSpotInstance(SpotFleetRequestConfig fleet) {
+        SpotInstance row = new SpotInstance();
+        row.setSpotInstanceRequestId(fleet.spotFleetRequestId());
+        row.setInstanceId("(fleet)");
+        row.setState(fleet.spotFleetRequestStateAsString());
+
+        SpotFleetRequestConfigData cfg = fleet.spotFleetRequestConfig();
+        if (cfg != null) {
+            // Fleet "type" — REQUEST or MAINTAIN. Surface as the request type so users
+            // can tell one-shot fleets apart from auto-replenishing ones at a glance.
+            if (cfg.type() != null) {
+                row.setRequestType(cfg.type().toString().toLowerCase()); // "request" / "maintain"
+            }
+
+            // Capacity status: "1 of 2 fulfilled" — matches AWS Console wording.
+            int target = cfg.targetCapacity() != null ? cfg.targetCapacity() : 0;
+            int filled = cfg.fulfilledCapacity() != null ? cfg.fulfilledCapacity().intValue() : 0;
+            row.setStatusMessage(filled + " of " + target + " fulfilled");
+            row.setStatus(filled >= target && target > 0 ? "fulfilled" : "pending-fulfillment");
+
+            row.setSpotPrice(cfg.spotPrice());
+            row.setMaxPrice(cfg.spotPrice());
+
+            if (cfg.validUntil() != null) {
+                row.setValidUntil(LocalDateTime.ofInstant(cfg.validUntil(), ZoneId.systemDefault()));
+            }
+
+            // Pull instance type / AMI / subnet from the first launch spec — fleets
+            // can have multiple launch specs but the table only has one slot for each.
+            if (cfg.launchSpecifications() != null && !cfg.launchSpecifications().isEmpty()) {
+                SpotFleetLaunchSpecification spec = cfg.launchSpecifications().get(0);
+                row.setInstanceType(spec.instanceTypeAsString());
+                row.setAmiId(spec.imageId());
+                row.setSubnetId(spec.subnetId());
+                if (spec.placement() != null) {
+                    row.setAvailabilityZone(spec.placement().availabilityZone());
+                }
+            }
+        }
+
+        if (fleet.createTime() != null) {
+            row.setCreateTime(LocalDateTime.ofInstant(fleet.createTime(), ZoneId.systemDefault()));
+        }
+        return row;
     }
 
     private SpotInstance mapToSpotInstance(software.amazon.awssdk.services.ec2.model.SpotInstanceRequest request) {
@@ -272,6 +645,13 @@ public class SpotInstanceService {
         private LocalDateTime validUntil;
         private int instanceCount = 1;
         private String iamFleetRole;
+        /**
+         * Number of secondary private IPs to attach to each launched instance's primary
+         * network interface. AWS caps this per instance type (see
+         * {@code AWSInstanceTypeLimits#getMaxIpsPerEni}); the wizard validates before submit.
+         * Zero means "primary IP only" (legacy behavior).
+         */
+        private int secondaryPrivateIpCount = 0;
 
         // Getters and Setters
         public String getInstanceType() { return instanceType; }
@@ -324,5 +704,10 @@ public class SpotInstanceService {
 
         public String getIamFleetRole() { return iamFleetRole; }
         public void setIamFleetRole(String iamFleetRole) { this.iamFleetRole = iamFleetRole; }
+
+        public int getSecondaryPrivateIpCount() { return secondaryPrivateIpCount; }
+        public void setSecondaryPrivateIpCount(int secondaryPrivateIpCount) {
+            this.secondaryPrivateIpCount = Math.max(0, secondaryPrivateIpCount);
+        }
     }
 }

@@ -38,10 +38,12 @@ import java.util.stream.Collectors;
  */
 public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
 
-    // Allowed instance types (T2/T3 micro, medium, large only)
+    // Allowed instance types — must match SpotInstanceService.ALLOWED_INSTANCE_TYPES.
+    // The service re-validates so a future CLI/REST surface can't bypass this UI cap.
+    // Product policy: keep cost predictable; large/xlarge tiers excluded.
     private static final List<String> ALLOWED_INSTANCE_TYPES = Arrays.asList(
-        "t2.micro", "t2.medium", "t2.large",
-        "t3.micro", "t3.medium", "t3.large"
+        "t2.micro", "t2.small", "t2.medium",
+        "t3.micro", "t3.small", "t3.medium"
     );
 
     // Step 1: Instance Type
@@ -70,6 +72,8 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
     private ListView<SecurityGroupInfo> securityGroupsList;
     private CheckBox autoAssignPublicIpCheck;
     private ComboBox<String> keyPairCombo;
+    private Spinner<Integer> secondaryIpSpinner;
+    private Label secondaryIpReadout;
 
     // Step 4: Storage Configuration
     private Spinner<Integer> volumeSizeSpinner;
@@ -940,6 +944,23 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
         autoAssignPublicIpCheck = new CheckBox("Auto-assign Public IP");
         autoAssignPublicIpCheck.getStyleClass().add("label-body");
 
+        // Secondary private IPs (per launched instance, attached to the primary ENI at launch).
+        // Cap is set dynamically from AWSInstanceTypeLimits when instance type changes.
+        Label secIpLabel = new Label("Secondary Private IPs per Instance");
+        StyleUtils.applyFieldLabel(secIpLabel);
+        secondaryIpSpinner = new Spinner<>(0, 5, 0);
+        secondaryIpSpinner.setEditable(true);
+        secondaryIpSpinner.setPrefWidth(120);
+        Label secIpHelp = new Label("0 = primary IP only. Each launched instance gets this many extra private IPs auto-assigned at launch.");
+        secIpHelp.getStyleClass().add("label-helper");
+        secIpHelp.setWrapText(true);
+        secondaryIpReadout = new Label();
+        secondaryIpReadout.getStyleClass().add("label-body");
+        secondaryIpReadout.setWrapText(true);
+
+        HBox secIpRow = new HBox(AppTheme.SPACING_SM, secondaryIpSpinner);
+        secIpRow.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+
         // Key Pair
         Label keyLabel = new Label("Key Pair (optional)");
         StyleUtils.applyFieldLabel(keyLabel);
@@ -951,6 +972,19 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
         // Load network data asynchronously
         loadNetworkConfigAsync(vpcCombo, subnetCombo, securityGroupsList, keyPairCombo);
 
+        // Live updates: cap depends on instance type, readout depends on subnet + count + cap.
+        Runnable refreshSecondaryIpUI = this::refreshSecondaryIpUI;
+        instanceTypeCombo.valueProperty().addListener((o, a, b) -> refreshSecondaryIpUI.run());
+        subnetCombo.valueProperty().addListener((o, a, b) -> refreshSecondaryIpUI.run());
+        secondaryIpSpinner.valueProperty().addListener((o, a, b) -> refreshSecondaryIpUI.run());
+        // instanceCountSpinner is built later (Step 5) — bind a one-shot listener once it exists.
+        javafx.application.Platform.runLater(() -> {
+            if (instanceCountSpinner != null) {
+                instanceCountSpinner.valueProperty().addListener((o, a, b) -> refreshSecondaryIpUI.run());
+            }
+            refreshSecondaryIpUI.run();
+        });
+
         step.getChildren().addAll(
             titleBox,
             new Separator(),
@@ -958,10 +992,66 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
             subnetLabel, subnetCombo,
             sgLabel, securityGroupsList,
             autoAssignPublicIpCheck,
+            new Separator(),
+            secIpLabel, secIpRow, secIpHelp, secondaryIpReadout,
+            new Separator(),
             keyLabel, keyPairCombo
         );
 
         return step;
+    }
+
+    /**
+     * Recompute the secondary-IP spinner cap (from instance type limits) and the live
+     * capacity readout (instances × IPs vs subnet free).
+     */
+    private void refreshSecondaryIpUI() {
+        if (secondaryIpSpinner == null || secondaryIpReadout == null) return;
+
+        String type = instanceTypeCombo != null ? instanceTypeCombo.getValue() : null;
+        int maxSecondary = (type != null && !type.isBlank())
+                ? com.agency.mtacontrol.service.cloud.AWSInstanceTypeLimits.getMaxSecondaryPrivateIps(type)
+                : 5;
+        // Tighten the spinner factory's max if needed.
+        javafx.scene.control.SpinnerValueFactory.IntegerSpinnerValueFactory vf =
+                (javafx.scene.control.SpinnerValueFactory.IntegerSpinnerValueFactory) secondaryIpSpinner.getValueFactory();
+        if (vf != null && vf.getMax() != maxSecondary) {
+            int current = secondaryIpSpinner.getValue() == null ? 0 : secondaryIpSpinner.getValue();
+            secondaryIpSpinner.setValueFactory(new javafx.scene.control.SpinnerValueFactory.IntegerSpinnerValueFactory(
+                    0, maxSecondary, Math.min(current, maxSecondary)));
+        }
+
+        int sec = secondaryIpSpinner.getValue() == null ? 0 : secondaryIpSpinner.getValue();
+        int count = (instanceCountSpinner != null && instanceCountSpinner.getValue() != null)
+                ? instanceCountSpinner.getValue() : 1;
+        int requestedTotal = count * (1 + sec);
+        SubnetInfo subnet = subnetCombo != null ? subnetCombo.getValue() : null;
+
+        StringBuilder msg = new StringBuilder();
+        msg.append(count).append(" instance(s) × (1 primary + ").append(sec).append(" secondary) = ")
+                .append(requestedTotal).append(" IP(s)");
+        if (subnet != null) {
+            msg.append(" in ").append(subnet.getSubnetId());
+            if (subnet.getAvailableIps() >= 0) {
+                msg.append("  •  ").append(subnet.getAvailableIps()).append(" free");
+                if (requestedTotal > subnet.getAvailableIps()) {
+                    msg.append("  ⚠ subnet is short by ")
+                            .append(requestedTotal - subnet.getAvailableIps()).append(" IP(s)");
+                    secondaryIpReadout.setStyle("-fx-text-fill: " + AppTheme.WARNING + ";");
+                } else {
+                    secondaryIpReadout.setStyle("-fx-text-fill: " + AppTheme.SUCCESS + ";");
+                }
+            } else {
+                secondaryIpReadout.setStyle("");
+            }
+        } else {
+            msg.append("  •  select a subnet to see free-IP check");
+            secondaryIpReadout.setStyle("");
+        }
+        if (type != null && !type.isBlank()) {
+            msg.append("\n").append(type).append(" supports up to ").append(maxSecondary).append(" secondary IP(s) per ENI.");
+        }
+        secondaryIpReadout.setText(msg.toString());
     }
 
     private void loadNetworkConfigAsync(ComboBox<VPCInfo> vpcCombo, ComboBox<SubnetInfo> subnetCombo,
@@ -1044,7 +1134,10 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
                             .map(Tag::value)
                             .findFirst()
                             .orElse(null);
-                        return new SubnetInfo(subnet.subnetId(), name, subnet.availabilityZone(), subnet.cidrBlock());
+                        int free = subnet.availableIpAddressCount() != null
+                                ? subnet.availableIpAddressCount() : -1;
+                        return new SubnetInfo(subnet.subnetId(), name, subnet.availabilityZone(),
+                                subnet.cidrBlock(), free);
                     })
                     .collect(Collectors.toList());
             }
@@ -1333,6 +1426,36 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
         if (subnetCombo.getValue() != null) {
             config.setSubnetId(subnetCombo.getValue().getSubnetId());
         }
+
+        // Secondary private IPs — validate against per-instance-type cap and
+        // subnet free-IP count before submitting. AWS would reject otherwise
+        // with cryptic errors (`Maximum private IP addresses per ENI exceeded`
+        // or `InsufficientFreeAddressesInSubnet`); fail-fast here gives the
+        // user an actionable message instead.
+        int secondaryCount = secondaryIpSpinner != null && secondaryIpSpinner.getValue() != null
+                ? secondaryIpSpinner.getValue() : 0;
+        if (secondaryCount > 0) {
+            String typeForCap = config.getInstanceType();
+            int cap = com.agency.mtacontrol.service.cloud.AWSInstanceTypeLimits
+                    .getMaxSecondaryPrivateIps(typeForCap);
+            if (secondaryCount > cap) {
+                showError(typeForCap + " supports at most " + cap
+                        + " secondary IP(s) per ENI. Lower the count or pick a larger instance type.");
+                return;
+            }
+            SubnetInfo subnet = subnetCombo.getValue();
+            if (subnet != null && subnet.getAvailableIps() >= 0) {
+                int needed = config.getInstanceCount() * (1 + secondaryCount);
+                if (needed > subnet.getAvailableIps()) {
+                    showError("Subnet " + subnet.getSubnetId() + " has only "
+                            + subnet.getAvailableIps() + " free IP(s); this request needs "
+                            + needed + ". Pick a larger subnet or reduce instance count / secondary IPs.");
+                    return;
+                }
+            }
+            config.setSecondaryPrivateIpCount(secondaryCount);
+        }
+
         if (!securityGroupsList.getSelectionModel().getSelectedItems().isEmpty()) {
             List<String> sgIds = securityGroupsList.getSelectionModel().getSelectedItems().stream()
                 .map(SecurityGroupInfo::getGroupId)
@@ -1358,6 +1481,23 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
             );
             LocalDateTime validUntil = LocalDateTime.of(validUntilDatePicker.getValue(), time);
             config.setValidUntil(validUntil);
+        }
+
+        // IAM Fleet Role ARN — required by RequestSpotFleet (Spot Fleet uses it
+        // via PassRole to launch instances on the user's behalf). Two-tier
+        // resolution: if the optional override field is shown and the user
+        // typed something, use it; otherwise fall back to the auto-detected
+        // default ARN that we built from STS GetCallerIdentity at dialog
+        // open. The field is null-safe because newer layouts hide it (only
+        // rendered when STS detection fails).
+        String typedRole = "";
+        if (iamFleetRoleField != null && iamFleetRoleField.getText() != null) {
+            typedRole = iamFleetRoleField.getText().trim();
+        }
+        if (!typedRole.isEmpty()) {
+            config.setIamFleetRole(typedRole);
+        } else if (defaultFleetRoleArn != null && !defaultFleetRoleArn.isBlank()) {
+            config.setIamFleetRole(defaultFleetRoleArn);
         }
 
         // Show confirmation dialog before launching
@@ -1493,18 +1633,26 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
         private final String name;
         private final String availabilityZone;
         private final String cidrBlock;
+        /** From {@code DescribeSubnets.AvailableIpAddressCount}; -1 when unknown. */
+        private final int availableIps;
 
         public SubnetInfo(String subnetId, String name, String availabilityZone, String cidrBlock) {
+            this(subnetId, name, availabilityZone, cidrBlock, -1);
+        }
+
+        public SubnetInfo(String subnetId, String name, String availabilityZone, String cidrBlock, int availableIps) {
             this.subnetId = subnetId;
             this.name = name;
             this.availabilityZone = availabilityZone;
             this.cidrBlock = cidrBlock;
+            this.availableIps = availableIps;
         }
 
         public String getSubnetId() { return subnetId; }
         public String getName() { return name; }
         public String getAvailabilityZone() { return availabilityZone; }
         public String getCidrBlock() { return cidrBlock; }
+        public int getAvailableIps() { return availableIps; }
 
         @Override
         public String toString() {

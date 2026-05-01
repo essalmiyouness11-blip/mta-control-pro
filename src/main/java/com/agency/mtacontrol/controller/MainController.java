@@ -119,6 +119,10 @@ import com.agency.mtacontrol.service.sync.S3SyncService;
 import com.agency.mtacontrol.service.sync.TeamSyncConfigStore;
 import com.agency.mtacontrol.ui.components.SyncStatusIndicator;
 import com.agency.mtacontrol.ui.components.TeamSyncSetupDialog;
+import com.agency.mtacontrol.ui.components.RenameTableIntegration;
+import com.agency.mtacontrol.service.rename.Ec2RenameService;
+import com.agency.mtacontrol.service.rename.AzureRenameService;
+import com.agency.mtacontrol.service.rename.ManualServerRenameService;
 import javafx.animation.FadeTransition;
 import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
@@ -2649,7 +2653,11 @@ public class MainController {
         PermissionGuard.bindVisible(pmtaDkimNav, Permission.PMTA_CONFIG);
         PermissionGuard.bindVisible(pmtaQueueNav, Permission.PMTA_CONFIG);
         PermissionGuard.bindVisible(sshCredentialsNav, Permission.SSH_MANAGE);
-        PermissionGuard.bindVisible(awsSpotInstancesNav, Permission.EC2_LAUNCH);
+        // Spot Instances pane uses its own permission so admin can grant
+        // Spot Fleet authority to specific operators without unlocking
+        // on-demand EC2 launches. ADMIN inherits SPOT_FLEET_MANAGE in
+        // Role.java; OPERATOR does not — admin must tick it per-user.
+        PermissionGuard.bindVisible(awsSpotInstancesNav, Permission.SPOT_FLEET_MANAGE);
         // Bulk Operations + Automation invoke multiple destructive ops in
         // sequence — gate on OPERATIONS_EXECUTE (which OPERATOR has), but
         // VIEWER / DNS_MANAGER shouldn't see them.
@@ -7293,7 +7301,8 @@ public class MainController {
         nameCol.setMinWidth(100);
         nameCol.setCellValueFactory(data -> new SimpleStringProperty(
                 data.getValue().getLabel() != null ? data.getValue().getLabel() : "-"));
-        nameCol.setCellFactory(col -> TableViewStyler.createPrimaryTextCell());
+        // Inline-edit + Rename context menu wiring (PR2 — gated by INSTANCE_RENAME).
+        // Done after the context menu is built below; the toggle button is appended to the toolbar.
 
         TableColumn<Server, String> idCol = new TableColumn<>("Instance ID");
         idCol.setPrefWidth(180);
@@ -7779,6 +7788,12 @@ public class MainController {
                 rebootMenuItem.setDisable(state != Server.Status.RUNNING);
             }
         });
+
+        // Rename feature: inline-edit (double-click Name cell) + context menu items.
+        Ec2RenameService ec2RenameService = new Ec2RenameService(
+                this::createActiveClientFactory,
+                r -> backgroundExecutor.submit(r));
+        RenameTableIntegration.install(table, nameCol, ec2RenameService);
 
         // Action handlers
         Runnable refreshAction = () -> {
@@ -9572,20 +9587,44 @@ public class MainController {
             data.getValue().getSpotInstanceRequestId() != null ? data.getValue().getSpotInstanceRequestId() : "-"
         ));
 
+        // New Type column — Fleet vs Instance, with icon. Drives quick visual triage.
+        TableColumn<com.agency.mtacontrol.model.SpotInstance, com.agency.mtacontrol.model.SpotInstance> reqTypeCol =
+                new TableColumn<>("Type");
+        reqTypeCol.setPrefWidth(100);
+        reqTypeCol.setCellValueFactory(data -> new javafx.beans.property.SimpleObjectProperty<>(data.getValue()));
+        reqTypeCol.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(com.agency.mtacontrol.model.SpotInstance item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) { setGraphic(null); setText(null); return; }
+                boolean fleet = isSpotFleetRow(item);
+                FontIcon ico = new FontIcon(fleet ? FontAwesomeSolid.LAYER_GROUP : FontAwesomeSolid.SERVER);
+                ico.setIconSize(12);
+                ico.setIconColor(javafx.scene.paint.Color.web(fleet ? AppTheme.PRIMARY : AppTheme.NEUTRAL));
+                Label l = new Label(fleet ? "Fleet" : "Instance", ico);
+                l.setGraphicTextGap(6);
+                l.setStyle("-fx-font-size: 12px; -fx-font-weight: 600;");
+                setGraphic(l);
+                setText(null);
+            }
+        });
+
         TableColumn<com.agency.mtacontrol.model.SpotInstance, String> instanceIdCol = new TableColumn<>("Instance ID");
-        instanceIdCol.setPrefWidth(150);
+        instanceIdCol.setPrefWidth(170);
         instanceIdCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
             data.getValue().getInstanceId() != null ? data.getValue().getInstanceId() : "-"
         ));
+        // Truncated cells get a tooltip with the full value.
+        instanceIdCol.setCellFactory(col -> truncatableCell());
 
-        TableColumn<com.agency.mtacontrol.model.SpotInstance, String> typeCol = new TableColumn<>("Type");
+        TableColumn<com.agency.mtacontrol.model.SpotInstance, String> typeCol = new TableColumn<>("Instance Type");
         typeCol.setPrefWidth(110);
         typeCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
             data.getValue().getInstanceType() != null ? data.getValue().getInstanceType() : "-"
         ));
 
         TableColumn<com.agency.mtacontrol.model.SpotInstance, String> stateCol = new TableColumn<>("State");
-        stateCol.setPrefWidth(100);
+        stateCol.setPrefWidth(120);
         stateCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
             data.getValue().getState() != null ? data.getValue().getState() : "-"
         ));
@@ -9593,23 +9632,33 @@ public class MainController {
             @Override
             protected void updateItem(String state, boolean empty) {
                 super.updateItem(state, empty);
-                if (empty || state == null) {
-                    setGraphic(null);
-                    setText(null);
-                } else {
-                    Label badge = new Label(state);
-                    badge.setStyle(getStateStyle(state));
-                    setGraphic(badge);
-                    setText(null);
-                }
+                if (empty || state == null) { setGraphic(null); setText(null); return; }
+                Label badge = new Label(state);
+                badge.setStyle(getStateStyle(state));
+                setGraphic(badge);
+                setText(null);
             }
         });
 
         TableColumn<com.agency.mtacontrol.model.SpotInstance, String> statusCol = new TableColumn<>("Status");
-        statusCol.setPrefWidth(180);
+        statusCol.setPrefWidth(200);
         statusCol.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
             data.getValue().getStatus() != null ? data.getValue().getStatus() : "-"
         ));
+        statusCol.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String status, boolean empty) {
+                super.updateItem(status, empty);
+                if (empty || status == null || "-".equals(status)) {
+                    setGraphic(null); setText(status); return;
+                }
+                Label badge = new Label(status);
+                badge.setStyle(getSpotStatusStyle(status));
+                setTooltip(new Tooltip(status));
+                setGraphic(badge);
+                setText(null);
+            }
+        });
 
         TableColumn<com.agency.mtacontrol.model.SpotInstance, String> priceCol = new TableColumn<>("Spot Price");
         priceCol.setPrefWidth(100);
@@ -9636,9 +9685,50 @@ public class MainController {
             data.getValue().getAvailabilityZone() != null ? data.getValue().getAvailabilityZone() : "-"
         ));
 
-        table.getColumns().addAll(checkCol, requestIdCol, instanceIdCol, typeCol, stateCol,
+        table.getColumns().addAll(checkCol, reqTypeCol, requestIdCol, instanceIdCol, typeCol, stateCol,
                                    statusCol, priceCol, maxPriceCol, createdCol, azCol);
         table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
+
+        // Right-click context menu for quick actions on individual rows.
+        ContextMenu spotCtxMenu = new ContextMenu();
+        MenuItem ctxCopyReqId = new MenuItem("Copy Request ID");
+        ctxCopyReqId.setGraphic(new FontIcon(FontAwesomeSolid.COPY));
+        ctxCopyReqId.setOnAction(e -> {
+            com.agency.mtacontrol.model.SpotInstance s = table.getSelectionModel().getSelectedItem();
+            if (s != null && s.getSpotInstanceRequestId() != null) {
+                copyToClipboard(s.getSpotInstanceRequestId());
+                ToastNotification.info("Copied " + s.getSpotInstanceRequestId());
+            }
+        });
+        MenuItem ctxCopyInstanceId = new MenuItem("Copy Instance ID");
+        ctxCopyInstanceId.setGraphic(new FontIcon(FontAwesomeSolid.COPY));
+        ctxCopyInstanceId.setOnAction(e -> {
+            com.agency.mtacontrol.model.SpotInstance s = table.getSelectionModel().getSelectedItem();
+            if (s != null && s.getInstanceId() != null && !"(fleet)".equals(s.getInstanceId())) {
+                copyToClipboard(s.getInstanceId());
+                ToastNotification.info("Copied " + s.getInstanceId());
+            }
+        });
+        MenuItem ctxCopyAllIds = new MenuItem("Copy Selected IDs");
+        ctxCopyAllIds.setGraphic(new FontIcon(FontAwesomeSolid.COPY));
+        ctxCopyAllIds.setOnAction(e -> {
+            String joined = table.getSelectionModel().getSelectedItems().stream()
+                    .map(com.agency.mtacontrol.model.SpotInstance::getSpotInstanceRequestId)
+                    .filter(java.util.Objects::nonNull)
+                    .collect(java.util.stream.Collectors.joining("\n"));
+            if (!joined.isEmpty()) {
+                copyToClipboard(joined);
+                ToastNotification.info("Copied " + (joined.split("\n").length) + " ID(s)");
+            }
+        });
+        spotCtxMenu.getItems().addAll(ctxCopyReqId, ctxCopyInstanceId, new SeparatorMenuItem(), ctxCopyAllIds);
+        spotCtxMenu.setOnShowing(e -> {
+            int n = table.getSelectionModel().getSelectedItems().size();
+            ctxCopyReqId.setVisible(n == 1);
+            ctxCopyInstanceId.setVisible(n == 1);
+            ctxCopyAllIds.setVisible(n >= 2);
+        });
+        table.setContextMenu(spotCtxMenu);
 
         // Toolbar
         HBox toolbar = new HBox(8);
@@ -9679,6 +9769,13 @@ public class MainController {
 
         toolbar.getChildren().addAll(refreshBtn, sep1, requestBtn, cancelBtn, sep2, copyBtn);
 
+        // Spot Fleet is admin-default; operators only see Request/Cancel
+        // when admin has explicitly granted SPOT_FLEET_MANAGE on their
+        // user profile. Sidebar nav is already gated upstream — this is
+        // defense-in-depth for the action buttons themselves.
+        PermissionGuard.bindVisible(requestBtn, Permission.SPOT_FLEET_MANAGE);
+        PermissionGuard.bindVisible(cancelBtn, Permission.SPOT_FLEET_MANAGE);
+
         // Enable/disable buttons based on selection
         table.getSelectionModel().getSelectedItems().addListener((javafx.collections.ListChangeListener<com.agency.mtacontrol.model.SpotInstance>) c -> {
             boolean hasSelection = !table.getSelectionModel().getSelectedItems().isEmpty();
@@ -9689,6 +9786,38 @@ public class MainController {
                 .anyMatch(spot -> "open".equals(spot.getState()) || "active".equals(spot.getState()));
             cancelBtn.setDisable(!canCancel);
         });
+
+        // Filter state — declared before refreshAction so the success handler can call applySpotFilter.
+        // The chips UI is built later (after refreshAction); it just references these.
+        final java.util.concurrent.atomic.AtomicReference<String> stateFilter =
+                new java.util.concurrent.atomic.AtomicReference<>("all");
+        final java.util.concurrent.atomic.AtomicReference<String> typeFilter =
+                new java.util.concurrent.atomic.AtomicReference<>("all");
+
+        Runnable applySpotFilter = () -> {
+            String stf = stateFilter.get();
+            String tyf = typeFilter.get();
+            java.util.List<com.agency.mtacontrol.model.SpotInstance> filtered = cachedSpotInstances.stream()
+                    .filter(s -> {
+                        if ("all".equals(tyf)) return true;
+                        boolean fleet = isSpotFleetRow(s);
+                        return ("fleets".equals(tyf) && fleet) || ("instances".equals(tyf) && !fleet);
+                    })
+                    .filter(s -> {
+                        if ("all".equals(stf)) return true;
+                        String st = s.getState() == null ? "" : s.getState().toLowerCase();
+                        String su = s.getStatus() == null ? "" : s.getStatus().toLowerCase();
+                        return switch (stf) {
+                            case "active" -> "active".equals(st);
+                            case "pending" -> st.equals("open") || st.equals("submitted") || su.startsWith("pending");
+                            case "cancelled" -> st.equals("cancelled") || st.startsWith("cancelled_") || st.equals("closed");
+                            case "terminated" -> su.startsWith("instance-terminated");
+                            default -> true;
+                        };
+                    })
+                    .collect(java.util.stream.Collectors.toList());
+            filteredSpotInstances.setAll(filtered);
+        };
 
         // Wire actions
         Runnable refreshAction = () -> {
@@ -9707,15 +9836,25 @@ public class MainController {
                     AWSClientFactory factory = createActiveClientFactory();
                     com.agency.mtacontrol.service.cloud.SpotInstanceService service =
                         new com.agency.mtacontrol.service.cloud.SpotInstanceService(factory.createEc2Client());
-                    return service.describeSpotInstanceRequests();
+                    // Show fleets (sfr-) AND standalone instance requests (sir-) in
+                    // one table — matches the AWS Console "Spot Requests" page.
+                    return service.describeAllSpotRequests();
                 }
             };
 
             task.setOnSucceeded(event -> {
                 cachedSpotInstances.setAll(task.getValue());
-                filteredSpotInstances.setAll(cachedSpotInstances);
+                applySpotFilter.run();
                 table.setItems(filteredSpotInstances);
-                countLabel.setText("(" + cachedSpotInstances.size() + ")");
+                // Breakdown count: total · fleets · active · terminated.
+                long total = cachedSpotInstances.size();
+                long fleets = cachedSpotInstances.stream().filter(MainController::isSpotFleetRow).count();
+                long active = cachedSpotInstances.stream()
+                        .filter(s -> "active".equalsIgnoreCase(s.getState())).count();
+                long terminated = cachedSpotInstances.stream()
+                        .filter(s -> s.getStatus() != null && s.getStatus().toLowerCase().startsWith("instance-terminated"))
+                        .count();
+                countLabel.setText("(" + total + ": " + fleets + " fleets · " + active + " active · " + terminated + " terminated)");
                 statusLabel.setVisible(false);
                 statusLabel.setManaged(false);
             });
@@ -9756,15 +9895,63 @@ public class MainController {
                 log.info("Spot request config received: type={}, count={}, ami={}, role={}",
                         config.getInstanceType(), config.getInstanceCount(), config.getAmiId(), config.getIamFleetRole());
 
+                // Last-chance default for IAM Fleet Role ARN. Three-tier resolution:
+                //   1. dialog already filled it (typed override)
+                //   2. active CloudAccount knows its accountId (from when the
+                //      session was started)
+                //   3. SYNC STS GetCallerIdentity at submit-time — guaranteed
+                //      to give us an account ID if the role can call STS at all
+                if (config.getIamFleetRole() == null || config.getIamFleetRole().isBlank()) {
+                    String accountId = null;
+                    com.agency.mtacontrol.service.cloud.CloudAccountRegistry registry =
+                            com.agency.mtacontrol.service.cloud.CloudAccountRegistry.getInstance();
+                    com.agency.mtacontrol.service.cloud.CloudAccount active =
+                            registry != null ? registry.getActiveAccount() : null;
+                    if (active != null && active.getAccountId() != null && !active.getAccountId().isBlank()) {
+                        accountId = active.getAccountId();
+                    } else {
+                        // Fall back to a synchronous STS call. If this fails the
+                        // service will throw the clean "ARN required" error and
+                        // we let that surface — same as before.
+                        try (software.amazon.awssdk.services.sts.StsClient sts = factory.createStsClient()) {
+                            accountId = sts.getCallerIdentity().account();
+                            log.info("IAM Fleet Role ARN: account ID resolved via STS GetCallerIdentity: {}", accountId);
+                        } catch (Exception stsEx) {
+                            log.warn("Could not resolve account ID via STS — caller will hit ARN-required error: {}",
+                                    stsEx.getMessage());
+                        }
+                    }
+                    if (accountId != null && !accountId.isBlank()) {
+                        String fallbackArn = "arn:aws:iam::" + accountId
+                                + ":role/aws-ec2-spot-fleet-tagging-role";
+                        config.setIamFleetRole(fallbackArn);
+                        log.info("IAM Fleet Role ARN resolved: {}", fallbackArn);
+                    }
+                }
+
                 // Show progress toast
                 ToastNotification.info("Submitting spot fleet request to AWS...");
 
+                // Capture the requesting user up-front (FX thread) so the
+                // background task can stamp the audit tag without touching
+                // UserSession from the worker.
+                final String creator;
+                {
+                    String u = null;
+                    try { u = com.agency.mtacontrol.security.UserSession.getInstance().getUsername(); }
+                    catch (Exception ignored) { /* headless / pre-login */ }
+                    creator = u;
+                }
                 javafx.concurrent.Task<String> requestTask = new javafx.concurrent.Task<>() {
                     @Override
                     protected String call() throws Exception {
                         com.agency.mtacontrol.service.cloud.SpotInstanceService service =
                             new com.agency.mtacontrol.service.cloud.SpotInstanceService(factory.createEc2Client());
-                        return service.requestSpotInstances(config);
+                        // Spot Fleet API (multi-AZ, supports MAINTAIN type, IAM-fleet-role
+                        // protected). Replaces the legacy single-request path. Whitelist
+                        // of allowed instance types is enforced inside the service so a
+                        // future CLI/REST surface can't bypass the dialog cap.
+                        return service.requestSpotFleet(config, creator);
                     }
                 };
 
@@ -9827,17 +10014,30 @@ public class MainController {
             List<com.agency.mtacontrol.model.SpotInstance> selected = new ArrayList<>(table.getSelectionModel().getSelectedItems());
             if (selected.isEmpty()) return;
 
-            // Filter for cancellable requests (open/active)
-            List<String> cancellableRequestIds = selected.stream()
-                .filter(spot -> "open".equals(spot.getState()) || "active".equals(spot.getState()))
-                .map(com.agency.mtacontrol.model.SpotInstance::getSpotInstanceRequestId)
-                .filter(id -> id != null && !id.isEmpty())
-                .collect(java.util.stream.Collectors.toList());
+            // Filter for cancellable requests (open/active). Map id → underlying instance id
+            // so the service can also terminate instances backing sir- entries (matches the
+            // "delete everything" semantic of fleet cancel).
+            java.util.Map<String, String> reqToInstance = new java.util.HashMap<>();
+            List<String> cancellableRequestIds = new ArrayList<>();
+            for (com.agency.mtacontrol.model.SpotInstance spot : selected) {
+                if (!"open".equals(spot.getState()) && !"active".equals(spot.getState())) continue;
+                String id = spot.getSpotInstanceRequestId();
+                if (id == null || id.isEmpty()) continue;
+                cancellableRequestIds.add(id);
+                if (spot.getInstanceId() != null) {
+                    reqToInstance.put(id, spot.getInstanceId());
+                }
+            }
 
             if (cancellableRequestIds.isEmpty()) {
                 ToastNotification.warning("No cancellable spot requests selected");
                 return;
             }
+
+            // Split for clearer confirmation copy
+            long fleetCount = cancellableRequestIds.stream()
+                    .filter(id -> id.startsWith("sfr-") || id.startsWith("fleet-")).count();
+            long sirCount = cancellableRequestIds.stream().filter(id -> id.startsWith("sir-")).count();
 
             String requestNames = cancellableRequestIds.stream()
                 .limit(3)
@@ -9846,29 +10046,47 @@ public class MainController {
                 requestNames += "...";
             }
 
+            StringBuilder summary = new StringBuilder("Selected: ");
+            if (fleetCount > 0) summary.append(fleetCount).append(" fleet");
+            if (fleetCount > 0 && sirCount > 0) summary.append(", ");
+            if (sirCount > 0) summary.append(sirCount).append(" instance request");
+            summary.append("\nIDs: ").append(requestNames);
+
             ConfirmationDialog confirmDialog = new ConfirmationDialog(
-                    "Cancel " + cancellableRequestIds.size() + " Spot Fleet Request(s)?",
-                    "Requests: " + requestNames,
+                    "Cancel & Delete " + cancellableRequestIds.size() + " Spot Request(s)?",
+                    summary.toString(),
                     ConfirmationDialog.ConfirmationType.DANGER, "Cancel & Terminate", "Back");
-            confirmDialog.addWarning("Canceling spot fleet requests will terminate all associated instances immediately.");
+            confirmDialog.addWarning("This will cancel the request(s) and terminate all associated EC2 instance(s).");
             confirmDialog.addWarning("This action cannot be undone.");
 
             confirmDialog.showAndWait().ifPresent(confirmed -> {
                 if (confirmed) {
-                    javafx.concurrent.Task<Void> cancelTask = new javafx.concurrent.Task<>() {
+                    javafx.concurrent.Task<com.agency.mtacontrol.service.cloud.SpotInstanceService.CancelResult> cancelTask =
+                            new javafx.concurrent.Task<>() {
                         @Override
-                        protected Void call() throws Exception {
+                        protected com.agency.mtacontrol.service.cloud.SpotInstanceService.CancelResult call() {
                             AWSClientFactory factory = createActiveClientFactory();
                             com.agency.mtacontrol.service.cloud.SpotInstanceService service =
                                 new com.agency.mtacontrol.service.cloud.SpotInstanceService(factory.createEc2Client());
-                            service.cancelSpotFleetRequests(cancellableRequestIds);
-                            return null;
+                            return service.cancelSpotRequests(cancellableRequestIds, reqToInstance::get);
                         }
                     };
 
                     cancelTask.setOnSucceeded(event -> {
+                        com.agency.mtacontrol.service.cloud.SpotInstanceService.CancelResult res = cancelTask.getValue();
                         Platform.runLater(() -> {
-                            ToastNotification.success("Cancelled " + cancellableRequestIds.size() + " spot fleet request(s) and terminated associated instances");
+                            StringBuilder msg = new StringBuilder();
+                            if (res.fleetsCancelled > 0) msg.append("Cancelled ").append(res.fleetsCancelled).append(" fleet");
+                            if (res.fleetsCancelled > 0 && res.sirsCancelled > 0) msg.append(", ");
+                            if (res.sirsCancelled > 0) msg.append("Cancelled ").append(res.sirsCancelled).append(" instance request");
+                            if (res.instancesTerminated > 0) msg.append(", terminated ").append(res.instancesTerminated).append(" instance(s)");
+                            if (res.isFullSuccess()) {
+                                ToastNotification.success(msg.length() > 0 ? msg.toString() : "Done");
+                            } else if (res.totalCancelled() > 0) {
+                                ToastNotification.warning(msg + " — partial errors: " + String.join("; ", res.errors));
+                            } else {
+                                ToastNotification.error("Failed: " + String.join("; ", res.errors));
+                            }
                             refreshAction.run();
                         });
                     });
@@ -9902,8 +10120,26 @@ public class MainController {
             }
         });
 
-        view.getChildren().addAll(titleBox, statusLabel, searchBar, toolbar, table);
-        com.agency.mtacontrol.ui.PageTransitions.staggerFadeIn(50, titleBox, searchBar, toolbar, table).play();
+        // Filter chips bar — toggle groups for state + type. The Runnable
+        // applySpotFilter and AtomicReference holders are declared earlier
+        // (before refreshAction) so the data-load success handler can call them.
+        ToggleGroup stateGroup = new ToggleGroup();
+        ToggleGroup typeGroup = new ToggleGroup();
+        HBox chipsBar = new HBox(8);
+        chipsBar.setAlignment(Pos.CENTER_LEFT);
+        chipsBar.getChildren().addAll(
+                buildSpotFilterChip("All states", "all", stateGroup, stateFilter, applySpotFilter, true),
+                buildSpotFilterChip("Active", "active", stateGroup, stateFilter, applySpotFilter, false),
+                buildSpotFilterChip("Pending", "pending", stateGroup, stateFilter, applySpotFilter, false),
+                buildSpotFilterChip("Cancelled", "cancelled", stateGroup, stateFilter, applySpotFilter, false),
+                buildSpotFilterChip("Terminated", "terminated", stateGroup, stateFilter, applySpotFilter, false),
+                createToolbarSeparator(),
+                buildSpotFilterChip("All types", "all", typeGroup, typeFilter, applySpotFilter, true),
+                buildSpotFilterChip("Fleets", "fleets", typeGroup, typeFilter, applySpotFilter, false),
+                buildSpotFilterChip("Instances", "instances", typeGroup, typeFilter, applySpotFilter, false));
+
+        view.getChildren().addAll(titleBox, statusLabel, chipsBar, searchBar, toolbar, table);
+        com.agency.mtacontrol.ui.PageTransitions.staggerFadeIn(50, titleBox, chipsBar, searchBar, toolbar, table).play();
 
         // Initial load
         refreshAction.run();
@@ -9911,30 +10147,113 @@ public class MainController {
         return view;
     }
 
+    /** Build one chip in the spot-requests filter row. Toggle group makes it mutually exclusive. */
+    private ToggleButton buildSpotFilterChip(String label, String value, ToggleGroup group,
+                                              java.util.concurrent.atomic.AtomicReference<String> ref,
+                                              Runnable applyFilter, boolean selected) {
+        ToggleButton b = new ToggleButton(label);
+        b.setToggleGroup(group);
+        b.setSelected(selected);
+        b.getStyleClass().addAll("button", "button-toolbar");
+        b.setStyle("-fx-padding: 4 12; -fx-background-radius: 14; -fx-border-radius: 14; -fx-font-size: 12px;");
+        b.setOnAction(e -> {
+            // Don't allow deselecting — clicking the active chip should keep it active.
+            if (!b.isSelected()) { b.setSelected(true); return; }
+            ref.set(value);
+            applyFilter.run();
+        });
+        return b;
+    }
+
     private String getStateStyle(String state) {
-        if (state == null) return "-fx-padding: 4 8; -fx-background-radius: 4; -fx-font-size: " + (int)AppTheme.FONT_SM + "px; -fx-background-color: " + AppTheme.NEUTRAL_LIGHT + ";";
+        // Fix: previous version used textTertiary on NEUTRAL_LIGHT → invisible
+        // gray-on-gray for "cancelled"/"closed". Now: explicit dark text on every
+        // background, plus mapping for AWS Spot Fleet states (submitted, modifying,
+        // cancelled_terminating, cancelled_running) that AWS Console actually returns.
+        if (state == null || state.isBlank()) {
+            return "-fx-padding: 3 10; -fx-background-radius: 10; -fx-font-size: 11px; "
+                    + "-fx-background-color: " + AppTheme.NEUTRAL_LIGHT
+                    + "; -fx-text-fill: " + AppTheme.textSecondary() + "; -fx-font-weight: 600;";
+        }
 
-        String bgColor = switch (state.toLowerCase()) {
-            case "active" -> AppTheme.SUCCESS_BG;
-            case "open" -> AppTheme.INFO_BG;
-            case "closed", "cancelled" -> AppTheme.NEUTRAL_LIGHT;
-            case "failed" -> AppTheme.DANGER_BG;
-            default -> AppTheme.WARNING_BG;
-        };
-
-        String textColor = switch (state.toLowerCase()) {
-            case "active" -> AppTheme.SUCCESS_DARK;
-            case "open" -> AppTheme.PRIMARY;
-            case "closed", "cancelled" -> AppTheme.textTertiary();
-            case "failed" -> AppTheme.DANGER_DARK;
-            default -> AppTheme.WARNING_DARK;
-        };
+        String s = state.toLowerCase();
+        String bgColor;
+        String textColor;
+        if (s.equals("active") || s.equals("fulfilled")) {
+            bgColor = AppTheme.SUCCESS_BG;
+            textColor = AppTheme.SUCCESS_DARK;
+        } else if (s.equals("open") || s.equals("submitted") || s.startsWith("pending")) {
+            bgColor = AppTheme.INFO_BG;
+            textColor = AppTheme.PRIMARY;
+        } else if (s.equals("modifying")) {
+            bgColor = AppTheme.WARNING_BG;
+            textColor = AppTheme.WARNING_DARK;
+        } else if (s.equals("failed")) {
+            bgColor = AppTheme.DANGER_BG;
+            textColor = AppTheme.DANGER_DARK;
+        } else if (s.equals("closed") || s.equals("cancelled") || s.startsWith("cancelled_")) {
+            // Use a darker neutral so the text is legible on the chip.
+            bgColor = "#E5E7EB";  // slate-200-ish
+            textColor = "#374151"; // slate-700-ish
+        } else {
+            bgColor = AppTheme.WARNING_BG;
+            textColor = AppTheme.WARNING_DARK;
+        }
 
         return String.format(
-            "-fx-padding: 4 8; -fx-background-radius: 4; -fx-font-size: " + (int)AppTheme.FONT_SM + "px; " +
-            "-fx-background-color: %s; -fx-text-fill: %s; -fx-font-weight: 600;",
+            "-fx-padding: 3 10; -fx-background-radius: 10; -fx-font-size: 11px; "
+                + "-fx-background-color: %s; -fx-text-fill: %s; -fx-font-weight: 600;",
             bgColor, textColor
         );
+    }
+
+    /** Color-coded badge style for spot status values (fulfilled / pending-* / instance-terminated-* / etc.). */
+    private String getSpotStatusStyle(String status) {
+        if (status == null || status.isBlank()) {
+            return "-fx-padding: 3 10; -fx-background-radius: 10; -fx-font-size: 11px; "
+                    + "-fx-background-color: " + AppTheme.NEUTRAL_LIGHT
+                    + "; -fx-text-fill: " + AppTheme.textSecondary() + ";";
+        }
+        String s = status.toLowerCase();
+        String bg, fg;
+        if (s.equals("fulfilled")) { bg = AppTheme.SUCCESS_BG; fg = AppTheme.SUCCESS_DARK; }
+        else if (s.startsWith("pending")) { bg = AppTheme.INFO_BG; fg = AppTheme.PRIMARY; }
+        else if (s.startsWith("instance-terminated") || s.equals("instance-stopped-by-user")
+                || s.equals("request-canceled-and-instance-running")) { bg = "#E5E7EB"; fg = "#374151"; }
+        else if (s.contains("error") || s.contains("failed") || s.contains("not-fulfillable")) {
+            bg = AppTheme.DANGER_BG; fg = AppTheme.DANGER_DARK;
+        } else { bg = AppTheme.WARNING_BG; fg = AppTheme.WARNING_DARK; }
+        return String.format(
+            "-fx-padding: 3 10; -fx-background-radius: 10; -fx-font-size: 11px; "
+                + "-fx-background-color: %s; -fx-text-fill: %s; -fx-font-weight: 600;",
+            bg, fg
+        );
+    }
+
+    /** True if this row represents a Spot Fleet (sfr-/fleet-) parent, false for sir- children. */
+    private static boolean isSpotFleetRow(com.agency.mtacontrol.model.SpotInstance row) {
+        String id = row.getSpotInstanceRequestId();
+        return id != null && (id.startsWith("sfr-") || id.startsWith("fleet-"));
+    }
+
+    /**
+     * Cell factory for string columns that may overflow horizontally — adds a tooltip
+     * showing the full value on hover so truncated text remains discoverable.
+     */
+    private static <S> javafx.scene.control.TableCell<S, String> truncatableCellInstance() {
+        return new javafx.scene.control.TableCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) { setText(null); setTooltip(null); return; }
+                setText(item);
+                setTooltip("-".equals(item) ? null : new Tooltip(item));
+            }
+        };
+    }
+
+    private static <S> javafx.scene.control.TableCell<S, String> truncatableCell() {
+        return truncatableCellInstance();
     }
 
     // ===== Azure Cloud Views =====
@@ -10135,6 +10454,22 @@ public class MainController {
         azureContextMenu.getItems().addAll(azureViewDetailsItem, new SeparatorMenuItem(), azureCopyIp, azureCopyId);
         table.setContextMenu(azureContextMenu);
 
+        // Rename feature: inline-edit (double-click Name cell) + Rename context menu items.
+        AzureRenameService azureRenameService = new AzureRenameService(
+                () -> {
+                    CloudAccount acc = cloudAccountRegistry.getVisibleAzureAccounts().stream()
+                            .findFirst().orElse(null);
+                    if (acc == null) return null;
+                    com.agency.mtacontrol.service.cloud.common.CloudService svc =
+                            cloudAccountRegistry.getCloudService(acc);
+                    if (svc instanceof com.agency.mtacontrol.service.cloud.azure.AzureCloudService azureSvc) {
+                        return azureSvc.getAzureResourceManager();
+                    }
+                    return null;
+                },
+                r -> backgroundExecutor.submit(r));
+        RenameTableIntegration.install(table, nameCol, azureRenameService);
+
         // Action toolbar
         HBox actionBar = createProfessionalToolbar();
 
@@ -10158,7 +10493,8 @@ public class MainController {
 
         Button createVmBtn = createToolbarButton("Create VM", FontAwesomeSolid.PLUS, "button-accent");
 
-        actionBar.getChildren().addAll(refreshBtn, tbSep1, azureDetailsBtn, startBtn, stopBtn, restartBtn, tbSep2, deleteVmBtn, azureSpacer, createVmBtn);
+        actionBar.getChildren().addAll(refreshBtn, tbSep1, azureDetailsBtn, startBtn, stopBtn, restartBtn,
+                tbSep2, deleteVmBtn, azureSpacer, createVmBtn);
 
         // Details button action
         azureDetailsBtn.setOnAction(e -> {
@@ -10759,6 +11095,10 @@ public class MainController {
         vpsContextMenu.getItems().addAll(vpsViewDetailsItem, new SeparatorMenuItem(), vpsCopyHost, vpsCopyIp);
         table.setContextMenu(vpsContextMenu);
 
+        // Rename feature: inline-edit on the Label column + context menu items.
+        ManualServerRenameService manualRenameService = new ManualServerRenameService(vaultService);
+        RenameTableIntegration.install(table, labelCol, manualRenameService);
+
         // Action toolbar
         HBox actionBar = createProfessionalToolbar();
 
@@ -10775,7 +11115,8 @@ public class MainController {
         Button testBtn = createToolbarButton("Test Connection", FontAwesomeSolid.PLUG, "button-success");
         testBtn.setDisable(true);
 
-        actionBar.getChildren().addAll(refreshBtn, tbSep1, vpsDetailsBtn, addBtn, editBtn, deleteBtn, tbSep2, testBtn);
+        actionBar.getChildren().addAll(refreshBtn, tbSep1, vpsDetailsBtn, addBtn, editBtn, deleteBtn,
+                tbSep2, testBtn);
 
         // Details button action
         vpsDetailsBtn.setOnAction(e -> {

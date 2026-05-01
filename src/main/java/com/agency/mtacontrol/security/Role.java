@@ -30,6 +30,10 @@ public enum Role {
                     Permission.USERS_VIEW, Permission.USERS_MANAGE, Permission.USERS_AUDIT,
                     // EC2 permissions - full access
                     Permission.EC2_TERMINATE, Permission.EC2_LAUNCH,
+                    // Spot Fleet — admin-default; admins can grant per-operator overrides
+                    Permission.SPOT_FLEET_MANAGE,
+                    // Rename instances/servers (Name tag) — granted to admins and operators
+                    Permission.INSTANCE_RENAME,
                     // Manual server + SSH + PMTA
                     Permission.MANUAL_SERVER_MANAGE, Permission.SSH_MANAGE, Permission.PMTA_CONFIG,
                     // Azure permissions - full access including create/delete
@@ -53,6 +57,8 @@ public enum Role {
                     Permission.CREDENTIALS_VIEW,
                     Permission.OPERATIONS_VIEW, Permission.OPERATIONS_EXECUTE, Permission.OPERATIONS_CANCEL,
                     Permission.SETTINGS_VIEW,
+                    // Rename instances/servers (Name tag)
+                    Permission.INSTANCE_RENAME,
                     // Azure permissions - operational access (no release)
                     Permission.AZURE_VM_VIEW, Permission.AZURE_VM_START, Permission.AZURE_VM_STOP,
                     Permission.AZURE_IP_VIEW, Permission.AZURE_IP_ASSOCIATE, Permission.AZURE_RESOURCE_GROUP_VIEW
