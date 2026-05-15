@@ -32,7 +32,7 @@ public class AWSNetworkService {
      * Allocates a new Elastic IP.
      */
     public IpAllocation allocateElasticIp() {
-        try { Ec2Client ec2 = clientFactory.createEc2Client();
+        try (Ec2Client ec2 = clientFactory.createEc2Client()) {
             AllocateAddressResponse response = ec2.allocateAddress(
                     AllocateAddressRequest.builder()
                             .domain(DomainType.VPC)
@@ -74,16 +74,74 @@ public class AWSNetworkService {
 
     /**
      * Releases an Elastic IP.
+     *
+     * <p>If AWS rejects with "has a PTR record set" we transparently clear the
+     * AWS-managed reverse DNS via {@code ResetAddressAttribute} and retry once
+     * after a short delay. This matters for the IP renewal flow, which
+     * releases old IPs that still carry the previous PTR — without this,
+     * every renewal would surface a 400 error per old IP and leave them
+     * dangling in the account.
      */
     public void releaseElasticIp(String allocationId) {
-        try { Ec2Client ec2 = clientFactory.createEc2Client();
-            ec2.releaseAddress(
-                    ReleaseAddressRequest.builder()
+        try (Ec2Client ec2 = clientFactory.createEc2Client()) {
+            try {
+                ec2.releaseAddress(
+                        ReleaseAddressRequest.builder()
+                                .allocationId(allocationId)
+                                .build()
+                );
+                log.info("Released Elastic IP: {}", allocationId);
+                return;
+            } catch (Ec2Exception e) {
+                String msg = e.awsErrorDetails() != null
+                        ? e.awsErrorDetails().errorMessage() : (e.getMessage() == null ? "" : e.getMessage());
+                if (msg == null || !msg.contains("PTR record")) {
+                    throw e;
+                }
+                log.warn("Release blocked by PTR record for {} — clearing PTR and retrying", allocationId);
+                try {
+                    ec2.resetAddressAttribute(ResetAddressAttributeRequest.builder()
                             .allocationId(allocationId)
-                            .build()
-            );
-            log.info("Released Elastic IP: {}", allocationId);
-
+                            .attribute(AddressAttributeName.DOMAIN_NAME)
+                            .build());
+                } catch (Exception resetEx) {
+                    log.warn("PTR reset failed for {} (may be externally managed): {}",
+                            allocationId, resetEx.getMessage());
+                    throw e;
+                }
+                // AWS PTR clearance is eventually consistent and is often slower
+                // than naive intuition — empirically 30–120s during renewals.
+                // Retry the release with backoff: 10s → 20s → 40s → 60s (≈130s
+                // total). Anything still blocked after that is almost certainly
+                // an externally-managed PTR (Route53/DeSec/etc.) that must be
+                // cleared at the DNS provider, so we surface the AWS error
+                // unchanged.
+                int[] backoffSec = { 10, 20, 40, 60 };
+                Ec2Exception last = e;
+                for (int i = 0; i < backoffSec.length; i++) {
+                    try { Thread.sleep(backoffSec[i] * 1000L); } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        throw new RuntimeException("Interrupted while waiting for PTR clear on " + allocationId);
+                    }
+                    try {
+                        ec2.releaseAddress(ReleaseAddressRequest.builder()
+                                .allocationId(allocationId).build());
+                        log.info("Released Elastic IP after PTR clear: {} (attempt {}/{})",
+                                allocationId, i + 1, backoffSec.length);
+                        return;
+                    } catch (Ec2Exception retryEx) {
+                        String rmsg = retryEx.awsErrorDetails() != null
+                                ? retryEx.awsErrorDetails().errorMessage()
+                                : (retryEx.getMessage() == null ? "" : retryEx.getMessage());
+                        if (rmsg == null || !rmsg.contains("PTR record")) {
+                            throw retryEx; // different error — bail
+                        }
+                        last = retryEx;
+                        log.debug("PTR still set for {} after {}s — retrying", allocationId, backoffSec[i]);
+                    }
+                }
+                throw last;
+            }
         } catch (Exception e) {
             log.error("Failed to release Elastic IP: {}", allocationId, e);
             throw new RuntimeException("Release failed: " + getFriendlyErrorMessage(e), e);
@@ -94,7 +152,7 @@ public class AWSNetworkService {
      * Associates an Elastic IP with a private IP on a network interface.
      */
     public String associateElasticIp(String allocationId, String networkInterfaceId, String privateIp) {
-        try { Ec2Client ec2 = clientFactory.createEc2Client();
+        try (Ec2Client ec2 = clientFactory.createEc2Client()) {
             AssociateAddressResponse response = ec2.associateAddress(
                     AssociateAddressRequest.builder()
                             .allocationId(allocationId)
@@ -117,7 +175,7 @@ public class AWSNetworkService {
      * Disassociates an Elastic IP.
      */
     public void disassociateElasticIp(String associationId) {
-        try { Ec2Client ec2 = clientFactory.createEc2Client();
+        try (Ec2Client ec2 = clientFactory.createEc2Client()) {
             ec2.disassociateAddress(
                     DisassociateAddressRequest.builder()
                             .associationId(associationId)
@@ -138,7 +196,7 @@ public class AWSNetworkService {
      * Implements UC-103.
      */
     public void setReverseDns(String allocationId, String domainName) {
-        try { Ec2Client ec2 = clientFactory.createEc2Client();
+        try (Ec2Client ec2 = clientFactory.createEc2Client()) {
             ec2.modifyAddressAttribute(
                     ModifyAddressAttributeRequest.builder()
                             .allocationId(allocationId)
@@ -189,7 +247,7 @@ public class AWSNetworkService {
      * Resets (removes) the reverse DNS record for an Elastic IP.
      */
     public void resetReverseDns(String allocationId) {
-        try { Ec2Client ec2 = clientFactory.createEc2Client();
+        try (Ec2Client ec2 = clientFactory.createEc2Client()) {
             ec2.resetAddressAttribute(
                     ResetAddressAttributeRequest.builder()
                             .allocationId(allocationId)
@@ -208,7 +266,7 @@ public class AWSNetworkService {
      * Gets the current reverse DNS status for an Elastic IP.
      */
     public Optional<String> getReverseDns(String allocationId) {
-        try { Ec2Client ec2 = clientFactory.createEc2Client();
+        try (Ec2Client ec2 = clientFactory.createEc2Client()) {
             DescribeAddressesAttributeResponse response = ec2.describeAddressesAttribute(
                     DescribeAddressesAttributeRequest.builder()
                             .allocationIds(allocationId)
@@ -232,7 +290,7 @@ public class AWSNetworkService {
      */
     public Map<String, Optional<String>> batchGetReverseDns(List<String> allocationIds) {
         Map<String, Optional<String>> result = new HashMap<>();
-        try { Ec2Client ec2 = clientFactory.createEc2Client();
+        try (Ec2Client ec2 = clientFactory.createEc2Client()) {
             for (int i = 0; i < allocationIds.size(); i += 20) {
                 List<String> batch = allocationIds.subList(i, Math.min(i + 20, allocationIds.size()));
                 try {
@@ -268,7 +326,7 @@ public class AWSNetworkService {
      * Assigns secondary private IPs to a network interface.
      */
     public List<String> assignSecondaryPrivateIps(String networkInterfaceId, int count) {
-        try { Ec2Client ec2 = clientFactory.createEc2Client();
+        try (Ec2Client ec2 = clientFactory.createEc2Client()) {
             AssignPrivateIpAddressesResponse response = ec2.assignPrivateIpAddresses(
                     AssignPrivateIpAddressesRequest.builder()
                             .networkInterfaceId(networkInterfaceId)
@@ -293,7 +351,7 @@ public class AWSNetworkService {
      * Unassigns secondary private IPs from a network interface.
      */
     public void unassignSecondaryPrivateIps(String networkInterfaceId, List<String> privateIps) {
-        try { Ec2Client ec2 = clientFactory.createEc2Client();
+        try (Ec2Client ec2 = clientFactory.createEc2Client()) {
             ec2.unassignPrivateIpAddresses(
                     UnassignPrivateIpAddressesRequest.builder()
                             .networkInterfaceId(networkInterfaceId)
@@ -342,7 +400,7 @@ public class AWSNetworkService {
     public List<String> releaseSecondaryIps(String instanceId, String primaryPrivateIp) {
         List<String> releasedIps = new ArrayList<>();
 
-        try { Ec2Client ec2 = clientFactory.createEc2Client();
+        try (Ec2Client ec2 = clientFactory.createEc2Client()) {
             // Get all addresses associated with the instance
             DescribeAddressesResponse response = ec2.describeAddresses(
                     DescribeAddressesRequest.builder()

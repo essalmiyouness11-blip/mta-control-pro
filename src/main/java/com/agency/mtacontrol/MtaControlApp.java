@@ -514,9 +514,7 @@ public class MtaControlApp extends Application {
                         String username = sessionManager.getCurrentUser() != null
                                 ? sessionManager.getCurrentUser().getUsername() : "unknown";
                         SyncResult result = s3SyncService.pushVault(vaultBytes, username);
-                        if (!result.isSuccess()) {
-                            log.warn("Vault push after save: {}", result.message());
-                        }
+                        handleAutoPushResult("vault", result);
                     } catch (Exception e) {
                         log.warn("Failed to push vault after save", e);
                     }
@@ -532,9 +530,7 @@ public class MtaControlApp extends Application {
                         String username = sessionManager.getCurrentUser() != null
                                 ? sessionManager.getCurrentUser().getUsername() : "unknown";
                         SyncResult result = s3SyncService.pushUsersVault(usersBytes, username);
-                        if (!result.isSuccess()) {
-                            log.warn("Users vault push after save: {}", result.message());
-                        }
+                        handleAutoPushResult("users vault", result);
                     } catch (Exception e) {
                         log.warn("Failed to push users vault after save", e);
                     }
@@ -543,6 +539,52 @@ public class MtaControlApp extends Application {
         });
 
         log.info("Sync callbacks wired for vault and users save operations");
+    }
+
+    /**
+     * Throttle source for repeated CONFLICT toasts — when a user keeps editing
+     * after a conflict, every save tries again and fails 412. One toast per
+     * CONFLICT window is informative; ten in a row is noise. Re-armed each
+     * time a save succeeds or the sync state transitions out of CONFLICT.
+     */
+    private final java.util.concurrent.atomic.AtomicBoolean conflictToastShown =
+            new java.util.concurrent.atomic.AtomicBoolean(false);
+
+    /**
+     * Surface a vault/users-vault push result to the user. Previously these
+     * failures were only logged — silent data loss when another user pushed
+     * concurrently (412 Precondition Failed from S3's If-Match check). Now
+     * we toast the user so they can click the sync indicator and reconcile.
+     */
+    private void handleAutoPushResult(String label, SyncResult result) {
+        if (result == null) return;
+        if (result.isSuccess()) {
+            conflictToastShown.set(false); // re-arm for next conflict window
+            return;
+        }
+        log.warn("{} push after save: {} (outcome={})", label, result.message(), result.outcome());
+
+        switch (result.outcome()) {
+            case CONFLICT -> {
+                // Show once per conflict window so the user sees it without
+                // getting spammed on every subsequent local edit.
+                if (conflictToastShown.compareAndSet(false, true)) {
+                    javafx.application.Platform.runLater(() ->
+                            ToastNotification.warning(
+                                    "Another user just updated the " + label + ". "
+                                            + "Your latest change is saved locally but not on the team store. "
+                                            + "Click the sync indicator to merge.", 12000));
+                }
+            }
+            case ACCESS_DENIED -> javafx.application.Platform.runLater(() ->
+                    ToastNotification.error("Sync access denied — check S3 IAM permissions"));
+            case NETWORK_ERROR -> {
+                // Network blips are common — log only, don't spam toasts.
+                log.debug("{} push: network error, will retry on next save", label);
+            }
+            default -> javafx.application.Platform.runLater(() ->
+                    ToastNotification.warning("Sync " + label + ": " + result.message()));
+        }
     }
 
     @Override

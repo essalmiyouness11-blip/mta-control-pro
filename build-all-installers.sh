@@ -28,7 +28,7 @@ set -euo pipefail
 # Configuration (from pom.xml)
 # ============================================================
 APP_NAME="MTA Control Center"
-APP_VERSION="2.1.0"
+APP_VERSION="2.1.1"
 APP_VENDOR="Agency"
 APP_IDENTIFIER="com.agency.mtacontrol"
 MAIN_CLASS="com.agency.mtacontrol.Launcher"

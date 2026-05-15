@@ -158,6 +158,14 @@ public class ExecutionState {
 
     public void markCompleted(String msg) {
         runOnFx(() -> {
+            // Reconcile dangling targets BEFORE flipping status — otherwise the
+            // UI may render "Completed" while targets still show QUEUED.
+            // Root cause: many ops correlate workflow log messages back to
+            // targets by text matching; when the format doesn't match exactly,
+            // the target stays QUEUED forever and the user sees a "skipped"
+            // resource that actually succeeded (or failed) silently.
+            reconcileDanglingTargets("Workflow finished but did not report this resource. "
+                    + "AWS may have processed it — check Elastic IPs / Instances view to confirm.");
             endedAt.set(System.currentTimeMillis());
             overallProgress.set(1.0);
             statusMessage.set(msg != null ? msg : "Completed");
@@ -173,6 +181,8 @@ public class ExecutionState {
 
     public void markFailed(String msg) {
         runOnFx(() -> {
+            // Same reconciliation on failure — surface what the workflow left behind.
+            reconcileDanglingTargets("Operation failed before this resource was processed.");
             endedAt.set(System.currentTimeMillis());
             statusMessage.set(msg != null ? msg : "Failed");
             status.set(Status.FAILED);
@@ -186,6 +196,7 @@ public class ExecutionState {
 
     public void markCancelled() {
         runOnFx(() -> {
+            reconcileDanglingTargets("Operation cancelled before this resource was processed.");
             endedAt.set(System.currentTimeMillis());
             statusMessage.set("Cancelled");
             status.set(Status.CANCELLED);
@@ -195,6 +206,29 @@ public class ExecutionState {
                 phases.get(idx).markSkipped();
             }
         });
+    }
+
+    /**
+     * Sweep targets still in {@code QUEUED} or {@code RUNNING} at terminal time
+     * and resolve them with a clear reason, so the UI never shows mysterious
+     * "skipped/not processed" rows after an op declared itself Completed.
+     *
+     * Background: many ops correlate workflow log messages back to target rows
+     * by text matching (substring of IP/instance ID). When the workflow's
+     * progress message doesn't match (variable formatting, missing identifier,
+     * or per-resource error never emitted), the target stays in QUEUED forever
+     * and the user sees "0 of N processed" with no explanation. This catches
+     * those silent leaks at the framework level so every op gets the benefit.
+     *
+     * Always called from inside {@link #runOnFx}, so it runs on the FX thread.
+     */
+    private void reconcileDanglingTargets(String reason) {
+        for (Target t : targets) {
+            Target.State st = t.getState();
+            if (st == Target.State.QUEUED || st == Target.State.RUNNING || st == Target.State.RETRYING) {
+                t.markFailed(reason);
+            }
+        }
     }
 
     // ==================== Phases ====================

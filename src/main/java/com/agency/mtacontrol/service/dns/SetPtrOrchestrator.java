@@ -642,8 +642,19 @@ public class SetPtrOrchestrator {
 
                 if (ipResult.allocationId == null || ipResult.allocationId.isBlank()) {
                     ipResult.ptrStatus = PtrStatus.SKIPPED;
+                    // Be specific about WHY: PTR records on AWS can only be set on
+                    // Elastic IPs (allocations). An IP without an allocationId is
+                    // almost always either (a) an auto-assigned AWS public IP — the
+                    // random IP an EC2 instance gets at launch when no EIP is
+                    // associated — or (b) an EIP that AWS didn't return for this
+                    // instance from describeAddresses (rare; usually means it was
+                    // released externally). Pretty up the message so users know
+                    // to either allocate an EIP or refresh and retry.
+                    ipResult.error = "Not an Elastic IP — AWS only supports PTR on EIPs. "
+                            + "If this should be an EIP, allocate one and associate it to the instance first.";
                     cb.onIpEvent(name, ipResult);
-                    cb.onMessage(Level.WARN, "[" + name + "] Skipping PTR for " + ipResult.publicIp + " (no Elastic IP allocation)");
+                    cb.onMessage(Level.WARN, "[" + name + "] Skipping " + ipResult.publicIp
+                            + " — not an Elastic IP (auto-assigned public IPs cannot have custom PTR records)");
                     int done = processed.incrementAndGet();
                     cb.onGroupStatus(name, GroupStatus.SETTING_PTR,
                             "PTR " + done + "/" + total,

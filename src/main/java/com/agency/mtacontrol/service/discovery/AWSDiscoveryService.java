@@ -73,22 +73,23 @@ public class AWSDiscoveryService {
         // as a brief delay rather than an interrupting error toast.
         com.agency.mtacontrol.service.cloud.AwsCallResult<List<Server>> result =
                 com.agency.mtacontrol.service.cloud.AwsCallWrapper.call("ec2-discover-instances", () -> {
-            Ec2Client ec2 = clientFactory.createEc2Client();
-            DescribeInstancesResponse response = ec2.describeInstances(
-                    DescribeInstancesRequest.builder()
-                            .filters(Filter.builder()
-                                    .name("instance-state-name")
-                                    .values("running", "stopped", "pending")
-                                    .build())
-                            .build()
-            );
-            List<Server> servers = new ArrayList<>();
-            for (Reservation reservation : response.reservations()) {
-                for (Instance instance : reservation.instances()) {
-                    servers.add(mapInstanceToServer(instance));
+            try (Ec2Client ec2 = clientFactory.createEc2Client()) {
+                DescribeInstancesResponse response = ec2.describeInstances(
+                        DescribeInstancesRequest.builder()
+                                .filters(Filter.builder()
+                                        .name("instance-state-name")
+                                        .values("running", "stopped", "pending")
+                                        .build())
+                                .build()
+                );
+                List<Server> servers = new ArrayList<>();
+                for (Reservation reservation : response.reservations()) {
+                    for (Instance instance : reservation.instances()) {
+                        servers.add(mapInstanceToServer(instance));
+                    }
                 }
+                return servers;
             }
-            return servers;
         });
 
         if (result.isOk()) {
@@ -115,7 +116,7 @@ public class AWSDiscoveryService {
      * Discovers a specific instance by ID.
      */
     public Optional<Server> discoverInstance(String instanceId) {
-        try { Ec2Client ec2 = clientFactory.createEc2Client();
+        try (Ec2Client ec2 = clientFactory.createEc2Client()) {
             DescribeInstancesResponse response = ec2.describeInstances(
                     DescribeInstancesRequest.builder()
                             .instanceIds(instanceId)
@@ -151,15 +152,16 @@ public class AWSDiscoveryService {
         // total failure the user keeps their previously-loaded view.
         com.agency.mtacontrol.service.cloud.AwsCallResult<List<IpAllocation>> result =
                 com.agency.mtacontrol.service.cloud.AwsCallWrapper.call("ec2-discover-elastic-ips", () -> {
-            Ec2Client ec2 = clientFactory.createEc2Client();
-            DescribeAddressesResponse response = ec2.describeAddresses();
-            List<IpAllocation> allocations = response.addresses().stream()
-                    .map(this::mapAddressToAllocation)
-                    .collect(Collectors.toList());
-            enrichWithInstanceIdsFromENI(ec2, allocations);
-            enrichWithPtrRecords(ec2, allocations);
-            enrichWithInstanceNames(ec2, allocations);
-            return allocations;
+            try (Ec2Client ec2 = clientFactory.createEc2Client()) {
+                DescribeAddressesResponse response = ec2.describeAddresses();
+                List<IpAllocation> allocations = response.addresses().stream()
+                        .map(this::mapAddressToAllocation)
+                        .collect(Collectors.toList());
+                enrichWithInstanceIdsFromENI(ec2, allocations);
+                enrichWithPtrRecords(ec2, allocations);
+                enrichWithInstanceNames(ec2, allocations);
+                return allocations;
+            }
         });
 
         if (result.isOk()) {
@@ -183,7 +185,7 @@ public class AWSDiscoveryService {
      * Discovers all IPs associated with a specific instance.
      */
     public List<IpAllocation> discoverInstanceIps(String instanceId) {
-        try { Ec2Client ec2 = clientFactory.createEc2Client();
+        try (Ec2Client ec2 = clientFactory.createEc2Client()) {
             // Get instance network interfaces
             DescribeInstancesResponse instanceResponse = ec2.describeInstances(
                     DescribeInstancesRequest.builder()
@@ -225,7 +227,7 @@ public class AWSDiscoveryService {
      * Discovers all network interfaces for an instance with their private IPs.
      */
     public List<NetworkInterfaceInfo> discoverNetworkInterfaces(String instanceId) {
-        try { Ec2Client ec2 = clientFactory.createEc2Client();
+        try (Ec2Client ec2 = clientFactory.createEc2Client()) {
             DescribeNetworkInterfacesResponse response = ec2.describeNetworkInterfaces(
                     DescribeNetworkInterfacesRequest.builder()
                             .filters(Filter.builder()
@@ -268,19 +270,57 @@ public class AWSDiscoveryService {
             List<Server> servers = serversFuture.join();
             List<IpAllocation> allIps = ipsFuture.join();
 
-            // Map IPs to servers by instance ID (already resolved via ENI enrichment)
+            // Pre-index EIPs by both instanceId AND publicIp/privateIp. AWS may
+            // omit Address.instanceId when an EIP is associated with a secondary
+            // private IP on a network interface — those EIPs would be invisible
+            // to instances if we relied on instanceId alone. We fall back to
+            // matching by private IP and public IP against the server's known
+            // addresses (same fix we applied in the PTR flow).
             Map<String, List<IpAllocation>> ipsByInstance = allIps.stream()
                     .filter(ip -> ip.getInstanceId() != null && !ip.getInstanceId().isBlank())
                     .collect(Collectors.groupingBy(IpAllocation::getInstanceId));
+            Map<String, IpAllocation> ipsByPublicIp = allIps.stream()
+                    .filter(ip -> ip.getPublicIp() != null && !ip.getPublicIp().isBlank())
+                    .collect(Collectors.toMap(IpAllocation::getPublicIp, ip -> ip, (a, b) -> a));
+            Map<String, IpAllocation> ipsByPrivateIp = allIps.stream()
+                    .filter(ip -> ip.getPrivateIp() != null && !ip.getPrivateIp().isBlank())
+                    .collect(Collectors.toMap(IpAllocation::getPrivateIp, ip -> ip, (a, b) -> a));
 
-            // Attach IPs to servers
+            // Attach IPs to servers. Replace the secondaryIps list entirely on
+            // every refresh — appending here caused per-refresh duplicate
+            // accumulation that surfaced as ghost IPs in the UI and stale
+            // allocation IDs in operations.
             for (Server server : servers) {
-                List<IpAllocation> serverIps = ipsByInstance.getOrDefault(server.getId(), Collections.emptyList());
+                java.util.LinkedHashSet<IpAllocation> serverIps = new java.util.LinkedHashSet<>();
 
-                // Separate primary and secondary IPs
-                serverIps.stream()
+                // 1) Direct instance-id match (the happy path)
+                serverIps.addAll(ipsByInstance.getOrDefault(server.getId(), Collections.emptyList()));
+
+                // 2) Fallback: match by the server's known public/private IPs.
+                //    Captures EIPs that AWS returned without an instanceId.
+                if (server.getPrimaryPublicIp() != null) {
+                    IpAllocation hit = ipsByPublicIp.get(server.getPrimaryPublicIp());
+                    if (hit != null) serverIps.add(hit);
+                }
+                if (server.getPrimaryPrivateIp() != null) {
+                    IpAllocation hit = ipsByPrivateIp.get(server.getPrimaryPrivateIp());
+                    if (hit != null) serverIps.add(hit);
+                }
+
+                // Backfill instanceId on any matched EIP so downstream ops (Set PTR,
+                // Release, etc.) can correlate without re-fetching.
+                for (IpAllocation ip : serverIps) {
+                    if (ip.getInstanceId() == null || ip.getInstanceId().isBlank()) {
+                        ip.setInstanceId(server.getId());
+                        ip.setInstanceName(server.getDisplayName());
+                    }
+                }
+
+                // Replace, don't append.
+                List<IpAllocation> secondaries = serverIps.stream()
                         .filter(ip -> !ip.isPrimary())
-                        .forEach(ip -> server.getSecondaryIps().add(ip));
+                        .collect(Collectors.toList());
+                server.setSecondaryIps(secondaries);
             }
 
             result.setServers(servers);

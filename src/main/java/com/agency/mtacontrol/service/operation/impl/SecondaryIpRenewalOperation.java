@@ -478,9 +478,15 @@ public class SecondaryIpRenewalOperation
                 t.markFailed(d.error);
                 s.incrementFailed();
             } else if (t.getState() == Target.State.QUEUED) {
-                t.putAttribute(ATTR_ERROR, "Not processed");
-                t.markSkipped("not processed");
-                s.incrementSkipped();
+                // Workflow returned d.success=false but no error message — historically
+                // shown as a useless "Not processed". Surface the most specific reason
+                // we have so users can act on it.
+                String reason = "Renewal workflow returned no result for this IP. "
+                        + "Likely cause: the IP was released externally during the run, "
+                        + "or AWS rate limits dropped it. Re-run the operation on just this IP.";
+                t.putAttribute(ATTR_ERROR, reason);
+                t.markFailed(reason);
+                s.incrementFailed();
             }
         }
     }

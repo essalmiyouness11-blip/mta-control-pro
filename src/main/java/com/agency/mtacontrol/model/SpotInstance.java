@@ -23,6 +23,11 @@ public class SpotInstance {
     private String vpcId;
     private String subnetId;
     private String statusMessage;
+    /** Human-readable reason AWS returned for the underlying instance's
+     *  termination (populated post-fetch for closed sir- rows). Surfaces in
+     *  the spot table's Status column tooltip so users can see "why did it die"
+     *  without leaving the app. */
+    private String terminationReason;
 
     public SpotInstance() {
     }
@@ -164,6 +169,9 @@ public class SpotInstance {
     public void setStatusMessage(String statusMessage) {
         this.statusMessage = statusMessage;
     }
+
+    public String getTerminationReason() { return terminationReason; }
+    public void setTerminationReason(String r) { this.terminationReason = r; }
 
     @Override
     public String toString() {

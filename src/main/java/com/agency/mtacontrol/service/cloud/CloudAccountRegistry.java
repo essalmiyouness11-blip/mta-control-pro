@@ -151,8 +151,14 @@ public class CloudAccountRegistry {
 
         accounts.add(account);
 
-        // Set as active if it's the first account or marked as default
-        if (accounts.size() == 1 || account.isDefault()) {
+        // Only auto-set active if the user has nothing selected yet (first load).
+        // We intentionally do NOT auto-switch to "isDefault" accounts on subsequent
+        // adds, because addAccount() is called for every account during loadAccounts(),
+        // which runs on every team-sync pull. Honoring isDefault there would silently
+        // flip the current user's account selection to whatever another teammate
+        // marked as default in the shared vault — that's the bug behind "I'm
+        // suddenly looking at someone else's EIPs" reports.
+        if (getActiveAccount() == null) {
             setActiveAccount(account);
         }
 

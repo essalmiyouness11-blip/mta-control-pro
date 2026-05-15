@@ -71,6 +71,15 @@ public class S3SyncService {
     private Consumer<SyncMetadata> onRemoteChangeDetected;
     private volatile boolean localChangePending = false;
 
+    /**
+     * Pause counter — when > 0, {@link #pollRemote()} skips its tick. Counter-based
+     * (not a boolean) so multiple concurrent operations can each hold a pause and
+     * sync only resumes once all have called {@link #resume(String)}.
+     * Keyed by reason just for logging; the counter is the source of truth.
+     */
+    private final java.util.concurrent.atomic.AtomicInteger pauseDepth =
+            new java.util.concurrent.atomic.AtomicInteger(0);
+
     public S3SyncService(Path appDataDir, TeamSyncConfigStore configStore) {
         this.appDataDir = appDataDir;
         this.configStore = configStore;
@@ -406,6 +415,35 @@ public class S3SyncService {
     }
 
     /**
+     * Pause remote-change polling for the duration of a long-running operation.
+     * Reference-counted — must be balanced with {@link #resume(String)}. The
+     * pause is advisory: the polling thread keeps ticking, but each tick is a
+     * no-op while {@code pauseDepth > 0}. Pushes and pulls invoked directly
+     * (forcePush, pullVault) are NOT affected — only the background poll.
+     *
+     * @param reason short tag for logging (e.g. "bulk-rename", "ip-renew")
+     */
+    public void pause(String reason) {
+        int depth = pauseDepth.incrementAndGet();
+        log.debug("Sync paused (reason={}, depth={})", reason, depth);
+    }
+
+    /**
+     * Resume polling. Counter-based — does nothing user-visible until the last
+     * holder releases. Tolerates extra calls (clamps at 0) so a defensive
+     * release in a finally block is safe.
+     */
+    public void resume(String reason) {
+        int depth = pauseDepth.updateAndGet(d -> Math.max(0, d - 1));
+        log.debug("Sync resumed (reason={}, depth={})", reason, depth);
+    }
+
+    /** True if at least one operation is currently holding a pause. */
+    public boolean isPaused() {
+        return pauseDepth.get() > 0;
+    }
+
+    /**
      * Stops background polling.
      */
     public void stopPolling() {
@@ -427,6 +465,13 @@ public class S3SyncService {
 
         if (localChangePending) {
             log.debug("Skipping remote pull — local changes pending push");
+            return;
+        }
+
+        // Skip while a long-running operation has paused sync. Pull resumes on
+        // the next scheduled tick after the last resume() call drops depth to 0.
+        if (pauseDepth.get() > 0) {
+            log.debug("Skipping remote pull — sync paused (depth={})", pauseDepth.get());
             return;
         }
 

@@ -62,7 +62,7 @@ public class ElasticIPReleaseWorkflow {
     public PreReleaseAnalysis analyzeForRelease(List<IpAllocation> ipsToRelease) {
         PreReleaseAnalysis analysis = new PreReleaseAnalysis();
 
-        try { Ec2Client ec2 = clientFactory.createEc2Client();
+        try (Ec2Client ec2 = clientFactory.createEc2Client()) {
             List<String> allocationIds = ipsToRelease.stream()
                     .map(IpAllocation::getAllocationId)
                     .collect(Collectors.toList());
@@ -295,7 +295,7 @@ public class ElasticIPReleaseWorkflow {
         int total = ips.size();
         Runnable hook = cooperationHook != null ? cooperationHook : () -> { /* no-op */ };
 
-        try { Ec2Client ec2 = clientFactory.createEc2Client();
+        try (Ec2Client ec2 = clientFactory.createEc2Client()) {
 
             // ===== PHASE 1: Reset PTR for ALL IPs (batch) - no checking needed =====
             progressCallback.onProgress("Phase 1/4: Resetting PTR for all " + total + " IP(s)...", 0, 4);
@@ -337,6 +337,68 @@ public class ElasticIPReleaseWorkflow {
             progressCallback.onProgress("Phase 1/4: PTR reset initiated for " + ptrResetCount + " IP(s)", 0, 4);
             log.info("PTR reset initiated for {} IPs", ptrResetCount);
 
+            // ===== PRE-FLIGHT: Refresh association IDs from AWS =====
+            // The input IPs carry cached allocation+association IDs that may be
+            // minutes (or longer) stale. Another user or an external workflow
+            // may have already disassociated/released them. Refresh now so
+            // Phase 2 acts on the current AWS state rather than failing 20x
+            // with "association does not exist".
+            try {
+                java.util.Map<String, String> liveAssociationByAlloc = new java.util.HashMap<>();
+                java.util.Set<String> liveAllocations = new java.util.HashSet<>();
+                java.util.List<String> allocIds = ips.stream()
+                        .map(i -> i.allocationId)
+                        .filter(a -> a != null && !a.isBlank())
+                        .collect(Collectors.toList());
+                if (!allocIds.isEmpty()) {
+                    DescribeAddressesResponse fresh = ec2.describeAddresses(
+                            DescribeAddressesRequest.builder().allocationIds(allocIds).build());
+                    for (Address a : fresh.addresses()) {
+                        if (a.allocationId() != null) {
+                            liveAllocations.add(a.allocationId());
+                            if (a.associationId() != null) {
+                                liveAssociationByAlloc.put(a.allocationId(), a.associationId());
+                            }
+                        }
+                    }
+                    // Reconcile input rows against AWS truth.
+                    int adopted = 0, gone = 0, alreadyDisassoc = 0;
+                    for (IpReleaseInfo ip : ips) {
+                        if (ip.allocationId == null) continue;
+                        if (!liveAllocations.contains(ip.allocationId)) {
+                            // EIP itself no longer exists on AWS — already released.
+                            ip.released = true;
+                            ip.isAssociated = false;
+                            gone++;
+                            continue;
+                        }
+                        String liveAssoc = liveAssociationByAlloc.get(ip.allocationId);
+                        if (liveAssoc == null) {
+                            // EIP exists but isn't associated anymore.
+                            ip.isAssociated = false;
+                            alreadyDisassoc++;
+                        } else if (!liveAssoc.equals(ip.associationId)) {
+                            // Association id changed under us — adopt the fresh one.
+                            ip.associationId = liveAssoc;
+                            ip.isAssociated = true;
+                            adopted++;
+                        }
+                    }
+                    log.info("Pre-flight EIP refresh: {} adopted fresh associationId, {} already disassociated, {} already released",
+                            adopted, alreadyDisassoc, gone);
+                    if (gone + alreadyDisassoc > 0) {
+                        progressCallback.onProgress(
+                                "Pre-flight: " + gone + " already released, "
+                                        + alreadyDisassoc + " already disassociated — adjusting plan",
+                                1, 4);
+                    }
+                }
+            } catch (Exception preflightEx) {
+                // Don't fail the op on pre-flight error — the idempotency handling in
+                // Phase 2/3 will catch the same conditions, just less elegantly.
+                log.warn("Pre-flight EIP refresh failed (continuing with cached state): {}", preflightEx.getMessage());
+            }
+
             // ===== PHASE 2: Disassociate ALL associated IPs first =====
             List<IpReleaseInfo> associatedIps = ips.stream()
                     .filter(ip -> ip.isAssociated && ip.error == null)
@@ -368,12 +430,32 @@ public class ElasticIPReleaseWorkflow {
                                 + " from " + ip.instanceId, disIndex, totalAssoc);
 
                     } catch (Ec2Exception e) {
-                        ip.error = "Disassociate failed: " + e.awsErrorDetails().errorMessage();
-                        result.errors.add(ip.publicIp + ": " + ip.error);
-                        result.failedCount++;
-                        log.error("Failed to disassociate {}: {}", ip.publicIp, e.getMessage());
-                        progressCallback.onProgress("Failed to disassociate " + ip.publicIp
-                                + ": " + e.awsErrorDetails().errorMessage(), disIndex, totalAssoc);
+                        // IDEMPOTENCY: "InvalidAssociationID.NotFound" / "InvalidAssociationId.NotFound"
+                        // means the association no longer exists — most commonly because another user
+                        // already disassociated it, or the instance was terminated (auto-detach). Either
+                        // way, our goal is achieved: the IP is no longer associated. Continue to release
+                        // instead of failing the whole IP. Likewise "InvalidAddress.NotFound" means
+                        // the EIP itself was already released by someone else — also a success outcome.
+                        String code = e.awsErrorDetails() != null ? e.awsErrorDetails().errorCode() : "";
+                        if (code != null && (code.equalsIgnoreCase("InvalidAssociationID.NotFound")
+                                || code.equalsIgnoreCase("InvalidAssociationId.NotFound")
+                                || code.equalsIgnoreCase("InvalidAddress.NotFound"))) {
+                            ip.isAssociated = false;
+                            ip.disassociateSuccess = true;
+                            result.disassociatedCount++;
+                            disassociatedCount++;
+                            log.info("{} already disassociated (AWS: {}) — proceeding to release",
+                                    ip.publicIp, code);
+                            progressCallback.onProgress(ip.publicIp + " already disassociated — proceeding",
+                                    disIndex, totalAssoc);
+                        } else {
+                            ip.error = "Disassociate failed: " + e.awsErrorDetails().errorMessage();
+                            result.errors.add(ip.publicIp + ": " + ip.error);
+                            result.failedCount++;
+                            log.error("Failed to disassociate {}: {}", ip.publicIp, e.getMessage());
+                            progressCallback.onProgress("Failed to disassociate " + ip.publicIp
+                                    + ": " + e.awsErrorDetails().errorMessage(), disIndex, totalAssoc);
+                        }
                     }
                 }
 
@@ -444,13 +526,28 @@ public class ElasticIPReleaseWorkflow {
                                         + " (" + ip.allocationId + ")", relIdx, totalReady);
 
                             } catch (Ec2Exception e) {
-                                String errorMsg = e.awsErrorDetails().errorMessage();
-                                ip.error = "Release failed: " + errorMsg;
-                                result.errors.add(ip.publicIp + ": " + ip.error);
-                                result.failedCount++;
-                                log.error("Failed to release {}: {}", ip.publicIp, errorMsg);
-                                progressCallback.onProgress("Failed to release " + ip.publicIp
-                                        + ": " + errorMsg, relIdx, totalReady);
+                                // Idempotency: if the EIP was already released (by another user or
+                                // by an in-flight instance-terminate flow), AWS returns
+                                // InvalidAllocationID.NotFound. That's the outcome we wanted —
+                                // count as success rather than failing the row.
+                                String code = e.awsErrorDetails() != null ? e.awsErrorDetails().errorCode() : "";
+                                if (code != null && (code.equalsIgnoreCase("InvalidAllocationID.NotFound")
+                                        || code.equalsIgnoreCase("InvalidAllocationId.NotFound")
+                                        || code.equalsIgnoreCase("InvalidAddress.NotFound"))) {
+                                    ip.released = true;
+                                    result.releasedCount++;
+                                    log.info("{} already released (AWS: {})", ip.publicIp, code);
+                                    progressCallback.onProgress(ip.publicIp + " already released",
+                                            relIdx, totalReady);
+                                } else {
+                                    String errorMsg = e.awsErrorDetails().errorMessage();
+                                    ip.error = "Release failed: " + errorMsg;
+                                    result.errors.add(ip.publicIp + ": " + ip.error);
+                                    result.failedCount++;
+                                    log.error("Failed to release {}: {}", ip.publicIp, errorMsg);
+                                    progressCallback.onProgress("Failed to release " + ip.publicIp
+                                            + ": " + errorMsg, relIdx, totalReady);
+                                }
                             }
                         }
 

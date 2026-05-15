@@ -1223,12 +1223,33 @@ public class SecondaryIPRenewalService {
                     (assocFailed.get() > 0 ? " | ❌ Assoc Failed: " + assocFailed.get() : ""));
             resetNetworkPauseAfterPhase();
 
-            // ============ PHASE 5: DNS Propagation Wait (AFTER all A records + association) ============
-            // Use the max of: service-level propagation setting, and per-group RDNS propagation times
+            // ============ PHASE 5: DNS Propagation Wait (RDNS A records only) ============
+            // This wait is the gap between creating RDNS A records and writing the
+            // matching PTR records in Phase 6. PTR doesn't validate the target
+            // against live DNS at write time, but giving the A record a moment to
+            // propagate prevents intermittent verification failures in downstream
+            // tooling (mail servers, blacklist checkers) that resolve immediately
+            // after we report success.
+            //
+            // The wait is RDNS-specific. SPF TXT records don't need it: they reference
+            // IPs or A names but creation doesn't validate them, and any
+            // brief unresolvability after publish self-heals within the A record's
+            // TTL. Previously this phase ran whenever EITHER RDNS or SPF A records
+            // were created, which surprised users who configured only SPF — they'd
+            // sit through a 1m+ wait they never asked for. Now it runs only when
+            // RDNS A records were actually created.
+            //
+            // Timing: uses max(service-level propagation setting, per-RDNS-group
+            // override). With no RDNS groups configured, both are zero and the
+            // phase is skipped entirely regardless of this gate.
             int groupMaxPropagation = rdnsGroups.stream()
                     .mapToInt(g -> g.dnsPropagationSeconds).max().orElse(0);
             int maxPropagationSeconds = Math.max(propagationDelaySeconds, groupMaxPropagation);
-            if (maxPropagationSeconds > 0 && (aRecordSuccess.get() > 0 || spfARecordSuccess.get() > 0)) {
+            boolean rdnsConfigured = rdnsGroups != null && !rdnsGroups.isEmpty();
+            boolean needPropagationWait = rdnsConfigured
+                    && maxPropagationSeconds > 0
+                    && aRecordSuccess.get() > 0;
+            if (needPropagationWait) {
                 if (!checkPauseAndStop(progressCallback)) {
                     result.stopped = true;
                     return finalizeResult(result, detailMap, totalInstances, "STOPPED");

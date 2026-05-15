@@ -371,7 +371,11 @@ public class DnsAuditService {
     private void loadHistory() {
         try {
             Path historyFile = auditDir.resolve("dns-audit-history.json");
-            if (Files.exists(historyFile)) {
+            // Treat a 0-byte file as "no history yet" — same as missing.
+            // An empty file is a normal artifact of a prior crash before the
+            // first save flushed; without this guard Jackson throws and the
+            // error path logs a misleading "Failed to load" line on startup.
+            if (Files.exists(historyFile) && Files.size(historyFile) > 0) {
                 List<DnsAuditEntry> loaded = objectMapper.readValue(
                         historyFile.toFile(),
                         new TypeReference<List<DnsAuditEntry>>() {}

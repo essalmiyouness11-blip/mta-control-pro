@@ -1463,34 +1463,63 @@ public class SetPtrDialog extends Dialog<Void> {
     }
 
     private void savePtrGroups() {
+        // Per-user scoped: groups live in UserWorkspace, not Vault.Settings.
+        // Previously this wrote to the shared Vault.Settings.savedPtrGroups field,
+        // which all users see — concurrent edits from two users raced on the
+        // same JSON blob via S3 sync, with last-write-wins silently clobbering.
         if (vaultService == null) return;
-        Vault vault = vaultService.getCurrentVault();
-        if (vault == null) return;
-
-        Vault.Settings settings = vault.getSettings();
-        if (settings == null) {
-            settings = new Vault.Settings();
-            vault.setSettings(settings);
-        }
-
+        String username = com.agency.mtacontrol.security.UserSession.getInstance().getUsername();
+        if (username == null) return;
         try {
+            com.agency.mtacontrol.model.UserWorkspace ws = vaultService.loadUserWorkspace(username);
+            if (ws == null) return;
             List<SaveablePtrGroupConfig> groups = collectPtrGroupConfigs();
             com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
-            settings.setSavedPtrGroups(mapper.writeValueAsString(groups));
-            vaultService.saveCurrentVaultAsync();
-            log.info("Saved {} PTR group configurations to vault", groups.size());
+            ws.setSavedPtrGroups(mapper.writeValueAsString(groups));
+            vaultService.saveUserWorkspaceAsync(username, ws);
+            log.info("Saved {} PTR group configurations to workspace for user '{}'", groups.size(), username);
         } catch (Exception e) {
             log.warn("Failed to save PTR groups", e);
         }
     }
 
     private List<SaveablePtrGroupConfig> loadSavedPtrGroups() {
+        // Read from per-user UserWorkspace ONLY. Legacy shared Vault.Settings
+        // fallback was causing user B to see user A's groups whenever B's
+        // workspace was empty (which is the default for any user who hasn't
+        // saved their own groups yet). We now do a one-time-per-user migration
+        // from the legacy field, tracked via UserWorkspace.legacyMigrationsCompleted.
+        // After the first migration, the shared field is never read again for
+        // this user — even if it's still populated from someone else's writes.
         List<SaveablePtrGroupConfig> groups = new ArrayList<>();
         if (vaultService == null) return groups;
-        Vault vault = vaultService.getCurrentVault();
-        if (vault == null || vault.getSettings() == null) return groups;
 
-        String json = vault.getSettings().getSavedPtrGroups();
+        String username = com.agency.mtacontrol.security.UserSession.getInstance().getUsername();
+        if (username == null) return groups;
+        com.agency.mtacontrol.model.UserWorkspace ws = vaultService.loadUserWorkspace(username);
+        if (ws == null) return groups;
+
+        String json = ws.getSavedPtrGroups();
+
+        // One-time legacy migration: only the FIRST time this user opens the
+        // dialog, if their workspace is empty AND we haven't migrated before,
+        // pull whatever's in the shared Vault.Settings field and save it as
+        // theirs. After that the flag prevents any future fallback reads.
+        if ((json == null || json.isEmpty()) && !ws.isLegacyMigrated("ptrGroups")) {
+            Vault vault = vaultService.getCurrentVault();
+            String legacy = (vault != null && vault.getSettings() != null)
+                    ? vault.getSettings().getSavedPtrGroups() : null;
+            if (legacy != null && !legacy.isEmpty()) {
+                log.info("One-time legacy PTR groups migration for user '{}' — adopting {} bytes from shared vault",
+                        username, legacy.length());
+                ws.setSavedPtrGroups(legacy);
+                json = legacy;
+            } else {
+                log.debug("No legacy PTR groups for user '{}' — starting with empty workspace", username);
+            }
+            ws.markLegacyMigrated("ptrGroups");
+            vaultService.saveUserWorkspaceAsync(username, ws);
+        }
         if (json == null || json.isEmpty()) return groups;
 
         try {

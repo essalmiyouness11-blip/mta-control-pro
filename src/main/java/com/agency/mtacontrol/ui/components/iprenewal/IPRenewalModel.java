@@ -9,6 +9,8 @@ import com.agency.mtacontrol.service.cloud.SecondaryIPRenewalService.SpfGroupCon
 import com.agency.mtacontrol.service.dns.DnsProvider;
 import com.agency.mtacontrol.service.dns.SpfDmarcService;
 import javafx.application.Platform;
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import javafx.beans.property.BooleanProperty;
@@ -719,6 +721,7 @@ public class IPRenewalModel {
      * Used for vault JSON persistence and as the interchange format between
      * the wizard steps and {@link #buildOperationInput}.
      */
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class RdnsGroupConfig {
         public String name;
         public String hostnamePattern = "mail-{ip_last}";
@@ -730,8 +733,15 @@ public class IPRenewalModel {
          *  chips showing "CBS_3" / "BBS_1" instead of raw "i-0284c…" across
          *  presets, restarts and multi-machine workspaces. */
         public java.util.Map<String, String> instanceLabels = new java.util.LinkedHashMap<>();
+        // Aliases preserve presets saved before the DNS fields were renamed
+        // from {provider, account, domain} to {dnsProvider, dnsAccount,
+        // dnsDomain}. Without these, loading an old preset throws
+        // UnrecognizedPropertyException and the user loses their saved config.
+        @JsonAlias({"provider"})
         public String dnsProvider = "DeSec";
+        @JsonAlias({"account"})
         public String dnsAccount;
+        @JsonAlias({"domain"})
         public String dnsDomain;
         public boolean createNewDomain = false;
         public String newDomainName;
@@ -743,6 +753,7 @@ public class IPRenewalModel {
     /**
      * Serializable SPF group config.
      */
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class SpfGroupConfig {
         public String name;
         public String subdomain;
@@ -752,8 +763,12 @@ public class IPRenewalModel {
         public List<String> instanceIds = new ArrayList<>();
         /** Last-known display name per instance id — see RdnsGroupConfig for rationale. */
         public java.util.Map<String, String> instanceLabels = new java.util.LinkedHashMap<>();
+        // Aliases for presets saved before the rename — see RdnsGroupConfig.
+        @JsonAlias({"provider"})
         public String dnsProvider = "DeSec";
+        @JsonAlias({"account"})
         public String dnsAccount;
+        @JsonAlias({"domain"})
         public String dnsDomain;
         public boolean wipeOldRecords = false;
         public boolean addARecords = true;

@@ -1,0 +1,3 @@
+# Private key — NEVER commit. Anyone with this can sign installers as us.
+mta-codesign.pfx
+mta-codesign.thumbprint.txt

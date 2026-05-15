@@ -15,7 +15,7 @@ set "NC=[0m"
 
 REM App info
 set APP_NAME=MTA Control Center
-set APP_VERSION=1.1.0
+set APP_VERSION=2.1.1
 
 echo %BLUE%+===============================================================+%NC%
 echo %BLUE%^|          MTA Control Center - Installer Builder              ^|%NC%
@@ -175,6 +175,31 @@ if %BUILD_EXE%==1 (
     ) else (
         echo %GREEN%[OK] Windows EXE package created in target\installer\%NC%
     )
+)
+
+REM Optional self-signing step. Skipped silently if the team PFX is absent
+REM (the build still produces an unsigned installer). To enable signing on
+REM this machine, run installer\windows\sign\1-create-cert.ps1 once.
+if exist "installer\windows\sign\mta-codesign.pfx" (
+    echo.
+    echo %BLUE%===============================================================%NC%
+    echo %BLUE%Signing installer artifacts with team certificate...%NC%
+    echo %BLUE%===============================================================%NC%
+    for %%F in (target\installer\*.msi target\installer\*.exe) do (
+        echo Signing %%F
+        powershell -NoProfile -ExecutionPolicy Bypass -File ^
+            "installer\windows\sign\2-sign-installer.ps1" ^
+            -InstallerPath "%%F"
+        if errorlevel 1 (
+            echo %YELLOW%Warning: signing failed for %%F%NC%
+        ) else (
+            echo %GREEN%[OK] Signed %%F%NC%
+        )
+    )
+) else (
+    echo.
+    echo %YELLOW%Skipping signing step ^(installer\windows\sign\mta-codesign.pfx not found^).%NC%
+    echo %YELLOW%See installer\windows\sign\README.md to enable team signing.%NC%
 )
 
 REM Summary

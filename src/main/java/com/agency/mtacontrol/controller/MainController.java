@@ -329,6 +329,9 @@ public class MainController {
         this.vaultService = vaultService;
         this.s3SyncService = s3SyncService;
         this.syncConfigStore = syncConfigStore;
+        // Share the sync handle with components that need to pause-during-op
+        // (currently bulk rename; future ops follow the same pattern).
+        RenameTableIntegration.setSyncService(s3SyncService);
         this.cloudAccountRegistry = new CloudAccountRegistry();
         this.cloudAccountRegistry.setVaultService(vaultService);
 
@@ -383,6 +386,10 @@ public class MainController {
         // Session cache auto-restores cached AWS sessions during addAccount()
         log.info("Loading AWS config...");
         loadAwsConfigFromVault();
+        // After loading accounts, restore THIS user's last-chosen account from
+        // their workspace. Without this, the registry's first-load picks would
+        // win — which was prior behavior, but now we honor user preference.
+        restorePreferredCloudAccount();
 
         // Check if any sessions were restored from cache and register executors
         for (CloudAccount account : cloudAccountRegistry.getVisibleAccounts()) {
@@ -694,6 +701,61 @@ public class MainController {
                 }
             });
         });
+    }
+
+    /**
+     * Persist the active cloud account choice to this user's workspace so the
+     * next login reopens on the same account. Per-user; never leaks across users.
+     */
+    private void persistPreferredCloudAccount(CloudAccount account) {
+        if (account == null || account.getId() == null) return;
+        if (vaultService == null) return;
+        String username = com.agency.mtacontrol.security.UserSession.getInstance().getUsername();
+        if (username == null) return;
+        try {
+            com.agency.mtacontrol.model.UserWorkspace ws = vaultService.loadUserWorkspace(username);
+            if (ws == null) return;
+            if (!account.getId().equals(ws.getPreferredCloudAccountId())) {
+                ws.setPreferredCloudAccountId(account.getId());
+                vaultService.saveUserWorkspaceAsync(username, ws);
+                log.debug("Saved preferred cloud account '{}' for user '{}'", account.getAlias(), username);
+            }
+        } catch (Exception e) {
+            log.warn("Failed to persist preferred cloud account for user '{}'", username, e);
+        }
+    }
+
+    /**
+     * Restore this user's preferred cloud account selection (per-user, from
+     * UserWorkspace) right after vault load. If they have one and it's still
+     * visible to them, switch to it. Otherwise leave whatever was auto-selected
+     * by the registry as the fallback.
+     */
+    private void restorePreferredCloudAccount() {
+        if (vaultService == null || cloudAccountRegistry == null) return;
+        String username = com.agency.mtacontrol.security.UserSession.getInstance().getUsername();
+        if (username == null) return;
+        try {
+            com.agency.mtacontrol.model.UserWorkspace ws = vaultService.loadUserWorkspace(username);
+            if (ws == null) return;
+            String preferredId = ws.getPreferredCloudAccountId();
+            if (preferredId == null || preferredId.isBlank()) return;
+            CloudAccount target = cloudAccountRegistry.getVisibleAccounts().stream()
+                    .filter(a -> preferredId.equals(a.getId()))
+                    .findFirst().orElse(null);
+            if (target != null) {
+                CloudAccount current = cloudAccountRegistry.getActiveAccount();
+                if (current == null || !preferredId.equals(current.getId())) {
+                    cloudAccountRegistry.setActiveAccount(target);
+                    log.info("Restored preferred cloud account '{}' for user '{}'", target.getAlias(), username);
+                }
+            } else {
+                log.debug("Preferred cloud account '{}' for user '{}' is not visible to them — keeping fallback",
+                        preferredId, username);
+            }
+        } catch (Exception e) {
+            log.warn("Failed to restore preferred cloud account for user '{}'", username, e);
+        }
     }
 
     /**
@@ -1141,12 +1203,6 @@ public class MainController {
             }
         });
 
-        // Listen to the observable operations list (user-filtered)
-        try {
-            om.getOperationsForCurrentUser().addListener(
-                (javafx.collections.ListChangeListener<OperationManager.Operation>) c -> updateBulkOpsBadge.run());
-        } catch (Exception ignored) {}
-
         // Audit Log badge: count of FAILED operations visible to the current user
         Runnable updateAuditBadge = () -> Platform.runLater(() -> {
             if (auditLogNav == null) return;
@@ -1160,18 +1216,43 @@ public class MainController {
             }
         });
 
-        // Initial population
-        updateBulkOpsBadge.run();
-        updateAuditBadge.run();
+        // Combined refresh fired on every relevant change.
+        Runnable refreshBoth = () -> {
+            updateBulkOpsBadge.run();
+            updateAuditBadge.run();
+        };
 
-        // Refresh failed-count badge on a timer (status changes are not always observable)
-        javafx.animation.Timeline failedPoll = new javafx.animation.Timeline(
-            new javafx.animation.KeyFrame(javafx.util.Duration.seconds(3), e -> {
-                updateBulkOpsBadge.run();
-                updateAuditBadge.run();
-            }));
-        failedPoll.setCycleCount(javafx.animation.Animation.INDEFINITE);
-        failedPoll.play();
+        // Per-operation status listener: in-place RUNNING→FAILED/COMPLETED
+        // transitions don't fire the ObservableList's change event, so without
+        // this the badges would only refresh when ops are added/removed. The
+        // previous implementation polled every 3 s as a workaround — we now
+        // hook the status property directly. Listeners die with their op when
+        // the op is GC'd, so removed ops don't leak.
+        javafx.beans.value.ChangeListener<OperationManager.OperationStatus> statusListener =
+                (obs, oldS, newS) -> refreshBoth.run();
+
+        try {
+            javafx.collections.ObservableList<OperationManager.Operation> ops =
+                    om.getOperationsForCurrentUser();
+            // Attach to ops already present at wire-up time.
+            for (OperationManager.Operation op : ops) {
+                op.statusProperty().addListener(statusListener);
+            }
+            ops.addListener((javafx.collections.ListChangeListener<OperationManager.Operation>) c -> {
+                while (c.next()) {
+                    for (OperationManager.Operation op : c.getAddedSubList()) {
+                        op.statusProperty().addListener(statusListener);
+                    }
+                    for (OperationManager.Operation op : c.getRemoved()) {
+                        op.statusProperty().removeListener(statusListener);
+                    }
+                }
+                refreshBoth.run();
+            });
+        } catch (Exception ignored) {}
+
+        // Initial population
+        refreshBoth.run();
     }
 
     private void initializeKeyboardShortcuts() {
@@ -1496,50 +1577,26 @@ public class MainController {
             syncStatusIndicator = new SyncStatusIndicator(s3SyncService);
             syncStatusIndicator.setOnMouseClicked(e -> {
                 if (s3SyncService.getSyncState() == S3SyncService.SyncState.CONFLICT) {
-                    // Show conflict dialog
+                    // Show conflict dialog — fetchMetadata() is a network call to S3,
+                    // so dispatch off the FX thread; open the dialog on success.
                     boolean canForcePush = UserSession.getInstance().hasPermission(Permission.TEAM_SYNC_FORCE_PUSH);
-                    var conflictDialog = new com.agency.mtacontrol.ui.components.SyncConflictDialog(
-                            s3SyncService.fetchMetadata(), canForcePush);
-                    var result = conflictDialog.showAndWait();
-                    if (result.isPresent() && result.get() != null) {
-                        var action = result.get();
-                        ToastNotification.info(action == com.agency.mtacontrol.service.sync.SyncAwareVaultService.ConflictAction.FORCE_PUSH
-                                ? "Force pushing local changes..." : "Pulling remote changes...");
-                        CompletableFuture.runAsync(() -> {
-                            try {
-                                if (action == com.agency.mtacontrol.service.sync.SyncAwareVaultService.ConflictAction.FORCE_PUSH) {
-                                    // Force push local vault to S3
-                                    byte[] vaultBytes = vaultService.getEncryptedVaultBytes();
-                                    byte[] usersBytes = userService.getEncryptedUsersVaultBytes();
-                                    String un = sessionManager.getCurrentUser() != null
-                                            ? sessionManager.getCurrentUser().getUsername() : "unknown";
-                                    s3SyncService.forcePush(vaultBytes, usersBytes, un);
-                                    Platform.runLater(() -> {
-                                        ToastNotification.success("Force push completed — remote vault updated");
-                                        // Sync indicator auto-updates from S3SyncService state
-                                    });
-                                } else {
-                                    // Pull remote
-                                    s3SyncService.pullVault();
-                                    s3SyncService.pullUsersVault();
-                                    Platform.runLater(() -> {
-                                        try {
-                                            userService.reloadFromDisk();
-                                        } catch (Exception reloadEx) {
-                                            log.warn("Reload after pull failed", reloadEx);
-                                        }
-                                        ToastNotification.success("Remote changes pulled successfully");
-                                        // Sync indicator auto-updates from S3SyncService state
-                                        refreshCurrentView();
-                                    });
-                                }
-                            } catch (Exception syncEx) {
-                                log.error("Conflict resolution failed", syncEx);
-                                Platform.runLater(() -> ToastNotification.error("Sync failed: " + syncEx.getMessage()));
-                            }
-                        });
-                    }
-                } else if (s3SyncService.isSyncEnabled()) {
+                    ToastNotification.info("Fetching remote sync state…");
+                    CompletableFuture.supplyAsync(s3SyncService::fetchMetadata).whenComplete((meta, err) -> Platform.runLater(() -> {
+                        if (err != null || meta == null) {
+                            log.warn("Sync metadata fetch failed", err);
+                            ToastNotification.error("Failed to fetch sync state: "
+                                    + (err == null ? "no data" : err.getMessage()));
+                            return;
+                        }
+                        var conflictDialog = new com.agency.mtacontrol.ui.components.SyncConflictDialog(meta, canForcePush);
+                        var dResult = conflictDialog.showAndWait();
+                        if (dResult.isPresent() && dResult.get() != null) {
+                            handleSyncConflictAction(dResult.get());
+                        }
+                    }));
+                    return;
+                }
+                if (s3SyncService.isSyncEnabled()) {
                     // Trigger manual sync
                     ToastNotification.info("Syncing with remote...");
                     java.util.concurrent.CompletableFuture.runAsync(() -> {
@@ -2959,6 +3016,11 @@ public class MainController {
         // Drop the cached AWS client factories — they hold references to the
         // old account's session credentials and HTTP connection pools.
         invalidateAwsClientFactoryCache();
+
+        // Remember this user's choice in their own workspace so the next login
+        // reopens on the same account. Was previously implicit via the shared
+        // CloudAccount.isDefault flag, which leaked the choice across users.
+        persistPreferredCloudAccount(newAccount);
 
         // Save current account's data to per-account cache
         if (oldAccount != null && !cachedServers.isEmpty()) {
@@ -5520,8 +5582,6 @@ public class MainController {
 
     private void showSpfDmarcDialog(TableView<Server> table) {
         // Collect public IPs from selected instances (or all if none selected)
-        List<String> publicIps = new ArrayList<>();
-
         List<Server> servers = table.getSelectionModel().isEmpty() ?
                 new ArrayList<>(filteredServers) :
                 new ArrayList<>(table.getSelectionModel().getSelectedItems());
@@ -5532,49 +5592,140 @@ public class MainController {
                 .filter(id -> id != null && !id.isEmpty())
                 .collect(java.util.stream.Collectors.toList());
 
-        // First add primary public IPs
+        List<String> primaryIps = new ArrayList<>();
         for (Server server : servers) {
             if (server.getPrimaryPublicIp() != null && !server.getPrimaryPublicIp().isEmpty()) {
-                publicIps.add(server.getPrimaryPublicIp());
+                primaryIps.add(server.getPrimaryPublicIp());
             }
         }
 
-        // Fetch all Elastic IPs attached to these instances from AWS
-        if (hasActiveAwsSession() && !instanceIds.isEmpty()) {
-            try {
-                AWSClientFactory factory = createActiveClientFactory();
-                try (var ec2 = factory.createEc2Client()) {
-                    // Query Elastic IPs filtered by instance IDs
-                    var addressResponse = ec2.describeAddresses(
-                            software.amazon.awssdk.services.ec2.model.DescribeAddressesRequest.builder()
-                                    .filters(software.amazon.awssdk.services.ec2.model.Filter.builder()
-                                            .name("instance-id")
-                                            .values(instanceIds)
-                                            .build())
-                                    .build()
-                    );
+        // describeAddresses is a network round-trip — punt to backgroundExecutor so the
+        // FX thread doesn't freeze on slow AWS responses. Dialog opens after the fetch.
+        boolean needsAws = hasActiveAwsSession() && !instanceIds.isEmpty();
+        if (!needsAws) {
+            openSpfDmarcDialogWithIps(primaryIps);
+            return;
+        }
 
-                    // Add all public IPs from Elastic IPs
-                    for (var address : addressResponse.addresses()) {
-                        if (address.publicIp() != null && !address.publicIp().isEmpty()) {
-                            publicIps.add(address.publicIp());
+        Task<List<String>> task = new Task<>() {
+            @Override
+            protected List<String> call() {
+                List<String> all = new ArrayList<>(primaryIps);
+                try {
+                    AWSClientFactory factory = createActiveClientFactory();
+                    try (var ec2 = factory.createEc2Client()) {
+                        var addressResponse = ec2.describeAddresses(
+                                software.amazon.awssdk.services.ec2.model.DescribeAddressesRequest.builder()
+                                        .filters(software.amazon.awssdk.services.ec2.model.Filter.builder()
+                                                .name("instance-id")
+                                                .values(instanceIds)
+                                                .build())
+                                        .build()
+                        );
+                        for (var address : addressResponse.addresses()) {
+                            if (address.publicIp() != null && !address.publicIp().isEmpty()) {
+                                all.add(address.publicIp());
+                            }
                         }
                     }
+                } catch (Exception e) {
+                    log.warn("Failed to fetch Elastic IPs for SPF/DMARC: {}", e.getMessage());
                 }
-            } catch (Exception e) {
-                log.warn("Failed to fetch Elastic IPs for SPF/DMARC: {}", e.getMessage());
+                return all.stream().distinct().collect(java.util.stream.Collectors.toList());
             }
+        };
+        task.setOnSucceeded(e -> openSpfDmarcDialogWithIps(task.getValue()));
+        task.setOnFailed(e -> {
+            log.error("SPF/DMARC EIP fetch failed", task.getException());
+            openSpfDmarcDialogWithIps(primaryIps.stream().distinct().collect(java.util.stream.Collectors.toList()));
+        });
+        backgroundExecutor.submit(task);
+    }
+
+    /**
+     * Handle the user's choice in the sync-conflict dialog. Runs the actual
+     * force-push or pull-and-reload entirely off the FX thread; only the toast
+     * + post-pull reload happens back on FX.
+     */
+    private void handleSyncConflictAction(com.agency.mtacontrol.service.sync.SyncAwareVaultService.ConflictAction action) {
+        ToastNotification.info(action == com.agency.mtacontrol.service.sync.SyncAwareVaultService.ConflictAction.FORCE_PUSH
+                ? "Force pushing local changes..." : "Pulling remote changes...");
+        CompletableFuture.runAsync(() -> {
+            try {
+                if (action == com.agency.mtacontrol.service.sync.SyncAwareVaultService.ConflictAction.FORCE_PUSH) {
+                    byte[] vaultBytes = vaultService.getEncryptedVaultBytes();
+                    byte[] usersBytes = userService.getEncryptedUsersVaultBytes();
+                    String un = sessionManager.getCurrentUser() != null
+                            ? sessionManager.getCurrentUser().getUsername() : "unknown";
+                    s3SyncService.forcePush(vaultBytes, usersBytes, un);
+                    Platform.runLater(() -> ToastNotification.success("Force push completed — remote vault updated"));
+                } else {
+                    // Safety net: before the destructive pull overwrites the local vault
+                    // (and any unsaved-yet-locally-saved edits made since the divergence),
+                    // snapshot the current encrypted vault to a timestamped backup file.
+                    // Mirrors the "conflict copy" pattern used by Standard Notes / Obsidian.
+                    java.nio.file.Path backup = backupLocalVaultForConflictRecovery();
+                    s3SyncService.pullVault();
+                    s3SyncService.pullUsersVault();
+                    Platform.runLater(() -> {
+                        try {
+                            userService.reloadFromDisk();
+                        } catch (Exception reloadEx) {
+                            log.warn("Reload after pull failed", reloadEx);
+                        }
+                        if (backup != null) {
+                            ToastNotification.success("Remote changes pulled — local vault backed up to "
+                                    + backup.getFileName());
+                        } else {
+                            ToastNotification.success("Remote changes pulled successfully");
+                        }
+                        refreshCurrentView();
+                    });
+                }
+            } catch (Exception syncEx) {
+                log.error("Conflict resolution failed", syncEx);
+                Platform.runLater(() -> ToastNotification.error("Sync failed: " + syncEx.getMessage()));
+            }
+        });
+    }
+
+    /**
+     * Snapshot the current encrypted vault to a timestamped backup file before
+     * the user pulls a remote version that would overwrite local edits. The
+     * backup file lives next to the live vault so users can recover by hand
+     * (decrypt with their master password, inspect, manually re-apply changes).
+     * Returns the backup path on success, null if the snapshot couldn't be taken
+     * (still let the pull proceed — better than blocking the conflict resolution).
+     */
+    private java.nio.file.Path backupLocalVaultForConflictRecovery() {
+        try {
+            byte[] currentBytes = vaultService.getEncryptedVaultBytes();
+            if (currentBytes == null || currentBytes.length == 0) return null;
+            java.nio.file.Path vaultPath = vaultService.getVaultPath();
+            if (vaultPath == null) return null;
+            java.nio.file.Path vaultDir = vaultPath.getParent();
+            if (vaultDir == null) return null;
+            String ts = java.time.LocalDateTime.now()
+                    .format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
+            java.nio.file.Path backup = vaultDir.resolve("vault.conflict-backup-" + ts + ".enc");
+            java.nio.file.Files.write(backup, currentBytes,
+                    java.nio.file.StandardOpenOption.CREATE_NEW,
+                    java.nio.file.StandardOpenOption.WRITE);
+            log.info("Pre-pull conflict backup written to {}", backup);
+            return backup;
+        } catch (Exception e) {
+            log.warn("Failed to write pre-pull vault backup (proceeding with pull anyway)", e);
+            return null;
         }
+    }
 
-        // Remove duplicates
-        publicIps = publicIps.stream().distinct().collect(java.util.stream.Collectors.toList());
-
+    /** UI-only helper for {@link #showSpfDmarcDialog}; runs on the FX thread. */
+    private void openSpfDmarcDialogWithIps(List<String> publicIps) {
         if (publicIps.isEmpty()) {
             DialogUtils.showWarning("No Public IPs", "No Public IPs Found",
                     "No public IP addresses found for the selected instances.\n\nPlease select instances with attached Elastic IPs or public IP addresses.");
             return;
         }
-
         try {
             SpfDmarcDialog dialog = new SpfDmarcDialog(vaultService, publicIps);
             dialog.setIpAllocations(new ArrayList<>(cachedElasticIps));
@@ -5699,6 +5850,12 @@ public class MainController {
                 try {
                     AWSClientFactory factory = createActiveClientFactory();
                     try (var ec2 = factory.createEc2Client()) {
+                        // Two-pass query for robustness:
+                        //   Pass 1: instance-id-filtered describe (cheap, catches the common case).
+                        //   Pass 2: unfiltered describe (catches EIPs where AWS doesn't
+                        //   return the instance attribution — happens when the EIP is
+                        //   associated to a secondary private IP on an ENI). We then
+                        //   match by publicIp against the selected servers' known IPs.
                         var addressResponse = ec2.describeAddresses(
                                 software.amazon.awssdk.services.ec2.model.DescribeAddressesRequest.builder()
                                         .filters(software.amazon.awssdk.services.ec2.model.Filter.builder()
@@ -5721,24 +5878,102 @@ public class MainController {
                             }
                             result.add(alloc);
                         }
+
+                        // Pass 2: unfiltered describe — covers EIPs the filtered query
+                        // missed. Map by publicIp so the matching loop below can
+                        // adopt allocation IDs for IPs that didn't show up in pass 1.
+                        java.util.Map<String, software.amazon.awssdk.services.ec2.model.Address> allByPublicIp =
+                                new java.util.HashMap<>();
+                        try {
+                            var fullResponse = ec2.describeAddresses(
+                                    software.amazon.awssdk.services.ec2.model.DescribeAddressesRequest.builder()
+                                            .build());
+                            for (var address : fullResponse.addresses()) {
+                                if (address.publicIp() != null && !address.publicIp().isEmpty()) {
+                                    allByPublicIp.put(address.publicIp(), address);
+                                }
+                            }
+                        } catch (Exception fullEx) {
+                            log.warn("Unfiltered EIP query failed (continuing with filtered results): {}",
+                                    fullEx.getMessage());
+                        }
+
+                        // Adopt EIPs from pass 2 for any server IPs we haven't matched yet.
+                        java.util.Set<String> alreadyMatched = result.stream()
+                                .map(IpAllocation::getPublicIp)
+                                .collect(java.util.stream.Collectors.toSet());
+                        for (Server srv : servers) {
+                            java.util.List<String> srvIps = new java.util.ArrayList<>();
+                            if (srv.getPrimaryPublicIp() != null) srvIps.add(srv.getPrimaryPublicIp());
+                            if (srv.getSecondaryIps() != null) {
+                                for (IpAllocation s : srv.getSecondaryIps()) {
+                                    if (s.getPublicIp() != null) srvIps.add(s.getPublicIp());
+                                }
+                            }
+                            for (String pubIp : srvIps) {
+                                if (alreadyMatched.contains(pubIp)) continue;
+                                var addr = allByPublicIp.get(pubIp);
+                                if (addr == null) continue; // genuinely not an EIP (auto-assign)
+                                IpAllocation alloc = new IpAllocation();
+                                alloc.setAllocationId(addr.allocationId());
+                                alloc.setAssociationId(addr.associationId());
+                                alloc.setPublicIp(addr.publicIp());
+                                alloc.setPrivateIp(addr.privateIpAddress());
+                                alloc.setNetworkInterfaceId(addr.networkInterfaceId());
+                                alloc.setInstanceId(srv.getId());
+                                alloc.setInstanceName(srv.getDisplayName());
+                                result.add(alloc);
+                                alreadyMatched.add(pubIp);
+                                log.info("Adopted EIP {} for server {} from unfiltered describe (was missed by instance-id filter)",
+                                        pubIp, srv.getDisplayName());
+                            }
+                        }
                     }
                 } catch (Exception e) {
                     log.warn("Failed to fetch Elastic IPs: {}", e.getMessage());
                 }
-                // Add primary IP for instances with no Elastic IPs
-                java.util.Set<String> matched = result.stream()
-                        .map(IpAllocation::getInstanceId)
-                        .filter(java.util.Objects::nonNull)
-                        .collect(java.util.stream.Collectors.toSet());
+                // Join by PUBLIC IP, not by instance-id. AWS may omit Address.instanceId
+                // for EIPs associated to a secondary private IP on a network interface,
+                // even though allocationId + publicIp are correctly populated. Using
+                // instance-id as the join key would lose those EIPs and the PTR op would
+                // fall back to no-allocation placeholders → "Skipping PTR" for every row.
+                java.util.Map<String, IpAllocation> byPublicIp = new java.util.HashMap<>();
+                for (IpAllocation a : result) {
+                    if (a.getPublicIp() != null) byPublicIp.put(a.getPublicIp(), a);
+                }
+                // Backfill instanceId/instanceName on EIPs that AWS returned without them
+                // by matching public IP to whichever server the user selected.
                 for (Server server : servers) {
-                    if (server.getId() != null && !matched.contains(server.getId())) {
-                        String pubIp = server.getPrimaryPublicIp();
-                        if (pubIp != null && !pubIp.isBlank()) {
+                    if (server.getId() == null) continue;
+                    String displayName = server.getDisplayName();
+                    String primary = server.getPrimaryPublicIp();
+                    if (primary != null && !primary.isBlank()) {
+                        IpAllocation eip = byPublicIp.get(primary);
+                        if (eip != null) {
+                            if (eip.getInstanceId() == null || eip.getInstanceId().isBlank()) {
+                                eip.setInstanceId(server.getId());
+                                eip.setInstanceName(displayName);
+                            }
+                        } else {
+                            // Server's primary IP is not an EIP — keep the placeholder.
                             IpAllocation alloc = new IpAllocation();
-                            alloc.setPublicIp(pubIp);
+                            alloc.setPublicIp(primary);
                             alloc.setInstanceId(server.getId());
-                            alloc.setInstanceName(server.getDisplayName());
+                            alloc.setInstanceName(displayName);
                             result.add(alloc);
+                            byPublicIp.put(primary, alloc);
+                        }
+                    }
+                    // Secondary IPs too — each may have its own EIP that PTR needs to set.
+                    if (server.getSecondaryIps() != null) {
+                        for (IpAllocation secondary : server.getSecondaryIps()) {
+                            String secPub = secondary.getPublicIp();
+                            if (secPub == null || secPub.isBlank()) continue;
+                            IpAllocation eip = byPublicIp.get(secPub);
+                            if (eip != null && (eip.getInstanceId() == null || eip.getInstanceId().isBlank())) {
+                                eip.setInstanceId(server.getId());
+                                eip.setInstanceName(displayName);
+                            }
                         }
                     }
                 }
@@ -5828,58 +6063,67 @@ public class MainController {
     }
 
     private void showBulkSpfDmarcDialog() {
-        // Collect all public IPs from all instances
-        List<String> allPublicIps = new ArrayList<>();
-
-        // Collect instance IDs to fetch their Elastic IPs
         List<String> instanceIds = cachedServers.stream()
                 .map(Server::getId)
                 .filter(id -> id != null && !id.isEmpty())
                 .collect(java.util.stream.Collectors.toList());
 
-        // First add primary public IPs
+        List<String> primaryIps = new ArrayList<>();
         for (Server server : cachedServers) {
             if (server.getPrimaryPublicIp() != null && !server.getPrimaryPublicIp().isEmpty()) {
-                allPublicIps.add(server.getPrimaryPublicIp());
+                primaryIps.add(server.getPrimaryPublicIp());
             }
         }
 
-        // Fetch all Elastic IPs attached to these instances from AWS
-        if (hasActiveAwsSession() && !instanceIds.isEmpty()) {
-            try {
-                AWSClientFactory factory = createActiveClientFactory();
-                try (var ec2 = factory.createEc2Client()) {
-                    // Query Elastic IPs filtered by instance IDs
-                    var addressResponse = ec2.describeAddresses(
-                            software.amazon.awssdk.services.ec2.model.DescribeAddressesRequest.builder()
-                                    .filters(software.amazon.awssdk.services.ec2.model.Filter.builder()
-                                            .name("instance-id")
-                                            .values(instanceIds)
-                                            .build())
-                                    .build()
-                    );
+        // describeAddresses is a network call — defer to backgroundExecutor.
+        boolean needsAws = hasActiveAwsSession() && !instanceIds.isEmpty();
+        if (!needsAws) {
+            openBulkSpfDmarcDialogWithIps(primaryIps);
+            return;
+        }
 
-                    // Add all public IPs from Elastic IPs
-                    for (var address : addressResponse.addresses()) {
-                        if (address.publicIp() != null && !address.publicIp().isEmpty()) {
-                            allPublicIps.add(address.publicIp());
+        Task<List<String>> task = new Task<>() {
+            @Override
+            protected List<String> call() {
+                List<String> all = new ArrayList<>(primaryIps);
+                try {
+                    AWSClientFactory factory = createActiveClientFactory();
+                    try (var ec2 = factory.createEc2Client()) {
+                        var addressResponse = ec2.describeAddresses(
+                                software.amazon.awssdk.services.ec2.model.DescribeAddressesRequest.builder()
+                                        .filters(software.amazon.awssdk.services.ec2.model.Filter.builder()
+                                                .name("instance-id")
+                                                .values(instanceIds)
+                                                .build())
+                                        .build()
+                        );
+                        for (var address : addressResponse.addresses()) {
+                            if (address.publicIp() != null && !address.publicIp().isEmpty()) {
+                                all.add(address.publicIp());
+                            }
                         }
                     }
+                } catch (Exception e) {
+                    log.warn("Failed to fetch Elastic IPs for bulk SPF/DMARC: {}", e.getMessage());
                 }
-            } catch (Exception e) {
-                log.warn("Failed to fetch Elastic IPs for bulk SPF/DMARC: {}", e.getMessage());
+                return all.stream().distinct().collect(java.util.stream.Collectors.toList());
             }
-        }
+        };
+        task.setOnSucceeded(e -> openBulkSpfDmarcDialogWithIps(task.getValue()));
+        task.setOnFailed(e -> {
+            log.error("Bulk SPF/DMARC EIP fetch failed", task.getException());
+            openBulkSpfDmarcDialogWithIps(primaryIps.stream().distinct().collect(java.util.stream.Collectors.toList()));
+        });
+        backgroundExecutor.submit(task);
+    }
 
-        // Remove duplicates
-        allPublicIps = allPublicIps.stream().distinct().collect(java.util.stream.Collectors.toList());
-
+    /** UI-only helper for {@link #showBulkSpfDmarcDialog}; runs on the FX thread. */
+    private void openBulkSpfDmarcDialogWithIps(List<String> allPublicIps) {
         if (allPublicIps.isEmpty()) {
             DialogUtils.showWarning("No Public IPs", "No Public IPs Found",
                     "No public IP addresses found across all instances.\n\nPlease ensure instances have Elastic IPs or public IP addresses attached.");
             return;
         }
-
         try {
             SpfDmarcDialog dialog = new SpfDmarcDialog(vaultService, allPublicIps);
             dialog.setIpAllocations(new ArrayList<>(cachedElasticIps));
@@ -9654,7 +9898,20 @@ public class MainController {
                 }
                 Label badge = new Label(status);
                 badge.setStyle(getSpotStatusStyle(status));
-                setTooltip(new Tooltip(status));
+                // Tooltip: status + AWS termination reason (when available).
+                // This is how users will see exactly why an instance died after
+                // a fleet was cancelled — instead of just the generic
+                // "instance-terminated-by-..." string.
+                com.agency.mtacontrol.model.SpotInstance row =
+                        getTableRow() == null ? null : getTableRow().getItem();
+                String tip = status;
+                if (row != null && row.getTerminationReason() != null && !row.getTerminationReason().isBlank()) {
+                    tip = status + "\n\nAWS termination reason:\n" + row.getTerminationReason();
+                }
+                Tooltip t = new Tooltip(tip);
+                t.setMaxWidth(520);
+                t.setWrapText(true);
+                setTooltip(t);
                 setGraphic(badge);
                 setText(null);
             }
@@ -9721,11 +9978,36 @@ public class MainController {
                 ToastNotification.info("Copied " + (joined.split("\n").length) + " ID(s)");
             }
         });
-        spotCtxMenu.getItems().addAll(ctxCopyReqId, ctxCopyInstanceId, new SeparatorMenuItem(), ctxCopyAllIds);
+        // "Show History" — opens the AWS event history for a fleet so users can
+        // diagnose unexpected terminations without leaving the app.
+        MenuItem ctxShowHistory = new MenuItem("Show Fleet History");
+        ctxShowHistory.setGraphic(new FontIcon(FontAwesomeSolid.HISTORY));
+        ctxShowHistory.setOnAction(e -> {
+            com.agency.mtacontrol.model.SpotInstance row = table.getSelectionModel().getSelectedItem();
+            if (row == null) return;
+            String id = row.getSpotInstanceRequestId();
+            if (id == null || !isSpotFleetRow(row)) {
+                ToastNotification.info("History view is only available for Fleet (sfr-) rows");
+                return;
+            }
+            com.agency.mtacontrol.ui.components.SpotFleetHistoryDialog dlg =
+                    new com.agency.mtacontrol.ui.components.SpotFleetHistoryDialog(
+                            createActiveClientFactory(), id,
+                            table.getScene() != null ? table.getScene().getWindow() : null);
+            dlg.show();
+        });
+
+        spotCtxMenu.getItems().addAll(
+                ctxCopyReqId, ctxCopyInstanceId,
+                new SeparatorMenuItem(), ctxShowHistory,
+                new SeparatorMenuItem(), ctxCopyAllIds);
         spotCtxMenu.setOnShowing(e -> {
             int n = table.getSelectionModel().getSelectedItems().size();
             ctxCopyReqId.setVisible(n == 1);
             ctxCopyInstanceId.setVisible(n == 1);
+            ctxShowHistory.setVisible(n == 1
+                    && table.getSelectionModel().getSelectedItem() != null
+                    && isSpotFleetRow(table.getSelectionModel().getSelectedItem()));
             ctxCopyAllIds.setVisible(n >= 2);
         });
         table.setContextMenu(spotCtxMenu);
@@ -9857,6 +10139,11 @@ public class MainController {
                 countLabel.setText("(" + total + ": " + fleets + " fleets · " + active + " active · " + terminated + " terminated)");
                 statusLabel.setVisible(false);
                 statusLabel.setManaged(false);
+
+                // Async enrich: fetch AWS termination reasons for the recently-
+                // terminated sir-* rows and write them onto each SpotInstance
+                // so the Status column tooltip surfaces "why did this die".
+                fetchAndAttachTerminationReasons(cachedSpotInstances, table);
             });
 
             task.setOnFailed(event -> {
@@ -9880,7 +10167,7 @@ public class MainController {
             try {
                 AWSClientFactory factory = createActiveClientFactory();
                 javafx.stage.Window owner = requestBtn.getScene() != null ? requestBtn.getScene().getWindow() : null;
-                RequestSpotInstanceDialog dialog = new RequestSpotInstanceDialog(factory, owner);
+                RequestSpotInstanceDialog dialog = new RequestSpotInstanceDialog(factory, vaultService, owner);
                 log.info("Opening spot request dialog");
                 dialog.showAndWait();
                 log.info("Spot request dialog closed");
@@ -10052,15 +10339,20 @@ public class MainController {
             if (sirCount > 0) summary.append(sirCount).append(" instance request");
             summary.append("\nIDs: ").append(requestNames);
 
-            ConfirmationDialog confirmDialog = new ConfirmationDialog(
-                    "Cancel & Delete " + cancellableRequestIds.size() + " Spot Request(s)?",
-                    summary.toString(),
-                    ConfirmationDialog.ConfirmationType.DANGER, "Cancel & Terminate", "Back");
-            confirmDialog.addWarning("This will cancel the request(s) and terminate all associated EC2 instance(s).");
-            confirmDialog.addWarning("This action cannot be undone.");
-
-            confirmDialog.showAndWait().ifPresent(confirmed -> {
-                if (confirmed) {
+            // Typed-confirmation dialog — user must type the word CANCEL to enable
+            // the destructive button. Prevents accidental clicks from nuking a
+            // running fleet (the specific bug we saw: instances terminating 1m46s
+            // after launch because someone hit Cancel without realizing the impact).
+            boolean confirmed = showTypedCancelConfirmation(
+                    cancellableRequestIds.size(),
+                    (int) fleetCount,
+                    (int) sirCount,
+                    requestNames,
+                    summary.toString());
+            // The wrapping ifPresent block expected an Optional<Boolean>;
+            // simulate the same flow with a single-shot lambda call.
+            java.util.Optional.of(confirmed).ifPresent(confirmedOpt -> {
+                if (confirmedOpt) {
                     javafx.concurrent.Task<com.agency.mtacontrol.service.cloud.SpotInstanceService.CancelResult> cancelTask =
                             new javafx.concurrent.Task<>() {
                         @Override
@@ -10234,6 +10526,118 @@ public class MainController {
     private static boolean isSpotFleetRow(com.agency.mtacontrol.model.SpotInstance row) {
         String id = row.getSpotInstanceRequestId();
         return id != null && (id.startsWith("sfr-") || id.startsWith("fleet-"));
+    }
+
+    /**
+     * Typed-confirmation modal for Cancel Spot Request(s). The destructive
+     * "Cancel & Terminate" button is disabled until the user types exactly
+     * "CANCEL" — prevents accidental clicks that would nuke a running fleet
+     * along with all its instances. Returns true if the user typed CANCEL and
+     * clicked through, false otherwise.
+     */
+    private boolean showTypedCancelConfirmation(int totalRequests, int fleetCount, int sirCount,
+                                                 String idsPreview, String summary) {
+        javafx.scene.control.Dialog<Boolean> dialog = new javafx.scene.control.Dialog<>();
+        dialog.setTitle("Cancel & Terminate Spot Requests");
+        dialog.initOwner(root != null && root.getScene() != null ? root.getScene().getWindow() : null);
+
+        javafx.scene.control.DialogPane pane = dialog.getDialogPane();
+        pane.setPrefWidth(540);
+        pane.getStyleClass().add("bg-surface");
+
+        VBox content = new VBox(12);
+        content.setPadding(new Insets(16));
+
+        org.kordamp.ikonli.javafx.FontIcon icon = new org.kordamp.ikonli.javafx.FontIcon(
+                org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.EXCLAMATION_TRIANGLE);
+        icon.setIconSize(18);
+        icon.setIconColor(javafx.scene.paint.Color.web(AppTheme.DANGER));
+        Label title = new Label("Cancel & Terminate " + totalRequests + " Spot Request(s)");
+        title.setStyle("-fx-font-size: 15px; -fx-font-weight: 700;");
+        HBox titleRow = new HBox(10, icon, title);
+        titleRow.setAlignment(Pos.CENTER_LEFT);
+
+        Label warning = new Label("This will cancel the request(s) and TERMINATE all associated EC2 instance(s). "
+                + "This action cannot be undone.");
+        warning.setWrapText(true);
+        warning.setStyle("-fx-text-fill: " + AppTheme.DANGER + "; -fx-font-weight: 600;");
+
+        Label summaryLabel = new Label(summary);
+        summaryLabel.setWrapText(true);
+        summaryLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary()
+                + "; -fx-padding: 8 12; -fx-background-color: " + AppTheme.bgSecondary()
+                + "; -fx-background-radius: 6;");
+
+        Label typePrompt = new Label("Type the word CANCEL to confirm");
+        typePrompt.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+
+        javafx.scene.control.TextField confirmField = new javafx.scene.control.TextField();
+        confirmField.setPromptText("CANCEL");
+        confirmField.setStyle("-fx-font-family: monospace;");
+
+        content.getChildren().addAll(titleRow, warning, summaryLabel, typePrompt, confirmField);
+        pane.setContent(content);
+
+        javafx.scene.control.ButtonType cancelBtn = new javafx.scene.control.ButtonType(
+                "Back", javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE);
+        javafx.scene.control.ButtonType doIt = new javafx.scene.control.ButtonType(
+                "Cancel & Terminate", javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
+        pane.getButtonTypes().setAll(cancelBtn, doIt);
+        javafx.scene.Node doItNode = pane.lookupButton(doIt);
+        doItNode.setDisable(true);
+        ((javafx.scene.control.Button) doItNode).getStyleClass().addAll("button", "button-danger");
+        confirmField.textProperty().addListener((o, oldV, newV) ->
+                doItNode.setDisable(!"CANCEL".equals(newV == null ? "" : newV.trim())));
+
+        dialog.setResultConverter(bt -> bt == doIt);
+        return dialog.showAndWait().orElse(false);
+    }
+
+    /**
+     * After the spot-requests list refreshes, fetch AWS state-transition reasons
+     * for any terminated underlying instances (sir-* rows). Runs on backgroundExecutor;
+     * back-fills {@code row.terminationReason} for each matching SpotInstance and
+     * refreshes the table on the FX thread so the Status column tooltip updates.
+     */
+    private void fetchAndAttachTerminationReasons(
+            javafx.collections.ObservableList<com.agency.mtacontrol.model.SpotInstance> rows,
+            javafx.scene.control.TableView<com.agency.mtacontrol.model.SpotInstance> table) {
+        java.util.List<String> instanceIds = rows.stream()
+                .filter(r -> r.getInstanceId() != null
+                        && !r.getInstanceId().isBlank()
+                        && r.getInstanceId().startsWith("i-")
+                        && r.getStatus() != null
+                        && r.getStatus().toLowerCase().startsWith("instance-terminated"))
+                .map(com.agency.mtacontrol.model.SpotInstance::getInstanceId)
+                .distinct()
+                .collect(java.util.stream.Collectors.toList());
+        if (instanceIds.isEmpty()) return;
+
+        backgroundExecutor.submit(() -> {
+            try {
+                AWSClientFactory factory = createActiveClientFactory();
+                try (var ec2 = factory.createEc2Client()) {
+                    com.agency.mtacontrol.service.cloud.SpotInstanceService svc =
+                            new com.agency.mtacontrol.service.cloud.SpotInstanceService(ec2);
+                    // Chunk to avoid huge single-call payloads.
+                    java.util.Map<String, String> reasons = new java.util.HashMap<>();
+                    for (int i = 0; i < instanceIds.size(); i += 100) {
+                        java.util.List<String> batch = instanceIds.subList(i, Math.min(i + 100, instanceIds.size()));
+                        reasons.putAll(svc.fetchInstanceTerminationReasons(batch));
+                    }
+                    if (reasons.isEmpty()) return;
+                    Platform.runLater(() -> {
+                        for (com.agency.mtacontrol.model.SpotInstance row : rows) {
+                            String reason = reasons.get(row.getInstanceId());
+                            if (reason != null) row.setTerminationReason(reason);
+                        }
+                        table.refresh();
+                    });
+                }
+            } catch (Exception ex) {
+                log.warn("Failed to fetch instance termination reasons", ex);
+            }
+        });
     }
 
     /**
@@ -16154,6 +16558,9 @@ public class MainController {
                         s3SyncService.initialize(config);
                         com.agency.mtacontrol.service.sync.PersonalFileSyncHook
                                 .setService(s3SyncService);
+                        // Hand the freshly-initialized sync service to op-guard consumers
+                        // so subsequent bulk renames pause polling while running.
+                        RenameTableIntegration.setSyncService(s3SyncService);
                         ToastNotification.success("Team sync configured successfully");
                         // Refresh settings view
                         setContent(buildSettingsView());

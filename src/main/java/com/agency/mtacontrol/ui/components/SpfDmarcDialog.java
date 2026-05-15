@@ -682,20 +682,25 @@ public class SpfDmarcDialog extends Dialog<Void> {
         if (username == null) return null;
         cachedWorkspace = vaultService.loadUserWorkspace(username);
         if (cachedWorkspace == null) return null;
-        // One-time migration from shared Vault.Settings → per-user workspace
+        // One-time-per-user migration. Each user gets their own copy of any
+        // legacy shared presets; we do NOT clear the shared field, so a
+        // second user opening this dialog later still gets the same starting
+        // point instead of finding it empty (first-user-wins data theft).
+        // After this user's first migration, the flag prevents re-reading
+        // the shared field, so subsequent edits stay isolated per-user.
         java.util.Map<String, String> wsMap = cachedWorkspace.getSpfDmarcDialogPresets();
-        if (wsMap.isEmpty() && vaultService.getCurrentVault() != null
+        if (wsMap.isEmpty() && !cachedWorkspace.isLegacyMigrated("spfDmarcDialogPresets")
+                && vaultService.getCurrentVault() != null
                 && vaultService.getCurrentVault().getSettings() != null) {
             java.util.Map<String, String> legacy =
                     vaultService.getCurrentVault().getSettings().getSpfDmarcDialogPresets();
             if (legacy != null && !legacy.isEmpty()) {
                 wsMap.putAll(legacy);
-                legacy.clear();
-                vaultService.saveUserWorkspaceAsync(username, cachedWorkspace);
-                vaultService.saveCurrentVaultAsync();
-                log.info("Migrated {} SPF/DMARC preset(s) from shared vault to workspace for '{}'",
-                        wsMap.size(), username);
+                log.info("One-time legacy SPF/DMARC presets migration for '{}' — copied {} preset(s)",
+                        username, wsMap.size());
             }
+            cachedWorkspace.markLegacyMigrated("spfDmarcDialogPresets");
+            vaultService.saveUserWorkspaceAsync(username, cachedWorkspace);
         }
         return cachedWorkspace;
     }
@@ -2423,12 +2428,55 @@ public class SpfDmarcDialog extends Dialog<Void> {
         Region footerSpacer = new Region();
         HBox.setHgrow(footerSpacer, Priority.ALWAYS);
 
-        // The chip container — one ToggleButton per IP in the dialog's
-        // public-IP pool. Toggling adds/removes from model.ips.
+        // Two-section picker: an "instance" row (bulk-pick by EC2 name) and
+        // an "individual IPs" row below it. Wrapping each in its own labeled
+        // VBox makes the picker scan as two distinct controls instead of one
+        // wall of chips. Both sections collapse together via the toggleBtn.
+
+        // ── Section 1: Select by instance ─────────────────────────────
+        Label instanceSectionLabel = new Label("Select by instance");
+        instanceSectionLabel.setStyle(
+                "-fx-font-size: 11px; -fx-font-weight: 600; "
+                + "-fx-text-fill: " + AppTheme.textSecondary() + "; "
+                + "-fx-padding: 0 0 2 0;");
+        Label instanceSectionHint = new Label("Click a chip to add or remove all of its IPs.");
+        instanceSectionHint.setStyle(
+                "-fx-font-size: 10px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+        HBox instanceHeaderRow = new HBox(8, instanceSectionLabel, instanceSectionHint);
+        instanceHeaderRow.setAlignment(Pos.BASELINE_LEFT);
+
+        FlowPane instanceTags = new FlowPane(6, 6);
+
+        VBox instanceSection = new VBox(4, instanceHeaderRow, instanceTags);
+        instanceSection.setPadding(new Insets(AppTheme.SPACING_SM, AppTheme.SPACING_LG,
+                AppTheme.SPACING_SM, AppTheme.SPACING_LG));
+        instanceSection.setVisible(false);
+        instanceSection.setManaged(false);
+
+        // Divider between the two sections.
+        javafx.scene.control.Separator picksDivider = new javafx.scene.control.Separator();
+        picksDivider.setVisible(false);
+        picksDivider.setManaged(false);
+
+        // ── Section 2: Individual IPs ─────────────────────────────────
+        Label ipSectionLabel = new Label("Individual IPs");
+        ipSectionLabel.setStyle(
+                "-fx-font-size: 11px; -fx-font-weight: 600; "
+                + "-fx-text-fill: " + AppTheme.textSecondary() + "; "
+                + "-fx-padding: 0 0 2 0;");
+        Label ipSectionHint = new Label("Fine-grained selection. Yellow border = used by another group.");
+        ipSectionHint.setStyle(
+                "-fx-font-size: 10px; -fx-text-fill: " + AppTheme.textTertiary() + ";");
+        HBox ipHeaderRow = new HBox(8, ipSectionLabel, ipSectionHint);
+        ipHeaderRow.setAlignment(Pos.BASELINE_LEFT);
+
         FlowPane ipTags = new FlowPane(4, 4);
-        ipTags.setVisible(false);
-        ipTags.setManaged(false);
-        ipTags.setPadding(new Insets(4, AppTheme.SPACING_LG, AppTheme.SPACING_SM, AppTheme.SPACING_LG));
+
+        VBox ipSection = new VBox(4, ipHeaderRow, ipTags);
+        ipSection.setPadding(new Insets(AppTheme.SPACING_SM, AppTheme.SPACING_LG,
+                AppTheme.SPACING_SM, AppTheme.SPACING_LG));
+        ipSection.setVisible(false);
+        ipSection.setManaged(false);
 
         // Build the toggle chips up front (publicIps is small — ≤200 in
         // realistic scenarios; lazy-load no longer needed since toggling
@@ -2486,6 +2534,90 @@ public class SpfDmarcDialog extends Dialog<Void> {
         }
         refreshOverlapStyles.run(); // initial pass — overlap from saved/auto-grouped state
 
+        // Build per-instance grouping. Each entry is "instance name" → list of
+        // its public IPs (deduped, only IPs that exist in this dialog's pool).
+        // Skips instances with no public IP and IPs with no instance metadata.
+        java.util.Map<String, java.util.List<String>> ipsByInstance = new java.util.LinkedHashMap<>();
+        if (ipAllocations != null && !ipAllocations.isEmpty()) {
+            java.util.Set<String> poolSet = new java.util.HashSet<>(publicIps);
+            // Stable sort by instance name so chips appear ABS-1, ABS-2, …
+            java.util.List<IpAllocation> sorted = new java.util.ArrayList<>(ipAllocations);
+            sorted.sort(java.util.Comparator.comparing(
+                    a -> a.getInstanceName() == null ? "~" : a.getInstanceName(),
+                    String.CASE_INSENSITIVE_ORDER));
+            for (IpAllocation a : sorted) {
+                String instName = a.getInstanceName();
+                String ip = a.getPublicIp();
+                if (instName == null || instName.isBlank() || ip == null || !poolSet.contains(ip)) continue;
+                ipsByInstance.computeIfAbsent(instName, k -> new java.util.ArrayList<>()).add(ip);
+            }
+        }
+
+        // Map IP → instance chip(s) so per-IP toggles can update the instance
+        // chip's visual state (all-selected / partial / none).
+        java.util.Map<String, javafx.scene.control.ToggleButton> instChipByName = new java.util.HashMap<>();
+        java.util.Map<String, java.util.List<String>> finalIpsByInstance = ipsByInstance;
+        Runnable refreshInstanceChipStates = () -> {
+            java.util.Set<String> selectedIps = new java.util.HashSet<>(
+                    model.ips != null ? model.ips : java.util.List.of());
+            for (var entry : finalIpsByInstance.entrySet()) {
+                javafx.scene.control.ToggleButton instChip = instChipByName.get(entry.getKey());
+                if (instChip == null) continue;
+                int total = entry.getValue().size();
+                int hit = 0;
+                for (String ip : entry.getValue()) if (selectedIps.contains(ip)) hit++;
+                boolean allOn = hit == total;
+                boolean none = hit == 0;
+                // setSelected fires the listener — guard with a property to avoid loop
+                if (instChip.isSelected() != allOn) {
+                    instChip.setUserData(Boolean.TRUE); // suppress next handler
+                    instChip.setSelected(allOn);
+                    instChip.setUserData(null);
+                }
+                // Style hint for "partial" (some-but-not-all IPs selected)
+                instChip.getStyleClass().remove("chip-partial");
+                if (!allOn && !none) instChip.getStyleClass().add("chip-partial");
+            }
+        };
+
+        if (!ipsByInstance.isEmpty()) {
+            for (var entry : ipsByInstance.entrySet()) {
+                String instName = entry.getKey();
+                java.util.List<String> instIps = entry.getValue();
+                FontIcon instIcon = new FontIcon(FontAwesomeSolid.SERVER);
+                instIcon.setIconSize(11);
+                Label instCount = new Label("(" + instIps.size() + ")");
+                instCount.setStyle("-fx-font-size: 10px; -fx-opacity: 0.7;");
+                javafx.scene.control.ToggleButton instChip = new javafx.scene.control.ToggleButton(instName);
+                instChip.setGraphic(new HBox(6, instIcon, instCount));
+                instChip.setContentDisplay(javafx.scene.control.ContentDisplay.RIGHT);
+                instChip.getStyleClass().addAll("chip", "chip-instance");
+                instChip.setStyle(
+                        "-fx-font-size: 12px; -fx-font-weight: 600; "
+                        + "-fx-padding: 4 10 4 10; -fx-background-radius: 14;");
+                instChip.setTooltip(new Tooltip(instIps.size() + " IP(s): " + String.join(", ", instIps)));
+                instChip.selectedProperty().addListener((o, ov, nv) -> {
+                    // Suppression flag set by refreshInstanceChipStates while
+                    // syncing UI from model — don't re-toggle the IPs in that case.
+                    if (Boolean.TRUE.equals(instChip.getUserData())) return;
+                    for (String ip : instIps) {
+                        javafx.scene.control.ToggleButton ipChip = chipsByIp.get(ip);
+                        if (ipChip != null && ipChip.isSelected() != nv) {
+                            ipChip.setSelected(nv); // fires IP listener → updates model.ips
+                        }
+                    }
+                });
+                instChipByName.put(instName, instChip);
+                instanceTags.getChildren().add(instChip);
+            }
+            // Keep instance chips in sync when individual IP chips are clicked.
+            for (var ipEntry : chipsByIp.entrySet()) {
+                ipEntry.getValue().selectedProperty().addListener((o, ov, nv) ->
+                        refreshInstanceChipStates.run());
+            }
+            refreshInstanceChipStates.run();
+        }
+
         // Header buttons: Show/Hide + Select all / None for fast assignment.
         Button toggleBtn = new Button(publicIps.isEmpty() ? "No IPs available"
                 : (model.ips != null && !model.ips.isEmpty() ? "Edit IPs" : "Assign IPs"));
@@ -2498,9 +2630,14 @@ public class SpfDmarcDialog extends Dialog<Void> {
         selectNoneBtn.setVisible(false); selectNoneBtn.setManaged(false);
 
         toggleBtn.setOnAction(e -> {
-            boolean show = !ipTags.isVisible();
-            ipTags.setVisible(show);
-            ipTags.setManaged(show);
+            boolean show = !ipSection.isVisible();
+            ipSection.setVisible(show);
+            ipSection.setManaged(show);
+            boolean hasInstanceChips = !instanceTags.getChildren().isEmpty();
+            instanceSection.setVisible(show && hasInstanceChips);
+            instanceSection.setManaged(show && hasInstanceChips);
+            picksDivider.setVisible(show && hasInstanceChips);
+            picksDivider.setManaged(show && hasInstanceChips);
             selectAllBtn.setVisible(show); selectAllBtn.setManaged(show);
             selectNoneBtn.setVisible(show); selectNoneBtn.setManaged(show);
             toggleBtn.setText(show ? "Done" : (model.ips != null && !model.ips.isEmpty() ? "Edit IPs" : "Assign IPs"));
@@ -2517,7 +2654,7 @@ public class SpfDmarcDialog extends Dialog<Void> {
         });
 
         ipFooter.getChildren().addAll(ipIcon, ipSummary, footerSpacer, selectAllBtn, selectNoneBtn, toggleBtn);
-        ipFooterContainer.getChildren().addAll(ipFooter, ipTags);
+        ipFooterContainer.getChildren().addAll(ipFooter, instanceSection, picksDivider, ipSection);
 
         // Copy button wiring
         copyBtn.setOnAction(e -> {
@@ -2607,14 +2744,20 @@ public class SpfDmarcDialog extends Dialog<Void> {
     }
 
     private void saveGroupsToVault() {
-        if (vaultService == null || vaultService.getCurrentVault() == null) return;
+        // Per-user scoped: groups live in UserWorkspace, not the shared vault.
+        // Previously this wrote to Vault.Settings.savedSpfGroups, which every
+        // user shares — two users editing groups simultaneously raced over the
+        // same JSON blob, with last-write-wins silently clobbering the loser.
+        if (vaultService == null) return;
+        String username = com.agency.mtacontrol.security.UserSession.getInstance().getUsername();
+        if (username == null) return;
         try {
-            // Use the model list directly -- no DOM extraction needed
+            com.agency.mtacontrol.model.UserWorkspace ws = vaultService.loadUserWorkspace(username);
+            if (ws == null) return;
             String json = JSON.writeValueAsString(groupConfigModels);
-            vaultService.getCurrentVault().getSettings().setSavedSpfGroups(json);
-            // Async save — doesn't block FX thread
-            vaultService.saveCurrentVaultAsync();
-            log.debug("Auto-saved {} SPF groups", groupConfigModels.size());
+            ws.setSavedSpfGroups(json);
+            vaultService.saveUserWorkspaceAsync(username, ws);
+            log.debug("Auto-saved {} SPF groups to workspace for user '{}'", groupConfigModels.size(), username);
         } catch (Exception e) {
             log.warn("Failed to auto-save SPF groups", e);
         }
@@ -2678,12 +2821,37 @@ public class SpfDmarcDialog extends Dialog<Void> {
     }
 
     private void loadGroupsFromVault() {
-        if (vaultService == null || vaultService.getCurrentVault() == null) return;
-        String json = vaultService.getCurrentVault().getSettings().getSavedSpfGroups();
-        if (json == null || json.isBlank()) return;
+        // Read from per-user UserWorkspace ONLY. Legacy shared Vault.Settings
+        // fallback caused cross-user contamination (user B sees user A's
+        // groups when their workspace is empty). Migration is one-time per
+        // user, tracked via UserWorkspace.legacyMigrationsCompleted.
+        if (vaultService == null) return;
+        if (!groupConfigModels.isEmpty()) return; // already populated (e.g. auto-group)
 
-        // Don't reload if groups already exist (e.g., from auto-group)
-        if (!groupConfigModels.isEmpty()) return;
+        String username = com.agency.mtacontrol.security.UserSession.getInstance().getUsername();
+        if (username == null) return;
+        com.agency.mtacontrol.model.UserWorkspace ws = vaultService.loadUserWorkspace(username);
+        if (ws == null) return;
+
+        String json = ws.getSavedSpfGroups();
+
+        // One-time legacy migration. Subsequent loads use workspace only.
+        if ((json == null || json.isBlank()) && !ws.isLegacyMigrated("spfGroups")) {
+            Vault vault = vaultService.getCurrentVault();
+            String legacy = (vault != null && vault.getSettings() != null)
+                    ? vault.getSettings().getSavedSpfGroups() : null;
+            if (legacy != null && !legacy.isBlank()) {
+                log.info("One-time legacy SPF groups migration for user '{}' — adopting {} bytes from shared vault",
+                        username, legacy.length());
+                ws.setSavedSpfGroups(legacy);
+                json = legacy;
+            } else {
+                log.debug("No legacy SPF groups for user '{}' — starting with empty workspace", username);
+            }
+            ws.markLegacyMigrated("spfGroups");
+            vaultService.saveUserWorkspaceAsync(username, ws);
+        }
+        if (json == null || json.isBlank()) return;
 
         try {
             List<SpfGroupData> groups = JSON.readValue(json, new TypeReference<List<SpfGroupData>>() {});

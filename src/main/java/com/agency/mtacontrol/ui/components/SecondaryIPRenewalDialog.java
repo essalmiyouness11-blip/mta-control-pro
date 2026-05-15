@@ -1523,7 +1523,9 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
     }
 
     /**
-     * Load SPF configuration from vault settings.
+     * Load SPF configuration. Personal "last used" picks (provider/account/domain)
+     * come from the per-user {@code UserWorkspace}; team-policy fields
+     * (dmarcPolicy, dmarcEmail, enabled, autoCreate) stay on shared Vault.Settings.
      */
     private void loadSpfConfigFromSettings() {
         if (vaultService == null) return;
@@ -1531,16 +1533,39 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         if (vault == null || vault.getSettings() == null) return;
 
         Vault.Settings settings = vault.getSettings();
-        // Load saved SPF settings if available
-        if (settings.getSpfDnsProvider() != null) {
-            spfConfig.dnsProvider = settings.getSpfDnsProvider();
+
+        // Per-user picks: workspace only. Legacy shared fallback is one-time
+        // per user; after first migration we never fall back to the shared
+        // field for this user, so picks from other users don't leak.
+        String username = com.agency.mtacontrol.security.UserSession.getInstance().getUsername();
+        com.agency.mtacontrol.model.UserWorkspace ws = (username != null)
+                ? vaultService.loadUserWorkspace(username) : null;
+
+        String wsProvider = ws != null ? ws.getSpfDnsProvider() : null;
+        String wsAccount  = ws != null ? ws.getSpfDnsAccount()  : null;
+        String wsDomain   = ws != null ? ws.getSpfDnsDomain()   : null;
+        boolean workspaceEmpty = (wsProvider == null || wsProvider.isBlank())
+                && (wsAccount == null || wsAccount.isBlank())
+                && (wsDomain == null || wsDomain.isBlank());
+
+        if (ws != null && workspaceEmpty && !ws.isLegacyMigrated("spfDnsPicks")) {
+            // One-time migration from shared fields to per-user workspace.
+            wsProvider = settings.getSpfDnsProvider();
+            wsAccount  = settings.getSpfDnsAccount();
+            wsDomain   = settings.getSpfDnsDomain();
+            if (wsProvider != null) ws.setSpfDnsProvider(wsProvider);
+            if (wsAccount != null)  ws.setSpfDnsAccount(wsAccount);
+            if (wsDomain != null)   ws.setSpfDnsDomain(wsDomain);
+            ws.markLegacyMigrated("spfDnsPicks");
+            vaultService.saveUserWorkspaceAsync(username, ws);
+            log.info("One-time legacy SPF picks migration for user '{}'", username);
         }
-        if (settings.getSpfDnsAccount() != null) {
-            spfConfig.dnsAccountLabel = settings.getSpfDnsAccount();
-        }
-        if (settings.getSpfDnsDomain() != null) {
-            spfConfig.dnsDomain = settings.getSpfDnsDomain();
-        }
+
+        spfConfig.dnsProvider = wsProvider;
+        spfConfig.dnsAccountLabel = wsAccount;
+        spfConfig.dnsDomain = wsDomain;
+
+        // Team-policy fields stay on Vault.Settings (intentionally shared).
         if (settings.getSpfDmarcPolicy() != null) {
             spfConfig.dmarcPolicy = settings.getSpfDmarcPolicy();
         }
@@ -1550,11 +1575,12 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
         spfConfig.enabled = settings.isSpfEnabled();
         spfConfig.autoCreateAfterRenewal = settings.isSpfAutoCreate();
 
-        log.debug("Loaded SPF config from settings: provider={}, domain={}", spfConfig.dnsProvider, spfConfig.dnsDomain);
+        log.debug("Loaded SPF config: provider={}, domain={} (user={})", spfConfig.dnsProvider, spfConfig.dnsDomain, username);
     }
 
     /**
-     * Save SPF configuration to vault settings.
+     * Save SPF configuration. Personal picks go to UserWorkspace (per-user file);
+     * team-policy fields go to the shared Vault.Settings.
      */
     private void saveSpfConfigToSettings() {
         if (vaultService == null) return;
@@ -1567,9 +1593,19 @@ public class SecondaryIPRenewalDialog extends Dialog<Void> {
             vault.setSettings(settings);
         }
 
-        settings.setSpfDnsProvider(spfConfig.dnsProvider);
-        settings.setSpfDnsAccount(spfConfig.dnsAccountLabel);
-        settings.setSpfDnsDomain(spfConfig.dnsDomain);
+        // Per-user picks → UserWorkspace
+        String username = com.agency.mtacontrol.security.UserSession.getInstance().getUsername();
+        if (username != null) {
+            com.agency.mtacontrol.model.UserWorkspace ws = vaultService.loadUserWorkspace(username);
+            if (ws != null) {
+                ws.setSpfDnsProvider(spfConfig.dnsProvider);
+                ws.setSpfDnsAccount(spfConfig.dnsAccountLabel);
+                ws.setSpfDnsDomain(spfConfig.dnsDomain);
+                vaultService.saveUserWorkspaceAsync(username, ws);
+            }
+        }
+
+        // Team policy → Vault.Settings (intentionally shared)
         settings.setSpfDmarcPolicy(spfConfig.dmarcPolicy);
         settings.setSpfDmarcEmail(spfConfig.dmarcEmail);
         settings.setSpfEnabled(spfConfig.enabled);

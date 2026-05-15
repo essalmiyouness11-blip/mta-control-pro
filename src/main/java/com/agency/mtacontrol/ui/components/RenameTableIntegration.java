@@ -36,6 +36,17 @@ public final class RenameTableIntegration {
     private RenameTableIntegration() {}
 
     /**
+     * Optional sync service. When set, the bulk-rename submit path pauses
+     * remote-change polling for its duration so a concurrent sync pull can't
+     * rewrite the rows mid-rename. Set once at app startup; left null in tests.
+     */
+    private static volatile com.agency.mtacontrol.service.sync.S3SyncService syncService;
+
+    public static void setSyncService(com.agency.mtacontrol.service.sync.S3SyncService s) {
+        syncService = s;
+    }
+
+    /**
      * Wire a Server-row table for renaming.
      *
      * @param table       the table to enrich
@@ -167,7 +178,25 @@ public final class RenameTableIntegration {
                                List<Server> rows, Map<String, String> renames) {
         if (renames.isEmpty()) return;
 
-        // Snapshot old names for revert and toast
+        // Acquire per-resource advisory leases + pause sync polling so a remote
+        // pull mid-rename can't rewrite our optimistic UI. On lease conflict
+        // (another user editing the same instance) we surface a toast and bail.
+        com.agency.mtacontrol.service.operation.OperationGuard.Builder gb =
+                com.agency.mtacontrol.service.operation.OperationGuard.builder("bulk-rename")
+                        .syncService(syncService);
+        for (String resourceId : renames.keySet()) {
+            gb.lock("rename:" + resourceId);
+        }
+        com.agency.mtacontrol.service.operation.OperationGuard guard;
+        try {
+            guard = gb.build();
+        } catch (com.agency.mtacontrol.service.operation.OperationGuard.BusyException be) {
+            ToastNotification.warning("Cannot rename: " + be.getMessage());
+            return;
+        }
+
+        // Snapshot old names for revert and toast (this is a local snapshot of
+        // a Map, but the OperationGuard is what protects against parallel writes).
         Map<String, String> oldNames = new LinkedHashMap<>();
         for (Server s : rows) {
             if (renames.containsKey(s.getId())) {
@@ -178,6 +207,7 @@ public final class RenameTableIntegration {
         table.refresh();
 
         service.renameBulk(renames).whenComplete((results, err) -> Platform.runLater(() -> {
+            try {
             if (err != null) {
                 revertAll(table, rows, oldNames);
                 ToastNotification.error("Rename failed: " + err.getMessage());
@@ -208,6 +238,11 @@ public final class RenameTableIntegration {
                 ToastNotification.error("All " + failed + " renames failed");
             } else {
                 ToastNotification.warning(ok + " renamed, " + failed + " failed — check audit log");
+            }
+            } finally {
+                // Release leases + resume sync. Runs on FX thread (Platform.runLater),
+                // but release is non-blocking so that's fine.
+                guard.release();
             }
         }));
     }

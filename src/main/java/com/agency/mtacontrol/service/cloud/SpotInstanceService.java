@@ -344,6 +344,76 @@ public class SpotInstanceService {
     /**
      * Cancel spot fleet requests and terminate associated instances.
      */
+    /**
+     * Fetch the recent event history for a Spot Fleet — same view as the AWS
+     * Console "History" tab. Useful for diagnosing why a fleet's instances
+     * terminated unexpectedly. Returns events newest-first; we ask AWS for the
+     * last 24 hours by default (configurable via {@code since}).
+     */
+    public List<software.amazon.awssdk.services.ec2.model.HistoryRecord> describeSpotFleetRequestHistory(
+            String fleetRequestId, Instant since) {
+        List<software.amazon.awssdk.services.ec2.model.HistoryRecord> all = new ArrayList<>();
+        // AWS EC2 rejects startTime values with sub-second precision ("Parameter:
+        // StartTime is invalid"). Truncate to seconds. Also default to 48h window
+        // (Spot Fleet retains history for ~48h so longer is wasted).
+        Instant start = (since != null ? since
+                : Instant.now().minus(java.time.Duration.ofHours(48)))
+                .truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        String token = null;
+        try {
+            do {
+                DescribeSpotFleetRequestHistoryRequest.Builder b =
+                        DescribeSpotFleetRequestHistoryRequest.builder()
+                                .spotFleetRequestId(fleetRequestId)
+                                .startTime(start);
+                if (token != null) b.nextToken(token);
+                DescribeSpotFleetRequestHistoryResponse resp = ec2Client.describeSpotFleetRequestHistory(b.build());
+                if (resp.historyRecords() != null) all.addAll(resp.historyRecords());
+                token = resp.nextToken();
+            } while (token != null && !token.isBlank() && all.size() < 500); // sanity cap
+        } catch (Exception e) {
+            log.warn("Failed to describe spot fleet history for {}: {}", fleetRequestId, e.getMessage());
+            // Propagate so the dialog can surface the real error instead of
+            // silently showing "No events" when the call actually failed.
+            throw new RuntimeException("Failed to load fleet history: " + e.getMessage(), e);
+        }
+        return all;
+    }
+
+    /**
+     * Fetch per-instance state transition reasons for a batch of instance IDs.
+     * Returns a map of {@code instanceId → reasonMessage} so callers can show
+     * a clear "why did this die" tooltip in the spot table. AWS keeps
+     * terminated instance state for ~1 hour; after that the entries are
+     * dropped from the response and won't appear in the result map.
+     */
+    public java.util.Map<String, String> fetchInstanceTerminationReasons(java.util.Collection<String> instanceIds) {
+        java.util.Map<String, String> out = new java.util.HashMap<>();
+        if (instanceIds == null || instanceIds.isEmpty()) return out;
+        try {
+            DescribeInstancesResponse resp = ec2Client.describeInstances(
+                    DescribeInstancesRequest.builder().instanceIds(instanceIds).build());
+            for (Reservation r : resp.reservations()) {
+                for (Instance i : r.instances()) {
+                    StringBuilder msg = new StringBuilder();
+                    if (i.stateReason() != null && i.stateReason().message() != null) {
+                        msg.append(i.stateReason().message());
+                    }
+                    if (i.stateTransitionReason() != null && !i.stateTransitionReason().isBlank()) {
+                        if (msg.length() > 0) msg.append("  ·  ");
+                        msg.append(i.stateTransitionReason());
+                    }
+                    if (msg.length() > 0) {
+                        out.put(i.instanceId(), msg.toString());
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Failed to fetch instance termination reasons: {}", e.getMessage());
+        }
+        return out;
+    }
+
     public void cancelSpotFleetRequests(List<String> fleetRequestIds) {
         try {
             CancelSpotFleetRequestsRequest request = CancelSpotFleetRequestsRequest.builder()

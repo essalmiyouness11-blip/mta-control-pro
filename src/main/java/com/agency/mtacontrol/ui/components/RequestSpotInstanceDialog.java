@@ -101,6 +101,29 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
     // Result storage
     private SpotRequestConfig resultConfig;
 
+    /** Per-user template storage. Optional — null in older call sites that don't pass it. */
+    private final com.agency.mtacontrol.security.VaultService vaultService;
+    /** Selected template, populated when user picks from dropdown. */
+    private com.agency.mtacontrol.model.SpotFleetTemplate activeTemplate;
+    private ComboBox<String> templateCombo;
+    private static final com.fasterxml.jackson.databind.ObjectMapper TEMPLATE_JSON =
+            new com.fasterxml.jackson.databind.ObjectMapper()
+                    .registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
+
+    /** Container for the full wizard; swapped out when Quick Launch is active. */
+    private ScrollPane wizardScrollPane;
+    /** Quick Launch view shown when a template is loaded — just summary + count + Launch. */
+    private VBox quickLaunchView;
+    /** Container for the detailed config summary grid (rebuilt each template load). */
+    private VBox quickSummaryGrid;
+    private Spinner<Integer> quickCountSpinner;
+    private Label quickTemplateName;
+    /** Header band that holds the step indicator + progress bar; hidden in Quick Launch. */
+    private VBox stepHeaderBand;
+    /** Bar of Cancel / Prev / Next / Launch buttons. Swapped between wizard and Quick Launch modes. */
+    private Button cancelButton;
+    private ProgressBar progressBarRef;
+
     /** Get the result config after dialog closes. Null if cancelled. */
     public SpotRequestConfig getResultConfig() { return resultConfig; }
 
@@ -113,8 +136,15 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
     private Label stepIndicator;
 
     public RequestSpotInstanceDialog(AWSClientFactory clientFactory, javafx.stage.Window owner) {
+        this(clientFactory, null, owner);
+    }
+
+    public RequestSpotInstanceDialog(AWSClientFactory clientFactory,
+                                     com.agency.mtacontrol.security.VaultService vaultService,
+                                     javafx.stage.Window owner) {
         super();
         this.clientFactory = clientFactory;
+        this.vaultService = vaultService;
         this.ec2Service = new EC2InstanceService(clientFactory);
         if (owner != null) {
             initOwner(owner);
@@ -145,6 +175,10 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
     private void buildDialogContent(DialogPane dialogPane) {
         VBox mainContent = new VBox(0);
 
+        // Templates bar — sits above the step indicator. Lets the user pick a
+        // previously-saved configuration and skip the manual 5-step setup.
+        Node templatesBar = buildTemplatesBar();
+
         // Step indicator
         stepIndicator = new Label("Step 1 of 5: Instance Type");
         stepIndicator.getStyleClass().add("label-subtitle");
@@ -153,16 +187,19 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
         ProgressBar progressBar = new ProgressBar(0.2);
         progressBar.setMaxWidth(Double.MAX_VALUE);
         progressBar.setStyle("-fx-accent: " + AppTheme.PRIMARY + ";");
+        progressBarRef = progressBar;
 
-        VBox header = new VBox(AppTheme.SPACING_SM, stepIndicator, progressBar);
+        stepHeaderBand = new VBox(AppTheme.SPACING_SM, stepIndicator, progressBar);
+
+        VBox header = new VBox(AppTheme.SPACING_SM, templatesBar, stepHeaderBand);
         header.setPadding(new Insets(AppTheme.SPACING_LG, AppTheme.SPACING_LG, AppTheme.SPACING_MD, AppTheme.SPACING_LG));
         header.getStyleClass().add("dialog-header");
 
-        // Content area (scrollable)
-        ScrollPane scrollPane = new ScrollPane();
-        scrollPane.setFitToWidth(true);
-        scrollPane.getStyleClass().add("scroll-transparent");
-        VBox.setVgrow(scrollPane, Priority.ALWAYS);
+        // Wizard scroll pane (full 5-step flow)
+        wizardScrollPane = new ScrollPane();
+        wizardScrollPane.setFitToWidth(true);
+        wizardScrollPane.getStyleClass().add("scroll-transparent");
+        VBox.setVgrow(wizardScrollPane, Priority.ALWAYS);
 
         StackPane stepContainer = new StackPane();
         stepContainer.setPadding(new Insets(AppTheme.SPACING_LG));
@@ -176,7 +213,15 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
 
         stepContainer.getChildren().addAll(steps);
 
-        scrollPane.setContent(stepContainer);
+        wizardScrollPane.setContent(stepContainer);
+
+        // Quick Launch view (shown only when a template is loaded)
+        quickLaunchView = buildQuickLaunchView();
+        quickLaunchView.setVisible(false);
+        quickLaunchView.setManaged(false);
+
+        StackPane contentStack = new StackPane(wizardScrollPane, quickLaunchView);
+        VBox.setVgrow(contentStack, Priority.ALWAYS);
 
         // Footer with navigation buttons
         HBox footer = new HBox(AppTheme.SPACING_MD);
@@ -184,7 +229,7 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
         footer.setPadding(new Insets(AppTheme.SPACING_LG));
         footer.getStyleClass().add("dialog-footer");
 
-        Button cancelButton = new Button("Cancel");
+        cancelButton = new Button("Cancel");
         StyleUtils.applySecondaryButton(cancelButton);
         cancelButton.setMinWidth(100);
         cancelButton.setOnAction(e -> close());
@@ -212,7 +257,7 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
 
         footer.getChildren().addAll(cancelButton, spacer, prevButton, nextButton, launchButton);
 
-        mainContent.getChildren().addAll(header, scrollPane, footer);
+        mainContent.getChildren().addAll(header, contentStack, footer);
         dialogPane.setContent(mainContent);
         dialogPane.setHeaderText(null);
         dialogPane.setGraphic(null);
@@ -222,6 +267,630 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
 
         // Set up result converter to properly handle dialog result
         setResultConverter(dialogButton -> resultConfig);
+    }
+
+    // ============================ Quick Launch view ============================
+
+    /**
+     * Build the express launch view shown when a template is loaded. Displays
+     * the template's saved config as a read-only summary, lets the user adjust
+     * just the instance count, and offers a single Launch button. A Customize
+     * link drops back into the full 5-step wizard if they need to tweak something.
+     */
+    private VBox buildQuickLaunchView() {
+        VBox root = new VBox(10);
+        root.setPadding(new Insets(14, 16, 14, 16));
+        root.setAlignment(Pos.TOP_CENTER);
+
+        // Hero card — compact spacing so the dialog stays within screen bounds.
+        VBox card = new VBox(10);
+        card.setMaxWidth(640);
+        card.setPadding(new Insets(14, 18, 14, 18));
+        card.setStyle("-fx-background-color: " + AppTheme.surface() + ";"
+                + " -fx-background-radius: 10;"
+                + " -fx-border-color: " + AppTheme.border() + ";"
+                + " -fx-border-radius: 10;"
+                + " -fx-border-width: 1;");
+
+        // Header row
+        org.kordamp.ikonli.javafx.FontIcon rocket =
+                new org.kordamp.ikonli.javafx.FontIcon(org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.ROCKET);
+        rocket.setIconSize(18);
+        rocket.setIconColor(javafx.scene.paint.Color.web(AppTheme.PRIMARY));
+
+        Label heroTitle = new Label("Quick Launch");
+        heroTitle.setStyle("-fx-font-size: 17px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+
+        quickTemplateName = new Label();
+        quickTemplateName.setStyle("-fx-font-size: 14px; -fx-text-fill: " + AppTheme.PRIMARY + "; -fx-font-weight: 600;");
+
+        HBox titleRow = new HBox(10, rocket, heroTitle, new Label("·"), quickTemplateName);
+        titleRow.setAlignment(Pos.CENTER_LEFT);
+
+        Label tagline = new Label("Saved configuration loaded. Set the instance count and launch.");
+        tagline.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        tagline.setWrapText(true);
+
+        // Summary grid — populated each template load. Wrapped in a ScrollPane
+        // so the dialog stays within screen bounds even when the summary is long.
+        quickSummaryGrid = new VBox(3);
+        quickSummaryGrid.setStyle("-fx-padding: 10 12; -fx-background-color: " + AppTheme.bgSecondary()
+                + "; -fx-background-radius: 6;");
+        quickSummaryGrid.setMaxWidth(Double.MAX_VALUE);
+
+        ScrollPane summaryScroll = new ScrollPane(quickSummaryGrid);
+        summaryScroll.setFitToWidth(true);
+        summaryScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        summaryScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        summaryScroll.setPrefViewportHeight(280);
+        summaryScroll.setMaxHeight(280);
+        summaryScroll.setStyle("-fx-background: transparent; -fx-background-color: transparent;");
+        summaryScroll.getStyleClass().add("scroll-transparent");
+
+        // Instance count row
+        Label countLabel = new Label("Number of instances");
+        countLabel.setStyle("-fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+
+        quickCountSpinner = new Spinner<>(1, 1000, 1);
+        quickCountSpinner.setEditable(true);
+        quickCountSpinner.setPrefWidth(120);
+        // Mirror changes back to the wizard's count spinner so Launch reads the
+        // same value either way the user got here.
+        quickCountSpinner.valueProperty().addListener((obs, oldV, newV) -> {
+            if (newV != null && instanceCountSpinner != null) {
+                try { instanceCountSpinner.getValueFactory().setValue(newV); } catch (Exception ignored) {}
+            }
+        });
+
+        Label countHint = new Label("Each instance will use the saved configuration.");
+        countHint.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+
+        VBox countBox = new VBox(6, countLabel, quickCountSpinner, countHint);
+
+        card.getChildren().addAll(titleRow, tagline, new Separator(), summaryScroll, new Separator(), countBox);
+
+        // Footer link row
+        Hyperlink customizeLink = new Hyperlink("← Customize this template's settings");
+        customizeLink.setOnAction(e -> showFullWizardMode());
+        customizeLink.setStyle("-fx-font-size: 12px;");
+
+        javafx.scene.layout.Region cardSpacer = new javafx.scene.layout.Region();
+        cardSpacer.setMinHeight(4);
+
+        root.getChildren().addAll(card, cardSpacer, customizeLink);
+        return root;
+    }
+
+    /** Switch the dialog into Quick Launch mode. Called when a template is loaded. */
+    private void showQuickLaunchMode(com.agency.mtacontrol.model.SpotFleetTemplate t) {
+        if (quickLaunchView == null) return;
+
+        // Populate summary
+        if (quickTemplateName != null) quickTemplateName.setText(t.getName());
+        if (quickSummaryGrid != null) {
+            quickSummaryGrid.getChildren().clear();
+            populateSummaryGrid(quickSummaryGrid, t);
+        }
+        if (quickCountSpinner != null) {
+            try { quickCountSpinner.getValueFactory().setValue(t.getInstanceCount()); }
+            catch (Exception ignored) {}
+        }
+
+        // Swap visible content
+        if (wizardScrollPane != null) {
+            wizardScrollPane.setVisible(false);
+            wizardScrollPane.setManaged(false);
+        }
+        quickLaunchView.setVisible(true);
+        quickLaunchView.setManaged(true);
+
+        // Hide step indicator + progress bar
+        if (stepHeaderBand != null) {
+            stepHeaderBand.setVisible(false);
+            stepHeaderBand.setManaged(false);
+        }
+
+        // Footer buttons: hide Previous/Next, show Launch
+        if (prevButton != null) { prevButton.setVisible(false); prevButton.setManaged(false); }
+        if (nextButton != null) { nextButton.setVisible(false); nextButton.setManaged(false); }
+        if (launchButton != null) { launchButton.setVisible(true); launchButton.setManaged(true); }
+    }
+
+    /** Switch the dialog back to the full wizard. Called on template clear or Customize. */
+    private void showFullWizardMode() {
+        if (quickLaunchView == null) return;
+        quickLaunchView.setVisible(false);
+        quickLaunchView.setManaged(false);
+        if (wizardScrollPane != null) {
+            wizardScrollPane.setVisible(true);
+            wizardScrollPane.setManaged(true);
+        }
+        if (stepHeaderBand != null) {
+            stepHeaderBand.setVisible(true);
+            stepHeaderBand.setManaged(true);
+        }
+        if (prevButton != null) { prevButton.setVisible(true); prevButton.setManaged(true); }
+        if (nextButton != null) { nextButton.setVisible(true); nextButton.setManaged(true); }
+        if (launchButton != null) {
+            // Visible only on the last step.
+            boolean onLast = currentStep == steps.size() - 1;
+            launchButton.setVisible(onLast);
+            launchButton.setManaged(onLast);
+        }
+    }
+
+    /**
+     * Populate the Quick Launch summary grid with every template field, grouped
+     * into Instance / AMI / Network / Storage / Spot Options. Empty values are
+     * shown as "—" so users can see what's set and what's defaulted.
+     */
+    private void populateSummaryGrid(VBox container, com.agency.mtacontrol.model.SpotFleetTemplate t) {
+        container.getChildren().add(sectionHeading("Instance"));
+        container.getChildren().add(summaryRow("Instance type", safe(t.getInstanceType())));
+        container.getChildren().add(summaryRow("Instance count (default)", String.valueOf(t.getInstanceCount())));
+
+        container.getChildren().add(sectionHeading("AMI"));
+        String amiVal;
+        if (t.getAmiName() != null && !t.getAmiName().isBlank()) {
+            amiVal = t.getAmiName() + "   (" + safe(t.getAmiId()) + ")";
+        } else {
+            amiVal = safe(t.getAmiId());
+        }
+        container.getChildren().add(summaryRow("AMI", amiVal));
+        container.getChildren().add(summaryRow("Source", labelForAmiSource(t)));
+        if (t.getAmiArchitecture() != null && !t.getAmiArchitecture().isBlank()) {
+            container.getChildren().add(summaryRow("Architecture", t.getAmiArchitecture()));
+        }
+
+        container.getChildren().add(sectionHeading("Network"));
+        container.getChildren().add(summaryRow("VPC", safe(t.getVpcId())));
+        container.getChildren().add(summaryRow("Subnet", safe(t.getSubnetId())));
+        if (t.getAvailabilityZone() != null && !t.getAvailabilityZone().isBlank()) {
+            container.getChildren().add(summaryRow("Availability zone", t.getAvailabilityZone()));
+        }
+        String sgList = (t.getSecurityGroupIds() == null || t.getSecurityGroupIds().isEmpty())
+                ? "—"
+                : String.join(", ", t.getSecurityGroupIds())
+                        + "   (" + t.getSecurityGroupIds().size() + " selected)";
+        container.getChildren().add(summaryRow("Security groups", sgList));
+        container.getChildren().add(summaryRow("Auto-assign public IP", t.isAutoAssignPublicIp() ? "Yes" : "No"));
+        container.getChildren().add(summaryRow("Key pair", safe(t.getKeyName())));
+        int secIps = t.getSecondaryPrivateIpCount() == null ? 0 : t.getSecondaryPrivateIpCount();
+        container.getChildren().add(summaryRow("Secondary private IPs",
+                secIps == 0 ? "0 (primary only)" : secIps + " per instance"));
+
+        container.getChildren().add(sectionHeading("Storage"));
+        container.getChildren().add(summaryRow("Volume size", t.getVolumeSize() + " GB"));
+        container.getChildren().add(summaryRow("Volume type", safe(t.getVolumeType())));
+        container.getChildren().add(summaryRow("Delete on termination",
+                t.isDeleteOnTermination() ? "Yes" : "No"));
+
+        container.getChildren().add(sectionHeading("Spot options"));
+        container.getChildren().add(summaryRow("Max price",
+                t.getMaxPrice() == null || t.getMaxPrice().isBlank() ? "(use AWS spot price)" : "$" + t.getMaxPrice() + "/hr"));
+        container.getChildren().add(summaryRow("Request type", safe(t.getRequestType())));
+        container.getChildren().add(summaryRow("Interruption behavior", safe(t.getInterruptionBehavior())));
+        if (t.getIamFleetRole() != null && !t.getIamFleetRole().isBlank()) {
+            container.getChildren().add(summaryRow("IAM fleet role", t.getIamFleetRole()));
+        }
+    }
+
+    private Label sectionHeading(String text) {
+        Label l = new Label(text.toUpperCase());
+        l.setStyle("-fx-font-size: 10px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.PRIMARY
+                + "; -fx-padding: 6 0 1 0;");
+        return l;
+    }
+
+    /** Renders one "label · value" row in the summary grid with proper alignment. Compact spacing. */
+    private HBox summaryRow(String key, String value) {
+        Label k = new Label(key);
+        k.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        k.setMinWidth(150);
+        k.setPrefWidth(150);
+
+        Label v = new Label(value);
+        v.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textPrimary()
+                + "; -fx-font-family: 'JetBrains Mono', 'Consolas', monospace;");
+        v.setWrapText(true);
+        HBox.setHgrow(v, Priority.ALWAYS);
+        v.setMaxWidth(Double.MAX_VALUE);
+
+        HBox row = new HBox(10, k, v);
+        row.setAlignment(Pos.TOP_LEFT);
+        row.setPadding(new Insets(1, 0, 1, 0));
+        return row;
+    }
+
+    private String labelForAmiSource(com.agency.mtacontrol.model.SpotFleetTemplate t) {
+        if ("manual".equalsIgnoreCase(t.getAmiSource())) return "Manual ID entry";
+        if (t.getAmiTab() != null) {
+            switch (t.getAmiTab().toLowerCase()) {
+                case "quickstart": return "Catalog · Quick Start";
+                case "myamis":     return "Catalog · My AMIs";
+                case "community":  return "Catalog · Community";
+            }
+        }
+        return "—";
+    }
+
+    private static String safe(String s) { return s == null || s.isBlank() ? "—" : s; }
+
+    // ============================ Templates bar ============================
+
+    /**
+     * Build the top-of-dialog templates card: dropdown + Save / Delete buttons.
+     * Modern card layout with proper spacing, no truncation, clear icons.
+     * Hidden gracefully when {@code vaultService} is null (legacy path).
+     */
+    private Node buildTemplatesBar() {
+        if (vaultService == null) {
+            // No workspace available — skip the whole bar.
+            VBox empty = new VBox();
+            empty.setVisible(false);
+            empty.setManaged(false);
+            return empty;
+        }
+
+        // === Card container ===
+        VBox card = new VBox(8);
+        card.setPadding(new Insets(12, 14, 12, 14));
+        card.setStyle("-fx-background-color: " + AppTheme.bgSecondary() + ";"
+                + " -fx-background-radius: 8;"
+                + " -fx-border-color: " + AppTheme.border() + ";"
+                + " -fx-border-radius: 8;"
+                + " -fx-border-width: 1;");
+
+        // === Header row: icon + title + tagline ===
+        org.kordamp.ikonli.javafx.FontIcon tplIcon =
+                new org.kordamp.ikonli.javafx.FontIcon(org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.BOOKMARK);
+        tplIcon.setIconSize(14);
+        tplIcon.setIconColor(javafx.scene.paint.Color.web(AppTheme.PRIMARY));
+
+        Label title = new Label("Saved templates");
+        title.setStyle("-fx-font-weight: 600; -fx-font-size: 13px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+
+        Label tagline = new Label("— optional");
+        tagline.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+
+        HBox header = new HBox(8, tplIcon, title, tagline);
+        header.setAlignment(Pos.CENTER_LEFT);
+
+        // === Controls row: dropdown + buttons ===
+        templateCombo = new ComboBox<>();
+        templateCombo.setPromptText("Start from scratch — pick a template to pre-fill all 5 steps");
+        HBox.setHgrow(templateCombo, Priority.ALWAYS);
+        templateCombo.setMaxWidth(Double.MAX_VALUE);
+        StyleUtils.applyComboBox(templateCombo);
+
+        Button saveBtn = new Button("Save as…");
+        org.kordamp.ikonli.javafx.FontIcon saveIcon =
+                new org.kordamp.ikonli.javafx.FontIcon(org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.SAVE);
+        saveIcon.setIconSize(13);
+        saveBtn.setGraphic(saveIcon);
+        StyleUtils.applySecondaryButton(saveBtn);
+        saveBtn.setOnAction(e -> openSaveTemplateDialog());
+
+        Button deleteBtn = new Button();
+        org.kordamp.ikonli.javafx.FontIcon delIcon =
+                new org.kordamp.ikonli.javafx.FontIcon(org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.TRASH_ALT);
+        delIcon.setIconSize(13);
+        deleteBtn.setGraphic(delIcon);
+        deleteBtn.setTooltip(new Tooltip("Delete selected template"));
+        StyleUtils.applySecondaryButton(deleteBtn);
+        deleteBtn.setDisable(true);
+        deleteBtn.setOnAction(e -> deleteSelectedTemplate());
+
+        templateCombo.valueProperty().addListener((obs, oldVal, newVal) -> {
+            deleteBtn.setDisable(newVal == null || newVal.isBlank());
+            if (newVal != null && !newVal.isBlank() && !newVal.equals(oldVal)) {
+                loadTemplate(newVal);
+            } else if (newVal == null || newVal.isBlank()) {
+                // User cleared the selection — drop back to manual wizard mode.
+                activeTemplate = null;
+                showFullWizardMode();
+            }
+        });
+
+        HBox controls = new HBox(8, templateCombo, saveBtn, deleteBtn);
+        controls.setAlignment(Pos.CENTER_LEFT);
+
+        refreshTemplateDropdown();
+
+        card.getChildren().addAll(header, controls);
+        return card;
+    }
+
+    private com.agency.mtacontrol.model.UserWorkspace currentWorkspace() {
+        if (vaultService == null) return null;
+        String username = com.agency.mtacontrol.security.UserSession.getInstance().getUsername();
+        if (username == null) return null;
+        return vaultService.loadUserWorkspace(username);
+    }
+
+    private void refreshTemplateDropdown() {
+        if (templateCombo == null) return;
+        com.agency.mtacontrol.model.UserWorkspace ws = currentWorkspace();
+        if (ws == null) return;
+        java.util.List<String> names = new java.util.ArrayList<>(ws.getSpotFleetTemplates().keySet());
+        java.util.Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
+        String previous = templateCombo.getValue();
+        templateCombo.getItems().setAll(names);
+        // Only restore an explicit current selection (e.g. after Save refresh).
+        // Do NOT auto-select last-used — opening the dialog must default to
+        // "start from scratch" so the feature stays strictly opt-in.
+        if (previous != null && names.contains(previous)) {
+            templateCombo.setValue(previous);
+        }
+    }
+
+    private void loadTemplate(String name) {
+        com.agency.mtacontrol.model.UserWorkspace ws = currentWorkspace();
+        if (ws == null) return;
+        String json = ws.getSpotFleetTemplates().get(name);
+        if (json == null || json.isBlank()) return;
+        try {
+            com.agency.mtacontrol.model.SpotFleetTemplate tpl =
+                    TEMPLATE_JSON.readValue(json, com.agency.mtacontrol.model.SpotFleetTemplate.class);
+            this.activeTemplate = tpl;
+            applyTemplateToFields(tpl);
+            // Drop into Quick Launch — single-click flow, only instance count tweakable.
+            showQuickLaunchMode(tpl);
+            tpl.setLastUsedAt(java.time.Instant.now());
+            ws.getSpotFleetTemplates().put(name, TEMPLATE_JSON.writeValueAsString(tpl));
+            ws.setLastUsedSpotTemplate(name);
+            vaultService.saveUserWorkspaceAsync(
+                    com.agency.mtacontrol.security.UserSession.getInstance().getUsername(), ws);
+            ToastNotification.success("Template loaded: " + name + " — set instance count and click Launch");
+        } catch (Exception ex) {
+            ToastNotification.error("Failed to load template: " + ex.getMessage());
+        }
+    }
+
+    /**
+     * Push values from a template into every wizard field. Each step's controls
+     * have already been built at this point (buildDialogContent created them
+     * upfront), so we can write directly to them.
+     */
+    private void applyTemplateToFields(com.agency.mtacontrol.model.SpotFleetTemplate t) {
+        if (t == null) return;
+        // Step 1
+        if (t.getInstanceType() != null && instanceTypeCombo != null) {
+            instanceTypeCombo.setValue(t.getInstanceType());
+        }
+        // Step 2 — AMI radio + tab + ID + table row selection.
+        if ("manual".equalsIgnoreCase(t.getAmiSource()) && amiManualRadio != null) {
+            amiManualRadio.setSelected(true);
+            if (manualAmiIdField != null && t.getAmiId() != null) manualAmiIdField.setText(t.getAmiId());
+        } else if (amiFromListRadio != null) {
+            amiFromListRadio.setSelected(true);
+            // First switch to the tab the AMI was saved from. Each tab has its
+            // own AMI list; the row won't be found if we're on the wrong tab.
+            if (amiTabPane != null && t.getAmiTab() != null) {
+                String targetTab = t.getAmiTab().toLowerCase();
+                for (javafx.scene.control.Tab tab : amiTabPane.getTabs()) {
+                    String text = tab.getText() == null ? "" : tab.getText().toLowerCase();
+                    if (("quickstart".equals(targetTab) && text.contains("quick"))
+                            || ("myamis".equals(targetTab) && text.contains("my"))
+                            || ("community".equals(targetTab) && text.contains("community"))) {
+                        amiTabPane.getSelectionModel().select(tab);
+                        break;
+                    }
+                }
+            }
+            // Find and select the row in the AMI table matching the saved AMI ID.
+            // If the table hasn't loaded yet, this no-ops and reapplyTemplateAfterAsyncLoad
+            // will fire again when loadAMIsForTab finishes.
+            if (amiTable != null && t.getAmiId() != null) {
+                for (AMIInfo ami : amiTable.getItems()) {
+                    if (t.getAmiId().equals(ami.getId())) {
+                        amiTable.getSelectionModel().select(ami);
+                        amiTable.scrollTo(ami);
+                        break;
+                    }
+                }
+            }
+        }
+        // Step 3
+        if (subnetCombo != null && t.getSubnetId() != null) {
+            // Subnet combo holds SubnetInfo objects — match by id.
+            subnetCombo.getItems().stream()
+                    .filter(s -> s.getSubnetId().equals(t.getSubnetId()))
+                    .findFirst().ifPresent(subnetCombo::setValue);
+        }
+        if (vpcCombo != null && t.getVpcId() != null) {
+            vpcCombo.getItems().stream()
+                    .filter(v -> v.getVpcId().equals(t.getVpcId()))
+                    .findFirst().ifPresent(vpcCombo::setValue);
+        }
+        if (securityGroupsList != null && t.getSecurityGroupIds() != null) {
+            securityGroupsList.getSelectionModel().clearSelection();
+            for (var sg : securityGroupsList.getItems()) {
+                if (t.getSecurityGroupIds().contains(sg.getGroupId())) {
+                    securityGroupsList.getSelectionModel().select(sg);
+                }
+            }
+        }
+        if (autoAssignPublicIpCheck != null) autoAssignPublicIpCheck.setSelected(t.isAutoAssignPublicIp());
+        if (keyPairCombo != null && t.getKeyName() != null) {
+            if (keyPairCombo.getItems().contains(t.getKeyName())) keyPairCombo.setValue(t.getKeyName());
+        }
+        if (secondaryIpSpinner != null && t.getSecondaryPrivateIpCount() != null) {
+            try { secondaryIpSpinner.getValueFactory().setValue(t.getSecondaryPrivateIpCount()); }
+            catch (Exception ignored) {}
+        }
+        // Step 4
+        if (volumeSizeSpinner != null) {
+            try { volumeSizeSpinner.getValueFactory().setValue(t.getVolumeSize()); } catch (Exception ignored) {}
+        }
+        if (volumeTypeCombo != null && t.getVolumeType() != null) volumeTypeCombo.setValue(t.getVolumeType());
+        if (deleteOnTerminationCheck != null) deleteOnTerminationCheck.setSelected(t.isDeleteOnTermination());
+        // Step 5
+        if (maxPriceField != null && t.getMaxPrice() != null) maxPriceField.setText(t.getMaxPrice());
+        if (oneTimeRadio != null && "one-time".equalsIgnoreCase(t.getRequestType())) oneTimeRadio.setSelected(true);
+        if (persistentRadio != null && "persistent".equalsIgnoreCase(t.getRequestType())) persistentRadio.setSelected(true);
+        if (interruptionBehaviorCombo != null && t.getInterruptionBehavior() != null) {
+            interruptionBehaviorCombo.setValue(t.getInterruptionBehavior());
+        }
+        if (availabilityZoneCombo != null && t.getAvailabilityZone() != null) {
+            availabilityZoneCombo.setValue(t.getAvailabilityZone());
+        }
+        if (iamFleetRoleField != null && t.getIamFleetRole() != null) iamFleetRoleField.setText(t.getIamFleetRole());
+
+        // Instance count — the only field the user typically tweaks per launch.
+        if (instanceCountSpinner != null) {
+            try { instanceCountSpinner.getValueFactory().setValue(t.getInstanceCount()); }
+            catch (Exception ignored) {}
+        }
+        // No auto-jump to Step 5 — leave the user free to walk through each step
+        // (verify / tweak fields) or skip to the end manually. The template is a
+        // shortcut, not a forced fast-path.
+    }
+
+    /**
+     * Re-apply the active template after async AWS data (VPCs, subnets, SGs,
+     * key pairs) finishes loading. The first apply runs immediately when the
+     * user picks a template, but at that point the dropdowns may still be
+     * empty — selections won't stick. This second pass picks up the values
+     * the moment the AWS lists arrive. Idempotent, safe to call many times.
+     */
+    private void reapplyTemplateAfterAsyncLoad() {
+        if (activeTemplate != null) {
+            applyTemplateToFields(activeTemplate);
+        }
+    }
+
+    private void openSaveTemplateDialog() {
+        if (vaultService == null) {
+            ToastNotification.warning("Template storage not available");
+            return;
+        }
+        com.agency.mtacontrol.model.UserWorkspace ws = currentWorkspace();
+        if (ws == null) {
+            ToastNotification.warning("No active user workspace");
+            return;
+        }
+
+        javafx.scene.control.TextInputDialog d = new javafx.scene.control.TextInputDialog(
+                activeTemplate != null ? activeTemplate.getName() : "");
+        d.setTitle("Save Spot Fleet Template");
+        d.setHeaderText("Save this configuration so you can re-launch with just the instance count next time.");
+        d.setContentText("Template name:");
+        d.initOwner(getDialogPane().getScene().getWindow());
+
+        d.showAndWait().ifPresent(name -> {
+            if (name == null || name.isBlank()) return;
+            String trimmed = name.trim();
+            if (ws.getSpotFleetTemplates().containsKey(trimmed)) {
+                boolean ok = new ConfirmationDialog(
+                        "Overwrite template?",
+                        "A template named \"" + trimmed + "\" already exists. Replace it?",
+                        ConfirmationDialog.ConfirmationType.WARNING, "Overwrite", "Cancel")
+                        .showAndWait().orElse(false);
+                if (!ok) return;
+            }
+            com.agency.mtacontrol.model.SpotFleetTemplate t = captureCurrentAsTemplate(trimmed);
+            try {
+                ws.getSpotFleetTemplates().put(trimmed, TEMPLATE_JSON.writeValueAsString(t));
+                ws.setLastUsedSpotTemplate(trimmed);
+                vaultService.saveUserWorkspaceAsync(
+                        com.agency.mtacontrol.security.UserSession.getInstance().getUsername(), ws);
+                refreshTemplateDropdown();
+                templateCombo.setValue(trimmed);
+                ToastNotification.success("Saved template: " + trimmed);
+            } catch (Exception ex) {
+                ToastNotification.error("Failed to save: " + ex.getMessage());
+            }
+        });
+    }
+
+    private void deleteSelectedTemplate() {
+        String name = templateCombo.getValue();
+        if (name == null || name.isBlank()) return;
+        com.agency.mtacontrol.model.UserWorkspace ws = currentWorkspace();
+        if (ws == null) return;
+        boolean ok = new ConfirmationDialog(
+                "Delete template?",
+                "Delete the template \"" + name + "\"? This cannot be undone.",
+                ConfirmationDialog.ConfirmationType.DANGER, "Delete", "Cancel")
+                .showAndWait().orElse(false);
+        if (!ok) return;
+        ws.getSpotFleetTemplates().remove(name);
+        if (name.equals(ws.getLastUsedSpotTemplate())) ws.setLastUsedSpotTemplate(null);
+        vaultService.saveUserWorkspaceAsync(
+                com.agency.mtacontrol.security.UserSession.getInstance().getUsername(), ws);
+        refreshTemplateDropdown();
+        templateCombo.setValue(null);
+        activeTemplate = null;
+        ToastNotification.info("Deleted template: " + name);
+    }
+
+    /** Read every wizard field and produce a serializable template snapshot. */
+    private com.agency.mtacontrol.model.SpotFleetTemplate captureCurrentAsTemplate(String name) {
+        com.agency.mtacontrol.model.SpotFleetTemplate t = new com.agency.mtacontrol.model.SpotFleetTemplate();
+        t.setName(name);
+
+        if (instanceTypeCombo != null) t.setInstanceType(instanceTypeCombo.getValue());
+
+        if (amiManualRadio != null && amiManualRadio.isSelected()) {
+            t.setAmiSource("manual");
+            t.setAmiId(manualAmiIdField != null ? manualAmiIdField.getText() : null);
+        } else {
+            t.setAmiSource("list");
+            // Save which tab the AMI was selected from so we can switch back
+            // to it on load (otherwise the loader can't find the row).
+            if (amiTabPane != null && amiTabPane.getSelectionModel().getSelectedItem() != null) {
+                String tabText = amiTabPane.getSelectionModel().getSelectedItem().getText();
+                if (tabText != null) {
+                    if (tabText.toLowerCase().contains("quick")) t.setAmiTab("quickstart");
+                    else if (tabText.toLowerCase().contains("my")) t.setAmiTab("myamis");
+                    else if (tabText.toLowerCase().contains("community")) t.setAmiTab("community");
+                }
+            }
+            if (amiTable != null && amiTable.getSelectionModel().getSelectedItem() != null) {
+                AMIInfo selected = amiTable.getSelectionModel().getSelectedItem();
+                t.setAmiId(selected.getId());
+                t.setAmiName(selected.getName());
+                t.setAmiArchitecture(selected.getArchitecture());
+            }
+        }
+
+        if (vpcCombo != null && vpcCombo.getValue() != null) t.setVpcId(vpcCombo.getValue().getVpcId());
+        if (subnetCombo != null && subnetCombo.getValue() != null) t.setSubnetId(subnetCombo.getValue().getSubnetId());
+        if (securityGroupsList != null) {
+            java.util.List<String> ids = securityGroupsList.getSelectionModel().getSelectedItems().stream()
+                    .map(SecurityGroupInfo::getGroupId)
+                    .collect(java.util.stream.Collectors.toList());
+            t.setSecurityGroupIds(ids);
+        }
+        if (autoAssignPublicIpCheck != null) t.setAutoAssignPublicIp(autoAssignPublicIpCheck.isSelected());
+        if (keyPairCombo != null && keyPairCombo.getValue() != null && !"None".equals(keyPairCombo.getValue())) {
+            t.setKeyName(keyPairCombo.getValue());
+        }
+        if (secondaryIpSpinner != null && secondaryIpSpinner.getValue() != null) {
+            t.setSecondaryPrivateIpCount(secondaryIpSpinner.getValue());
+        }
+        if (volumeSizeSpinner != null && volumeSizeSpinner.getValue() != null) {
+            t.setVolumeSize(volumeSizeSpinner.getValue());
+        }
+        if (volumeTypeCombo != null) t.setVolumeType(volumeTypeCombo.getValue());
+        if (deleteOnTerminationCheck != null) t.setDeleteOnTermination(deleteOnTerminationCheck.isSelected());
+
+        if (maxPriceField != null) t.setMaxPrice(maxPriceField.getText());
+        t.setRequestType(oneTimeRadio != null && oneTimeRadio.isSelected() ? "one-time" : "persistent");
+        if (interruptionBehaviorCombo != null) t.setInterruptionBehavior(interruptionBehaviorCombo.getValue());
+        if (availabilityZoneCombo != null && availabilityZoneCombo.getValue() != null
+                && !"No preference".equals(availabilityZoneCombo.getValue())) {
+            t.setAvailabilityZone(availabilityZoneCombo.getValue());
+        }
+        if (iamFleetRoleField != null && iamFleetRoleField.getText() != null) {
+            String typed = iamFleetRoleField.getText().trim();
+            if (!typed.isEmpty()) t.setIamFleetRole(typed);
+        }
+        if (instanceCountSpinner != null && instanceCountSpinner.getValue() != null) {
+            t.setInstanceCount(instanceCountSpinner.getValue());
+        }
+        return t;
     }
 
     /**
@@ -862,6 +1531,9 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
             statusLabel.setText(targetList.size() + " AMIs");
             table.setPlaceholder(new Label("No AMIs found"));
             if (!targetList.isEmpty()) table.getSelectionModel().selectFirst();
+            // If a template was loaded, re-apply now that AMIs are listed —
+            // selects the row matching the saved AMI ID.
+            reapplyTemplateAfterAsyncLoad();
         });
 
         task.setOnFailed(event -> {
@@ -1080,6 +1752,8 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
             if (!vpcs.isEmpty()) {
                 vpcCombo.getSelectionModel().selectFirst();
             }
+            // If a template was already chosen, reapply now that the list exists.
+            reapplyTemplateAfterAsyncLoad();
         });
 
         // Load subnets when VPC changes
@@ -1107,6 +1781,7 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
             keyPairs.add(0, "None");  // Add "None" option
             keyPairCombo.setItems(FXCollections.observableArrayList(keyPairs));
             keyPairCombo.getSelectionModel().selectFirst();
+            reapplyTemplateAfterAsyncLoad();
         });
 
         keyPairTask.setOnFailed(event -> {
@@ -1149,6 +1824,7 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
             if (!subnets.isEmpty()) {
                 subnetCombo.getSelectionModel().selectFirst();
             }
+            reapplyTemplateAfterAsyncLoad();
         });
 
         Thread thread = new Thread(task);
@@ -1170,6 +1846,7 @@ public class RequestSpotInstanceDialog extends Dialog<SpotRequestConfig> {
         task.setOnSucceeded(event -> {
             List<SecurityGroupInfo> sgs = task.getValue();
             sgList.setItems(FXCollections.observableArrayList(sgs));
+            reapplyTemplateAfterAsyncLoad();
         });
 
         Thread thread = new Thread(task);
