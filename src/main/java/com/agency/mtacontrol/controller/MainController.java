@@ -3164,13 +3164,22 @@ public class MainController {
         breadcrumbNav.setPath("PMTA Management", "DKIM & Signing");
         if (cachedPmtaDkimPane == null) {
             cachedPmtaDkimPane = new PmtaDkimPane(vaultService, getAllCombinedServers());
+            // Wire a live supplier so the in-dialog server picker always sees
+            // the latest discovery results — not the snapshot frozen at pane
+            // construction. Fixes "0 servers" when DKIM is opened before
+            // discovery completes.
+            cachedPmtaDkimPane.setServerSupplier(this::getAllCombinedServers);
         } else {
             // Refresh server list in case discovery completed since last view
             cachedPmtaDkimPane.refreshServers(getAllCombinedServers());
         }
         setContent(cachedPmtaDkimPane);
         enableDetach("pmta-dkim", "DKIM & Signing",
-                () -> new PmtaDkimPane(vaultService, getAllCombinedServers()));
+                () -> {
+                    PmtaDkimPane p = new PmtaDkimPane(vaultService, getAllCombinedServers());
+                    p.setServerSupplier(this::getAllCombinedServers);
+                    return p;
+                });
     }
 
     private void showPmtaQueueViewer() {
@@ -3476,17 +3485,72 @@ public class MainController {
             }
         }
 
+        // Consolidated stats — the old breakdown had 8 cards across 7 obscure
+        // categories users don't understand. Now we show 4 outcome-oriented
+        // metrics that map to the questions operators actually ask:
+        //   • Total servers — what's the inventory size?
+        //   • Configured — how many have any credential resolved?
+        //   • Missing — how many need attention?
+        //   • Profiles — how many reusable profiles are defined?
+        // The detailed breakdown is still available in the Source column of
+        // the All Servers tab, where it's contextual.
+        long configuredCount = allSvrs.size() - noCredsCount;
+        int totalProfiles = 0;
+        if (vault != null) {
+            totalProfiles = vault.getGlobalProfiles().size()
+                    + vault.getCustomProfiles().size();
+            for (com.agency.mtacontrol.model.CloudProvider p :
+                    com.agency.mtacontrol.model.CloudProvider.values()) {
+                totalProfiles += vault.getProviderProfiles(p).size();
+            }
+        }
+
         FlowPane statsRow = new FlowPane(12, 12);
         statsRow.getChildren().addAll(
             createSshStatCard("Total Servers", String.valueOf(allSvrs.size()), AppTheme.PRIMARY),
-            createSshStatCard("Per-Server", String.valueOf(perServerCount), AppTheme.SUCCESS),
-            createSshStatCard("Custom Profile", String.valueOf(customProfileCount), "#8B5CF6"),
-            createSshStatCard("Provider Profile", String.valueOf(providerProfileCount), AppTheme.ACCENT),
-            createSshStatCard("Provider Default", String.valueOf(providerDefaultCount), "#D97706"),
-            createSshStatCard("Global Profile", String.valueOf(globalProfileCount), AppTheme.INFO),
-            createSshStatCard("Global Default", String.valueOf(globalDefaultCount), "#6B7280"),
-            createSshStatCard("No Credentials", String.valueOf(noCredsCount), noCredsCount > 0 ? AppTheme.DANGER : AppTheme.NEUTRAL)
+            createSshStatCard("Configured", String.valueOf(configuredCount),
+                    configuredCount == allSvrs.size() ? AppTheme.SUCCESS : AppTheme.WARNING),
+            createSshStatCard("Missing Credentials", String.valueOf(noCredsCount),
+                    noCredsCount > 0 ? AppTheme.DANGER : AppTheme.SUCCESS),
+            createSshStatCard("SSH Profiles", String.valueOf(totalProfiles), AppTheme.INFO)
         );
+
+        // Primary action toolbar — search + Test-All + Add-Profile in one
+        // strip. Replaces the buried "+ Add Profile" buttons inside each
+        // profile section and the disconnected action-button row under the
+        // table, giving the page one obvious place to take action.
+        TextField sshSearchField = new TextField();
+        sshSearchField.setPromptText("Search servers, IPs, usernames…");
+        sshSearchField.getStyleClass().add("styled-input");
+        sshSearchField.setPrefWidth(300);
+
+        Button addProfileBtn = new Button("+ New SSH Profile");
+        addProfileBtn.getStyleClass().addAll("button", "button-primary");
+        FontIcon addIcon = new FontIcon(FontAwesomeSolid.PLUS);
+        addIcon.setIconSize(11);
+        addIcon.setIconColor(Color.WHITE);
+        addProfileBtn.setGraphic(addIcon);
+        addProfileBtn.setOnAction(e -> {
+            if (vault == null) { ToastNotification.error("No vault available"); return; }
+            // Open a real creation dialog so the user picks scope, name, and
+            // credentials up front — instead of dumping a placeholder profile
+            // into the list that they have to find and fill in manually.
+            openNewSshProfileDialog(vault, sshPane);
+        });
+
+        Button refreshBtn = new Button("Refresh");
+        refreshBtn.getStyleClass().addAll("button", "button-ghost");
+        FontIcon refreshIcon = new FontIcon(FontAwesomeSolid.SYNC);
+        refreshIcon.setIconSize(11);
+        refreshBtn.setGraphic(refreshIcon);
+        refreshBtn.setOnAction(e -> showSshCredentialManager());
+
+        Region toolbarSpacer = new Region();
+        HBox.setHgrow(toolbarSpacer, Priority.ALWAYS);
+
+        HBox actionBar = new HBox(8, sshSearchField, toolbarSpacer, refreshBtn, addProfileBtn);
+        actionBar.setAlignment(Pos.CENTER_LEFT);
+        actionBar.setPadding(new Insets(4, 0, 4, 0));
 
         // ===== TabPane with 3 tabs =====
         TabPane tabPane = new TabPane();
@@ -3532,8 +3596,10 @@ public class MainController {
         sourceCol.setCellFactory(col -> new TableCell<>() {
             @Override protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
-                if (empty || item == null) { setText(null); setStyle(""); return; }
-                setText(item);
+                if (empty || item == null) { setText(null); setGraphic(null); setStyle(""); return; }
+                // Render the source as a pill chip — same visual language as
+                // other category badges in the app (provider chips, role
+                // chips, etc.) instead of raw coloured text.
                 String color = switch (item) {
                     case "Per-Server", "Host Match", "Label Match" -> AppTheme.SUCCESS;
                     case "Custom Profile" -> "#8B5CF6";
@@ -3543,7 +3609,14 @@ public class MainController {
                     case "Global" -> "#6B7280";
                     default -> AppTheme.DANGER;
                 };
-                setStyle("-fx-text-fill: " + color + "; -fx-font-weight: 600; -fx-font-size: " + (int)AppTheme.FONT_XS + "px;");
+                Label chip = new Label(item);
+                chip.setStyle("-fx-background-color: " + color + "22; "
+                        + "-fx-text-fill: " + color + "; "
+                        + "-fx-font-size: 10px; -fx-font-weight: 700; "
+                        + "-fx-padding: 3 10 3 10; "
+                        + "-fx-background-radius: 10;");
+                setGraphic(chip);
+                setText(null);
             }
         });
 
@@ -3698,16 +3771,24 @@ public class MainController {
 
         javafx.collections.transformation.FilteredList<SshServerRow> filteredRows =
             new javafx.collections.transformation.FilteredList<>(sshRows, p -> true);
-        searchField.textProperty().addListener((obs, old, val) -> {
-            filteredRows.setPredicate(row -> {
-                if (val == null || val.isBlank()) return true;
-                String lower = val.toLowerCase();
-                return (row.name != null && row.name.toLowerCase().contains(lower)) ||
-                       (row.ip != null && row.ip.toLowerCase().contains(lower)) ||
-                       (row.provider != null && row.provider.toLowerCase().contains(lower)) ||
-                       (row.profileName != null && row.profileName.toLowerCase().contains(lower));
-            });
+        java.util.function.Consumer<String> applyFilter = val -> filteredRows.setPredicate(row -> {
+            if (val == null || val.isBlank()) return true;
+            String lower = val.toLowerCase();
+            return (row.name != null && row.name.toLowerCase().contains(lower)) ||
+                   (row.ip != null && row.ip.toLowerCase().contains(lower)) ||
+                   (row.provider != null && row.provider.toLowerCase().contains(lower)) ||
+                   (row.profileName != null && row.profileName.toLowerCase().contains(lower));
         });
+        searchField.textProperty().addListener((obs, old, val) -> applyFilter.accept(val));
+        // The header's top-level search field shares state with this inner one
+        // so both drive the same FilteredList. Bidirectional bind keeps them
+        // visually in sync (typing in either mirrors to the other).
+        sshSearchField.textProperty().bindBidirectional(searchField.textProperty());
+        // Hide the in-tab field — the header version replaces it. Kept in the
+        // scene to preserve any existing focus/listener wiring without
+        // ripping out the rest of the tab body.
+        searchField.setVisible(false);
+        searchField.setManaged(false);
         serverTable.setItems(filteredRows);
 
         // Row count label
@@ -4333,11 +4414,229 @@ public class MainController {
         // Assemble tabs
         tabPane.getTabs().addAll(allServersTab, globalTab, providerTab, profilesTab);
 
-        sshPane.getChildren().addAll(header, statsRow, tabPane);
+        sshPane.getChildren().addAll(header, statsRow, actionBar, tabPane);
 
         setContent(new StackPane(sshPane));
         // SSH manager is built inline from many helper methods; skipping detach
         // to avoid extracting all of them. Users can still open it normally.
+    }
+
+    /**
+     * Quick-create dialog for a new SSH profile. Asks for scope, name,
+     * username, port, and auth method up front so the new profile lands in
+     * the right list with sensible defaults — replacing the old "create a
+     * blank profile, find it, fill it" flow which left users on the wrong tab.
+     */
+    private void openNewSshProfileDialog(com.agency.mtacontrol.model.Vault vault, VBox parentPane) {
+        Dialog<Void> dlg = new Dialog<>();
+        dlg.setTitle("New SSH Profile");
+        dlg.setHeaderText(null);
+        dlg.initModality(javafx.stage.Modality.APPLICATION_MODAL);
+        dlg.setResizable(false);
+        if (parentPane.getScene() != null) {
+            dlg.initOwner(parentPane.getScene().getWindow());
+        }
+
+        DialogPane pane = dlg.getDialogPane();
+        pane.getStyleClass().add("bg-surface");
+        try {
+            String css = getClass().getResource("/css/aws-theme.css").toExternalForm();
+            if (!pane.getStylesheets().contains(css)) pane.getStylesheets().add(css);
+        } catch (Exception ignored) {}
+
+        // Header
+        FontIcon icon = new FontIcon(FontAwesomeSolid.KEY);
+        icon.setIconSize(20);
+        icon.setIconColor(Color.web(AppTheme.PRIMARY));
+        Label title = new Label("Create SSH Profile");
+        title.getStyleClass().add("dialog-title");
+        Label subtitle = new Label("Reusable credentials applied to one or more servers");
+        subtitle.getStyleClass().add("dialog-description");
+        VBox titleStack = new VBox(2, title, subtitle);
+        HBox header = new HBox(12, icon, titleStack);
+        header.setAlignment(Pos.CENTER_LEFT);
+        header.getStyleClass().add("dialog-header");
+        pane.setHeader(header);
+
+        // Form
+        ComboBox<String> scopeCombo = new ComboBox<>();
+        scopeCombo.getItems().addAll("Global (fallback for all servers)",
+                "AWS provider", "Azure provider", "Manual provider",
+                "Custom (assign to specific servers)");
+        scopeCombo.setValue("Custom (assign to specific servers)");
+        scopeCombo.getStyleClass().add("styled-combo");
+        scopeCombo.setMaxWidth(Double.MAX_VALUE);
+
+        TextField nameField = new TextField();
+        nameField.setPromptText("e.g. Production keys, AWS bastion");
+        nameField.getStyleClass().add("styled-input");
+
+        TextField usernameField = new TextField("root");
+        usernameField.getStyleClass().add("styled-input");
+
+        TextField portField = new TextField("22");
+        portField.getStyleClass().add("styled-input");
+        portField.setPrefWidth(80);
+
+        ComboBox<String> authCombo = new ComboBox<>();
+        authCombo.getItems().addAll("Password", "SSH Key");
+        authCombo.setValue("Password");
+        authCombo.getStyleClass().add("styled-combo");
+
+        PasswordField passwordField = new PasswordField();
+        passwordField.setPromptText("SSH password");
+        passwordField.getStyleClass().add("styled-input");
+
+        TextArea keyArea = new TextArea();
+        keyArea.setPromptText("Paste private key content...");
+        keyArea.setPrefRowCount(4);
+        keyArea.getStyleClass().addAll("styled-textarea", "mono");
+
+        Button browseBtn = new Button("Browse...");
+        browseBtn.getStyleClass().addAll("button", "button-ghost");
+        browseBtn.setOnAction(ev -> {
+            javafx.stage.FileChooser fc = new javafx.stage.FileChooser();
+            fc.setTitle("Select Private Key File");
+            fc.getExtensionFilters().addAll(
+                new javafx.stage.FileChooser.ExtensionFilter("Key Files", "*.pem", "*.key", "*.ppk"),
+                new javafx.stage.FileChooser.ExtensionFilter("All Files", "*.*"));
+            java.io.File file = fc.showOpenDialog(pane.getScene() != null ? pane.getScene().getWindow() : null);
+            if (file != null) {
+                try { keyArea.setText(java.nio.file.Files.readString(file.toPath())); }
+                catch (Exception ex) { ToastNotification.error("Failed to read key: " + ex.getMessage()); }
+            }
+        });
+
+        PasswordField passphraseField = new PasswordField();
+        passphraseField.setPromptText("Key passphrase (if encrypted)");
+        passphraseField.getStyleClass().add("styled-input");
+
+        VBox passwordSection = new VBox(6, new Label("Password:"), passwordField);
+        VBox keySection = new VBox(6,
+                new Label("Private Key:"),
+                new HBox(6, keyArea, browseBtn),
+                passphraseField);
+        HBox.setHgrow(keyArea, Priority.ALWAYS);
+        keySection.setVisible(false);
+        keySection.setManaged(false);
+
+        authCombo.valueProperty().addListener((o, ov, nv) -> {
+            boolean isKey = "SSH Key".equals(nv);
+            keySection.setVisible(isKey); keySection.setManaged(isKey);
+            passwordSection.setVisible(!isKey); passwordSection.setManaged(!isKey);
+        });
+
+        // When scope changes, suggest a sensible default username and pre-fill
+        // the name placeholder so the user doesn't have to think about it.
+        scopeCombo.valueProperty().addListener((o, ov, nv) -> {
+            if (nv == null) return;
+            if (nv.startsWith("AWS")) usernameField.setText("ec2-user");
+            else if (nv.startsWith("Azure")) usernameField.setText("azureuser");
+            else if (nv.startsWith("Manual")) usernameField.setText("root");
+            else usernameField.setText("root");
+            if (nameField.getText().isBlank()) {
+                nameField.setPromptText(switch (nv.split(" ")[0]) {
+                    case "Global" -> "e.g. Default key, Master credentials";
+                    case "AWS" -> "e.g. AWS bastion, Prod-AWS";
+                    case "Azure" -> "e.g. Azure VM key";
+                    case "Manual" -> "e.g. Manual servers root";
+                    default -> "e.g. Production keys";
+                });
+            }
+        });
+
+        GridPane form = new GridPane();
+        form.setHgap(12);
+        form.setVgap(10);
+        form.setPadding(new Insets(16, 24, 16, 24));
+        int r = 0;
+        form.add(new Label("Profile scope:"), 0, r); form.add(scopeCombo, 1, r++, 3, 1);
+        form.add(new Label("Profile name:"),  0, r); form.add(nameField,  1, r++, 3, 1);
+        form.add(new Label("Username:"),      0, r); form.add(usernameField, 1, r);
+        form.add(new Label("Port:"),          2, r); form.add(portField, 3, r++);
+        form.add(new Label("Auth method:"),   0, r); form.add(authCombo, 1, r++, 3, 1);
+        form.add(passwordSection, 0, r++, 4, 1);
+        form.add(keySection,      0, r++, 4, 1);
+        javafx.scene.layout.ColumnConstraints c0 = new javafx.scene.layout.ColumnConstraints();
+        c0.setMinWidth(110);
+        javafx.scene.layout.ColumnConstraints c1 = new javafx.scene.layout.ColumnConstraints();
+        c1.setHgrow(Priority.ALWAYS); c1.setFillWidth(true);
+        javafx.scene.layout.ColumnConstraints c2 = new javafx.scene.layout.ColumnConstraints();
+        c2.setMinWidth(50);
+        javafx.scene.layout.ColumnConstraints c3 = new javafx.scene.layout.ColumnConstraints();
+        c3.setMinWidth(90);
+        form.getColumnConstraints().addAll(c0, c1, c2, c3);
+
+        pane.setContent(form);
+        pane.setPrefWidth(560);
+
+        ButtonType createType = new ButtonType("Create Profile", ButtonBar.ButtonData.OK_DONE);
+        pane.getButtonTypes().addAll(createType, ButtonType.CANCEL);
+        Button createBtn = (Button) pane.lookupButton(createType);
+        createBtn.getStyleClass().add("button-primary");
+
+        createBtn.addEventFilter(javafx.event.ActionEvent.ACTION, ev -> {
+            String name = nameField.getText() == null ? "" : nameField.getText().trim();
+            if (name.isBlank()) {
+                ToastNotification.warning("Please give the profile a name");
+                nameField.requestFocus();
+                ev.consume();
+                return;
+            }
+            String scopeText = scopeCombo.getValue();
+            SshCredentialProfile.ProfileScope scope;
+            String scopeProvider = null;
+            if (scopeText.startsWith("Global")) scope = SshCredentialProfile.ProfileScope.GLOBAL;
+            else if (scopeText.startsWith("Custom")) scope = SshCredentialProfile.ProfileScope.CUSTOM;
+            else {
+                scope = SshCredentialProfile.ProfileScope.PROVIDER;
+                if (scopeText.startsWith("AWS")) scopeProvider = "AWS";
+                else if (scopeText.startsWith("Azure")) scopeProvider = "AZURE";
+                else if (scopeText.startsWith("Manual")) scopeProvider = "MANUAL";
+            }
+            int port;
+            try { port = Integer.parseInt(portField.getText().trim()); }
+            catch (NumberFormatException nfe) { port = 22; }
+
+            SshCredentialProfile profile = new SshCredentialProfile(name,
+                    usernameField.getText().isBlank() ? "root" : usernameField.getText().trim(), scope);
+            if (scopeProvider != null) profile.setScopeProvider(scopeProvider);
+            profile.setPort(port);
+            if ("SSH Key".equals(authCombo.getValue())) {
+                profile.setAuthType("key");
+                profile.setPrivateKey(keyArea.getText());
+                profile.setPassphrase(passphraseField.getText());
+            } else {
+                profile.setAuthType("password");
+                profile.setPassword(passwordField.getText());
+            }
+            profile.setPriority(switch (scope) {
+                case GLOBAL -> vault.getGlobalProfiles().size();
+                case CUSTOM -> vault.getCustomProfiles().size();
+                case PROVIDER -> {
+                    com.agency.mtacontrol.model.CloudProvider cp =
+                            com.agency.mtacontrol.model.CloudProvider.valueOf(profile.getScopeProvider());
+                    yield vault.getProviderProfiles(cp).size();
+                }
+            });
+
+            vault.addSshProfile(profile);
+            vaultService.saveCurrentVaultAsync();
+            ToastNotification.success("Profile \"" + name + "\" created");
+            try {
+                com.agency.mtacontrol.security.UserSession.getInstance().audit(
+                        com.agency.mtacontrol.security.UserSession.AuditAction.SETTINGS_CHANGE,
+                        "SSH profile created: " + name + " (" + scope.name()
+                                + (scopeProvider != null ? "/" + scopeProvider : "") + ")");
+            } catch (Throwable ignored) {}
+            showSshCredentialManager();
+        });
+
+        Button cancelBtn = (Button) pane.lookupButton(ButtonType.CANCEL);
+        if (cancelBtn != null) cancelBtn.getStyleClass().add("button-ghost");
+
+        dlg.setResultConverter(bt -> null);
+        dlg.showAndWait();
     }
 
     /** Creates a reusable SSH key section with TextArea, Browse button, and passphrase field. */
@@ -4742,11 +5041,25 @@ public class MainController {
         deleteBtn.setGraphic(delIcon);
         deleteBtn.getStyleClass().addAll("button", "button-danger");
         PermissionGuard.guard(deleteBtn, Permission.SSH_MANAGE, "delete SSH profile", () -> {
-            if (!com.agency.mtacontrol.ui.components.diagnostics.VaultConflictPrompt
-                    .checkAndWarnIfStale(vaultService, "delete SSH profile '" + profile.getName() + "'")) return;
+            // Transparent staleness handling: if disk is newer than memory,
+            // silently reload first, then check the profile still exists, then
+            // delete it. Deleting an SSH profile is low-risk (the profile is
+            // a reusable credential bundle, not user-impacting state), so the
+            // old scary "Vault Changed Externally" prompt was overkill — and
+            // it triggered constantly during normal team activity since any
+            // teammate's push would race our delete click.
+            String pname = profile.getName();
+            if (vaultService.isVaultStale()) {
+                com.agency.mtacontrol.model.Vault fresh = vaultService.reloadFromDisk();
+                if (fresh != null && fresh.findSshProfile(profile.getId()) == null) {
+                    ToastNotification.info("Profile '" + pname + "' was already removed by a teammate");
+                    showSshCredentialManager();
+                    return;
+                }
+            }
             vault.removeSshProfile(profile.getId());
             vaultService.saveCurrentVaultAsync();
-            ToastNotification.success("Profile '" + profile.getName() + "' deleted");
+            ToastNotification.success("Profile '" + pname + "' deleted");
             showSshCredentialManager();
         });
 
@@ -5755,15 +6068,19 @@ public class MainController {
 
         log.info("DKIM dialog: {} servers selected", servers.size());
 
-        if (servers.isEmpty()) {
-            DialogUtils.showWarning("No Servers Selected", "No Servers Available",
-                    "Please select at least one server to configure DKIM.");
+        // No hard fail on empty selection: the dialog's in-line picker lets
+        // the user pick from the full cached pool. We still warn when even
+        // the pool is empty (discovery hasn't completed).
+        if (servers.isEmpty() && (cachedServers == null || cachedServers.isEmpty())) {
+            DialogUtils.showWarning("No Servers Available", "No Servers Discovered",
+                    "Run server discovery first, then re-open this dialog.");
             return;
         }
 
         try {
             log.info("Creating DkimConfigDialog...");
-            DkimConfigDialog dialog = new DkimConfigDialog(vaultService, servers);
+            List<Server> pool = cachedServers != null ? new ArrayList<>(cachedServers) : new ArrayList<>();
+            DkimConfigDialog dialog = new DkimConfigDialog(vaultService, servers, pool);
             log.info("DkimConfigDialog created, showing...");
             dialog.showAndWait().ifPresent(result -> {
                 if (result != null && result.isSuccess()) {
@@ -6149,7 +6466,10 @@ public class MainController {
         }
 
         try {
-            DkimConfigDialog dialog = new DkimConfigDialog(vaultService, runningServers);
+            // Bulk mode: preselect running servers but expose the full cache
+            // so the user can still include stopped instances if intended.
+            DkimConfigDialog dialog = new DkimConfigDialog(vaultService, runningServers,
+                    new ArrayList<>(cachedServers));
             dialog.setTitle("Bulk DKIM Configuration");
             dialog.setHeaderText("Configure DKIM for " + runningServers.size() + " servers");
             dialog.showAndWait();

@@ -31,6 +31,7 @@ public class DnsRecordEditDialog extends BaseDialog<UnifiedDnsRecord> {
 
     // Form fields
     private ComboBox<UnifiedDnsRecord.RecordType> typeCombo;
+    private Label typeHelpLabel;
     private TextField hostnameField;
     private TextField valueField;
     private TextArea valueTxtArea;
@@ -40,6 +41,7 @@ public class DnsRecordEditDialog extends BaseDialog<UnifiedDnsRecord> {
     private Spinner<Integer> portSpinner;
     private CheckBox proxiedCheckbox;
     private Label validationLabel;
+    private Button saveBtn;
 
     // Dynamic field containers
     private VBox priorityBox, weightBox, portBox, proxiedBox;
@@ -95,6 +97,15 @@ public class DnsRecordEditDialog extends BaseDialog<UnifiedDnsRecord> {
         }
 
         addContent(createFormRow("Record Type", typeCombo));
+
+        // One-liner hint under the type combo: explains in plain English what
+        // the user just picked (A = IPv4 address mapping, MX = mail server,
+        // etc.) so operators who don't live in DNS don't have to guess.
+        typeHelpLabel = new Label();
+        typeHelpLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + COLOR_TEXT_SUBTLE
+                + "; -fx-padding: 0 0 4 152;");
+        typeHelpLabel.setWrapText(true);
+        addContent(typeHelpLabel);
 
         // Hostname with domain suffix label
         hostnameField = createStyledTextField("e.g. www, mail, or @ for apex");
@@ -190,8 +201,41 @@ public class DnsRecordEditDialog extends BaseDialog<UnifiedDnsRecord> {
         validationLabel.setManaged(false);
         addContent(validationLabel);
 
+        // Live validation: re-evaluate as the user types so they see errors
+        // immediately instead of waiting for a Save click. Hostname, value
+        // and the type-dependent spinners all feed into validate().
+        hostnameField.textProperty().addListener((o, ov, nv) -> revalidateLive());
+        valueField.textProperty().addListener((o, ov, nv) -> revalidateLive());
+        valueTxtArea.textProperty().addListener((o, ov, nv) -> revalidateLive());
+
         // Set initial form state based on default type selection
         updateFormForType();
+    }
+
+    /**
+     * Re-runs the validator without surfacing every keystroke as a red error —
+     * we only show the validation label once the user has actually typed
+     * something and it's wrong. Save stays disabled until the form is valid.
+     */
+    private void revalidateLive() {
+        if (saveBtn == null) return; // not configured yet (early bind)
+        UnifiedDnsRecord candidate = buildRecord();
+        String error = DnsRecordValidator.validate(candidate);
+        String hostText = hostnameField.getText();
+        String valueText = typeCombo.getValue() == UnifiedDnsRecord.RecordType.TXT
+                ? valueTxtArea.getText() : valueField.getText();
+        boolean userHasTyped = (hostText != null && !hostText.isBlank())
+                || (valueText != null && !valueText.isBlank());
+
+        saveBtn.setDisable(error != null);
+        if (error != null && userHasTyped) {
+            validationLabel.setText(error);
+            validationLabel.setVisible(true);
+            validationLabel.setManaged(true);
+        } else {
+            validationLabel.setVisible(false);
+            validationLabel.setManaged(false);
+        }
     }
 
     // ==================== Footer ====================
@@ -204,11 +248,15 @@ public class DnsRecordEditDialog extends BaseDialog<UnifiedDnsRecord> {
             close();
         });
 
-        Button saveBtn = new Button("Save Record");
+        saveBtn = new Button("Save Record");
         stylePrimaryButton(saveBtn);
         saveBtn.setOnAction(e -> handleSave());
 
         setFooterButtons(cancelBtn, saveBtn);
+
+        // Initial validity check — empty form should leave Save disabled
+        // (CREATE mode) but still allow EDIT to save unchanged records.
+        revalidateLive();
     }
 
     // ==================== Dynamic Form Updates ====================
@@ -249,8 +297,23 @@ public class DnsRecordEditDialog extends BaseDialog<UnifiedDnsRecord> {
         valueTxtBox.setVisible(isTxt);
         valueTxtBox.setManaged(isTxt);
 
-        // Update value field prompt text based on type
+        // Update value field prompt text + type-help one-liner.
         updateValuePrompt(selectedType);
+        if (typeHelpLabel != null) {
+            typeHelpLabel.setText(switch (selectedType) {
+                case A    -> "Maps the hostname to an IPv4 address.";
+                case AAAA -> "Maps the hostname to an IPv6 address.";
+                case CNAME -> "Aliases this hostname to another DNS name.";
+                case TXT  -> "Free-form text — used for SPF, DKIM, DMARC, verification, etc.";
+                case MX   -> "Routes mail for the hostname to a mail server (lower priority wins).";
+                case NS   -> "Delegates the hostname to a nameserver.";
+                case SRV  -> "Locates a service (priority, weight, port + target host).";
+                case CAA  -> "Restricts which CAs may issue certs for the hostname.";
+                case PTR  -> "Reverse DNS — maps an IP back to a hostname.";
+                case SOA  -> "Zone authority record (rarely edited manually).";
+            });
+        }
+        revalidateLive();
     }
 
     /**

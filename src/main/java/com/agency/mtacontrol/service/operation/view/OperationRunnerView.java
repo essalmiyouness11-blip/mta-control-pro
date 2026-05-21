@@ -178,47 +178,68 @@ public class OperationRunnerView<I, O> extends VBox {
         // buildTargetTable(state), bindState() swaps it in below — doing the
         // swap there (not here) means the custom view can bind directly to
         // the live ExecutionState without an awkward second-pass rebinding.
+        // The body split keeps the targets table. Log moves to the bottom
+        // drawer below so it's always visible regardless of split divider.
+        // Targets table gets a sensible minimum so it doesn't collapse when
+        // the log drawer is expanded with lots of lines.
         SplitPane bodySplit = new SplitPane();
         bodySplit.getStyleClass().add("operation-runner-body");
-        bodySplit.getItems().addAll(targetTable, logConsole);
-        // Give the table the majority of the space — it's the primary surface
-        // users scan while work runs. 0.48 left too many columns cramped when
-        // ops declare 8+ columns (Renew IPs has Instance/Private/Old/New/RDNS/
-        // PTR/SPF/DMARC/Status).
-        bodySplit.setDividerPositions(0.70);
+        bodySplit.getItems().add(targetTable);
+        targetTable.setMinHeight(220);
         VBox.setVgrow(bodySplit, Priority.ALWAYS);
         this.bodySplit = bodySplit;
 
         contentSwap = new StackPane();
         contentSwap.setPadding(new Insets(0));
-        VBox.setVgrow(contentSwap, Priority.ALWAYS);
+        VBox.setVgrow(contentSwap, Priority.SOMETIMES);
         contentSwap.getChildren().add(bodySplit);
 
-        // Escape hatch: when the operation disowns the standard split body
-        // (SetPtr's grouped view, renewal wizard etc.) we hide contentSwap
-        // and render the log in a collapsible drawer so it stays reachable.
-        logDrawer = new javafx.scene.control.TitledPane("Log", logConsole);
-        logDrawer.setExpanded(false);
-        logDrawer.setVisible(false);
-        logDrawer.setManaged(false);
+        // Log drawer: always-visible bottom panel, expanded by default. Uses
+        // Priority.ALWAYS so it claims any remaining vertical space — the
+        // dialog previously had a blank white gap below the targets because
+        // SOMETIMES priority isn't enough to win against a fixed-size
+        // sibling. ALWAYS forces it to fill, which is what users expect from
+        // a streaming log panel.
+        // Custom graphic in the TitledPane header: icon + label + live count.
+        org.kordamp.ikonli.javafx.FontIcon logIcon = new org.kordamp.ikonli.javafx.FontIcon(
+                org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.TERMINAL);
+        logIcon.setIconSize(12);
+        logIcon.setIconColor(javafx.scene.paint.Color.web(AppTheme.textSecondary()));
+        javafx.scene.control.Label logTitleLabel = new javafx.scene.control.Label("Execution log");
+        logTitleLabel.setStyle("-fx-font-size: 12px; -fx-font-weight: 700; -fx-text-fill: "
+                + AppTheme.textPrimary() + ";");
+        javafx.scene.layout.Region drawerSpacer = new javafx.scene.layout.Region();
+        HBox.setHgrow(drawerSpacer, Priority.ALWAYS);
+        javafx.scene.control.Label logLiveBadge = new javafx.scene.control.Label("LIVE");
+        logLiveBadge.setStyle("-fx-font-size: 9px; -fx-font-weight: 800; "
+                + "-fx-background-color: " + AppTheme.DANGER + "; "
+                + "-fx-text-fill: white; "
+                + "-fx-padding: 2 6 2 6; -fx-background-radius: 8;");
+        HBox drawerHeader = new HBox(8, logIcon, logTitleLabel, drawerSpacer, logLiveBadge);
+        drawerHeader.setAlignment(Pos.CENTER_LEFT);
+        drawerHeader.setMinWidth(0);
+        drawerHeader.setMaxWidth(Double.MAX_VALUE);
+        // The TitledPane chevron + this graphic share the header row.
+        logDrawer = new javafx.scene.control.TitledPane();
+        logDrawer.setGraphic(drawerHeader);
+        // Make the graphic expand horizontally with the pane so the LIVE pill
+        // hugs the right edge.
+        drawerHeader.prefWidthProperty().bind(
+                logDrawer.widthProperty().subtract(40));
+        logDrawer.setContent(logConsole);
+        logDrawer.setExpanded(true);
+        logDrawer.setCollapsible(true);
+        logDrawer.setAnimated(true);
         logDrawer.getStyleClass().add("runner-log-drawer");
-        VBox.setVgrow(logDrawer, Priority.SOMETIMES);
+        logConsole.setMinHeight(180);
+        logDrawer.setMinHeight(220);
+        VBox.setVgrow(logDrawer, Priority.ALWAYS);
+        // Op-specific overrides still work: ops that explicitly disown the
+        // split body (renewal wizard's custom grouped view) hide contentSwap
+        // and rely on the drawer.
         if (!operation.wantsSplitBody()) {
-            // Detach logConsole from the split pane (already a child of the
-            // TitledPane) and hide the split body; the artifact pane will
-            // own the main content region, log in the drawer.
-            bodySplit.getItems().remove(logConsole);
             contentSwap.setVisible(false);
             contentSwap.setManaged(false);
-            logDrawer.setVisible(true);
-            logDrawer.setManaged(true);
-        } else if (!operation.wantsLogInSplit()) {
-            // Table-only mode: keep the split body visible but remove the log
-            // from it, so the target table gets the full dialog width. Log
-            // goes into the bottom drawer instead.
-            bodySplit.getItems().remove(logConsole);
-            logDrawer.setVisible(true);
-            logDrawer.setManaged(true);
         }
 
         // ========== Result slot holder ==========
@@ -341,6 +362,25 @@ public class OperationRunnerView<I, O> extends VBox {
             }
         });
         setFocusTraversable(true);
+
+        // Defensive stylesheet load — the launcher (OperationLaunchSupport)
+        // adds aws-theme.css to its scene, but some entry points construct
+        // OperationRunnerView directly without going through the launcher
+        // (e.g. embedded preview, future detach-to-tab). Without aws-theme,
+        // .log-console renders with no background → white-on-white text →
+        // users see an empty panel and assume nothing's running. Idempotent:
+        // we only add if missing.
+        sceneProperty().addListener((obs, oldS, ns) -> {
+            if (ns == null) return;
+            try {
+                String aws = getClass().getResource("/css/aws-theme.css").toExternalForm();
+                if (!ns.getStylesheets().contains(aws)) ns.getStylesheets().add(aws);
+            } catch (Exception ignored) {}
+            try {
+                String table = getClass().getResource("/css/table-styles.css").toExternalForm();
+                if (!ns.getStylesheets().contains(table)) ns.getStylesheets().add(table);
+            } catch (Exception ignored) {}
+        });
 
         // Hook into Stage close (X button, Alt+F4, OS close menu) so the
         // window X doesn't orphan a running AWS job. Waits until attached

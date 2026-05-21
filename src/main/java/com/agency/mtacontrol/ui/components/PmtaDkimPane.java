@@ -97,6 +97,14 @@ public class PmtaDkimPane extends VBox {
     // Scan state
     private volatile boolean scanning = false;
 
+    /** Optional live source. When set (via {@link #setServerSupplier}), the
+     *  dialog openers re-read the full server pool at click time instead of
+     *  using {@code allServers} (which was the snapshot at pane construction).
+     *  This fixes the case where the user opens DKIM & Signing before
+     *  discovery completes — the cached pane would otherwise expose an empty
+     *  picker forever. */
+    private java.util.function.Supplier<List<Server>> serverSupplier;
+
     public PmtaDkimPane(VaultService vaultService, List<Server> allServers) {
         super(AppTheme.SPACING_LG);
         this.vaultService = vaultService;
@@ -262,8 +270,33 @@ public class PmtaDkimPane extends VBox {
         contentContainer.setVisible(false);
         contentContainer.setManaged(false);
 
+        // Filter field — wraps `keyList` in a FilteredList and updates the
+        // predicate per keystroke. Lets users find one server out of 50+
+        // without scrolling. Filter matches server / domain / selector / status.
+        dkimSearchField = new javafx.scene.control.TextField();
+        dkimSearchField.setPromptText("Search server, domain, selector, status…");
+        dkimSearchField.getStyleClass().add("styled-input");
+        dkimSearchField.setPrefWidth(300);
+        dkimSearchField.textProperty().addListener((o, ov, nv) -> {
+            String q = nv == null ? "" : nv.trim().toLowerCase();
+            if (q.isEmpty()) {
+                filteredKeyList.setPredicate(k -> true);
+            } else {
+                filteredKeyList.setPredicate(k -> {
+                    if (k == null) return false;
+                    return contains(k.server, q) || contains(k.serverIp, q)
+                            || contains(k.domain, q) || contains(k.selector, q)
+                            || contains(k.status, q);
+                });
+            }
+        });
+        Region toolbarSpacer = new Region();
+        HBox.setHgrow(toolbarSpacer, Priority.ALWAYS);
         HBox dkimTableToolbar = new com.agency.mtacontrol.ui.TableViewEnhancer<>(keysTable).buildCompactToolbar();
-        content.getChildren().addAll(loadingBar, dkimTableToolbar, keysTable, scanLogPane, detailsPane, contentContainer);
+        HBox topRow = new HBox(8, dkimSearchField, toolbarSpacer, dkimTableToolbar);
+        topRow.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(dkimTableToolbar, Priority.NEVER);
+        content.getChildren().addAll(loadingBar, topRow, keysTable, scanLogPane, detailsPane, contentContainer);
         return content;
     }
 
@@ -318,10 +351,18 @@ public class PmtaDkimPane extends VBox {
         });
     }
 
+    /** Wraps {@link #keyList} so the dashboard search field can filter the
+     *  table without mutating the source list. */
+    private final javafx.collections.transformation.FilteredList<DkimKeyInfo> filteredKeyList =
+            new javafx.collections.transformation.FilteredList<>(keyList, k -> true);
+    /** Search field declared at table-build time, mounted into the dashboard
+     *  toolbar so users can filter 50+ servers. */
+    private javafx.scene.control.TextField dkimSearchField;
+
     @SuppressWarnings("unchecked")
     private TableView<DkimKeyInfo> buildKeysTable() {
         TableView<DkimKeyInfo> table = new TableView<>();
-        table.setItems(keyList);
+        table.setItems(filteredKeyList);
         table.setEditable(true);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         // Placeholder only shown when zero servers are configured
@@ -468,7 +509,45 @@ public class PmtaDkimPane extends VBox {
             }
         });
 
-        table.getColumns().addAll(selectCol, serverCol, domainCol, selectorCol, pathCol, sizeCol, statusCol);
+        // DNS verification column — pill chip showing whether the published
+        // TXT record at <selector>._domainkey.<domain> matches the deployed
+        // key. Filled in asynchronously after scan completes (so it doesn't
+        // block scan results). Empty for rows without a key.
+        TableColumn<DkimKeyInfo, DnsVerification> dnsCol = new TableColumn<>("DNS");
+        dnsCol.setCellValueFactory(cd ->
+                new javafx.beans.property.SimpleObjectProperty<>(cd.getValue().dnsVerification));
+        dnsCol.prefWidthProperty().bind(table.widthProperty().multiply(0.10));
+        dnsCol.setMinWidth(80);
+        dnsCol.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(DnsVerification item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) { setGraphic(null); setText(null); return; }
+                String label;
+                String color;
+                switch (item) {
+                    case MATCH -> { label = "Match"; color = AppTheme.SUCCESS; }
+                    case MISMATCH -> { label = "Mismatch"; color = AppTheme.DANGER; }
+                    case MISSING -> { label = "Not Found"; color = AppTheme.WARNING; }
+                    case ERROR -> { label = "Error"; color = AppTheme.DANGER; }
+                    case CHECKING -> { label = "Checking…"; color = AppTheme.NEUTRAL; }
+                    default -> { label = "—"; color = AppTheme.NEUTRAL; }
+                }
+                Label chip = new Label(label);
+                chip.setStyle("-fx-background-color: " + color + "22; "
+                        + "-fx-text-fill: " + color + "; "
+                        + "-fx-font-size: 10px; -fx-font-weight: 700; "
+                        + "-fx-padding: 3 10 3 10; -fx-background-radius: 10;");
+                DkimKeyInfo row = getTableRow() == null ? null : getTableRow().getItem();
+                if (row != null && row.dnsDetail != null && !row.dnsDetail.isEmpty()) {
+                    chip.setTooltip(new Tooltip(row.dnsDetail));
+                }
+                setGraphic(chip);
+                setText(null);
+            }
+        });
+
+        table.getColumns().addAll(selectCol, serverCol, domainCol, selectorCol, pathCol, sizeCol, dnsCol, statusCol);
 
         // Row selection listener
         table.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
@@ -610,7 +689,15 @@ public class PmtaDkimPane extends VBox {
 
                 Platform.runLater(() -> scanLabel.setText("Scanning " + totalServers + " servers for DKIM keys..."));
 
-                // Parallel scan via CompletableFuture
+                // Parallel scan via CompletableFuture — capped at 8 to avoid
+                // SSH handshake/FD storms on large fleets. ForkJoinPool.common
+                // (default) is unbounded which spiked CPU + kernel FDs when
+                // scanning 100+ servers.
+                java.util.concurrent.ExecutorService scanPool =
+                        java.util.concurrent.Executors.newFixedThreadPool(
+                                Math.min(8, Math.max(1, serversWithCreds.size())),
+                                r -> { Thread t = new Thread(r, "dkim-scan");
+                                       t.setDaemon(true); return t; });
                 List<CompletableFuture<Void>> futures = serversWithCreds.stream()
                         .map(swc -> CompletableFuture.runAsync(() -> {
                             try {
@@ -627,8 +714,11 @@ public class PmtaDkimPane extends VBox {
                                 int done = completed.incrementAndGet();
                                 Platform.runLater(() -> scanLabel.setText("Scanning " + done + "/" + totalServers + " servers..."));
                             }
-                        }))
+                        }, scanPool))
                         .collect(Collectors.toList());
+                // Shut down the pool once all scans are queued — it'll drain
+                // the pending tasks then exit. Caller doesn't need to await.
+                scanPool.shutdown();
 
                 // Wait for all scans to complete (with timeout to prevent indefinite hang)
                 try {
@@ -684,6 +774,11 @@ public class PmtaDkimPane extends VBox {
                     // Persist discovered keys to vault
                     saveScanResultsToVault();
 
+                    // Kick off DNS verification for every row that has a key
+                    // (domain + selector + the deployed key). Async per row;
+                    // updates the DNS column chip as each lookup returns.
+                    triggerDnsVerificationForScannedRows();
+
                     ToastNotification.show(
                             "DKIM scan complete: " + allKeys.size() + " keys found across " + totalServers + " servers",
                             ToastNotification.Type.SUCCESS, 4000);
@@ -703,14 +798,35 @@ public class PmtaDkimPane extends VBox {
     }
 
     private void scanSelectedServers(List<DkimKeyInfo> selected) {
-        // Filter allServers to only those matching selected rows by name
+        // Filter to only those matching selected rows by name. Read from the
+        // live supplier (current discovery) when wired, falling back to the
+        // construction-time snapshot. Without the supplier path, rows that
+        // appeared via the vault-saved-keys fallback (line ~1153) couldn't be
+        // scanned — selectedNames matched the row name but allServers (stale
+        // snapshot) was missing the corresponding Server, so the filter
+        // produced an empty list and the toast fired "No servers selected".
         java.util.Set<String> selectedNames = selected.stream()
                 .map(k -> k.server)
                 .collect(Collectors.toSet());
 
-        scanServers(allServers.stream()
-                .filter(s -> selectedNames.contains(s.getDisplayName()))
-                .collect(Collectors.toList()));
+        List<Server> pool = serverSupplier != null ? serverSupplier.get() : null;
+        if (pool == null || pool.isEmpty()) pool = allServers;
+
+        List<Server> matched = pool.stream()
+                .filter(s -> s.getDisplayName() != null && selectedNames.contains(s.getDisplayName()))
+                .collect(Collectors.toList());
+
+        if (matched.isEmpty()) {
+            // Genuine "no live server backs this row" case — usually because
+            // discovery hasn't run yet. Tell the user what to do instead of
+            // the vague "no servers selected".
+            ToastNotification.show(
+                    "Couldn't find live servers for the checked rows. "
+                    + "Run discovery first (refresh the AWS / Azure tab), then retry.",
+                    ToastNotification.Type.WARNING, 4500);
+            return;
+        }
+        scanServers(matched);
     }
 
     private List<DkimKeyInfo> scanServer(Server server, Credentials.SshCredentials credentials) {
@@ -841,21 +957,29 @@ public class PmtaDkimPane extends VBox {
         detailsPane.setVisible(true);
         detailsPane.setManaged(true);
 
-        // Load public key from server if key file exists
+        // Load public key from server if key file exists. Cached on the
+        // DkimKeyInfo so re-selecting a row doesn't trigger another SSH
+        // round-trip — without this, every row click cost a full SSH
+        // openssl call (~hundreds of ms over the network).
         if (keyInfo.keyFileExists) {
-            CompletableFuture.runAsync(() -> {
-                Credentials.SshCredentials cred = findSshCredentialsByServerName(keyInfo.server);
-                if (cred != null) {
-                    SshConnectionService.CommandResult pubKeyResult = sshService.executeCommand(
-                            cred, "openssl rsa -in " + keyInfo.keyPath + " -pubout 2>/dev/null");
-                    String pubKey = (pubKeyResult.isSuccess() && pubKeyResult.stdout != null)
-                            ? pubKeyResult.stdout.trim() : "Unable to read public key";
-
-                    Platform.runLater(() -> publicKeyArea.setContent(pubKey));
-                } else {
-                    Platform.runLater(() -> publicKeyArea.setContent("SSH credentials not available"));
-                }
-            });
+            if (keyInfo.cachedPubKey != null) {
+                publicKeyArea.setContent(keyInfo.cachedPubKey);
+            } else {
+                publicKeyArea.setContent("Loading public key…");
+                CompletableFuture.runAsync(() -> {
+                    Credentials.SshCredentials cred = findSshCredentialsByServerName(keyInfo.server);
+                    if (cred != null) {
+                        SshConnectionService.CommandResult pubKeyResult = sshService.executeCommand(
+                                cred, "openssl rsa -in " + keyInfo.keyPath + " -pubout 2>/dev/null");
+                        String pubKey = (pubKeyResult.isSuccess() && pubKeyResult.stdout != null)
+                                ? pubKeyResult.stdout.trim() : "Unable to read public key";
+                        keyInfo.cachedPubKey = pubKey;
+                        Platform.runLater(() -> publicKeyArea.setContent(pubKey));
+                    } else {
+                        Platform.runLater(() -> publicKeyArea.setContent("SSH credentials not available"));
+                    }
+                });
+            }
         } else {
             publicKeyArea.setContent("Key file does not exist at: " + keyInfo.keyPath);
         }
@@ -893,10 +1017,50 @@ public class PmtaDkimPane extends VBox {
     // ==================== Dialog Openers ====================
 
     private void openGenerateDialog() {
-        DkimConfigDialog dialog = new DkimConfigDialog(vaultService, allServers);
+        // Pull the live server pool at click time, not the snapshot from
+        // construction. If a Supplier is wired (set by MainController), we
+        // use it so newly-discovered servers show up without needing a pane
+        // rebuild. Falls back to the snapshot for legacy callers.
+        List<Server> live = serverSupplier != null ? serverSupplier.get() : null;
+        if (live == null || live.isEmpty()) live = allServers;
+
+        // Derive the dialog's pre-selection from the dashboard table's
+        // checkbox column. Without this, the dialog ignored the checked rows
+        // and opened with the entire pool pre-selected — duplicating the
+        // dashboard's job and making it look like the table's checkboxes
+        // didn't do anything. We match DkimKeyInfo.server (display name) back
+        // to Server objects in the live pool; falls back to the whole pool
+        // when nothing is checked so the dialog still works on first launch.
+        java.util.Set<String> checkedNames = new java.util.HashSet<>();
+        for (DkimKeyInfo info : keyList) {
+            if (info.selected.get() && info.server != null) checkedNames.add(info.server);
+        }
+        List<Server> preSelected;
+        if (!checkedNames.isEmpty()) {
+            preSelected = new ArrayList<>();
+            for (Server s : live) {
+                if (s.getDisplayName() != null && checkedNames.contains(s.getDisplayName())) {
+                    preSelected.add(s);
+                }
+            }
+            if (preSelected.isEmpty()) preSelected = live; // safety net — name mismatch
+        } else {
+            preSelected = live;
+        }
+
+        DkimConfigDialog dialog = new DkimConfigDialog(vaultService, preSelected, live);
         dialog.showAndWait();
         // Refresh scan after dialog closes
         scanAllServers();
+    }
+
+    /**
+     * Wires a live source so the dialog opener always reads the current
+     * server pool. Without this, a pane constructed before discovery
+     * completes would show "0 servers" forever in its picker.
+     */
+    public void setServerSupplier(java.util.function.Supplier<List<Server>> supplier) {
+        this.serverSupplier = supplier;
     }
 
     private void openDnsCheckerDialog() {
@@ -1129,6 +1293,125 @@ public class PmtaDkimPane extends VBox {
         }
     }
 
+    /** Null-safe case-insensitive contains. Used by the search predicate. */
+    private static boolean contains(String haystack, String needleLower) {
+        return haystack != null && haystack.toLowerCase().contains(needleLower);
+    }
+
+    /**
+     * Kick off DNS verification per row that has a deployed key. For each
+     * row: fetch the local public key (over SSH, cached), query the public
+     * TXT record at <selector>._domainkey.<domain>, parse the p= field and
+     * compare. Each row updates the DNS column chip as its lookup completes.
+     */
+    private void triggerDnsVerificationForScannedRows() {
+        com.agency.mtacontrol.service.dns.DnsVerificationService dns =
+                new com.agency.mtacontrol.service.dns.DnsVerificationService();
+        java.util.concurrent.ExecutorService pool =
+                java.util.concurrent.Executors.newFixedThreadPool(
+                        Math.min(6, Math.max(1, keyList.size())),
+                        r -> { Thread t = new Thread(r, "dkim-dns-verify");
+                               t.setDaemon(true); return t; });
+        for (DkimKeyInfo row : new ArrayList<>(keyList)) {
+            if (!row.keyFileExists || row.domain == null || row.domain.isBlank()
+                    || row.selector == null || row.selector.isBlank()) {
+                continue;
+            }
+            row.dnsVerification = DnsVerification.CHECKING;
+            Platform.runLater(keysTable::refresh);
+            pool.execute(() -> verifyDnsForRow(row, dns));
+        }
+        pool.shutdown();
+    }
+
+    /** Performs the lookup + compare for one row. Updates the row's
+     *  {@code dnsVerification} + {@code dnsDetail} fields and refreshes the
+     *  table on the FX thread. */
+    private void verifyDnsForRow(DkimKeyInfo row,
+                                  com.agency.mtacontrol.service.dns.DnsVerificationService dns) {
+        try {
+            // Get the local pub key (cached after first fetch).
+            String localP = ensurePublicKeyP(row);
+            if (localP == null || localP.isBlank()) {
+                row.dnsVerification = DnsVerification.ERROR;
+                row.dnsDetail = "Couldn't read local public key over SSH";
+                Platform.runLater(keysTable::refresh);
+                return;
+            }
+            String fqdn = row.selector + "._domainkey." + row.domain;
+            java.util.List<String> txts = dns.lookupTXT(fqdn);
+            if (txts == null || txts.isEmpty()) {
+                row.dnsVerification = DnsVerification.MISSING;
+                row.dnsDetail = "No TXT record at " + fqdn;
+                Platform.runLater(keysTable::refresh);
+                return;
+            }
+            // DNS TXT records are split into 255-byte chunks; concatenate.
+            String published = String.join("", txts);
+            String publishedP = extractDkimP(published);
+            if (publishedP == null) {
+                row.dnsVerification = DnsVerification.MISMATCH;
+                row.dnsDetail = "TXT found but no p= field at " + fqdn;
+            } else if (publishedP.equals(localP)) {
+                row.dnsVerification = DnsVerification.MATCH;
+                row.dnsDetail = "Published TXT matches deployed key";
+            } else {
+                row.dnsVerification = DnsVerification.MISMATCH;
+                row.dnsDetail = "Published p= differs from deployed key (rotated or stale)";
+            }
+        } catch (Exception e) {
+            row.dnsVerification = DnsVerification.ERROR;
+            row.dnsDetail = "Lookup error: " + e.getMessage();
+        }
+        Platform.runLater(keysTable::refresh);
+    }
+
+    /** Ensure the row has a cached public key, fetching it over SSH if not.
+     *  Returns the base64 body suitable for direct comparison with DKIM p=. */
+    private String ensurePublicKeyP(DkimKeyInfo row) {
+        if (row.cachedPubKey == null) {
+            try {
+                Credentials.SshCredentials cred = findSshCredentialsByServerName(row.server);
+                if (cred == null) return null;
+                SshConnectionService.CommandResult r = sshService.executeCommand(
+                        cred, "openssl rsa -in " + row.keyPath + " -pubout 2>/dev/null");
+                if (r.isSuccess() && r.stdout != null) {
+                    row.cachedPubKey = r.stdout.trim();
+                }
+            } catch (Exception ignored) {}
+        }
+        if (row.cachedPubKey == null) return null;
+        return stripPemToBase64(row.cachedPubKey);
+    }
+
+    private static String stripPemToBase64(String pem) {
+        if (pem == null) return null;
+        StringBuilder sb = new StringBuilder();
+        boolean inside = false;
+        for (String line : pem.split("\\r?\\n")) {
+            String t = line.trim();
+            if (t.startsWith("-----BEGIN")) { inside = true; continue; }
+            if (t.startsWith("-----END"))   { inside = false; continue; }
+            if (inside) sb.append(t);
+        }
+        return sb.length() == 0 ? null : sb.toString();
+    }
+
+    /** Pulls the {@code p=} field out of a DKIM TXT record string. */
+    private static String extractDkimP(String txt) {
+        if (txt == null) return null;
+        int i = txt.indexOf("p=");
+        if (i < 0) return null;
+        String tail = txt.substring(i + 2);
+        // p= is the last field if present; stop at any subsequent ; or whitespace.
+        int end = tail.length();
+        for (int j = 0; j < tail.length(); j++) {
+            char c = tail.charAt(j);
+            if (c == ';' || c == ' ' || c == '\t') { end = j; break; }
+        }
+        return tail.substring(0, end).replaceAll("\\s+", "");
+    }
+
     // ==================== Inner Classes ====================
 
     private static class DkimKeyInfo {
@@ -1144,6 +1427,20 @@ public class PmtaDkimPane extends VBox {
         boolean signingEnabled;
         String status;      // "Valid", "Missing Key", "Not Signing", "Error"
         String errorMessage;
+        /** Cached public-key text fetched on first selection of this row so
+         *  re-clicking the same row doesn't re-run the SSH `openssl rsa -pubout`
+         *  command. Reset to null on rescan. */
+        String cachedPubKey;
+        /** DNS verification state — whether the published TXT record at
+         *  {@code <selector>._domainkey.<domain>} matches the deployed key. */
+        DnsVerification dnsVerification = DnsVerification.UNCHECKED;
+        /** Optional human-readable detail (mismatch reason, lookup error). */
+        String dnsDetail;
+    }
+
+    /** DNS verification states for the dashboard column. */
+    private enum DnsVerification {
+        UNCHECKED, CHECKING, MATCH, MISMATCH, MISSING, ERROR
     }
 
     private static class ServerWithCreds {

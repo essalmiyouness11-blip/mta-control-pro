@@ -7,7 +7,7 @@
 set -e
 
 APP_NAME="MTA Control Center"
-APP_VERSION="2.1.1"
+APP_VERSION="2.1.2"
 PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
 TARGET_DIR="${PROJECT_DIR}/target"
 PORTABLE_DIR="${TARGET_DIR}/portable-win/${APP_NAME}"

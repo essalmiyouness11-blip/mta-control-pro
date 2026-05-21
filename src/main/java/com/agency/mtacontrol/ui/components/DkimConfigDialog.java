@@ -49,12 +49,34 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
     private static final Logger log = LoggerFactory.getLogger(DkimConfigDialog.class);
 
     private final VaultService vaultService;
+    /** Full pool of servers the user may pick from. Drives the in-dialog
+     *  picker so the operator can target ANY server, not just whatever was
+     *  pre-selected in the calling view. */
+    private final List<Server> availableServers;
+    /** Live selection — the subset of availableServers the user has checked
+     *  in the picker. Initialised to the preSelected list from the caller and
+     *  kept in sync with the picker's selectionModel. Downstream code reads
+     *  this when actually applying DKIM. */
     private final List<Server> servers;
     private final DkimService dkimService;
     private final SshConnectionService sshConnectionService;
+    private Label headerSubtitleLabel;
 
-    // Server selection
-    private ListView<String> serverListView;
+    // Server selection — Server-typed checkbox list (replaces the old
+    // string-based ListView). Selection state is owned per-Server so we don't
+    // have to round-trip through display strings.
+    private ListView<Server> serverListView;
+    /** Tracks the checked subset of {@link #availableServers}. Updated by
+     *  per-row checkbox cells; mirrored into {@link #servers} on every change. */
+    private final java.util.Set<Server> checkedServers = new java.util.HashSet<>();
+    private Label serverSummaryLabel;
+    private Button showAllToggleBtn;
+    /** When true, the picker exposes the full pool. When false (default), it
+     *  only shows the caller's pre-selected subset — matching what the user
+     *  ticked in the source table. The user clicks "Add more servers…" to
+     *  expand. */
+    private boolean showAllServers = false;
+    private java.util.List<Server> initialPreSelection = new java.util.ArrayList<>();
 
     // SSH Resolution
     private Label sshResolutionStatus;
@@ -98,9 +120,35 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
 
     // Progress
 
+    /**
+     * Legacy single-list constructor — keeps the dialog functional for
+     * callers that haven't been migrated to pass the full server pool yet.
+     * Treats the provided list as BOTH the preselection AND the available
+     * pool, so the picker shows only those servers (current behaviour).
+     */
     public DkimConfigDialog(VaultService vaultService, List<Server> servers) {
+        this(vaultService, servers, servers);
+    }
+
+    /**
+     * Full constructor: the picker exposes {@code availableServers} as the
+     * choice pool, with {@code preSelected} initially highlighted. The user
+     * can add or remove any server from the target list inside the dialog
+     * (the SPF/DMARC dialog uses the same pattern). When the user clicks
+     * Configure DKIM, the actual operation runs against the live selection,
+     * not the constructor's preSelection.
+     */
+    public DkimConfigDialog(VaultService vaultService,
+                            List<Server> preSelected,
+                            List<Server> availableServers) {
         this.vaultService = vaultService;
-        this.servers = servers != null ? servers : new ArrayList<>();
+        List<Server> pool = availableServers != null && !availableServers.isEmpty()
+                ? new ArrayList<>(availableServers)
+                : (preSelected != null ? new ArrayList<>(preSelected) : new ArrayList<>());
+        this.availableServers = pool;
+        // Start `servers` (the live selection) as the preSelected subset;
+        // we'll keep it in sync with the listview's selectionModel below.
+        this.servers = new ArrayList<>(preSelected != null ? preSelected : pool);
         this.dkimService = new DkimService();
         this.sshConnectionService = new SshConnectionService();
 
@@ -110,17 +158,77 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
         setResizable(true);
 
         DialogPane dialogPane = getDialogPane();
-        dialogPane.getStyleClass().add("bg-primary");
+        dialogPane.getStyleClass().add("bg-surface");
 
-        // Custom flat header
-        VBox headerBox = new VBox(4);
+        // Explicitly load the app theme stylesheets into the dialog pane.
+        // Without this, the DialogPane has no parent Scene to inherit from
+        // (the dialog is initModality(NONE) with no owner), and *none* of
+        // the .styled-input / .button-primary / .card / .toggle-switch /
+        // .chip CSS classes resolve — defaulting to bare JavaFX styling.
+        // That's why earlier visual changes "didn't work" — the classes were
+        // attached but never had a stylesheet to look them up in.
+        try {
+            String awsTheme = getClass().getResource("/css/aws-theme.css").toExternalForm();
+            if (!dialogPane.getStylesheets().contains(awsTheme)) {
+                dialogPane.getStylesheets().add(awsTheme);
+            }
+        } catch (Exception ignored) {}
+        try {
+            String tableStyles = getClass().getResource("/css/table-styles.css").toExternalForm();
+            if (!dialogPane.getStylesheets().contains(tableStyles)) {
+                dialogPane.getStylesheets().add(tableStyles);
+            }
+        } catch (Exception ignored) {}
+        // Push stylesheets onto the dialog's *Scene* (not just the pane). The
+        // Scene is created by JavaFX on first show, and child stages launched
+        // from this dialog (OperationRunnerView) copy stylesheets from the
+        // parent's Scene — so without this, the runner window opens with zero
+        // theme classes resolved (log console renders white-on-white, buttons
+        // look like default JavaFX). Also applies dark/high-contrast classes.
+        setOnShown(e -> {
+            try {
+                javafx.scene.Scene scene = dialogPane.getScene();
+                if (scene == null) return;
+                try {
+                    String aws = getClass().getResource("/css/aws-theme.css").toExternalForm();
+                    if (!scene.getStylesheets().contains(aws)) scene.getStylesheets().add(aws);
+                } catch (Exception ignored) {}
+                try {
+                    String table = getClass().getResource("/css/table-styles.css").toExternalForm();
+                    if (!scene.getStylesheets().contains(table)) scene.getStylesheets().add(table);
+                } catch (Exception ignored) {}
+                try {
+                    com.agency.mtacontrol.ui.ThemeManager.getInstance().applyThemeToScene(scene);
+                } catch (Exception ignored) {}
+            } catch (Exception ignored) {}
+        });
+
+        // Header built from the app's standard CSS classes so it picks up
+        // the same look as every other modern dialog (matches BaseDialog).
+        // No inline styling: light/dark/high-contrast themes auto-apply via
+        // .dialog-header / .dialog-title / .dialog-description / .dialog-header-badge.
+        org.kordamp.ikonli.javafx.FontIcon headerIcon = new org.kordamp.ikonli.javafx.FontIcon(
+                org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.KEY);
+        headerIcon.setIconSize(22);
+        headerIcon.setIconColor(javafx.scene.paint.Color.web(AppTheme.PRIMARY));
+
+        Label headerTitleLabel = new Label("DKIM Configuration");
+        headerTitleLabel.getStyleClass().add("dialog-title");
+        headerSubtitleLabel = new Label("Configure DKIM signing for " + this.servers.size() + " server(s)");
+        headerSubtitleLabel.getStyleClass().add("dialog-description");
+        VBox titleStack = new VBox(2, headerTitleLabel, headerSubtitleLabel);
+
+        Label badge = new Label("PowerMTA");
+        badge.getStyleClass().add("dialog-header-badge");
+
+        javafx.scene.layout.Region headerSpacer = new javafx.scene.layout.Region();
+        HBox.setHgrow(headerSpacer, Priority.ALWAYS);
+
+        HBox headerRow = new HBox(14, headerIcon, titleStack, headerSpacer, badge);
+        headerRow.setAlignment(Pos.CENTER_LEFT);
+
+        VBox headerBox = new VBox(headerRow);
         headerBox.getStyleClass().add("dialog-header");
-        headerBox.setPadding(new javafx.geometry.Insets(20, 24, 16, 24));
-        Label headerTitleLabel = new Label("DKIM Configuration for PowerMTA");
-        headerTitleLabel.getStyleClass().add("label-title");
-        Label headerSubtitleLabel = new Label("Configure DKIM signing for " + this.servers.size() + " server(s)");
-        headerSubtitleLabel.getStyleClass().add("label-caption");
-        headerBox.getChildren().addAll(headerTitleLabel, headerSubtitleLabel);
         dialogPane.setHeader(headerBox);
 
         ScrollPane scrollPane = new ScrollPane(buildContent());
@@ -131,39 +239,49 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
 
         dialogPane.setContent(scrollPane);
         dialogPane.getButtonTypes().addAll(ButtonType.APPLY, ButtonType.CANCEL);
-        dialogPane.setPrefWidth(900);
-        dialogPane.setPrefHeight(750);
-        dialogPane.setMinHeight(500);
 
+        // Responsive sizing: cap at 1100px wide for huge monitors, scale down
+        // to 720px min so it fits on 1280x800 laptops without horizontal
+        // scrolling. Height is bounded so the user always sees the footer
+        // (Apply / Cancel) even on short screens — the scroll pane handles
+        // long form bodies.
+        javafx.geometry.Rectangle2D screen = javafx.stage.Screen.getPrimary().getVisualBounds();
+        double targetW = Math.min(1100, Math.max(720, screen.getWidth() * 0.55));
+        double targetH = Math.min(820, Math.max(540, screen.getHeight() * 0.78));
+        dialogPane.setPrefWidth(targetW);
+        dialogPane.setPrefHeight(targetH);
+        dialogPane.setMinWidth(720);
+        dialogPane.setMinHeight(540);
+
+        // Apply modern .styled-* CSS classes to every input in one sweep so
+        // the form matches the rest of the app: 8px-radius fields, primary
+        // focus glow, larger touch target heights — without editing every
+        // declaration site.
+        applyModernInputStyles(scrollPane);
+
+        // Footer: single primary "Apply" + ghost Cancel. The legacy "Run in
+        // Advanced View" button has been removed because Apply now routes
+        // through the same OperationRunnerView path — having two buttons that
+        // do the same thing was UI noise and confused new users.
         Button applyButton = (Button) dialogPane.lookupButton(ButtonType.APPLY);
-        applyButton.setText("Configure DKIM");
+        applyButton.setText("Apply DKIM Configuration");
         applyButton.getStyleClass().add("button-primary");
-
+        // Beefy primary CTA: visible shadow, slightly larger touch target.
+        applyButton.setStyle("-fx-pref-height: 42; -fx-font-size: 13px; "
+                + "-fx-font-weight: 700; -fx-padding: 0 22 0 18; "
+                + "-fx-background-radius: 10; "
+                + "-fx-effect: dropshadow(gaussian, rgba(59,130,246,0.35), 8, 0, 0, 2);");
+        org.kordamp.ikonli.javafx.FontIcon applyIcon = new org.kordamp.ikonli.javafx.FontIcon(
+                org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.PLAY_CIRCLE);
+        applyIcon.setIconSize(14);
+        applyIcon.setIconColor(javafx.scene.paint.Color.WHITE);
+        applyButton.setGraphic(applyIcon);
+        applyButton.setTooltip(new javafx.scene.control.Tooltip(
+                "Review confirmation, then run via the unified operation runner — "
+                + "per-server live status, retries, streaming logs, exportable DNS records."));
         applyButton.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
             event.consume();
             confirmAndApply();
-        });
-
-        // "Advanced View" entry point — routes the same validated inputs
-        // through DkimConfigOperation + OperationRunnerView so users can
-        // compare the unified runner against the legacy execution panel.
-        // Intentionally additive: the legacy Apply path stays live during
-        // the pilot so regressions are easy to spot and revert.
-        dialogPane.getButtonTypes().add(0,
-                new ButtonType("Run in Advanced View", javafx.scene.control.ButtonBar.ButtonData.OTHER));
-        Button advancedBtn = (Button) dialogPane.lookupButton(
-                dialogPane.getButtonTypes().get(0));
-        advancedBtn.getStyleClass().addAll("button", "button-secondary");
-        org.kordamp.ikonli.javafx.FontIcon advIcon =
-                new org.kordamp.ikonli.javafx.FontIcon(org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.ROCKET);
-        advIcon.setIconSize(12);
-        advancedBtn.setGraphic(advIcon);
-        advancedBtn.setTooltip(new javafx.scene.control.Tooltip(
-                "Open the unified operation runner: phase stepper, per-server live status, "
-                + "DNS records artifact, streaming logs, retry failed."));
-        advancedBtn.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
-            event.consume();
-            launchInAdvancedRunner();
         });
 
         Node cancelBtn = dialogPane.lookupButton(ButtonType.CANCEL);
@@ -175,14 +293,34 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
     }
 
     private VBox buildContent() {
-        VBox content = new VBox(20);
+        VBox content = new VBox(18);
         content.setPadding(new Insets(AppTheme.SPACING_LG));
 
         try {
-            content.getChildren().add(wrapInCard("Target Servers", buildServerSection()));
-            content.getChildren().add(wrapInCard("SSH Connection", buildSshSection()));
-            content.getChildren().add(wrapInCard("DKIM Configuration", buildDkimSection()));
-            content.getChildren().add(wrapInCard("DNS Records (Optional)", buildDnsSection()));
+            content.getChildren().add(wrapInCard(
+                    1, "Target Servers",
+                    "Pick which servers will receive DKIM",
+                    org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.SERVER,
+                    "Required", AppTheme.PRIMARY,
+                    buildServerSection()));
+            content.getChildren().add(wrapInCard(
+                    2, "SSH Connection",
+                    "How we'll authenticate to each target server",
+                    org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.PLUG,
+                    "Auto-resolved", AppTheme.SUCCESS,
+                    buildSshSection()));
+            content.getChildren().add(wrapInCard(
+                    3, "DKIM Configuration",
+                    "Signing key, selector, and PowerMTA wiring",
+                    org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.KEY,
+                    "Required", AppTheme.PRIMARY,
+                    buildDkimSection()));
+            content.getChildren().add(wrapInCard(
+                    4, "DNS Records",
+                    "Auto-publish the DKIM TXT record at your DNS provider",
+                    org.kordamp.ikonli.fontawesome5.FontAwesomeSolid.GLOBE,
+                    "Optional", "#94A3B8",
+                    buildDnsSection()));
         } catch (Exception e) {
             log.error("Error building DKIM dialog content", e);
             content.getChildren().add(new Label("Error building dialog: " + ErrorSuggestionEngine.friendly(e)));
@@ -191,46 +329,309 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
         return content;
     }
 
-    private VBox wrapInCard(String title, VBox content) {
-        VBox card = new VBox(AppTheme.SPACING_SM);
-        card.setPadding(new Insets(AppTheme.SPACING_LG));
-        card.getStyleClass().add("card");
+    /**
+     * Walks the dialog's scene graph and attaches the modern .styled-*
+     * CSS classes to every form control. Single-pass post-build so the
+     * individual field declarations stay terse — no need to remember to
+     * add a class on each new input. The classes give:
+     *   - .styled-input  → 40px height, 8px radius, primary-blue focus glow
+     *   - .styled-combo  → matching combo styling
+     *   - .styled-textarea → mono-font textarea with focus glow
+     *   - .styled-checkbox → larger, themed checkbox
+     */
+    private void applyModernInputStyles(javafx.scene.Parent root) {
+        java.util.Deque<javafx.scene.Node> stack = new java.util.ArrayDeque<>();
+        stack.push(root);
+        while (!stack.isEmpty()) {
+            javafx.scene.Node n = stack.pop();
+            if (n instanceof javafx.scene.control.TextArea ta) {
+                if (!ta.getStyleClass().contains("styled-textarea")) ta.getStyleClass().add("styled-textarea");
+            } else if (n instanceof javafx.scene.control.TextField tf) {
+                if (!tf.getStyleClass().contains("styled-input")) tf.getStyleClass().add("styled-input");
+            } else if (n instanceof javafx.scene.control.ComboBox<?> cb) {
+                if (!cb.getStyleClass().contains("styled-combo")) cb.getStyleClass().add("styled-combo");
+            } else if (n instanceof javafx.scene.control.CheckBox ck) {
+                if (!ck.getStyleClass().contains("styled-checkbox")) ck.getStyleClass().add("styled-checkbox");
+            }
+            // Recurse into children.
+            if (n instanceof javafx.scene.Parent p) {
+                for (javafx.scene.Node child : p.getChildrenUnmodifiable()) stack.push(child);
+            }
+            // ScrollPane.content is not in getChildren — descend explicitly.
+            if (n instanceof javafx.scene.control.ScrollPane sp && sp.getContent() != null) {
+                stack.push(sp.getContent());
+            }
+        }
+    }
+
+    /**
+     * Rebuilt section card: numbered step badge + icon + title + status pill
+     * + helper subtitle, with a top "rule" separating header from form body.
+     * Visually distinct sections give the dialog a clear flow instead of
+     * looking like a bag of fields.
+     */
+    private VBox wrapInCard(int stepNumber, String title, String subtitle,
+                            org.kordamp.ikonli.fontawesome5.FontAwesomeSolid iconType,
+                            String statusText, String statusColor,
+                            VBox content) {
+        // Numbered step badge — a 24px circle with the number, primary tint.
+        Label stepBadge = new Label(String.valueOf(stepNumber));
+        stepBadge.setMinSize(26, 26);
+        stepBadge.setMaxSize(26, 26);
+        stepBadge.setAlignment(Pos.CENTER);
+        stepBadge.setStyle("-fx-background-color: " + AppTheme.PRIMARY + "; "
+                + "-fx-text-fill: white; -fx-font-size: 12px; -fx-font-weight: 700; "
+                + "-fx-background-radius: 13;");
+
+        org.kordamp.ikonli.javafx.FontIcon icon = new org.kordamp.ikonli.javafx.FontIcon(iconType);
+        icon.setIconSize(16);
+        icon.setIconColor(javafx.scene.paint.Color.web(AppTheme.PRIMARY));
 
         Label titleLabel = new Label(title);
-        titleLabel.setStyle("-fx-font-size: " + AppTheme.FONT_MD + "px; -fx-font-weight: " +
-                AppTheme.FONT_WEIGHT_BOLD + "; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+        titleLabel.setStyle("-fx-font-size: 15px; -fx-font-weight: 700; "
+                + "-fx-text-fill: " + AppTheme.textPrimary() + ";");
 
-        card.getChildren().add(titleLabel);
+        // Right-aligned status pill that varies per section.
+        Label statusPill = new Label(statusText);
+        statusPill.setStyle("-fx-font-size: 10px; -fx-font-weight: 700; "
+                + "-fx-text-transform: uppercase; "
+                + "-fx-padding: 4 10 4 10; "
+                + "-fx-background-color: " + statusColor + "1F; "
+                + "-fx-text-fill: " + statusColor + "; "
+                + "-fx-background-radius: 10;");
+
+        javafx.scene.layout.Region titleSpacer = new javafx.scene.layout.Region();
+        HBox.setHgrow(titleSpacer, Priority.ALWAYS);
+
+        HBox titleRow = new HBox(10, stepBadge, icon, titleLabel, titleSpacer, statusPill);
+        titleRow.setAlignment(Pos.CENTER_LEFT);
+
+        Label subtitleLabel = new Label(subtitle);
+        subtitleLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: "
+                + AppTheme.textSecondary() + "; -fx-padding: 0 0 0 36;");
+        subtitleLabel.setWrapText(true);
+
+        javafx.scene.control.Separator headerRule = new javafx.scene.control.Separator();
+        headerRule.setStyle("-fx-padding: 4 0 4 0; -fx-opacity: 0.45;");
+
+        VBox card = new VBox(AppTheme.SPACING_SM, titleRow, subtitleLabel, headerRule);
         card.getChildren().addAll(content.getChildren());
+        card.getStyleClass().addAll("card");
+        card.setStyle("-fx-background-color: " + AppTheme.surface() + "; "
+                + "-fx-background-radius: 14; "
+                + "-fx-border-color: " + AppTheme.border() + "; "
+                + "-fx-border-radius: 14; "
+                + "-fx-border-width: 1; "
+                + "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.05), 8, 0, 0, 2);");
+        card.setPadding(new Insets(18, 20, 20, 20));
         return card;
+    }
+
+    /**
+     * Wraps a CheckBox visually as a modern toggle switch (Material/iOS style)
+     * while keeping it functional. The original CheckBox stays in the scene
+     * graph as the source of truth so all existing listeners + persistence
+     * continue to work; we just hide its native rendering and bind a styled
+     * switch to its {@code selectedProperty()}.
+     */
+    private HBox asToggleRow(String labelText, CheckBox source) {
+        Label label = new Label(labelText);
+        label.setStyle("-fx-font-size: 13px; -fx-text-fill: " + AppTheme.textPrimary() + ";");
+
+        javafx.scene.layout.Region spacer = new javafx.scene.layout.Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        javafx.scene.layout.StackPane track = new javafx.scene.layout.StackPane();
+        track.setMinSize(40, 22);
+        track.setMaxSize(40, 22);
+        track.setCursor(javafx.scene.Cursor.HAND);
+
+        javafx.scene.shape.Circle thumb = new javafx.scene.shape.Circle(8);
+        thumb.setFill(javafx.scene.paint.Color.WHITE);
+        thumb.setEffect(new javafx.scene.effect.DropShadow(3, 0, 1,
+                javafx.scene.paint.Color.rgb(0, 0, 0, 0.25)));
+        javafx.scene.layout.StackPane.setAlignment(thumb, Pos.CENTER_LEFT);
+        track.getChildren().add(thumb);
+
+        Runnable paint = () -> {
+            boolean on = source.isSelected();
+            track.setStyle("-fx-background-color: " + (on ? AppTheme.PRIMARY : "#CBD5E1")
+                    + "; -fx-background-radius: 11;");
+            javafx.animation.TranslateTransition tt = new javafx.animation.TranslateTransition(
+                    javafx.util.Duration.millis(120), thumb);
+            tt.setToX(on ? 18 : 2);
+            tt.play();
+        };
+        paint.run();
+        source.selectedProperty().addListener((o, ov, nv) -> paint.run());
+        // Use fire() so any setOnAction handler attached to the underlying
+        // CheckBox (DNS auto-add, IP-based selectors, etc.) runs as if the
+        // user clicked the native checkbox. Plain setSelected() only flips
+        // the property — it doesn't dispatch the action event.
+        track.setOnMouseClicked(e -> source.fire());
+        label.setOnMouseClicked(e -> source.fire());
+        label.setCursor(javafx.scene.Cursor.HAND);
+
+        // The native CheckBox stays alive (off-screen) so other code paths
+        // that read its isSelected() / bind to it keep working.
+        source.setVisible(false);
+        source.setManaged(false);
+
+        HBox row = new HBox(12, label, spacer, track);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setPadding(new Insets(6, 4, 6, 4));
+        return row;
     }
 
     private VBox buildServerSection() {
         VBox section = new VBox(AppTheme.SPACING_SM);
 
+        // Capture the caller's pre-selection — the dialog defaults to ONLY
+        // these servers in the picker, matching what the user ticked in the
+        // source table. The full pool is only revealed when they click
+        // "Add more servers…", so the dialog respects intent on open.
+        initialPreSelection = new java.util.ArrayList<>(servers);
+        checkedServers.clear();
+        checkedServers.addAll(initialPreSelection);
+
+        // Stable display ordering: by display name, case-insensitive.
+        availableServers.sort(java.util.Comparator.comparing(
+                s -> s.getDisplayName() == null ? "~" : s.getDisplayName(),
+                String.CASE_INSENSITIVE_ORDER));
+
         serverListView = new ListView<>();
-        serverListView.setPrefHeight(Math.min(servers.size() * 28 + 8, 120));
-        serverListView.setMaxHeight(120);
-        serverListView.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
+        serverListView.setMaxHeight(220);
+        serverListView.setPrefHeight(180);
+        serverListView.getStyleClass().add("bg-secondary");
 
-        for (Server server : servers) {
-            String provider = server.getProvider() != null ? " [" + server.getProvider().name() + "]" : "";
-            String display = server.getDisplayName() + provider + " (" + server.getPrimaryPublicIp() + ")";
-            if (server.getSecondaryIps() != null && !server.getSecondaryIps().isEmpty()) {
-                display += " + " + server.getSecondaryIps().size() + " IPs";
+        // Per-row CheckBox cell. Makes multi-select visually obvious (the old
+        // ListView selection highlight was easy to miss) and lets the user
+        // toggle items without holding Ctrl/Shift.
+        serverListView.setCellFactory(lv -> new javafx.scene.control.ListCell<>() {
+            private final CheckBox cb = new CheckBox();
+            private final Label nameLabel = new Label();
+            private final Label providerChip = new Label();
+            private final Label ipLabel = new Label();
+            private final javafx.scene.layout.Region grow = new javafx.scene.layout.Region();
+            private final HBox row = new HBox(10, cb, nameLabel, providerChip, grow, ipLabel);
+            {
+                row.setAlignment(Pos.CENTER_LEFT);
+                row.setPadding(new Insets(4, 8, 4, 8));
+                HBox.setHgrow(grow, Priority.ALWAYS);
+                providerChip.setStyle("-fx-font-size: 10px; -fx-background-radius: 6; "
+                        + "-fx-padding: 1 8 1 8; -fx-background-color: #2563eb22; "
+                        + "-fx-text-fill: #2563eb;");
+                ipLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+                cb.setOnAction(e -> {
+                    Server item = getItem();
+                    if (item == null) return;
+                    if (cb.isSelected()) checkedServers.add(item);
+                    else checkedServers.remove(item);
+                    syncCheckedToSelection();
+                });
+                row.setOnMouseClicked(e -> {
+                    if (getItem() != null && !cb.isFocused()) {
+                        cb.setSelected(!cb.isSelected());
+                        cb.getOnAction().handle(null);
+                    }
+                });
             }
-            serverListView.getItems().add(display);
+            @Override
+            protected void updateItem(Server item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) { setGraphic(null); return; }
+                nameLabel.setText(item.getDisplayName() != null ? item.getDisplayName() : "(unnamed)");
+                providerChip.setText(item.getProvider() != null ? item.getProvider().name() : "—");
+                int extras = item.getSecondaryIps() != null ? item.getSecondaryIps().size() : 0;
+                String ip = item.getPrimaryPublicIp() != null ? item.getPrimaryPublicIp() : "—";
+                ipLabel.setText(extras > 0 ? ip + "  +" + extras + " IPs" : ip);
+                cb.setSelected(checkedServers.contains(item));
+                setGraphic(row);
+            }
+        });
+
+        // Quick actions row: summary on the left, All/None + expand/collapse on the right.
+        serverSummaryLabel = new Label();
+        serverSummaryLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+
+        Button allBtn = new Button("All");
+        Button noneBtn = new Button("None");
+        for (Button b : new Button[]{allBtn, noneBtn}) {
+            b.getStyleClass().add("button-ghost");
+            b.setStyle("-fx-font-size: 11px; -fx-padding: 2 10 2 10;");
         }
+        allBtn.setOnAction(e -> {
+            checkedServers.addAll(serverListView.getItems());
+            serverListView.refresh();
+            syncCheckedToSelection();
+        });
+        noneBtn.setOnAction(e -> {
+            for (Server s : serverListView.getItems()) checkedServers.remove(s);
+            serverListView.refresh();
+            syncCheckedToSelection();
+        });
 
-        serverListView.getSelectionModel().selectAll();
-        serverListView.getSelectionModel().selectedItemProperty().addListener(
-                (obs, oldVal, newVal) -> updateSshResolutionStatus());
+        // Expand control — toggles between "your selection" and "all servers".
+        // Hidden when the pool is already equal to the pre-selection (nothing
+        // extra to reveal).
+        showAllToggleBtn = new Button();
+        showAllToggleBtn.getStyleClass().add("button-link");
+        showAllToggleBtn.setStyle("-fx-font-size: 11px;");
+        showAllToggleBtn.setOnAction(e -> {
+            showAllServers = !showAllServers;
+            populateServerListItems();
+        });
 
-        Label hint = new Label("Select servers to configure DKIM. Each server must have PowerMTA installed.");
-        hint.setStyle("-fx-font-size: " + AppTheme.FONT_XS + "px; -fx-text-fill: " + AppTheme.textSecondary() + ";");
+        javafx.scene.layout.Region quickSpacer = new javafx.scene.layout.Region();
+        HBox.setHgrow(quickSpacer, Priority.ALWAYS);
+        HBox quickActions = new HBox(6, serverSummaryLabel, quickSpacer, showAllToggleBtn, allBtn, noneBtn);
+        quickActions.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
 
-        section.getChildren().addAll(serverListView, hint);
+        section.getChildren().addAll(quickActions, serverListView);
+        populateServerListItems();
         return section;
+    }
+
+    /**
+     * Refresh the visible list. When {@link #showAllServers} is false, only the
+     * caller's pre-selected subset is shown — matches what they ticked in the
+     * source table. When true, the full {@link #availableServers} pool is shown.
+     */
+    private void populateServerListItems() {
+        List<Server> visible = showAllServers
+                ? new ArrayList<>(availableServers)
+                : new ArrayList<>(initialPreSelection);
+        serverListView.getItems().setAll(visible);
+        // If the pool has the same size as the preselection, nothing extra to
+        // show — hide the toggle entirely.
+        boolean hasMore = availableServers.size() > initialPreSelection.size();
+        showAllToggleBtn.setVisible(hasMore);
+        showAllToggleBtn.setManaged(hasMore);
+        showAllToggleBtn.setText(showAllServers
+                ? "← Show only my selection"
+                : "+ Add more servers (" + (availableServers.size() - initialPreSelection.size()) + ")");
+        syncCheckedToSelection();
+    }
+
+    /** Mirror {@link #checkedServers} into {@link #servers} and refresh header. */
+    private void syncCheckedToSelection() {
+        servers.clear();
+        // Preserve original ordering when copying back.
+        for (Server s : availableServers) {
+            if (checkedServers.contains(s)) servers.add(s);
+        }
+        int total = serverListView != null ? serverListView.getItems().size() : 0;
+        int checked = 0;
+        if (serverListView != null) {
+            for (Server s : serverListView.getItems()) if (checkedServers.contains(s)) checked++;
+        }
+        if (serverSummaryLabel != null) {
+            serverSummaryLabel.setText(checked + " of " + total + " selected");
+        }
+        if (headerSubtitleLabel != null) {
+            headerSubtitleLabel.setText("Configure DKIM signing for " + servers.size() + " server(s)");
+        }
+        updateSshResolutionStatus();
     }
 
     private VBox buildSshSection() {
@@ -437,19 +838,27 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
 
         row2.getChildren().addAll(useIpBasedSelectorsCheckbox, prefixBox);
 
-        // Row 3: Options
-        FlowPane row3 = new FlowPane(AppTheme.SPACING_XXL, AppTheme.SPACING_SM);
-        row3.setAlignment(Pos.CENTER_LEFT);
-
+        // Row 3: PowerMTA service options — toggle switches, not checkboxes.
+        // The underlying CheckBox stays for compatibility but is rendered as
+        // a modern toggle via asToggleRow().
         backupConfigCheckbox = new CheckBox("Backup existing config");
-        backupConfigCheckbox.getStyleClass().add("label-form-field");
         backupConfigCheckbox.setSelected(true);
-
         restartPmtaCheckbox = new CheckBox("Restart PowerMTA after configuration");
-        restartPmtaCheckbox.getStyleClass().add("label-form-field");
         restartPmtaCheckbox.setSelected(true);
 
-        row3.getChildren().addAll(backupConfigCheckbox, restartPmtaCheckbox);
+        Label optionsHeader = new Label("POWERMTA SERVICE");
+        optionsHeader.setStyle("-fx-font-size: 10px; -fx-font-weight: 700; "
+                + "-fx-text-fill: " + AppTheme.textTertiary() + "; "
+                + "-fx-padding: 8 0 4 0;");
+
+        HBox toggleBackup = asToggleRow("Back up existing config before writing", backupConfigCheckbox);
+        HBox toggleRestart = asToggleRow("Restart PowerMTA after configuration", restartPmtaCheckbox);
+
+        // asToggleRow() already hides the source CheckBox via setManaged(false),
+        // but adding them again here resurrected them visibly. Drop the source
+        // refs — the underlying state still lives in the CheckBox objects,
+        // they just don't need to be in the layout.
+        VBox row3 = new VBox(2, optionsHeader, toggleBackup, toggleRestart);
 
         // Row 4: Config path (label above)
         VBox row4 = new VBox(4);
@@ -477,7 +886,6 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
         VBox section = new VBox(AppTheme.SPACING_SM);
 
         addToDnsCheckbox = new CheckBox("Automatically add DKIM DNS TXT records");
-        addToDnsCheckbox.getStyleClass().add("label-form-field");
         addToDnsCheckbox.setOnAction(e -> {
             boolean enabled = addToDnsCheckbox.isSelected();
             dnsProviderCombo.setDisable(!enabled);
@@ -528,7 +936,12 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
 
         dnsRow.getChildren().addAll(providerBox, accountBox, domainSelectBox);
 
-        section.getChildren().addAll(addToDnsCheckbox, dnsRow);
+        // Render as a modern toggle. asToggleRow() already hides the source
+        // CheckBox via setManaged(false); we just don't re-add it here so it
+        // doesn't show up as a duplicate next to the toggle.
+        HBox dnsToggleRow = asToggleRow("Automatically add DKIM DNS TXT records",
+                addToDnsCheckbox);
+        section.getChildren().addAll(dnsToggleRow, dnsRow);
         return section;
     }
 
@@ -543,18 +956,18 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
             return;
         }
 
-        List<Integer> selected = serverListView != null ?
-                new ArrayList<>(serverListView.getSelectionModel().getSelectedIndices()) : List.of();
-
+        // Iterate the live `servers` list — the new picker keeps it in sync
+        // with the per-row checkboxes via syncCheckedToSelection(). Previously
+        // this read from serverListView.getSelectionModel(), which is unused
+        // since the rewrite, so the count was always 0 and the dialog falsely
+        // claimed "No SSH credentials found" even when profiles existed.
         int resolved = 0;
         int unresolved = 0;
-        for (int idx : selected) {
-            if (idx < servers.size()) {
-                SshCredentialResolver.ResolvedCredentials creds =
-                        SshCredentialResolver.resolve(vault, servers.get(idx));
-                if (creds != null) resolved++;
-                else unresolved++;
-            }
+        for (Server server : new ArrayList<>(servers)) {
+            SshCredentialResolver.ResolvedCredentials creds =
+                    SshCredentialResolver.resolve(vault, server);
+            if (creds != null) resolved++;
+            else unresolved++;
         }
 
         if (unresolved == 0 && resolved > 0) {
@@ -990,23 +1403,51 @@ public class DkimConfigDialog extends Dialog<DkimConfigDialog.DkimConfigResult> 
             showError("Please enter a signing domain.");
             return;
         }
-        List<Integer> selectedIndices = new ArrayList<>(serverListView.getSelectionModel().getSelectedIndices());
-        if (selectedIndices.isEmpty()) {
-            showError("Please select at least one server.");
-            return;
-        }
-        List<Server> selectedServers = new ArrayList<>();
-        for (int index : selectedIndices) {
-            if (index < servers.size()) selectedServers.add(servers.get(index));
-        }
+        // Selection now lives in checkedServers (mirrored into servers by
+        // syncCheckedToSelection). Trust the live list rather than re-deriving
+        // from a selection-model that no longer drives the UI.
+        List<Server> selectedServers = new ArrayList<>(servers);
         if (selectedServers.isEmpty()) {
-            showError("No valid servers selected.");
+            showError("Please select at least one server to configure DKIM on.");
             return;
         }
 
         Credentials.SshCredentials manualCreds = overrideSshCheckbox.isSelected() ? buildSshCredentials() : null;
         if (overrideSshCheckbox.isSelected() && manualCreds == null) {
             showError("Manual override is enabled but SSH credentials are incomplete.");
+            return;
+        }
+
+        // Pre-flight confirmation: summarize what we're about to do so the
+        // operator can catch typos before kicking off the runner. Most pro
+        // apps gate the destructive moment behind a "review-and-confirm" step.
+        StringBuilder summary = new StringBuilder();
+        summary.append("Configure DKIM signing on ").append(selectedServers.size())
+                .append(" server(s)?\n\n");
+        summary.append("Domain:   ").append(domain).append('\n');
+        summary.append("Selector: ").append(selectorField.getText().trim().isEmpty()
+                ? "mail" : selectorField.getText().trim()).append('\n');
+        summary.append("Key size: ").append(keySizeCombo.getValue()).append(" bits\n");
+        summary.append("PowerMTA: ").append(pmtaVersionCombo.getValue() != null
+                ? pmtaVersionCombo.getValue() : "?").append('\n');
+        if (restartPmtaCheckbox.isSelected()) summary.append("• PowerMTA will be restarted on each target\n");
+        if (backupConfigCheckbox.isSelected()) summary.append("• Existing config will be backed up first\n");
+        boolean addingDns = addToDnsCheckbox.isSelected()
+                && dnsProviderCombo.getValue() != null
+                && dnsAccountCombo.getValue() != null;
+        if (addingDns) summary.append("• DKIM TXT record will be added via ")
+                .append(dnsProviderCombo.getValue()).append('\n');
+        summary.append("\nTargets:\n");
+        int shown = 0;
+        for (Server s : selectedServers) {
+            if (shown++ == 8) { summary.append("…and ").append(selectedServers.size() - 8)
+                    .append(" more\n"); break; }
+            summary.append("  • ").append(s.getDisplayName() != null ? s.getDisplayName() : "?")
+                    .append(" (").append(s.getPrimaryPublicIp() != null
+                            ? s.getPrimaryPublicIp() : "—").append(")\n");
+        }
+        if (!com.agency.mtacontrol.ui.components.DialogUtils.showConfirmation(
+                "Confirm DKIM Configuration", "Ready to apply DKIM configuration", summary.toString())) {
             return;
         }
 

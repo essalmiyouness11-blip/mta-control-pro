@@ -20,7 +20,7 @@ cd "$SCRIPT_DIR"
 
 # App info
 APP_NAME="MTA Control Center"
-APP_VERSION="2.1.1"
+APP_VERSION="2.1.2"
 
 echo -e "${BLUE}╔═══════════════════════════════════════════════════════════════╗${NC}"
 echo -e "${BLUE}║      MTA Control Center - macOS Installer Builder             ║${NC}"

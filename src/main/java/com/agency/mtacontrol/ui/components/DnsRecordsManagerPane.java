@@ -490,14 +490,25 @@ public class DnsRecordsManagerPane extends VBox {
         toolbar.setAlignment(Pos.CENTER_LEFT);
         toolbar.setPadding(new Insets(12, 16, 8, 16));
 
+        // Authorization: DNS_MANAGE gates every mutation (add/edit/delete/import).
+        // Export is read-only (DNS_VIEW); explicit guard kept for symmetry.
+        // Without these guards, a non-admin user with only DNS_VIEW could still
+        // create/edit/delete records — the dialogs were doing the work without
+        // ever asking the permission system.
         addBtn = createToolbarButton("Add Record", FontAwesomeSolid.PLUS, true);
-        addBtn.setOnAction(e -> handleAddRecord());
+        addBtn.setOnAction(e -> com.agency.mtacontrol.security.PermissionGuard.guard(
+                addBtn, com.agency.mtacontrol.security.Permission.DNS_MANAGE,
+                "add DNS record", this::handleAddRecord));
 
         Button importBtn = createToolbarButton("Import", FontAwesomeSolid.FILE_IMPORT, false);
-        importBtn.setOnAction(e -> handleImport());
+        importBtn.setOnAction(e -> com.agency.mtacontrol.security.PermissionGuard.guard(
+                importBtn, com.agency.mtacontrol.security.Permission.DNS_MANAGE,
+                "import DNS records", this::handleImport));
 
         Button exportBtn = createToolbarButton("Export", FontAwesomeSolid.FILE_EXPORT, false);
-        exportBtn.setOnAction(e -> handleExport());
+        exportBtn.setOnAction(e -> com.agency.mtacontrol.security.PermissionGuard.guard(
+                exportBtn, com.agency.mtacontrol.security.Permission.DNS_VIEW,
+                "export DNS records", this::handleExport));
 
         // Separator
         Region toolSep = new Region();
@@ -508,7 +519,9 @@ public class DnsRecordsManagerPane extends VBox {
 
         deleteSelectedBtn = createToolbarButton("Delete Selected", FontAwesomeSolid.TRASH_ALT, false);
         deleteSelectedBtn.setDisable(true);
-        deleteSelectedBtn.setOnAction(e -> handleBulkDelete());
+        deleteSelectedBtn.setOnAction(e -> com.agency.mtacontrol.security.PermissionGuard.guard(
+                deleteSelectedBtn, com.agency.mtacontrol.security.Permission.DNS_MANAGE,
+                "delete DNS records", this::handleBulkDelete));
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -744,8 +757,12 @@ public class DnsRecordsManagerPane extends VBox {
                 }
                 editBtn.setDisable(!item.isEditable());
                 deleteBtn.setDisable(!item.isDeletable());
-                editBtn.setOnAction(e -> handleEditRecord(item));
-                deleteBtn.setOnAction(e -> handleDeleteRecord(item));
+                editBtn.setOnAction(e -> com.agency.mtacontrol.security.PermissionGuard.guard(
+                        editBtn, com.agency.mtacontrol.security.Permission.DNS_MANAGE,
+                        "edit DNS record", () -> handleEditRecord(item)));
+                deleteBtn.setOnAction(e -> com.agency.mtacontrol.security.PermissionGuard.guard(
+                        deleteBtn, com.agency.mtacontrol.security.Permission.DNS_MANAGE,
+                        "delete DNS record", () -> handleDeleteRecord(item)));
                 setGraphic(box);
             }
         });
@@ -767,9 +784,14 @@ public class DnsRecordsManagerPane extends VBox {
     }
 
     private ContextMenu buildRecordContextMenu(UnifiedDnsRecord record) {
+        // Context-menu items run through PermissionGuard so right-click → Edit/
+        // Delete is gated identically to the toolbar buttons (otherwise a
+        // restricted user could bypass the visible buttons by right-clicking).
+        boolean canMutate = com.agency.mtacontrol.security.UserSession.getInstance()
+                .hasPermission(com.agency.mtacontrol.security.Permission.DNS_MANAGE);
         return com.agency.mtacontrol.ui.ContextMenuBuilder.create()
-                .itemIf(record.isEditable(), "Edit", FontAwesomeSolid.PEN, () -> handleEditRecord(record))
-                .dangerIf(record.isDeletable(), "Delete", FontAwesomeSolid.TRASH_ALT, () -> handleDeleteRecord(record))
+                .itemIf(record.isEditable() && canMutate, "Edit", FontAwesomeSolid.PEN, () -> handleEditRecord(record))
+                .dangerIf(record.isDeletable() && canMutate, "Delete", FontAwesomeSolid.TRASH_ALT, () -> handleDeleteRecord(record))
                 .separator()
                 .item("Copy Name", FontAwesomeSolid.COPY, () -> copyToClipboard(record.getName()))
                 .item("Copy Value", FontAwesomeSolid.CLIPBOARD, () -> copyToClipboard(record.getDisplayValue()))

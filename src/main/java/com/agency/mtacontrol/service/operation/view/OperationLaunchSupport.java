@@ -60,6 +60,20 @@ public final class OperationLaunchSupport {
         if (parent != null && parent.getScene() != null) {
             scene.getStylesheets().addAll(parent.getScene().getStylesheets());
         }
+        // Defensive fallback: even if the parent forgot to attach the app
+        // stylesheets to its Scene (Dialog-launched flows are easy to get
+        // wrong — DialogPane.getStylesheets() != Scene.getStylesheets()), we
+        // make sure aws-theme.css is loaded. Without it the log console
+        // renders white-on-white, buttons look like vanilla JavaFX, and
+        // operation status pills lose their colour.
+        try {
+            String aws = OperationLaunchSupport.class.getResource("/css/aws-theme.css").toExternalForm();
+            if (!scene.getStylesheets().contains(aws)) scene.getStylesheets().add(aws);
+        } catch (Exception ignored) {}
+        try {
+            String table = OperationLaunchSupport.class.getResource("/css/table-styles.css").toExternalForm();
+            if (!scene.getStylesheets().contains(table)) scene.getStylesheets().add(table);
+        } catch (Exception ignored) {}
         try {
             ThemeManager.getInstance().applyThemeToScene(scene);
         } catch (Exception ignored) {}

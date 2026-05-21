@@ -77,15 +77,24 @@ public class LogConsoleView extends VBox {
         getStyleClass().add("log-console");
         setSpacing(0);
         setFillWidth(true);
+        // Inline fallback styling so the panel is visible even when
+        // aws-theme.css fails to load (e.g. when the runner is launched in a
+        // context that didn't propagate stylesheets). Slate background with
+        // light text is unambiguously a "log panel" even with no CSS classes
+        // resolving — users were reporting "no logs" because an unstyled
+        // panel rendered fully white-on-white.
+        setStyle("-fx-background-color: #0F172A;");
 
         // ===== Toolbar =====
         HBox toolbar = new HBox(6);
         toolbar.getStyleClass().add("log-console-toolbar");
+        toolbar.setStyle("-fx-background-color: #1E293B; -fx-border-color: #334155; -fx-border-width: 0 0 1 0;");
         toolbar.setAlignment(Pos.CENTER_LEFT);
         toolbar.setPadding(new Insets(4, 8, 4, 8));
 
         Label title = new Label("Log");
         title.getStyleClass().add("log-console-title");
+        title.setStyle("-fx-font-size: 11px; -fx-font-weight: 700; -fx-text-fill: #CBD5E1;");
 
         Region spacer1 = new Region();
         HBox.setHgrow(spacer1, Priority.ALWAYS);

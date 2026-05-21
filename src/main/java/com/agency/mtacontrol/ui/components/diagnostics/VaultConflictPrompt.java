@@ -48,9 +48,12 @@ public final class VaultConflictPrompt {
         title.setStyle("-fx-font-size: 14px; -fx-font-weight: 700; -fx-text-fill: " + AppTheme.TEXT_PRIMARY + ";");
 
         Label detail = new Label(
-                "Another admin (or S3 sync) saved changes to the vault since you opened it.\n"
-                + "If you " + (operation == null ? "save" : operation) + " now, their changes may be overwritten.\n\n"
-                + "Recommended: Reload to get the latest state, then retry."
+                "The vault on disk has newer changes than your view.\n"
+                + "This can happen when a teammate just saved, a background sync pulled, "
+                + "or another action you took moments ago is still settling.\n\n"
+                + "If you " + (operation == null ? "save" : operation)
+                + " right now, you may overwrite those newer changes.\n\n"
+                + "Recommended: Reload to pick up the latest, then retry your change."
         );
         detail.setWrapText(true);
         detail.setStyle("-fx-font-size: 12px; -fx-text-fill: " + AppTheme.TEXT_SECONDARY + ";");
@@ -79,10 +82,19 @@ public final class VaultConflictPrompt {
         if (result.isEmpty()) return false;
         ButtonType choice = result.get();
         if (choice == reload) {
-            // Caller is responsible for actual reload; we return false to abort current save
-            // and signal via the MainController to refresh the vault view.
-            com.agency.mtacontrol.ui.components.ToastNotification.info(
-                    "Vault reloaded — please retry your change.");
+            // Actually pull the newer revision from disk into memory before
+            // returning — previously this method only showed a toast claiming
+            // "vault reloaded" without calling reloadFromDisk(), so the user's
+            // next attempt hit the same staleness warning and the only escape
+            // was Cancel. Real reload makes the retry succeed first time.
+            try {
+                vaultService.reloadFromDisk();
+                com.agency.mtacontrol.ui.components.ToastNotification.success(
+                        "Vault reloaded — retry your change now.");
+            } catch (Exception e) {
+                com.agency.mtacontrol.ui.components.ToastNotification.error(
+                        "Reload failed: " + e.getMessage());
+            }
             return false;
         }
         return choice == force;

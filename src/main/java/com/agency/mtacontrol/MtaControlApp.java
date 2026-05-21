@@ -439,13 +439,28 @@ public class MtaControlApp extends Application {
 
             String changedBy = metadata != null && metadata.getLastModifiedBy() != null
                     ? metadata.getLastModifiedBy() : "a team member";
-            // Only show vault sync notifications to admin users
-            if (UserSession.getInstance().isAuthenticated() &&
-                (UserSession.getInstance().getRole() == Role.ADMIN ||
-                 UserSession.getInstance().getRole() == Role.SUPER_ADMIN)) {
+
+            // Suppress the toast when the change was authored by the current
+            // local user. Background saves (session heartbeat, audit writes,
+            // activity stamps, etc.) trigger vault pushes the user did not
+            // consciously perform; without this guard those self-authored
+            // pushes loop back as "Vault updated by yourself" notifications,
+            // which is confusing and noisy. We still want admins to see what
+            // teammates change, so we only suppress when author == local.
+            String localUser = UserSession.getInstance().isAuthenticated()
+                    ? UserSession.getInstance().getUsername() : null;
+            boolean isSelf = localUser != null && localUser.equalsIgnoreCase(changedBy);
+
+            // Only show vault sync notifications to admin users, and only for
+            // changes that did not originate from this same user.
+            if (!isSelf
+                    && UserSession.getInstance().isAuthenticated()
+                    && (UserSession.getInstance().getRole() == Role.ADMIN
+                        || UserSession.getInstance().getRole() == Role.SUPER_ADMIN)) {
                 ToastNotification.info("Vault updated by " + changedBy);
             }
-            log.info("Remote sync detected — vaults reloaded (changed by: {})", changedBy);
+            log.info("Remote sync detected — vaults reloaded (changed by: {}, self={})",
+                    changedBy, isSelf);
 
             // Notify MainController to refresh if needed
             if (mainController != null) {

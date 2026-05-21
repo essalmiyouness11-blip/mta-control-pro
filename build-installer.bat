@@ -15,7 +15,7 @@ set "NC=[0m"
 
 REM App info
 set APP_NAME=MTA Control Center
-set APP_VERSION=2.1.1
+set APP_VERSION=2.1.2
 
 echo %BLUE%+===============================================================+%NC%
 echo %BLUE%^|          MTA Control Center - Installer Builder              ^|%NC%
